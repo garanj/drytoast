@@ -841,6 +841,7 @@ class MainActivity : ComponentActivity() {
                                 onUpdateShowUnlocks = settingsViewModel::updateShowUnlocks,
                                 onUpdateShowRest = settingsViewModel::updateShowRest,
                                 onUpdateShowDialerIcon = settingsViewModel::updateShowDialerIcon,
+                                onUpdateShowHelpIcon = settingsViewModel::updateShowHelpIcon,
                                 onUpdateRequireFullTyping = settingsViewModel::updateRequireFullTyping,
                                 onUpdateDefaultFriction = settingsViewModel::updateDefaultFriction,
                                 onAddQuickAction = settingsViewModel::addQuickAction,

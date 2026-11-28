@@ -210,6 +210,39 @@ class DryToastSettingsScreenTest {
     }
 
     @Test
+    fun showHelpIconToggle_displaysDefaultCheckedAndInvokesCallback() {
+        var updatedValue: Boolean? = null
+
+        composeRule.setContent {
+            DryToastTheme {
+                DryToastSettingsScreen(
+                    uiState = SettingsUiState(
+                        general = GeneralSettings(showHelpIcon = true),
+                        isLoading = false,
+                    ),
+                    onBack = {},
+                    onNavigateToConfigureApps = {},
+                    onUpdateShowUnlocks = {},
+                    onUpdateShowRest = {},
+                    onUpdateShowHelpIcon = { updatedValue = it },
+                    onUpdateRequireFullTyping = {},
+                    onUpdateDefaultFriction = {},
+                    onAddQuickAction = {},
+                    onRemoveQuickAction = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(SettingsTestTags.SETTINGS_LIST)
+            .performScrollToNode(hasTestTag(SettingsTestTags.TOGGLE_SHOW_HELP_ICON))
+        composeRule.onNodeWithTag(SettingsTestTags.TOGGLE_SHOW_HELP_ICON)
+            .assertIsDisplayed()
+            .performClick()
+
+        assertThat(updatedValue).isFalse()
+    }
+
+    @Test
     fun feedbackEmailIntentFactory_createsMailtoIntentWithExpectedRecipientSubjectAndBody() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val intent = FeedbackEmailIntentFactory.createFeedbackEmailIntent(

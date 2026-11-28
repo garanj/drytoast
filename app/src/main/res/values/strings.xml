@@ -102,6 +102,7 @@
     <string name="setting_show_unlocks">Show unlocks</string>
     <string name="setting_show_rest">Show rest</string>
     <string name="setting_show_dialer_icon">Show dialer icon on launcher</string>
+    <string name="setting_show_help_icon">Show help icon on launcher</string>
     <string name="setting_require_full_typing">Require full typing of guarded apps</string>
     <string name="setting_require_reboot">Require reboot for settings changes</string>
     <string name="setting_require_reboot_summary">Changes to settings, apps, profiles, and triggers take effect after device restart</string>
@@ -237,6 +238,19 @@
     <string name="cd_delete">Remove</string>
     <string name="cd_add">Add</string>
     <string name="cd_open_dialer">Open dialer</string>
+    <string name="cd_open_help">Quick reference</string>
+    <string name="home_help_sheet_title">Quick Reference</string>
+    <string name="home_help_sheet_subtitle">Offline launcher gestures, commands, and status indicators.</string>
+    <string name="home_help_item_search_title">Launch &amp; Search</string>
+    <string name="home_help_item_search_body">Tap \"Type to launch...\" or swipe up anywhere on the home canvas.</string>
+    <string name="home_help_item_settings_title">Open Settings</string>
+    <string name="home_help_item_settings_body">Press and hold anywhere on the home canvas for 3 seconds (or type :settings). Tap bare canvas 10 times for build &amp; Hardened Mode status.</string>
+    <string name="home_help_item_commands_title">Colon Commands</string>
+    <string name="home_help_item_commands_body">:settings opens Settings · :wallpaper sets pure AMOLED black · :feedback drafts a feedback email.</string>
+    <string name="home_help_item_badges_title">Status &amp; Badges</string>
+    <string name="home_help_item_badges_body">Colored initial squares indicate active Contextual Profiles; [!] marks a missing profile permission (tap to resolve).</string>
+    <string name="home_help_open_docs">Full Configuration Guide</string>
+    <string name="action_close">Close</string>
     <string name="cd_time_picker_switch_to_input">Switch to keyboard time input</string>
     <string name="cd_time_picker_switch_to_dial">Switch to clock dial</string>
     <string name="cd_active_profile">Active profile: %1$s</string>

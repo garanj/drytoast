@@ -186,6 +186,13 @@ class SettingsViewModel(
         }
     }
 
+    fun updateShowHelpIcon(show: Boolean) {
+        viewModelScope.launch(ioDispatcher) {
+            val current = settingsRepository.getSettings().editableSnapshot.general
+            settingsRepository.updateGeneralSettings(current.copy(showHelpIcon = show))
+        }
+    }
+
     fun updateRequireFullTyping(requireFull: Boolean) {
         viewModelScope.launch(ioDispatcher) {
             val current = settingsRepository.getSettings().editableSnapshot.general

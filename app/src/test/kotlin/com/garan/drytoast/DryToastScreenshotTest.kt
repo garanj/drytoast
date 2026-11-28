@@ -142,6 +142,7 @@ class DryToastScreenshotTest {
                     dateText = "Monday, November 2",
                     statusText = "Dry Toast",
                     showDialerIcon = false,
+                    showHelpIcon = false,
                 ) {
                     Spacer(modifier = Modifier.height(24.dp))
                     DryToastSearchSurface(
@@ -179,6 +180,7 @@ class DryToastScreenshotTest {
                     dateText = "Monday, November 2",
                     statusText = "Focus · Deep Work",
                     showDialerIcon = false,
+                    showHelpIcon = false,
                 ) {
                     Spacer(modifier = Modifier.height(24.dp))
                     DryToastSearchSurface(
@@ -202,6 +204,7 @@ class DryToastScreenshotTest {
                     dateText = "Monday, November 2",
                     statusText = "Dry Toast",
                     showDialerIcon = false,
+                    showHelpIcon = false,
                 ) {
                     Spacer(modifier = Modifier.height(24.dp))
                     DryToastSearchSurface(
@@ -225,6 +228,7 @@ class DryToastScreenshotTest {
                     dateText = "Monday, November 2",
                     statusText = "Dry Toast",
                     showDialerIcon = false,
+                    showHelpIcon = false,
                 ) {
                     Spacer(modifier = Modifier.height(24.dp))
                     DryToastSearchSurface(
@@ -676,6 +680,7 @@ class DryToastScreenshotTest {
                         dateText = "Monday, November 2",
                         statusText = "Dry Toast",
                         showDialerIcon = false,
+                        showHelpIcon = false,
                     ) {
                         Spacer(modifier = Modifier.height(24.dp))
                         DryToastSearchSurface(
@@ -888,6 +893,7 @@ class DryToastScreenshotTest {
                     statusText = "REST 48M  ·  2 UNLOCKS",
                     activeProfiles = activeProfiles,
                     showDialerIcon = false,
+                    showHelpIcon = false,
                     contentTopSpacing = 24.dp,
                 ) {
                     DryToastSearchSurface(

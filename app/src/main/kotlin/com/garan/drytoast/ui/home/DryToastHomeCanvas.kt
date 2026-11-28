@@ -76,6 +76,7 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
 const val HOME_DIALER_BUTTON_TEST_TAG = "home_dialer_button"
+const val HOME_HELP_BUTTON_TEST_TAG = "home_help_button"
 const val HOME_HEADER_STANDARD_TEST_TAG = "home_header_standard"
 const val HOME_HEADER_COMPACT_TEST_TAG = "home_header_compact"
 const val HOME_CANVAS_CONTENT_TEST_TAG = "home_canvas_content"
@@ -108,6 +109,8 @@ fun DryToastHomeCanvas(
     onCapabilityFaultClick: () -> Unit = {},
     showDialerIcon: Boolean = true,
     onDialerClick: () -> Unit = {},
+    showHelpIcon: Boolean = true,
+    onHelpClick: () -> Unit = {},
     contentTopSpacing: Dp = 0.dp,
     clockProvider: () -> ZonedDateTime = { ZonedDateTime.now() },
     onTimeTick: () -> Unit = {},
@@ -316,10 +319,12 @@ fun DryToastHomeCanvas(
                         }
                     }
 
-                    if (showDialerIcon) {
-                        HomeDialerButton(
-                            onClick = onDialerClick,
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                    if (showDialerIcon || showHelpIcon) {
+                        HomeCanvasFooterBar(
+                            showDialerIcon = showDialerIcon,
+                            onDialerClick = onDialerClick,
+                            showHelpIcon = showHelpIcon,
+                            onHelpClick = onHelpClick,
                         )
                     }
                 }
@@ -384,10 +389,12 @@ fun DryToastHomeCanvas(
                     }
                 }
 
-                if (showDialerIcon) {
-                    HomeDialerButton(
-                        onClick = onDialerClick,
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                if (showDialerIcon || showHelpIcon) {
+                    HomeCanvasFooterBar(
+                        showDialerIcon = showDialerIcon,
+                        onDialerClick = onDialerClick,
+                        showHelpIcon = showHelpIcon,
+                        onHelpClick = onHelpClick,
                     )
                 }
             }
@@ -648,6 +655,29 @@ private fun ProfileAndFaultBadgeCluster(
 }
 
 @Composable
+private fun HomeCanvasFooterBar(
+    showDialerIcon: Boolean,
+    onDialerClick: () -> Unit,
+    showHelpIcon: Boolean,
+    onHelpClick: () -> Unit,
+) {
+    Box(modifier = Modifier.fillMaxWidth()) {
+        if (showDialerIcon) {
+            HomeDialerButton(
+                onClick = onDialerClick,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
+        if (showHelpIcon) {
+            HomeHelpButton(
+                onClick = onHelpClick,
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+        }
+    }
+}
+
+@Composable
 private fun HomeDialerButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     IconButton(
         onClick = onClick,
@@ -657,6 +687,21 @@ private fun HomeDialerButton(onClick: () -> Unit, modifier: Modifier = Modifier)
             imageVector = DryToastIcons.Dialpad,
             contentDescription = stringResource(R.string.cd_open_dialer),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun HomeHelpButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.testTag(HOME_HELP_BUTTON_TEST_TAG),
+    ) {
+        Icon(
+            imageVector = DryToastIcons.HelpOutline,
+            contentDescription = stringResource(R.string.cd_open_help),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+            modifier = Modifier.size(20.dp),
         )
     }
 }

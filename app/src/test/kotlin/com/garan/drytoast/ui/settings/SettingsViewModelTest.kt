@@ -72,6 +72,7 @@ class SettingsViewModelTest {
         assertThat(state.general.showUnlocks).isTrue()
         assertThat(state.general.showRest).isTrue()
         assertThat(state.general.showDialerIcon).isTrue()
+        assertThat(state.general.showHelpIcon).isTrue()
         assertThat(state.general.requireFullTypingOfGuardedApps).isFalse()
         assertThat(state.baseProfile.defaultFriction).isEqualTo(FrictionChoice.TYPED_INTENTION)
 
@@ -88,6 +89,7 @@ class SettingsViewModelTest {
         viewModel.updateShowUnlocks(false)
         viewModel.updateShowRest(false)
         viewModel.updateShowDialerIcon(false)
+        viewModel.updateShowHelpIcon(false)
         viewModel.updateRequireFullTyping(true)
         viewModel.updateGuardedSessionGraceMinutes(15)
         advanceUntilIdle()
@@ -96,6 +98,7 @@ class SettingsViewModelTest {
         assertThat(state.general.showUnlocks).isFalse()
         assertThat(state.general.showRest).isFalse()
         assertThat(state.general.showDialerIcon).isFalse()
+        assertThat(state.general.showHelpIcon).isFalse()
         assertThat(state.general.requireFullTypingOfGuardedApps).isTrue()
         assertThat(state.general.guardedSessionGraceMinutes).isEqualTo(15)
     }

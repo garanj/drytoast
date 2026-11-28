@@ -64,6 +64,7 @@ class AndroidSettingsRepositoryTest {
         assertThat(settings.general.showUnlocks).isTrue()
         assertThat(settings.general.showRest).isTrue()
         assertThat(settings.general.showDialerIcon).isTrue()
+        assertThat(settings.general.showHelpIcon).isTrue()
         assertThat(settings.general.requireFullTypingOfGuardedApps).isFalse()
         assertThat(settings.general.hasSeenFirstRunHint).isFalse()
 
@@ -78,6 +79,7 @@ class AndroidSettingsRepositoryTest {
             showUnlocks = false,
             showRest = false,
             showDialerIcon = false,
+            showHelpIcon = false,
             requireFullTypingOfGuardedApps = true,
             hasSeenFirstRunHint = true,
         )
@@ -938,6 +940,7 @@ class AndroidSettingsRepositoryTest {
                 showUnlocks = false,
                 showRest = false,
                 showDialerIcon = false,
+                showHelpIcon = false,
                 requireFullTypingOfGuardedApps = true,
                 hasSeenFirstRunHint = false,
                 hasCompletedOnboarding = false,
@@ -987,6 +990,7 @@ class AndroidSettingsRepositoryTest {
         // Runtime-only flags preserved
         assertThat(loaded.general.hasSeenFirstRunHint).isTrue()
         assertThat(loaded.general.hasCompletedOnboarding).isTrue()
+        assertThat(loaded.general.showHelpIcon).isFalse()
         assertThat(loaded.breakGlassUntilEpochMillis).isEqualTo(999_999L)
         assertThat(loaded.dpcSuspendedPackages).containsExactly("com.example.suspended")
     }
@@ -1038,5 +1042,28 @@ class AndroidSettingsRepositoryTest {
         assertThat(promoted.general.showUnlocks).isFalse()
         assertThat(promoted.baseProfile.defaultFriction).isEqualTo(FrictionChoice.DRAG_SORT)
         assertThat(promoted.baseProfile.appAssignments).containsEntry(socialKey, AppAssignment.Blocked)
+    }
+
+    @Test
+    fun stagedReboot_showHelpIconChange_stagesShadowAndPromotesOnReboot() = runTest(testDispatcher) {
+        currentBootCount = 10
+        repository.updateGeneralSettings(
+            GeneralSettings(requireRebootForSettingsChange = true, showHelpIcon = true),
+        )
+        assertThat(repository.getSettings().hasPendingRebootChanges).isFalse()
+
+        repository.updateGeneralSettings(
+            GeneralSettings(requireRebootForSettingsChange = true, showHelpIcon = false),
+        )
+
+        val staged = repository.getSettings()
+        assertThat(staged.hasPendingRebootChanges).isTrue()
+        assertThat(staged.general.showHelpIcon).isTrue()
+        assertThat(staged.editableSnapshot.general.showHelpIcon).isFalse()
+
+        currentBootCount = 11
+        val promoted = repository.getSettings()
+        assertThat(promoted.hasPendingRebootChanges).isFalse()
+        assertThat(promoted.general.showHelpIcon).isFalse()
     }
 }
