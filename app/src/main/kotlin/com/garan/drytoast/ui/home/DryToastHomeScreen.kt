@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -107,6 +108,7 @@ fun DryToastHomeScreen(
     onResolveCapabilityIssue: (ProfileCapability) -> Unit = {},
     onApplyPureBlackWallpaper: () -> Unit = {},
     onSendFeedback: () -> Unit = {},
+    onOpenDocumentation: ((String) -> Unit)? = null,
     isImeVisible: Boolean = WindowInsets.isImeVisible,
     isHardenedModeActive: Boolean? = null,
 ) {
@@ -117,6 +119,7 @@ fun DryToastHomeScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     var showCapabilityFaultSheet by remember { mutableStateOf(false) }
     var showConfirmBlackWallpaperDialog by remember { mutableStateOf(false) }
+    var showHelpSheet by rememberSaveable { mutableStateOf(false) }
     val diagnosticTapTracker = remember { HomeTapDiagnosticTracker() }
 
     val metrics by antiMetricsRepository?.metrics?.collectAsStateWithLifecycle()
@@ -224,11 +227,13 @@ fun DryToastHomeScreen(
         activeFriction != null,
         showCapabilityFaultSheet,
         showConfirmBlackWallpaperDialog,
+        showHelpSheet,
     ) {
         if (inSearch ||
             activeFriction != null ||
             showCapabilityFaultSheet ||
-            showConfirmBlackWallpaperDialog
+            showConfirmBlackWallpaperDialog ||
+            showHelpSheet
         ) {
             diagnosticTapTracker.reset()
         }
@@ -294,7 +299,10 @@ fun DryToastHomeScreen(
                     .fillMaxSize()
                     .testTag(HOME_CANVAS_TEST_TAG)
                     .detectBareCanvasDiagnosticTaps(
-                        enabled = !inSearch && !showCapabilityFaultSheet && !showConfirmBlackWallpaperDialog,
+                        enabled = !inSearch &&
+                            !showCapabilityFaultSheet &&
+                            !showConfirmBlackWallpaperDialog &&
+                            !showHelpSheet,
                         tracker = diagnosticTapTracker,
                         onTriggered = {
                             showHomeDiagnosticToast(
@@ -333,6 +341,12 @@ fun DryToastHomeScreen(
                     if (launched) {
                         resetSearchAndHideIme()
                     }
+                },
+                showHelpIcon = uiState.generalSettings.showHelpIcon && !inSearch && !isImeVisible,
+                onHelpClick = {
+                    diagnosticTapTracker.reset()
+                    hapticEngine.rotaryDetent()
+                    showHelpSheet = true
                 },
                 contentTopSpacing = 24.dp,
                 onTimeTick = {
@@ -434,6 +448,13 @@ fun DryToastHomeScreen(
                         onResolveCapabilityIssue(capability)
                     },
                     onDismiss = { showCapabilityFaultSheet = false },
+                )
+            }
+
+            if (showHelpSheet) {
+                HomeHelpBottomSheet(
+                    onDismiss = { showHelpSheet = false },
+                    onOpenDocumentation = onOpenDocumentation,
                 )
             }
 

@@ -258,6 +258,8 @@ class PlayStoreAssetsScreenshotTest {
                     dateText = "Monday, November 2",
                     statusText = "REST 48M  ·  2 UNLOCKS",
                     activeProfiles = persistentListOf(sampleProfiles[0]),
+                    showDialerIcon = false,
+                    showHelpIcon = false,
                     contentTopSpacing = 24.dp,
                 ) {
                     DryToastSearchSurface(

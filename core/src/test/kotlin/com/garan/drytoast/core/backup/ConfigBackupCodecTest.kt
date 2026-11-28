@@ -89,6 +89,7 @@ class ConfigBackupCodecTest {
                 showUnlocks = false,
                 showRest = true,
                 showDialerIcon = false,
+                showHelpIcon = false,
                 requireFullTypingOfGuardedApps = true,
                 requireRebootForSettingsChange = true,
                 guardedSessionGraceMinutes = 15,
@@ -751,6 +752,31 @@ class ConfigBackupCodecTest {
             ),
             ConfigImportError.INVALID_CONFIG_VALUES,
         )
+    }
+
+    @Test
+    fun decode_legacyPayloadWithoutShowHelpIcon_defaultsToTrue_andHasSameConfigurationDetectsDiff() {
+        val legacyJson = wrapConfig(
+            """
+            "general": {
+              "showUnlocks": true,
+              "showRest": true,
+              "showDialerIcon": false
+            }
+            """.trimIndent(),
+        )
+
+        val decoded = fastCodec.decode(legacyJson)
+        assertThat(decoded).isInstanceOf(ConfigImportResult.Success::class.java)
+        val snapshot = (decoded as ConfigImportResult.Success).snapshot
+        assertThat(snapshot.general.showDialerIcon).isFalse()
+        assertThat(snapshot.general.showHelpIcon).isTrue()
+
+        assertThat(
+            GeneralSettings(showHelpIcon = true).hasSameConfigurationAs(
+                GeneralSettings(showHelpIcon = false),
+            ),
+        ).isFalse()
     }
 
     // -------------------------------------------------------------------------

@@ -6,6 +6,7 @@ package com.garan.drytoast.core.model
  * @property showUnlocks Whether to display unlock count anti-metric on the home surface.
  * @property showRest Whether to display rest duration anti-metric on the home surface.
  * @property showDialerIcon Whether to display the default dialer keypad icon on the launcher screen.
+ * @property showHelpIcon Whether to display the discreet help quick-reference icon on the launcher screen.
  * @property requireFullTypingOfGuardedApps When true, guarded apps in search results require typing their full name.
  * @property hasSeenFirstRunHint Whether the user has seen or dismissed the first-run onboarding hint.
  * @property requireRebootForSettingsChange When true, all configuration changes are staged in shadow settings
@@ -30,6 +31,7 @@ data class GeneralSettings(
     val showUnlocks: Boolean = true,
     val showRest: Boolean = true,
     val showDialerIcon: Boolean = true,
+    val showHelpIcon: Boolean = true,
     val requireFullTypingOfGuardedApps: Boolean = false,
     val hasSeenFirstRunHint: Boolean = false,
     val requireRebootForSettingsChange: Boolean = false,
@@ -60,6 +62,7 @@ data class GeneralSettings(
     fun hasSameConfigurationAs(other: GeneralSettings): Boolean = showUnlocks == other.showUnlocks &&
         showRest == other.showRest &&
         showDialerIcon == other.showDialerIcon &&
+        showHelpIcon == other.showHelpIcon &&
         requireFullTypingOfGuardedApps == other.requireFullTypingOfGuardedApps &&
         requireRebootForSettingsChange == other.requireRebootForSettingsChange &&
         guardedSessionGraceMinutes == other.guardedSessionGraceMinutes &&

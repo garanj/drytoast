@@ -75,6 +75,7 @@ class AndroidSettingsRepository(
         val SHOW_UNLOCKS = booleanPreferencesKey("show_unlocks")
         val SHOW_REST = booleanPreferencesKey("show_rest")
         val SHOW_DIALER_ICON = booleanPreferencesKey("show_dialer_icon")
+        val SHOW_HELP_ICON = booleanPreferencesKey("show_help_icon")
         val REQUIRE_FULL_TYPING = booleanPreferencesKey("require_full_typing")
         val REQUIRE_REBOOT = booleanPreferencesKey("require_reboot_for_settings_change")
         val HAS_SEEN_FIRST_RUN_HINT = booleanPreferencesKey("has_seen_first_run_hint")
@@ -377,6 +378,7 @@ class AndroidSettingsRepository(
         prefs[Keys.SHOW_UNLOCKS] = updated.general.showUnlocks
         prefs[Keys.SHOW_REST] = updated.general.showRest
         prefs[Keys.SHOW_DIALER_ICON] = updated.general.showDialerIcon
+        prefs[Keys.SHOW_HELP_ICON] = updated.general.showHelpIcon
         prefs[Keys.REQUIRE_FULL_TYPING] = updated.general.requireFullTypingOfGuardedApps
         prefs[Keys.REQUIRE_REBOOT] = updated.general.requireRebootForSettingsChange
         prefs[Keys.GUARDED_SESSION_GRACE_MINUTES] = updated.general.guardedSessionGraceMinutes
@@ -552,6 +554,7 @@ class AndroidSettingsRepository(
         val showUnlocks = prefs[Keys.SHOW_UNLOCKS] ?: true
         val showRest = prefs[Keys.SHOW_REST] ?: true
         val showDialerIcon = prefs[Keys.SHOW_DIALER_ICON] ?: true
+        val showHelpIcon = prefs[Keys.SHOW_HELP_ICON] ?: true
         val requireFullTyping = prefs[Keys.REQUIRE_FULL_TYPING] ?: false
         val requireReboot = prefs[Keys.REQUIRE_REBOOT] ?: false
         val hasSeenHint = prefs[Keys.HAS_SEEN_FIRST_RUN_HINT] ?: false
@@ -678,6 +681,7 @@ class AndroidSettingsRepository(
                 showUnlocks = showUnlocks,
                 showRest = showRest,
                 showDialerIcon = showDialerIcon,
+                showHelpIcon = showHelpIcon,
                 requireFullTypingOfGuardedApps = requireFullTyping,
                 requireRebootForSettingsChange = requireReboot,
                 hasSeenFirstRunHint = hasSeenHint,
@@ -709,6 +713,7 @@ class AndroidSettingsRepository(
         obj.put("showUnlocks", snapshot.general.showUnlocks)
         obj.put("showRest", snapshot.general.showRest)
         obj.put("showDialerIcon", snapshot.general.showDialerIcon)
+        obj.put("showHelpIcon", snapshot.general.showHelpIcon)
         obj.put("requireFullTyping", snapshot.general.requireFullTypingOfGuardedApps)
         obj.put("requireReboot", snapshot.general.requireRebootForSettingsChange)
         obj.put("guardedSessionGraceMinutes", snapshot.general.guardedSessionGraceMinutes)
@@ -739,6 +744,7 @@ class AndroidSettingsRepository(
             val showUnlocks = obj.optBoolean("showUnlocks", true)
             val showRest = obj.optBoolean("showRest", true)
             val showDialerIcon = obj.optBoolean("showDialerIcon", true)
+            val showHelpIcon = obj.optBoolean("showHelpIcon", true)
             val requireFullTyping = obj.optBoolean("requireFullTyping", false)
             val requireReboot = obj.optBoolean("requireReboot", false)
             val guardedSessionGraceMinutes = obj.optInt(
@@ -772,6 +778,7 @@ class AndroidSettingsRepository(
                     showUnlocks = showUnlocks,
                     showRest = showRest,
                     showDialerIcon = showDialerIcon,
+                    showHelpIcon = showHelpIcon,
                     requireFullTypingOfGuardedApps = requireFullTyping,
                     requireRebootForSettingsChange = requireReboot,
                     hasSeenFirstRunHint = liveHasSeenFirstRunHint,
