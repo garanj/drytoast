@@ -42,6 +42,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -107,13 +108,16 @@ fun DryToastHomeScreen(
     onApplyPureBlackWallpaper: () -> Unit = {},
     onSendFeedback: () -> Unit = {},
     isImeVisible: Boolean = WindowInsets.isImeVisible,
+    isHardenedModeActive: Boolean? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var showCapabilityFaultSheet by remember { mutableStateOf(false) }
     var showConfirmBlackWallpaperDialog by remember { mutableStateOf(false) }
+    val diagnosticTapTracker = remember { HomeTapDiagnosticTracker() }
 
     val metrics by antiMetricsRepository?.metrics?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) }
@@ -192,6 +196,7 @@ fun DryToastHomeScreen(
                     viewModel.refreshScheduleEvaluation()
                 }
                 Lifecycle.Event.ON_STOP -> {
+                    diagnosticTapTracker.reset()
                     viewModel.dismissFriction()
                 }
                 else -> Unit
@@ -211,6 +216,21 @@ fun DryToastHomeScreen(
         } else {
             // Ambient home canvas: consume back navigation cleanly as a no-op so the OS
             // never invokes finishAfterTransition() or restarts the launcher activity.
+        }
+    }
+
+    LaunchedEffect(
+        inSearch,
+        activeFriction != null,
+        showCapabilityFaultSheet,
+        showConfirmBlackWallpaperDialog,
+    ) {
+        if (inSearch ||
+            activeFriction != null ||
+            showCapabilityFaultSheet ||
+            showConfirmBlackWallpaperDialog
+        ) {
+            diagnosticTapTracker.reset()
         }
     }
 
@@ -256,7 +276,9 @@ fun DryToastHomeScreen(
     } else {
         val currentHasSeenFirstRunHint by rememberUpdatedState(hasSeenFirstRunHint)
         val currentOnOpenSettings by rememberUpdatedState(onOpenSettings)
+        val currentIsHardenedModeActive by rememberUpdatedState(isHardenedModeActive)
         val currentOnSwipeUpSearch by rememberUpdatedState {
+            diagnosticTapTracker.reset()
             hapticEngine.rotaryDetent()
             viewModel.activateSearch()
         }
@@ -271,6 +293,17 @@ fun DryToastHomeScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag(HOME_CANVAS_TEST_TAG)
+                    .detectBareCanvasDiagnosticTaps(
+                        enabled = !inSearch && !showCapabilityFaultSheet && !showConfirmBlackWallpaperDialog,
+                        tracker = diagnosticTapTracker,
+                        onTriggered = {
+                            showHomeDiagnosticToast(
+                                context = context,
+                                isHardenedModeActive = currentIsHardenedModeActive
+                                    ?: viewModel.isHardenedModeActive(),
+                            )
+                        },
+                    )
                     .swipeUpToOpenSearch(
                         enabled = !inSearch,
                         onSwipeUp = { currentOnSwipeUpSearch() },
@@ -278,6 +311,7 @@ fun DryToastHomeScreen(
                     .customLongClickable(
                         longPressTimeoutMillis = SETTINGS_LONG_PRESS_TIMEOUT_MS,
                         onLongClick = {
+                            diagnosticTapTracker.reset()
                             if (!currentHasSeenFirstRunHint) {
                                 viewModel.markFirstRunHintSeen()
                             }
@@ -287,9 +321,13 @@ fun DryToastHomeScreen(
                 statusText = effectiveStatusText,
                 activeProfiles = uiState.activeProfiles,
                 hasCapabilityIssues = uiState.capabilityIssues.isNotEmpty(),
-                onCapabilityFaultClick = { showCapabilityFaultSheet = true },
+                onCapabilityFaultClick = {
+                    diagnosticTapTracker.reset()
+                    showCapabilityFaultSheet = true
+                },
                 showDialerIcon = uiState.generalSettings.showDialerIcon && !inSearch && !isImeVisible,
                 onDialerClick = {
+                    diagnosticTapTracker.reset()
                     hapticEngine.rotaryDetent()
                     val launched = appLauncher.launchDialer()
                     if (launched) {
@@ -309,6 +347,7 @@ fun DryToastHomeScreen(
                     listState = searchListState,
                     quickActions = uiState.quickActions,
                     onQuickActionClick = { quickItem ->
+                        diagnosticTapTracker.reset()
                         viewModel.launchQuickAction(quickItem) {
                             val launched = appLauncher.launchApp(quickItem.component)
                             if (launched) {

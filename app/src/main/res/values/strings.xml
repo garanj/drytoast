@@ -187,6 +187,9 @@
     <string name="banner_pending_reboot_body">Restart your device to apply staged changes to active settings.</string>
     <string name="action_discard_pending_changes">Discard</string>
     <string name="toast_settings_locked">Settings are locked</string>
+    <string name="toast_home_diagnostics_format">Dry Toast %1$s (%2$d) · Hardened Mode: %3$s</string>
+    <string name="hardened_mode_diagnostic_active">Active</string>
+    <string name="hardened_mode_diagnostic_inactive">Not enabled</string>
     <string name="action_set_black_wallpaper">Set pure black wallpaper</string>
     <string name="action_set_black_wallpaper_summary">Apply solid AMOLED black to system and lock screen</string>
     <string name="dialog_black_wallpaper_title">Set pure black wallpaper?</string>
