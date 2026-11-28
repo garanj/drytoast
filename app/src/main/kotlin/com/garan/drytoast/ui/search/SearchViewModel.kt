@@ -117,6 +117,8 @@ class SearchViewModel(
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
+    fun isHardenedModeActive(): Boolean = appAccessController.isDeviceOwner()
+
     private val reconcileMutex = Mutex()
 
     @Volatile
