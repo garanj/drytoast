@@ -391,9 +391,10 @@ class CascadingResolutionEngine {
         nfcLatchStates: Map<String, NfcLatchState>? = null,
         nowEpochMillis: Long = 0L,
         random: Random = Random.Default,
+        isBreakGlassActive: Boolean = false,
     ): AppAccessState {
-        // Prime Invariant 2: Universal Dialer Safety Invariant
-        if (isDefaultDialer) {
+        // Prime Invariant 2 (Universal Dialer Safety Invariant) & active Break-Glass emergency pass
+        if (isDefaultDialer || isBreakGlassActive) {
             return AppAccessState.Direct
         }
 

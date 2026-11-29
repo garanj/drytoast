@@ -1145,6 +1145,115 @@ class DryToastHomeScreenTest {
         assertThat(viewModel.uiState.value.isSearching).isTrue()
     }
 
+    @Test
+    fun breakGlassActive_homeScreenLaunchesBlockedQuickActionSearchTapAndPartialImeGo_thenRelocks() {
+        val blockedComponent = ComponentKey("com.example.games", "com.example.games.MainActivity", 0L)
+        val socialComponent = ComponentKey("com.example.social", "com.example.social.MainActivity", 0L)
+        val indexSource = FakePackageIndexSource(
+            initialApps = listOf(
+                InstalledApp(cameraComponent, "Camera"),
+                InstalledApp(blockedComponent, "Arcade Games"),
+                InstalledApp(socialComponent, "Social Feed"),
+            ),
+        )
+        var nowMillis = 1_700_000_000_000L
+        val fakeRepo = com.garan.drytoast.ui.settings.FakeSettingsRepository(
+            com.garan.drytoast.core.model.DryToastSettings(
+                general = com.garan.drytoast.core.model.GeneralSettings(
+                    requireFullTypingOfGuardedApps = true,
+                    hasSeenFirstRunHint = true,
+                    breakGlassTagUid = "04:BB:CC:01",
+                    breakGlassDurationMinutes = 30,
+                ),
+                baseProfile = com.garan.drytoast.core.model.BaseProfileSettings(
+                    defaultFriction = com.garan.drytoast.core.model.FrictionChoice.TYPED_INTENTION,
+                    quickActions = listOf(
+                        InstalledApp(blockedComponent, "Arcade Games"),
+                        InstalledApp(socialComponent, "Social Feed"),
+                    ),
+                    appAssignments = mapOf(
+                        blockedComponent to com.garan.drytoast.core.model.AppAssignment.Blocked,
+                        socialComponent to com.garan.drytoast.core.model.AppAssignment.Guarded(
+                            com.garan.drytoast.core.model.FrictionChoice.TYPED_INTENTION,
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val viewModel = SearchViewModel(
+            packageIndexSource = indexSource,
+            settingsRepository = fakeRepo,
+            nowEpochMillisProvider = { nowMillis },
+        )
+        kotlinx.coroutines.runBlocking {
+            viewModel.reconcileForTesting()
+        }
+        val launcher = FakeAppLauncher()
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                DryToastHomeScreen(
+                    viewModel = viewModel,
+                    appLauncher = launcher,
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // 0. Before Break-Glass: tapping Blocked Quick Action does not launch the app
+        composeTestRule.onNodeWithText("Arcade Games", substring = true).performClick()
+        composeTestRule.waitForIdle()
+        assertThat(launcher.launchedComponents).isEmpty()
+
+        // 1. Activate Break-Glass via NFC tap
+        kotlinx.coroutines.runBlocking {
+            viewModel.processScannedNfcTag("04:BB:CC:01")
+        }
+        composeTestRule.waitForIdle()
+
+        // 2. Tapping Blocked Quick Action on Home launches Arcade Games directly
+        composeTestRule.onNodeWithText("Arcade Games", substring = true).performClick()
+        composeTestRule.waitForIdle()
+        assertThat(launcher.launchedComponents).containsExactly(blockedComponent)
+
+        // 3. Searching "Arc" and tapping result row launches Arcade Games and exits search
+        composeTestRule.onNodeWithTag(SEARCH_PLACEHOLDER_TEST_TAG).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(SEARCH_INPUT_TEST_TAG).performTextInput("Arc")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Arcade Games").performClick()
+        composeTestRule.waitForIdle()
+        assertThat(launcher.launchedComponents).containsExactly(blockedComponent, blockedComponent).inOrder()
+        assertThat(viewModel.uiState.value.isSearching).isFalse()
+
+        // 4. Partial query "Soc" + IME Go launches Guarded Social Feed directly even with requireFullTyping = true
+        composeTestRule.onNodeWithTag(SEARCH_PLACEHOLDER_TEST_TAG).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(SEARCH_INPUT_TEST_TAG).performTextInput("Soc")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(SEARCH_INPUT_TEST_TAG).performImeAction()
+        composeTestRule.waitForIdle()
+        assertThat(launcher.launchedComponents)
+            .containsExactly(blockedComponent, blockedComponent, socialComponent)
+            .inOrder()
+        assertThat(viewModel.uiState.value.activeFriction).isNull()
+
+        // 5. Tap Break-Glass NFC tag again to end early -> Blocked Quick Action is blocked, Guarded opens Friction
+        kotlinx.coroutines.runBlocking {
+            viewModel.processScannedNfcTag("04:BB:CC:01")
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Arcade Games", substring = true).performClick()
+        composeTestRule.waitForIdle()
+        assertThat(launcher.launchedComponents).hasSize(3)
+
+        composeTestRule.onNodeWithText("Social Feed", substring = true).performClick()
+        composeTestRule.waitForIdle()
+        assertThat(launcher.launchedComponents).hasSize(3)
+        assertThat(viewModel.uiState.value.activeFriction?.app?.component).isEqualTo(socialComponent)
+    }
+
     private class FakeSoftwareKeyboardController : SoftwareKeyboardController {
         var showCount = 0
             private set
