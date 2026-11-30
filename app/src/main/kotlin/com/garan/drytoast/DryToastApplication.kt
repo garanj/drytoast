@@ -4,8 +4,10 @@ import android.app.Application
 import android.content.Context
 import com.garan.drytoast.core.cascading.CascadingResolutionEngine
 import com.garan.drytoast.core.cascading.NfcTapOutcome
+import com.garan.drytoast.core.model.AppAccessState
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.port.ClockSource
+import com.garan.drytoast.core.port.PackageIndexSource
 import com.garan.drytoast.core.port.SystemClockSource
 import com.garan.drytoast.data.antimetrics.AndroidAntiMetricsRepository
 import com.garan.drytoast.data.haptics.AndroidHapticEngine
@@ -40,7 +42,13 @@ class DryToastAppContainer(context: Context) {
     private val appContext: Context = context.applicationContext ?: context
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    val packageIndexSource by lazy { AndroidPackageIndexSource(appContext) }
+    private val defaultPackageIndexSource by lazy { AndroidPackageIndexSource(appContext) }
+
+    @Volatile
+    var packageIndexSourceOverrideForTesting: PackageIndexSource? = null
+
+    val packageIndexSource: PackageIndexSource
+        get() = packageIndexSourceOverrideForTesting ?: defaultPackageIndexSource
     val hapticEngine by lazy { AndroidHapticEngine(appContext) }
     val settingsRepository by lazy { AndroidSettingsRepository(appContext) }
     val locationSource by lazy { AndroidLocationSource(appContext) }
@@ -162,35 +170,40 @@ class DryToastAppContainer(context: Context) {
         }
         val currentLocation = locationSource.currentLocation.value
         val dialerPkg = dialerPackageResolver()
-        val hasRestrictiveDefaultProfile = !breakGlassActive &&
-            settings.customProfiles.any { profile ->
-                profile.enabled &&
-                    (
-                        profile.defaultRule == com.garan.drytoast.core.model.ProfileDefaultRule.BLOCK_ALL ||
-                            profile.defaultRule == com.garan.drytoast.core.model.ProfileDefaultRule.GUARD_ALL
-                        )
-            }
-        val additionalComponents = if (hasRestrictiveDefaultProfile) {
-            buildSet {
-                addAll(settings.baseProfile.quickActions.map { it.component })
-                addAll(packageIndexSource.getInstalledApps().map { it.component })
-            }
-        } else {
-            settings.baseProfile.quickActions.map { it.component }
-        }
-        val workingSet = dpcCascadingEngine.resolveWorkingSet(
+        val quickActionComponents = settings.baseProfile.quickActions.map { it.component }
+        var workingSet = dpcCascadingEngine.resolveWorkingSet(
             baseProfile = settings.baseProfile,
             customProfiles = settings.customProfiles,
             currentDay = now.dayOfWeek,
             currentTime = now.timeOfDay,
             defaultDialerPackage = dialerPkg,
-            additionalComponents = additionalComponents,
+            additionalComponents = quickActionComponents,
             currentLocation = currentLocation,
             savedTriggers = settings.savedTriggers,
             nfcLatchStates = settings.nfcLatches,
             nowEpochMillis = nowMillis,
             isBreakGlassActive = breakGlassActive,
         )
+        val isDeviceOwner = appAccessController.isDeviceOwner()
+        if (isDeviceOwner && workingSet.effectiveProfile.defaultAccess !is AppAccessState.Direct) {
+            val installedComponents = packageIndexSource.getInstalledComponents()
+            workingSet = dpcCascadingEngine.resolveWorkingSet(
+                baseProfile = settings.baseProfile,
+                customProfiles = settings.customProfiles,
+                currentDay = now.dayOfWeek,
+                currentTime = now.timeOfDay,
+                defaultDialerPackage = dialerPkg,
+                additionalComponents = buildSet {
+                    addAll(quickActionComponents)
+                    addAll(installedComponents)
+                },
+                currentLocation = currentLocation,
+                savedTriggers = settings.savedTriggers,
+                nfcLatchStates = settings.nfcLatches,
+                nowEpochMillis = nowMillis,
+                isBreakGlassActive = breakGlassActive,
+            )
+        }
         val latchesChanged = workingSet.activeNfcLatches != settings.nfcLatches
         if (latchesChanged) {
             settingsRepository.updateNfcLatches(workingSet.activeNfcLatches)
@@ -203,7 +216,7 @@ class DryToastAppContainer(context: Context) {
                 extraExpiryEpochMillis = if (breakGlassActive) settings.breakGlassUntilEpochMillis else null,
             )
         }
-        if (appAccessController.isDeviceOwner()) {
+        if (isDeviceOwner) {
             appAccessController.reconcileBlockedPackages(
                 blockedComponents = workingSet.blockedComponents,
                 defaultDialerPackage = dialerPkg,

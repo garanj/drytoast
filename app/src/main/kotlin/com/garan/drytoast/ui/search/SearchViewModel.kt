@@ -136,6 +136,18 @@ class SearchViewModel(
     @Volatile
     private var currentNfcDailyUsage: Map<String, NfcDailyUsage> = emptyMap()
 
+    @Volatile
+    private var candidates: List<AppSearchCandidate> = emptyList()
+
+    @Volatile
+    private var activeProfile: Profile = initialProfile
+
+    private val isIndexInitialized = AtomicBoolean(false)
+    private var lastDecisiveCandidateKey: String? = null
+
+    internal val isIndexLoaded: Boolean
+        get() = isIndexInitialized.get()
+
     init {
         if (settingsRepository != null) {
             viewModelScope.launch(ioDispatcher) {
@@ -169,18 +181,6 @@ class SearchViewModel(
             }
         }
     }
-
-    @Volatile
-    private var candidates: List<AppSearchCandidate> = emptyList()
-
-    @Volatile
-    private var activeProfile: Profile = initialProfile
-
-    private val isIndexInitialized = AtomicBoolean(false)
-    private var lastDecisiveCandidateKey: String? = null
-
-    internal val isIndexLoaded: Boolean
-        get() = isIndexInitialized.get()
 
     /**
      * Lazily loads the installed package index on first search interaction.
@@ -323,13 +323,6 @@ class SearchViewModel(
     }
 
     internal suspend fun reconcileForTesting(settings: DryToastSettings? = null) {
-        if (candidates.isEmpty()) {
-            val apps = packageIndexSource.getInstalledApps()
-            isIndexInitialized.set(true)
-            reconcileMutex.withLock {
-                candidates = apps.map { AppSearchCandidate(it.component, it.label) }
-            }
-        }
         val effective = settings ?: settingsRepository?.getSettings() ?: lastObservedSettings ?: return
         if (hasEnabledGeoProfiles(effective)) {
             locationSource?.refreshLocation()
@@ -502,34 +495,24 @@ class SearchViewModel(
         }
         val currentLocation = locationSource?.currentLocation?.value
         val previousLatches = currentNfcLatches
-        val hasRestrictiveDefaultProfile = !breakGlassActive &&
-            effectiveSettings.customProfiles.any { profile ->
-                profile.enabled &&
-                    (
-                        profile.defaultRule == com.garan.drytoast.core.model.ProfileDefaultRule.BLOCK_ALL ||
-                            profile.defaultRule == com.garan.drytoast.core.model.ProfileDefaultRule.GUARD_ALL
-                        )
-            }
-        if (hasRestrictiveDefaultProfile && candidates.isEmpty()) {
-            val apps = packageIndexSource.getInstalledApps()
-            isIndexInitialized.set(true)
-            candidates = apps.map { AppSearchCandidate(it.component, it.label) }
-        }
-        val additionalComponents = if (hasRestrictiveDefaultProfile) {
+        val quickActionComponents = effectiveSettings.baseProfile.quickActions.map { it.component }
+        val loadedCandidates = candidates
+        val isDeviceOwner = appAccessController.isDeviceOwner()
+        val initialAdditionalComponents = if (isDeviceOwner && loadedCandidates.isNotEmpty()) {
             buildSet {
-                addAll(effectiveSettings.baseProfile.quickActions.map { it.component })
-                addAll(candidates.map { it.component })
+                addAll(quickActionComponents)
+                addAll(loadedCandidates.map { it.component })
             }
         } else {
-            effectiveSettings.baseProfile.quickActions.map { it.component }
+            quickActionComponents
         }
-        val workingSet = cascadingEngine.resolveWorkingSet(
+        var workingSet = cascadingEngine.resolveWorkingSet(
             baseProfile = effectiveSettings.baseProfile,
             customProfiles = effectiveSettings.customProfiles,
             currentDay = now.dayOfWeek,
             currentTime = now.timeOfDay,
             defaultDialerPackage = resolvedDialerPackage,
-            additionalComponents = additionalComponents,
+            additionalComponents = initialAdditionalComponents,
             currentLocation = currentLocation,
             previouslyActiveProfileIds = previouslyActiveProfileIds,
             savedTriggers = effectiveSettings.savedTriggers,
@@ -539,6 +522,31 @@ class SearchViewModel(
             random = random,
             isBreakGlassActive = breakGlassActive,
         )
+        if (isDeviceOwner &&
+            loadedCandidates.isEmpty() &&
+            workingSet.effectiveProfile.defaultAccess !is AppAccessState.Direct
+        ) {
+            val installedComponents = packageIndexSource.getInstalledComponents()
+            workingSet = cascadingEngine.resolveWorkingSet(
+                baseProfile = effectiveSettings.baseProfile,
+                customProfiles = effectiveSettings.customProfiles,
+                currentDay = now.dayOfWeek,
+                currentTime = now.timeOfDay,
+                defaultDialerPackage = resolvedDialerPackage,
+                additionalComponents = buildSet {
+                    addAll(quickActionComponents)
+                    addAll(installedComponents)
+                },
+                currentLocation = currentLocation,
+                previouslyActiveProfileIds = previouslyActiveProfileIds,
+                savedTriggers = effectiveSettings.savedTriggers,
+                previouslyActiveTriggerIds = previouslyActiveTriggerIds,
+                nfcLatchStates = previousLatches,
+                nowEpochMillis = nowMillis,
+                random = random,
+                isBreakGlassActive = breakGlassActive,
+            )
+        }
         activeProfile = workingSet.effectiveProfile
         previouslyActiveProfileIds = workingSet.activeProfiles.map { it.id }.toSet()
         previouslyActiveTriggerIds = workingSet.activeTriggerIds

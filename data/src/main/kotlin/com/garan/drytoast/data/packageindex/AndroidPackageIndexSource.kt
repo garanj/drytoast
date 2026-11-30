@@ -75,6 +75,32 @@ class AndroidPackageIndexSource(
         apps
     }
 
+    override suspend fun getInstalledComponents(): List<ComponentKey> = withContext(ioDispatcher) {
+        val components = mutableListOf<ComponentKey>()
+        val profiles = launcherApps.profiles
+
+        for (user in profiles) {
+            val serial = userManager.getSerialNumberForUser(user)
+            val activities = launcherApps.getActivityList(null, user)
+
+            for (info in activities) {
+                val componentName = info.componentName
+                val pkg = componentName.packageName
+                if (pkg == selfPackageName) continue
+
+                components.add(
+                    ComponentKey(
+                        packageName = pkg,
+                        activityName = componentName.className,
+                        userSerial = serial,
+                    ),
+                )
+            }
+        }
+
+        components
+    }
+
     override suspend fun getApp(component: ComponentKey): InstalledApp? = withContext(ioDispatcher) {
         val cachedLabel = knownComponents[component]
         if (cachedLabel != null) {
