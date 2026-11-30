@@ -1,6 +1,7 @@
 package com.garan.drytoast.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.PlatformParagraphStyle
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -14,9 +15,9 @@ import androidx.compose.ui.unit.sp
  */
 const val DRY_TOAST_FONT_FEATURE_SETTINGS = "tnum, zero"
 
-@Suppress("DEPRECATION")
 private val DEFAULT_PLATFORM_TEXT_STYLE = PlatformTextStyle(
-    includeFontPadding = false,
+    spanStyle = null,
+    paragraphStyle = PlatformParagraphStyle.Default,
 )
 
 private val BASE_TEXT_STYLE = TextStyle(

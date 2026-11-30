@@ -1,10 +1,10 @@
 # Current Task
 
-- **Issue:** [#240](https://github.com/garanj/drytoast/issues/240) — `fix(core,search): allow Blocked and Guarded app launches during active Break-Glass sessions`
-- **Branch:** `fix/240-break-glass-app-launch`
-- **Status:** Ready for Review
+- **Issue:** [#241](https://github.com/garanj/drytoast/issues/241) — `fix(app): restore system Back on API 29-32 and prevent onNewIntent launcher self-destruct`
+- **Branch:** `fix/241-back-navigation-and-onnewintent`
+- **Status:** Verification & PR Gates
 
 ## Checklist
-- [x] **TDD Red:** Add comprehensive failing tests across `:core` (`CascadingResolutionEngineTest`), `:app` ViewModel (`SearchViewModelTest`), and `:app` Compose UI (`DryToastHomeScreenTest` covering Quick Action tap, Search Result tap, partial-query IME `Go` with `requireFullTypingOfGuardedApps = true`, `BLOCK_ALL` / `GUARD_ALL` custom profiles, early tap-off, and exact-millisecond expiry boundary).
-- [x] **TDD Green:** Add `isBreakGlassActive: Boolean = false` to `CascadingResolutionEngine.resolveAppAccess` and wire `settings.isBreakGlassActive(nowEpochMillisProvider())` across `SearchViewModel` launch paths.
-- [x] **Refactor & Gates:** Verify `./gradlew spotlessCheck test :app:compileReleaseKotlin`, zero `android.*` imports in `:core`, fix Step 7 tablet cold-start stale-`ActivityRecord` double-Activity recreation in `scripts/test-emulator-smoke.sh`, push branch, and verify green CI on PR #254.
+- [x] **TDD Red:** Add `MainActivityBackAndIntentLifecycleTest` covering API 29–32 `Activity.onBackPressed()` across Home/Search/Friction/Settings/Profiles/Onboarding, `CATEGORY_LAUNCHER` -> `ROLE_HOME` -> `onNewIntent(CATEGORY_HOME)` -> `onStop()` preservation, and AMS unmutated deep-link `Intent` + `savedInstanceState` restoration without re-firing `DisableHardenedMode` / `SettingsLock`.
+- [x] **TDD Green:** Fix `MainActivity.onBackPressed()`, call `setIntent(intent)` + track Home-task promotion in `MainActivity.onNewIntent`, and persist consumed/pending deep-link state in `onSaveInstanceState`.
+- [x] **Refactor & Gates:** Verify `./gradlew spotlessCheck test :app:compileReleaseKotlin`, push branch, and open PR assigned to `garanj`.

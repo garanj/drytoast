@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -154,8 +155,9 @@ class MainActivity : ComponentActivity() {
         private set
 
     private val homeIntentResetCounter = mutableIntStateOf(0)
-    private val disableHardenedModeDeepLinkCounter = mutableIntStateOf(0)
-    private val settingsLockDeepLinkCounter = mutableIntStateOf(0)
+    private val pendingDeepLinkTarget = mutableStateOf<String?>(null)
+    private var initialIntentHandled: Boolean = false
+    private var promotedToHomeTask: Boolean = false
 
     private val defaultLauncherRoleLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -163,7 +165,8 @@ class MainActivity : ComponentActivity() {
         handleDefaultLauncherRoleResult()
     }
 
-    internal fun isLaunchedAsStandardAppTask(): Boolean = intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true &&
+    internal fun isLaunchedAsStandardAppTask(): Boolean = !promotedToHomeTask &&
+        intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true &&
         intent?.hasCategory(Intent.CATEGORY_HOME) != true
 
     internal fun handleDefaultLauncherRoleResult() {
@@ -205,27 +208,35 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        // As a root home launcher, never delegate to super.onBackPressed() which finishes the activity
-    }
-
     public override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+            promotedToHomeTask = true
+            setIntent(intent)
+        } else if (!promotedToHomeTask && intent.action == Intent.ACTION_MAIN) {
+            setIntent(intent)
+        }
         if (::searchViewModel.isInitialized) {
             searchViewModel.dismissSearch()
         }
         ImeUtils.dismissIme(this)
         if (HardenedModeDeepLink.isValidDisableIntent(intent)) {
             HardenedModeDeepLink.markConsumed(intent)
-            disableHardenedModeDeepLinkCounter.intValue++
+            pendingDeepLinkTarget.value = DEEP_LINK_DISABLE_HARDENED
         } else if (HardenedModeDeepLink.isValidSettingsLockIntent(intent)) {
             HardenedModeDeepLink.markConsumed(intent)
-            settingsLockDeepLinkCounter.intValue++
+            pendingDeepLinkTarget.value = DEEP_LINK_SETTINGS_LOCK
         } else {
             // Pressing Home while already on Dry Toast collapses transient search/friction/settings state and hides IME
             homeIntentResetCounter.intValue++
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_INITIAL_INTENT_HANDLED, initialIntentHandled)
+        outState.putBoolean(KEY_PROMOTED_TO_HOME_TASK, promotedToHomeTask)
+        outState.putString(KEY_PENDING_DEEP_LINK, pendingDeepLinkTarget.value)
     }
 
     override fun onResume() {
@@ -454,6 +465,18 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
 
+        // Root Home launcher fallback at the bottom of the LIFO OnBackPressedDispatcher stack:
+        // Compose BackHandlers (Home, Onboarding, sheets) and Navigation 3 NavDisplay child routes
+        // sit above this callback and handle Back first, while guaranteeing MainActivity never falls
+        // through to finishAfterTransition() even on Frame 0 before Compose mounts.
+        onBackPressedDispatcher.addCallback(
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    // Consumed at root launcher boundary.
+                }
+            },
+        )
+
         val container = appContainer
         val hapticEngine = container.hapticEngine
         val scheduleAlarmScheduler = container.scheduleAlarmScheduler
@@ -518,12 +541,23 @@ class MainActivity : ComponentActivity() {
             settingsViewModel.completeOnboarding()
         }
 
-        if (HardenedModeDeepLink.isValidDisableIntent(intent)) {
-            HardenedModeDeepLink.markConsumed(intent)
-            disableHardenedModeDeepLinkCounter.intValue++
-        } else if (HardenedModeDeepLink.isValidSettingsLockIntent(intent)) {
-            HardenedModeDeepLink.markConsumed(intent)
-            settingsLockDeepLinkCounter.intValue++
+        if (savedInstanceState != null) {
+            initialIntentHandled = savedInstanceState.getBoolean(KEY_INITIAL_INTENT_HANDLED, false)
+            promotedToHomeTask = savedInstanceState.getBoolean(KEY_PROMOTED_TO_HOME_TASK, false)
+            pendingDeepLinkTarget.value = savedInstanceState.getString(KEY_PENDING_DEEP_LINK)
+        }
+        if (intent?.hasCategory(Intent.CATEGORY_HOME) == true) {
+            promotedToHomeTask = true
+        }
+        if (!initialIntentHandled) {
+            initialIntentHandled = true
+            if (HardenedModeDeepLink.isValidDisableIntent(intent)) {
+                HardenedModeDeepLink.markConsumed(intent)
+                pendingDeepLinkTarget.value = DEEP_LINK_DISABLE_HARDENED
+            } else if (HardenedModeDeepLink.isValidSettingsLockIntent(intent)) {
+                HardenedModeDeepLink.markConsumed(intent)
+                pendingDeepLinkTarget.value = DEEP_LINK_SETTINGS_LOCK
+            }
         }
 
         // IMPORTANT MEMORY INVARIANT (< 25 MB Typographic Mode / < 35 MB CI PSS Ceiling):
@@ -541,8 +575,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val backStack = rememberNavBackStack(initialRoute)
                 val resetTrigger by homeIntentResetCounter
-                val disableHardenedModeTrigger by disableHardenedModeDeepLinkCounter
-                val settingsLockTrigger by settingsLockDeepLinkCounter
+                val pendingDeepLink by pendingDeepLinkTarget
                 val settingsUiState by settingsViewModel.uiState.collectAsStateWithLifecycle()
                 val isDefaultLauncher by container.launcherRoleController.isDefaultLauncherFlow
                     .collectAsStateWithLifecycle()
@@ -578,27 +611,33 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                LaunchedEffect(disableHardenedModeTrigger, requiresOnboarding) {
-                    if (disableHardenedModeTrigger > 0 && !requiresOnboarding) {
-                        settingsViewModel.refreshHardenedModeStatus()
-                        while (backStack.size > 1) {
-                            backStack.removeLastOrNull()
+                LaunchedEffect(pendingDeepLink, settingsUiState.isSettingsLoaded, requiresOnboarding) {
+                    val target = pendingDeepLink ?: return@LaunchedEffect
+                    if (!settingsUiState.isSettingsLoaded) return@LaunchedEffect
+                    if (requiresOnboarding) {
+                        pendingDeepLinkTarget.value = null
+                        return@LaunchedEffect
+                    }
+                    when (target) {
+                        DEEP_LINK_DISABLE_HARDENED -> {
+                            settingsViewModel.refreshHardenedModeStatus()
+                            while (backStack.size > 1) {
+                                backStack.removeLastOrNull()
+                            }
+                            if (backStack.lastOrNull() != DryToastRoute.DisableHardenedMode) {
+                                backStack.add(DryToastRoute.DisableHardenedMode)
+                            }
                         }
-                        if (backStack.lastOrNull() != DryToastRoute.DisableHardenedMode) {
-                            backStack.add(DryToastRoute.DisableHardenedMode)
+                        DEEP_LINK_SETTINGS_LOCK -> {
+                            while (backStack.size > 1) {
+                                backStack.removeLastOrNull()
+                            }
+                            if (backStack.lastOrNull() != DryToastRoute.SettingsLock) {
+                                backStack.add(DryToastRoute.SettingsLock)
+                            }
                         }
                     }
-                }
-
-                LaunchedEffect(settingsLockTrigger, requiresOnboarding) {
-                    if (settingsLockTrigger > 0 && !requiresOnboarding) {
-                        while (backStack.size > 1) {
-                            backStack.removeLastOrNull()
-                        }
-                        if (backStack.lastOrNull() != DryToastRoute.SettingsLock) {
-                            backStack.add(DryToastRoute.SettingsLock)
-                        }
-                    }
+                    pendingDeepLinkTarget.value = null
                 }
 
                 val topRoute = backStack.lastOrNull()
@@ -1128,5 +1167,13 @@ class MainActivity : ComponentActivity() {
         ConfigImportError.UNSUPPORTED_CRYPTO_PARAMETERS,
         ConfigImportError.CORRUPT_CRYPTO_DATA,
         -> getString(R.string.backup_import_invalid_format)
+    }
+
+    private companion object {
+        private const val KEY_INITIAL_INTENT_HANDLED = "drytoast.initial_intent_handled"
+        private const val KEY_PROMOTED_TO_HOME_TASK = "drytoast.promoted_to_home_task"
+        private const val KEY_PENDING_DEEP_LINK = "drytoast.pending_deep_link"
+        private const val DEEP_LINK_DISABLE_HARDENED = "disable_hardened"
+        private const val DEEP_LINK_SETTINGS_LOCK = "settings_lock"
     }
 }

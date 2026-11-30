@@ -173,15 +173,18 @@ class AndroidHapticEngine(
     }
 
     companion object {
-        @Suppress("DEPRECATION")
         fun resolveVibrator(context: Context): Vibrator? {
             val appCtx = context.applicationContext ?: context
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val vibratorManager = appCtx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-                vibratorManager?.defaultVibrator ?: (appCtx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)
+                vibratorManager?.defaultVibrator ?: legacyVibrator(appCtx)
             } else {
-                appCtx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                legacyVibrator(appCtx)
             }
         }
+
+        @Suppress("DEPRECATION")
+        private fun legacyVibrator(context: Context): Vibrator? =
+            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
     }
 }
