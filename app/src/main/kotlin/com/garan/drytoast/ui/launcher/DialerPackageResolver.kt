@@ -3,6 +3,8 @@ package com.garan.drytoast.ui.launcher
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
+import android.os.Build
 import android.telecom.TelecomManager
 
 /**
@@ -24,14 +26,23 @@ object DialerPackageResolver {
 
         val dialIntent = Intent(Intent.ACTION_DIAL)
 
-        @Suppress("DEPRECATION")
         val resolvedDialer = runCatching {
-            packageManager.resolveActivity(dialIntent, PackageManager.MATCH_DEFAULT_ONLY)
-                ?.activityInfo
-                ?.packageName
+            val resolveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.resolveActivity(
+                    dialIntent,
+                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()),
+                )
+            } else {
+                resolveActivityLegacy(packageManager, dialIntent)
+            }
+            resolveInfo?.activityInfo?.packageName
         }.getOrNull()?.takeIf { it.isNotBlank() && it != "android" }
         if (resolvedDialer != null) return resolvedDialer
 
         return FALLBACK_DIALER_PACKAGE
     }
+
+    @Suppress("DEPRECATION")
+    private fun resolveActivityLegacy(packageManager: PackageManager, intent: Intent): ResolveInfo? =
+        packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
 }

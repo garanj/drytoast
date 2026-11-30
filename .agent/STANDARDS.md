@@ -56,3 +56,17 @@
 - **Module:** `:core`
 - **Rule:** Never import anything from `android.*`.
 - **Reason:** Guarantees sub-second host JVM execution for all domain tests and prevents coupling domain logic to OS release cycles.
+
+---
+
+## 4. Zero Avoidable Deprecated APIs (`allWarningsAsErrors = true`)
+
+All modules compile with `allWarningsAsErrors.set(true)`. Never silence a deprecation warning with `@Suppress("DEPRECATION")` when a current, non-deprecated API exists:
+
+1. **Prefer Modern Jetpack / AndroidX Compat APIs First:**
+   - Use `OnBackPressedCallback` / `BackHandler` / Navigation 3 `NavDisplay` (never override `Activity.onBackPressed()`).
+   - Use AndroidX compat helpers (`IntentCompat`, `BundleCompat`, `PackageInfoCompat`, `ContextCompat`) instead of manual raw deprecated `Intent`/`Bundle` getters.
+   - Remove redundant Compose/Kotlin parameters once defaults match (e.g., `PlatformTextStyle(includeFontPadding = false)`).
+2. **Version-Gated `minSdk = 29` Fallbacks & Unreplaceable Platform Calls:**
+   - When an Android framework API was replaced on a newer SDK (`API 31` `VibratorManager`, `API 33` `PackageManager.ResolveInfoFlags`), always call the non-deprecated overload on `Build.VERSION.SDK_INT >= ...` and isolate `@Suppress("DEPRECATION")` strictly to a 1-line `private fun ...Legacy(...)` helper—never annotate entire classes or large methods.
+   - Unreplaceable platform calls (such as `DevicePolicyManager.clearDeviceOwnerApp` for voluntary local Device Owner exit without factory reset) must keep `@Suppress("DEPRECATION")` scoped strictly to that single wrapper method.

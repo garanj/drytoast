@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -204,17 +205,6 @@ class MainActivity : ComponentActivity() {
         val launched = runCatching { defaultLauncherRoleLauncher.launch(intent) }.isSuccess
         if (!launched) {
             handleDefaultLauncherRoleResult()
-        }
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        // Dispatch to registered OnBackPressedCallbacks (Search, Friction, Settings NavDisplay, Onboarding).
-        // Both root routes (Home and Onboarding) register an always-enabled BackHandler, and guarding on
-        // hasEnabledCallbacks() guarantees the root launcher Activity never finishes even before Frame 0 mounts.
-        if (onBackPressedDispatcher.hasEnabledCallbacks()) {
-            @Suppress("DEPRECATION")
-            super.onBackPressed()
         }
     }
 
@@ -474,6 +464,18 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+
+        // Root Home launcher fallback at the bottom of the LIFO OnBackPressedDispatcher stack:
+        // Compose BackHandlers (Home, Onboarding, sheets) and Navigation 3 NavDisplay child routes
+        // sit above this callback and handle Back first, while guaranteeing MainActivity never falls
+        // through to finishAfterTransition() even on Frame 0 before Compose mounts.
+        onBackPressedDispatcher.addCallback(
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    // Consumed at root launcher boundary.
+                }
+            },
+        )
 
         val container = appContainer
         val hapticEngine = container.hapticEngine

@@ -30,7 +30,6 @@ import org.robolectric.shadows.ShadowUserManager
 import org.robolectric.util.ReflectionHelpers
 
 @OptIn(ExperimentalCoroutinesApi::class)
-@Suppress("DEPRECATION")
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class AndroidPackageIndexSourceTest {
@@ -88,14 +87,18 @@ class AndroidPackageIndexSourceTest {
         return info
     }
 
+    @Suppress("DEPRECATION")
+    private fun registerUserProfile(userHandle: UserHandle, serialNumber: Long) {
+        shadowUserManager.addUserProfile(userHandle)
+        shadowUserManager.setSerialNumberForUser(userHandle, serialNumber)
+    }
+
     @Test
     fun `getInstalledApps returns apps across personal and work profiles`() = runTest(testDispatcher) {
         val personalUser = Process.myUserHandle()
         val workUser = UserHandle.getUserHandleForUid(100000)
-        shadowUserManager.addUserProfile(personalUser)
-        shadowUserManager.addUserProfile(workUser)
-        shadowUserManager.setSerialNumberForUser(personalUser, 0L)
-        shadowUserManager.setSerialNumberForUser(workUser, 10L)
+        registerUserProfile(personalUser, 0L)
+        registerUserProfile(workUser, 10L)
 
         val personalClock = createLauncherActivityInfo(
             ComponentName("com.example.clock", "com.example.clock.ClockActivity"),
@@ -133,8 +136,7 @@ class AndroidPackageIndexSourceTest {
     @Test
     fun `callback onPackageAdded and onPackageRemoved emit correct domain events`() = runTest(testDispatcher) {
         val user = Process.myUserHandle()
-        shadowUserManager.addUserProfile(user)
-        shadowUserManager.setSerialNumberForUser(user, 0L)
+        registerUserProfile(user, 0L)
 
         val clockComponent = ComponentName("com.example.clock", "com.example.clock.ClockActivity")
         val clockInfo = createLauncherActivityInfo(clockComponent, "Clock", user)
@@ -195,8 +197,7 @@ class AndroidPackageIndexSourceTest {
     @Test
     fun `observePackageChanges emits events in real-time when callback is registered`() = runTest(testDispatcher) {
         val user = Process.myUserHandle()
-        shadowUserManager.addUserProfile(user)
-        shadowUserManager.setSerialNumberForUser(user, 0L)
+        registerUserProfile(user, 0L)
 
         val clockComponent = ComponentName("com.example.clock", "com.example.clock.ClockActivity")
         val clockInfo = createLauncherActivityInfo(clockComponent, "Clock", user)
@@ -225,8 +226,7 @@ class AndroidPackageIndexSourceTest {
     @Test
     fun `observePackageChanges unregisters callback upon flow cancellation`() = runTest(testDispatcher) {
         val user = Process.myUserHandle()
-        shadowUserManager.addUserProfile(user)
-        shadowUserManager.setSerialNumberForUser(user, 0L)
+        registerUserProfile(user, 0L)
 
         val emittedEvents = mutableListOf<PackageChangeEvent>()
         val job = launch(testDispatcher) {
@@ -245,8 +245,7 @@ class AndroidPackageIndexSourceTest {
     @Test
     fun `getInstalledApps and callbacks exclude Dry Toast self package`() = runTest(testDispatcher) {
         val user = Process.myUserHandle()
-        shadowUserManager.addUserProfile(user)
-        shadowUserManager.setSerialNumberForUser(user, 0L)
+        registerUserProfile(user, 0L)
 
         val selfActivity = createLauncherActivityInfo(
             ComponentName("com.garan.drytoast", "com.garan.drytoast.MainActivity"),
@@ -275,8 +274,7 @@ class AndroidPackageIndexSourceTest {
     @Test
     fun `onPackageAdded for headless package never blocks caller thread`() = runTest(testDispatcher) {
         val user = Process.myUserHandle()
-        shadowUserManager.addUserProfile(user)
-        shadowUserManager.setSerialNumberForUser(user, 0L)
+        registerUserProfile(user, 0L)
 
         val events = mutableListOf<PackageChangeEvent>()
         val callback = packageIndexSource.createLauncherCallback { events.add(it) }
@@ -294,8 +292,7 @@ class AndroidPackageIndexSourceTest {
     fun `observePackageChanges retries delayed package parsing asynchronously without blocking main thread`() =
         runTest(testDispatcher) {
             val user = Process.myUserHandle()
-            shadowUserManager.addUserProfile(user)
-            shadowUserManager.setSerialNumberForUser(user, 0L)
+            registerUserProfile(user, 0L)
 
             val collected = mutableListOf<PackageChangeEvent>()
             val job = launch(testDispatcher) {

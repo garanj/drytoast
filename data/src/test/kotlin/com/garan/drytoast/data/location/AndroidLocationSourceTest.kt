@@ -20,7 +20,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
 
-@Suppress("DEPRECATION")
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -59,12 +58,17 @@ class AndroidLocationSourceTest {
         elapsedRealtimeNanos = elapsedNanos
     }
 
+    @Suppress("DEPRECATION")
+    private fun setCachedFix(provider: String, location: Location?) {
+        shadowOf(locationManager).setLastKnownLocation(provider, location)
+    }
+
     @Test
     fun refreshLocation_readsMostRecentLastKnownLocationWhenPermittedAndEnabled_andRecordsCacheHit() = runTest {
         val olderGps = buildLocation(LocationManager.GPS_PROVIDER, 51.5000, -0.1200, elapsedNanos = 1_000L)
         val newerNetwork = buildLocation(LocationManager.NETWORK_PROVIDER, 51.5074, -0.1278, elapsedNanos = 5_000L)
-        shadowOf(locationManager).setLastKnownLocation(LocationManager.GPS_PROVIDER, olderGps)
-        shadowOf(locationManager).setLastKnownLocation(LocationManager.NETWORK_PROVIDER, newerNetwork)
+        setCachedFix(LocationManager.GPS_PROVIDER, olderGps)
+        setCachedFix(LocationManager.NETWORK_PROVIDER, newerNetwork)
 
         val source = AndroidLocationSource(context)
         val fix = source.refreshLocation()
@@ -80,13 +84,13 @@ class AndroidLocationSourceTest {
     fun refreshLocation_retainsLastFixOnTemporarySignalLoss_andClearsWhenLocationDisabledOrPermissionRevoked() =
         runTest {
             val initialFix = buildLocation(LocationManager.GPS_PROVIDER, 51.5074, -0.1278)
-            shadowOf(locationManager).setLastKnownLocation(LocationManager.GPS_PROVIDER, initialFix)
+            setCachedFix(LocationManager.GPS_PROVIDER, initialFix)
 
             val source = AndroidLocationSource(context)
             assertThat(source.refreshLocation()).isEqualTo(LocationFix(51.5074, -0.1278))
 
             // Simulate temporary underground signal loss (no lastKnownLocation in provider, but Location Services still ON)
-            shadowOf(locationManager).setLastKnownLocation(LocationManager.GPS_PROVIDER, null)
+            setCachedFix(LocationManager.GPS_PROVIDER, null)
             assertThat(source.refreshLocation()).isEqualTo(LocationFix(51.5074, -0.1278))
             assertThat(source.currentLocation.value).isEqualTo(LocationFix(51.5074, -0.1278))
 
@@ -97,7 +101,7 @@ class AndroidLocationSourceTest {
 
             // Re-enable Location Services and restore fix, then revoke permission -> must fail-safe to null
             shadowOf(locationManager).setLocationEnabled(true)
-            shadowOf(locationManager).setLastKnownLocation(LocationManager.GPS_PROVIDER, initialFix)
+            setCachedFix(LocationManager.GPS_PROVIDER, initialFix)
             assertThat(source.refreshLocation()).isEqualTo(LocationFix(51.5074, -0.1278))
 
             shadowOf(context).denyPermissions(
@@ -119,7 +123,7 @@ class AndroidLocationSourceTest {
             elapsedNanos = (nowNanos - 60_000_000_000L).coerceAtLeast(1L),
             wallClockMs = nowWallMs - 60_000L,
         )
-        shadowOf(locationManager).setLastKnownLocation(LocationManager.FUSED_PROVIDER, minuteOldFix)
+        setCachedFix(LocationManager.FUSED_PROVIDER, minuteOldFix)
         shadowOf(locationManager).setProviderEnabled(LocationManager.FUSED_PROVIDER, true)
 
         val source = AndroidLocationSource(context, clockMs = { nowWallMs })
@@ -141,7 +145,7 @@ class AndroidLocationSourceTest {
             elapsedNanos = (nowNanos - 150_000_000_000L).coerceAtLeast(1L),
             wallClockMs = System.currentTimeMillis() - 150_000L,
         )
-        shadowOf(locationManager).setLastKnownLocation(LocationManager.GPS_PROVIDER, staleHomeFix)
+        setCachedFix(LocationManager.GPS_PROVIDER, staleHomeFix)
         shadowOf(locationManager).setProviderEnabled(LocationManager.GPS_PROVIDER, true)
 
         val source = AndroidLocationSource(context)
@@ -192,7 +196,7 @@ class AndroidLocationSourceTest {
             elapsedNanos = 1L,
             wallClockMs = fakeClockMs - 150_000L, // > 2 minutes old
         )
-        shadowOf(locationManager).setLastKnownLocation(LocationManager.NETWORK_PROVIDER, staleHomeFix)
+        setCachedFix(LocationManager.NETWORK_PROVIDER, staleHomeFix)
         shadowOf(locationManager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
 
         val source = AndroidLocationSource(context, clockMs = { fakeClockMs })
@@ -220,7 +224,7 @@ class AndroidLocationSourceTest {
             elapsedNanos = 1L,
             wallClockMs = fakeClockMs - 150_000L,
         )
-        shadowOf(locationManager).setLastKnownLocation(LocationManager.NETWORK_PROVIDER, staleFix)
+        setCachedFix(LocationManager.NETWORK_PROVIDER, staleFix)
         shadowOf(locationManager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
 
         val source = AndroidLocationSource(context, clockMs = { fakeClockMs })
@@ -250,7 +254,7 @@ class AndroidLocationSourceTest {
             elapsedNanos = 1L,
             wallClockMs = 1_000L,
         )
-        shadowOf(locationManager).setLastKnownLocation(LocationManager.NETWORK_PROVIDER, staleFix)
+        setCachedFix(LocationManager.NETWORK_PROVIDER, staleFix)
         shadowOf(locationManager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
 
         val source = AndroidLocationSource(context, clockMs = { fakeClockMs })

@@ -101,13 +101,19 @@ class MainActivityBackAndIntentLifecycleTest {
     }
 
     @Test
-    fun legacyOnBackPressed_dispatchesAcrossHomeSearchFrictionAndNestedSettingsRoutes_withoutFinishingHome() {
+    fun backDispatcher_dispatchesAcrossHomeSearchFrictionAndNestedSettingsRoutes_withoutFinishingHome() {
+        // Architectural invariant: MainActivity must NEVER override deprecated Activity.onBackPressed(),
+        // ensuring ComponentActivity's API 29–32 bridge into OnBackPressedDispatcher remains intact.
+        assertThat(MainActivity::class.java.declaredMethods.map { it.name })
+            .doesNotContain("onBackPressed")
+
         Robolectric.buildActivity(MainActivity::class.java, homeIntent()).use { controller ->
-            // Pre-Frame-0 guard: before Compose mounts any BackHandler, legacy onBackPressed() must never finish Home
+            // Pre-Frame-0 guard: before Compose mounts any BackHandler, root OnBackPressedCallback
+            // registered in onCreate() consumes Back so MainActivity never finishes.
             controller.create()
             val activity = controller.get()
-            @Suppress("DEPRECATION")
-            activity.onBackPressed()
+            assertThat(activity.onBackPressedDispatcher.hasEnabledCallbacks()).isTrue()
+            activity.onBackPressedDispatcher.onBackPressed()
             assertThat(activity.isFinishing).isFalse()
 
             controller.start().postCreate(null).resume().visible()
@@ -116,33 +122,30 @@ class MainActivityBackAndIntentLifecycleTest {
                 composeRule.onAllNodesWithTag(HOME_CANVAS_TEST_TAG).fetchSemanticsNodes().isNotEmpty()
             }
 
-            // 1. Ambient Home: legacy Activity.onBackPressed() (API 29–32 path) is consumed without finishing
-            @Suppress("DEPRECATION")
-            activity.onBackPressed()
+            // 1. Ambient Home: Back is consumed without finishing
+            activity.onBackPressedDispatcher.onBackPressed()
             composeRule.waitForIdle()
             assertThat(activity.isFinishing).isFalse()
 
-            // 2. Active Search: legacy onBackPressed() clears query and exits search mode
+            // 2. Active Search: Back clears query and exits search mode
             composeRule.onNodeWithTag(SEARCH_PLACEHOLDER_TEST_TAG).performClick()
             composeRule.waitForIdle()
             composeRule.onNode(hasSetTextAction()).performTextInput(":set")
             composeRule.waitForIdle()
             assertThat(activity.searchViewModel.uiState.value.isSearching).isTrue()
 
-            @Suppress("DEPRECATION")
-            activity.onBackPressed()
+            activity.onBackPressedDispatcher.onBackPressed()
             composeRule.waitForIdle()
             assertThat(activity.searchViewModel.uiState.value.isSearching).isFalse()
             assertThat(activity.searchViewModel.uiState.value.query).isEmpty()
             assertThat(activity.isFinishing).isFalse()
 
-            // 3. Active Friction checkpoint: legacy onBackPressed() dismisses friction back to Home
+            // 3. Active Friction checkpoint: Back dismisses friction back to Home
             composeRule.onNodeWithText("Social Feed", substring = true).performClick()
             composeRule.waitForIdle()
             assertThat(activity.searchViewModel.uiState.value.activeFriction).isNotNull()
 
-            @Suppress("DEPRECATION")
-            activity.onBackPressed()
+            activity.onBackPressedDispatcher.onBackPressed()
             composeRule.waitForIdle()
             assertThat(activity.searchViewModel.uiState.value.activeFriction).isNull()
             assertThat(activity.isFinishing).isFalse()
@@ -164,16 +167,14 @@ class MainActivityBackAndIntentLifecycleTest {
             }
 
             // First Back pops Profiles -> Settings
-            @Suppress("DEPRECATION")
-            activity.onBackPressed()
+            activity.onBackPressedDispatcher.onBackPressed()
             composeRule.waitUntil(timeoutMillis = 5_000L) {
                 composeRule.onAllNodesWithTag(SettingsTestTags.SETTINGS_LIST).fetchSemanticsNodes().isNotEmpty()
             }
             assertThat(activity.isFinishing).isFalse()
 
             // Second Back pops Settings -> Home
-            @Suppress("DEPRECATION")
-            activity.onBackPressed()
+            activity.onBackPressedDispatcher.onBackPressed()
             composeRule.waitUntil(timeoutMillis = 5_000L) {
                 composeRule.onAllNodesWithTag(HOME_CANVAS_TEST_TAG).fetchSemanticsNodes().isNotEmpty()
             }
@@ -182,7 +183,7 @@ class MainActivityBackAndIntentLifecycleTest {
     }
 
     @Test
-    fun legacyOnBackPressed_onOnboardingWizard_stepsBackBetweenPages() {
+    fun backDispatcher_onOnboardingWizard_stepsBackBetweenPages() {
         container.defaultLauncherOverrideForTesting = false
         runBlocking {
             container.settingsRepository.setHasCompletedOnboarding(false)
@@ -201,8 +202,7 @@ class MainActivityBackAndIntentLifecycleTest {
             composeRule.waitForIdle()
             composeRule.onNodeWithText("02 / 06").assertIsDisplayed()
 
-            @Suppress("DEPRECATION")
-            activity.onBackPressed()
+            activity.onBackPressedDispatcher.onBackPressed()
             composeRule.waitForIdle()
             composeRule.onNodeWithText("01 / 06").assertIsDisplayed()
             assertThat(activity.isFinishing).isFalse()
@@ -281,8 +281,7 @@ class MainActivityBackAndIntentLifecycleTest {
             }
 
             // 2. Dismiss SettingsLockScreen via Back, then navigate to Settings
-            @Suppress("DEPRECATION")
-            activity.onBackPressed()
+            activity.onBackPressedDispatcher.onBackPressed()
             composeRule.waitUntil(timeoutMillis = 5_000L) {
                 composeRule.onAllNodesWithTag(HOME_CANVAS_TEST_TAG).fetchSemanticsNodes().isNotEmpty()
             }
