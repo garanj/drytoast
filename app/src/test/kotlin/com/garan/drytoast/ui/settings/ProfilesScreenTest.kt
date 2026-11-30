@@ -1026,4 +1026,47 @@ class ProfilesScreenTest {
         composeTestRule.onNodeWithTag(ProfilesTestTags.profileRuleTriggerRow(0, "t-morning"))
             .assertIsDisplayed()
     }
+
+    @Test
+    fun profileCard_displaysLocalizedDefaultRuleSummaryWithAndWithoutAppOverrides() {
+        val instagramKey = com.garan.drytoast.core.model.ComponentKey("com.instagram.android", "MainActivity")
+        val blockAllNoOverrides = CustomProfile(
+            id = "p-bedtime",
+            name = "Bedtime",
+            priority = 0,
+            defaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.BLOCK_ALL,
+            appAssignments = emptyMap(),
+        )
+        val allowAllWithOverride = CustomProfile(
+            id = "p-break",
+            name = "Break",
+            priority = 1,
+            defaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.ALLOW_ALL,
+            appAssignments = mapOf(instagramKey to com.garan.drytoast.core.model.AppAssignment.Blocked),
+        )
+        val fallthroughNoOverrides = CustomProfile(
+            id = "p-focus",
+            name = "Focus",
+            priority = 2,
+            defaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.FALLTHROUGH,
+            appAssignments = emptyMap(),
+        )
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                ProfilesScreen(
+                    profiles = listOf(blockAllNoOverrides, allowAllWithOverride, fallthroughNoOverrides),
+                    onSaveProfile = {},
+                    onDeleteProfile = {},
+                    onReorderProfiles = {},
+                    onConfigureProfileApps = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Default: Block all").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Default: Allow all · 1 Blocked · 0 Guarded · 0 Allow").assertIsDisplayed()
+        composeTestRule.onNodeWithText("All apps inherit default behavior").assertIsDisplayed()
+    }
 }

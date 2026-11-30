@@ -1,6 +1,7 @@
 package com.garan.drytoast.ui.search
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -107,5 +108,78 @@ class DryToastSearchInternationalInputTest {
         composeRule.onNodeWithTag(SEARCH_INPUT_TEST_TAG).performTextInput("🎮")
         composeRule.waitForIdle()
         composeRule.onNodeWithText("🎮 Arcade").assertIsDisplayed()
+    }
+
+    @Test
+    fun rtlLayoutDirection_alignsSearchCursorPlaceholderBidiAndQuickActionColumns() {
+        var active by androidx.compose.runtime.mutableStateOf(false)
+        var query by androidx.compose.runtime.mutableStateOf("")
+        val quickActions = kotlinx.collections.immutable.persistentListOf(
+            QuickActionUiItem(
+                slotNumber = 1,
+                component = ComponentKey("com.android.chrome", "Main"),
+                label = "Chrome",
+                accessState = com.garan.drytoast.core.model.AppAccessState.Direct,
+            ),
+        )
+
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides
+                    androidx.compose.ui.unit.LayoutDirection.Rtl,
+            ) {
+                DryToastTheme {
+                    DryToastSearchSurface(
+                        query = query,
+                        onQueryChange = { query = it },
+                        results = kotlinx.collections.immutable.persistentListOf(),
+                        onItemClick = {},
+                        isSearchActive = active,
+                        onActivateSearch = { active = true },
+                        quickActions = quickActions,
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        // 1. Placeholder "Type to launch..." keeps 'T' on the left of trailing '...' under RTL BiDi
+        val placeholderLayouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        composeRule.onNodeWithTag(SEARCH_PLACEHOLDER_TEST_TAG, useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .children
+            .first()
+            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(placeholderLayouts)
+        assertThat(placeholderLayouts).hasSize(1)
+        val placeholderLayout = placeholderLayouts.single()
+        val firstCharBox = placeholderLayout.getBoundingBox(0)
+        val ellipsisCharBox = placeholderLayout.getBoundingBox("Type to launch...".lastIndex)
+        assertThat(firstCharBox.left).isLessThan(ellipsisCharBox.left)
+
+        // 2. QuickActionRow separates "01" and "Chrome" into 2 columns with "01" at RTL Start
+        composeRule.onNodeWithText("01   Chrome", useUnmergedTree = true).assertDoesNotExist()
+        val slotNode = composeRule.onNodeWithText("01", useUnmergedTree = true).fetchSemanticsNode()
+        val labelNode = composeRule.onNodeWithText("Chrome", useUnmergedTree = true).fetchSemanticsNode()
+        assertThat(slotNode.boundsInRoot.left).isGreaterThan(labelNode.boundsInRoot.right)
+
+        // 3. Typing Latin "ca" under RTL anchors text to the right edge and places cursor after 'a'
+        active = true
+        query = "ca"
+        composeRule.waitForIdle()
+
+        val inputLayouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        composeRule.onNodeWithTag(SEARCH_INPUT_TEST_TAG)
+            .fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(inputLayouts)
+        assertThat(inputLayouts).hasSize(1)
+        val inputLayout = inputLayouts.single()
+        val cBox = inputLayout.getBoundingBox(0)
+        val cursorAtEnd = inputLayout.getCursorRect(2)
+        assertThat(cursorAtEnd.left).isGreaterThan(cBox.left)
+        assertThat(inputLayout.getBoundingBox(1).right).isGreaterThan(inputLayout.size.width * 0.75f)
     }
 }

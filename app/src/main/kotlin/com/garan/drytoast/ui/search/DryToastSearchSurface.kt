@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -42,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -52,7 +54,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.garan.drytoast.R
@@ -71,6 +76,7 @@ import com.garan.drytoast.ui.theme.SubtleGray
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import java.util.Locale
 
 private val CursorSolidBrush = SolidColor(PureWhite)
 const val SEARCH_PLACEHOLDER_TEST_TAG = "search_input_placeholder"
@@ -107,8 +113,19 @@ fun DryToastSearchSurface(
     onQuickActionClick: (QuickActionUiItem) -> Unit = {},
 ) {
     val isCompact = LocalHomeCanvasCompact.current
+    val layoutDirection = LocalLayoutDirection.current
+    val inputTextAlign = if (layoutDirection == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
     val baseBodyLarge = MaterialTheme.typography.bodyLarge
-    val inputTextStyle = remember(baseBodyLarge) { baseBodyLarge.copy(color = PureWhite) }
+    val placeholderTextStyle = remember(baseBodyLarge) {
+        baseBodyLarge.copy(textDirection = TextDirection.Content)
+    }
+    val inputTextStyle = remember(baseBodyLarge, inputTextAlign) {
+        baseBodyLarge.copy(
+            color = PureWhite,
+            textDirection = TextDirection.ContentOrLtr,
+            textAlign = inputTextAlign,
+        )
+    }
     val baseLabelSmall = MaterialTheme.typography.labelSmall
     val emptyStateTextStyle = remember(baseLabelSmall) {
         baseLabelSmall.copy(
@@ -149,7 +166,7 @@ fun DryToastSearchSurface(
                     ) {
                         Text(
                             text = placeholderText,
-                            style = baseBodyLarge,
+                            style = placeholderTextStyle,
                             color = SubtleGray,
                         )
                     }
@@ -224,7 +241,7 @@ fun DryToastSearchSurface(
                                 if (query.isEmpty()) {
                                     Text(
                                         text = placeholderText,
-                                        style = baseBodyLarge,
+                                        style = placeholderTextStyle,
                                         color = SubtleGray,
                                     )
                                 }
@@ -391,6 +408,11 @@ fun SearchResultRow(
             .padding(vertical = 12.dp)
     }
 
+    val baseTitleMedium = MaterialTheme.typography.titleMedium
+    val labelTextStyle = remember(baseTitleMedium) {
+        baseTitleMedium.copy(textDirection = TextDirection.Content)
+    }
+
     Row(
         modifier = rowModifier,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -398,7 +420,7 @@ fun SearchResultRow(
     ) {
         Text(
             text = result.item.label,
-            style = MaterialTheme.typography.titleMedium,
+            style = labelTextStyle,
             color = PureWhite,
         )
 
@@ -432,6 +454,18 @@ fun QuickActionRow(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
+    val layoutDirection = LocalLayoutDirection.current
+    val labelTextAlign = if (layoutDirection == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
+    val baseHeadlineMedium = MaterialTheme.typography.headlineMedium
+    val slotTextStyle = remember(baseHeadlineMedium) {
+        baseHeadlineMedium.copy(textDirection = TextDirection.Ltr)
+    }
+    val labelTextStyle = remember(baseHeadlineMedium, labelTextAlign) {
+        baseHeadlineMedium.copy(
+            textDirection = TextDirection.Content,
+            textAlign = labelTextAlign,
+        )
+    }
     val baseLabelMedium = MaterialTheme.typography.labelMedium
     val badgeTextStyle = remember(baseLabelMedium) {
         baseLabelMedium.copy(
@@ -443,23 +477,32 @@ fun QuickActionRow(
     val isBlocked = item.accessState is AppAccessState.Blocked
     val isGuarded = item.accessState is AppAccessState.Guarded
     val textColor = if (isBlocked) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface
-    val slotFormatted = String.format("%02d", item.slotNumber)
+    val slotFormatted = String.format(Locale.ROOT, "%02d", item.slotNumber)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
+            .testTag("quick_action_slot_${item.slotNumber}")
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
             .padding(vertical = if (compact) 10.dp else 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "$slotFormatted   ${item.label}",
-            style = MaterialTheme.typography.headlineMedium,
+            text = slotFormatted,
+            style = slotTextStyle,
+            color = textColor,
+            maxLines = 1,
+        )
+
+        Spacer(modifier = Modifier.width(18.dp))
+
+        Text(
+            text = item.label,
+            style = labelTextStyle,
             color = textColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -467,6 +510,7 @@ fun QuickActionRow(
         )
 
         if (isGuarded) {
+            Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = stringResource(R.string.badge_guarded),
                 style = badgeTextStyle,

@@ -281,7 +281,7 @@ fun DryToastSettingsScreen(
                     uiState.baseProfile.quickActions.forEachIndexed { index, quickApp ->
                         val comp = quickApp.component
                         item(key = "quick_action_${comp.id}") {
-                            val slotFormatted = String.format("%02d", index + 1)
+                            val slotFormatted = String.format(java.util.Locale.ROOT, "%02d", index + 1)
 
                             ListItem(
                                 leadingContent = {

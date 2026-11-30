@@ -987,7 +987,7 @@ class DryToastHomeScreenTest {
         composeTestRule.onNodeWithTag(HOME_DIALER_BUTTON_TEST_TAG).assertIsDisplayed()
 
         // Scroll to the 7th Quick Action on a 390dp-tall landscape viewport and launch it
-        composeTestRule.onNodeWithText("07   Quick App 7")
+        composeTestRule.onNodeWithText("Quick App 7")
             .performScrollTo()
             .assertIsDisplayed()
             .performClick()
