@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -121,11 +122,9 @@ fun DryToastSearchSurface(
             .fillMaxWidth()
             .background(AmoledBlack),
     ) {
-        // Search Input Box with Optical Transition
+        // Search Input Box with Optical Transition (>= 48dp touch bounds in both states)
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = if (isCompact) 4.dp else 8.dp),
+            modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.CenterStart,
         ) {
             val active = isSearchActive || query.isNotEmpty()
@@ -140,91 +139,104 @@ fun DryToastSearchSurface(
                 label = "SearchInputShutterWipe",
             ) { isInputActive ->
                 if (!isInputActive) {
-                    Text(
-                        text = placeholderText,
-                        style = baseBodyLarge,
-                        color = SubtleGray,
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
                             .testTag(SEARCH_PLACEHOLDER_TEST_TAG)
-                            .clickable(onClick = onActivateSearch),
-                    )
+                            .clickable(role = Role.Button, onClick = onActivateSearch),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            text = placeholderText,
+                            style = baseBodyLarge,
+                            color = SubtleGray,
+                        )
+                    }
                 } else {
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                        if (query.isEmpty()) {
-                            Text(
-                                text = placeholderText,
-                                style = baseBodyLarge,
-                                color = SubtleGray,
-                            )
-                        }
+                    val focusRequester = remember { FocusRequester() }
+                    val keyboardController = LocalSoftwareKeyboardController.current
+                    LaunchedEffect(Unit) {
+                        focusRequester.requestFocus()
+                        keyboardController?.show()
+                    }
 
-                        val focusRequester = remember { FocusRequester() }
-                        val keyboardController = LocalSoftwareKeyboardController.current
-                        LaunchedEffect(Unit) {
-                            focusRequester.requestFocus()
-                            keyboardController?.show()
-                        }
-
-                        var textFieldValueState by remember {
-                            mutableStateOf(
-                                TextFieldValue(
-                                    text = query,
-                                    selection = TextRange(query.length),
-                                ),
-                            )
-                        }
-                        var lastTextValue by remember { mutableStateOf(query) }
-                        if (query != lastTextValue) {
-                            lastTextValue = query
-                            textFieldValueState = TextFieldValue(
+                    var textFieldValueState by remember {
+                        mutableStateOf(
+                            TextFieldValue(
                                 text = query,
                                 selection = TextRange(query.length),
-                            )
-                        }
-                        val textFieldValue = textFieldValueState.copy(text = query)
-
-                        BasicTextField(
-                            value = textFieldValue,
-                            onValueChange = { newValue ->
-                                textFieldValueState = newValue
-                                if (newValue.text != lastTextValue) {
-                                    lastTextValue = newValue.text
-                                    onQueryChange(newValue.text)
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag(SEARCH_INPUT_TEST_TAG)
-                                .focusRequester(focusRequester),
-                            textStyle = inputTextStyle,
-                            cursorBrush = CursorSolidBrush,
-                            singleLine = true,
-                            keyboardOptions = SearchKeyboardOptions,
-                            keyboardActions = KeyboardActions(
-                                onGo = {
-                                    val topResult = results.firstOrNull()
-                                    if (topResult != null) {
-                                        val item = topResult.item
-                                        // Reverse Search Drag: Guarded apps require full exact match on IME Go
-                                        val canQuickLaunch = item !is SearchItem.App ||
-                                            item.accessState !is AppAccessState.Guarded ||
-                                            topResult.matchType == MatchType.EXACT
-                                        if (canQuickLaunch) {
-                                            onItemClick(item)
-                                        } else {
-                                            hapticEngine.resistanceDetent()
-                                        }
-                                    }
-                                },
                             ),
                         )
                     }
+                    var lastTextValue by remember { mutableStateOf(query) }
+                    if (query != lastTextValue) {
+                        lastTextValue = query
+                        textFieldValueState = TextFieldValue(
+                            text = query,
+                            selection = TextRange(query.length),
+                        )
+                    }
+                    val textFieldValue = textFieldValueState.copy(text = query)
+
+                    BasicTextField(
+                        value = textFieldValue,
+                        onValueChange = { newValue ->
+                            textFieldValueState = newValue
+                            if (newValue.text != lastTextValue) {
+                                lastTextValue = newValue.text
+                                onQueryChange(newValue.text)
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag(SEARCH_INPUT_TEST_TAG)
+                            .focusRequester(focusRequester),
+                        textStyle = inputTextStyle,
+                        cursorBrush = CursorSolidBrush,
+                        singleLine = true,
+                        keyboardOptions = SearchKeyboardOptions,
+                        keyboardActions = KeyboardActions(
+                            onGo = {
+                                val topResult = results.firstOrNull()
+                                if (topResult != null) {
+                                    val item = topResult.item
+                                    // Reverse Search Drag: Guarded apps require full exact match on IME Go
+                                    val canQuickLaunch = item !is SearchItem.App ||
+                                        item.accessState !is AppAccessState.Guarded ||
+                                        topResult.matchType == MatchType.EXACT
+                                    if (canQuickLaunch) {
+                                        onItemClick(item)
+                                    } else {
+                                        hapticEngine.resistanceDetent()
+                                    }
+                                }
+                            },
+                        ),
+                        decorationBox = { innerTextField ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                if (query.isEmpty()) {
+                                    Text(
+                                        text = placeholderText,
+                                        style = baseBodyLarge,
+                                        color = SubtleGray,
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        },
+                    )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(if (isCompact) 2.dp else 6.dp))
+        Spacer(modifier = Modifier.height(if (isCompact) 0.dp else 2.dp))
 
         // Hairline Shutter Wipe (1dp rule anchors transitions)
         HorizontalDivider(
@@ -371,6 +383,7 @@ fun SearchResultRow(
     } else {
         modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,

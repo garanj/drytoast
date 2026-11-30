@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,9 +16,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,6 +50,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.Dp
@@ -81,6 +84,9 @@ import kotlin.math.abs
 internal const val SETTINGS_LONG_PRESS_TIMEOUT_MS = 3_000L
 internal val SWIPE_UP_SEARCH_drytoast = 48.dp
 const val HOME_CANVAS_TEST_TAG = "home_canvas_root"
+const val CAPABILITY_FAULT_SHEET_TEST_TAG = "home_capability_fault_sheet"
+const val CAPABILITY_FAULT_GRANT_BUTTON_TEST_TAG = "home_capability_fault_grant_button"
+const val CAPABILITY_FAULT_DISMISS_BUTTON_TEST_TAG = "home_capability_fault_dismiss_button"
 
 /**
  * Top-level home screen for Dry Toast.
@@ -318,6 +324,7 @@ fun DryToastHomeScreen(
                     )
                     .customLongClickable(
                         longPressTimeoutMillis = SETTINGS_LONG_PRESS_TIMEOUT_MS,
+                        onLongClickLabel = stringResource(R.string.action_open_dry_toast_settings),
                         onLongClick = {
                             diagnosticTapTracker.reset()
                             if (!currentHasSeenFirstRunHint) {
@@ -490,7 +497,7 @@ fun DryToastHomeScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 internal fun CapabilityFaultBottomSheet(
     issues: ImmutableList<ProfileCapabilityIssue>,
@@ -506,12 +513,16 @@ internal fun CapabilityFaultBottomSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp),
+                .padding(bottom = 24.dp)
+                .testTag(CAPABILITY_FAULT_SHEET_TEST_TAG),
         ) {
             Text(
                 text = stringResource(R.string.capability_fault_sheet_title),
@@ -566,10 +577,16 @@ internal fun CapabilityFaultBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End),
             ) {
-                TextButton(onClick = onDismiss) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag(CAPABILITY_FAULT_DISMISS_BUTTON_TEST_TAG),
+                ) {
                     Text(stringResource(R.string.action_dismiss))
                 }
-                Button(onClick = { onGrantPermission(primaryCapability) }) {
+                Button(
+                    onClick = { onGrantPermission(primaryCapability) },
+                    modifier = Modifier.testTag(CAPABILITY_FAULT_GRANT_BUTTON_TEST_TAG),
+                ) {
                     Text(stringResource(R.string.action_grant_permission))
                 }
             }
@@ -584,23 +601,45 @@ internal fun CapabilityFaultBottomSheet(
  */
 internal fun Modifier.customLongClickable(
     longPressTimeoutMillis: Long = SETTINGS_LONG_PRESS_TIMEOUT_MS,
+    onLongClickLabel: String? = null,
     onLongClick: () -> Unit,
-): Modifier = pointerInput(longPressTimeoutMillis) {
-    awaitEachGesture {
-        awaitFirstDown()
-        val releasedOrCancelledEarly = withTimeoutOrNull(longPressTimeoutMillis) {
-            waitForUpOrCancellation()
+): Modifier = this
+    .semantics {
+        onLongClick(label = onLongClickLabel) {
+            onLongClick()
             true
         }
-        if (releasedOrCancelledEarly == null) {
-            onLongClick()
-            do {
-                val event = awaitPointerEvent()
-                event.changes.forEach { it.consume() }
-            } while (event.changes.any { it.pressed })
+    }
+    .pointerInput(longPressTimeoutMillis, onLongClick) {
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            val touchSlop = viewConfiguration.touchSlop
+            val releasedOrCancelledEarly = withTimeoutOrNull(longPressTimeoutMillis) {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    if (event.changes.none { it.pressed }) {
+                        return@withTimeoutOrNull true
+                    }
+                    if (event.changes.any { it.isConsumed }) {
+                        return@withTimeoutOrNull true
+                    }
+                    val activeChange = event.changes.firstOrNull { it.id == down.id } ?: event.changes.first()
+                    if ((activeChange.position - down.position).getDistance() > touchSlop) {
+                        return@withTimeoutOrNull true
+                    }
+                }
+                @Suppress("UNREACHABLE_CODE")
+                true
+            }
+            if (releasedOrCancelledEarly == null) {
+                onLongClick()
+                do {
+                    val event = awaitPointerEvent()
+                    event.changes.forEach { it.consume() }
+                } while (event.changes.any { it.pressed })
+            }
         }
     }
-}
 
 /**
  * Detects an upward vertical swipe anywhere on the home canvas to activate search.

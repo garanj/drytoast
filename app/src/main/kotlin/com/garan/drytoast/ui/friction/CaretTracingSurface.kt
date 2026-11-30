@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -56,12 +57,20 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -812,9 +821,11 @@ fun CaretTracingSurface(
     val currentOnInteractionActiveChanged by rememberUpdatedState(onInteractionActiveChanged)
 
     var isHolding by remember { mutableStateOf(false) }
+    var isAccessibleLatchActive by rememberSaveable { mutableStateOf(false) }
     var isComplete by rememberSaveable { mutableStateOf(false) }
     var lastObservedDurationMs by rememberSaveable { mutableLongStateOf(totalDurationMs) }
     var poppedCount by remember { mutableIntStateOf(if (isComplete) SLICE_COUNT else 0) }
+    val effectiveHolding = isHolding || isAccessibleLatchActive
 
     // Continuous mechanical animation states read strictly inside draw phase
     val toastProgress = remember { Animatable(if (isComplete) SLICE_COUNT.toFloat() else 0f) }
@@ -833,6 +844,7 @@ fun CaretTracingSurface(
         if (lastObservedDurationMs != totalDurationMs) {
             lastObservedDurationMs = totalDurationMs
             isHolding = false
+            isAccessibleLatchActive = false
             isComplete = false
             poppedCount = 0
             toastProgress.snapTo(0f)
@@ -850,9 +862,9 @@ fun CaretTracingSurface(
         }
     }
 
-    // Active toasting sequence while lever is held down
-    LaunchedEffect(isHolding, totalDurationMs) {
-        if (!isHolding || isComplete) return@LaunchedEffect
+    // Active toasting sequence while lever is held down (via continuous touch or accessible latch)
+    LaunchedEffect(effectiveHolding, totalDurationMs) {
+        if (!effectiveHolding || isComplete) return@LaunchedEffect
 
         withContext(UnscaledMotionDurationScale) {
             currentHapticEngine.resistanceDetent()
@@ -926,6 +938,7 @@ fun CaretTracingSurface(
                 currentHapticEngine.relaySnap()
                 isComplete = true
                 isHolding = false
+                isAccessibleLatchActive = false
                 currentOnInteractionActiveChanged(false)
             }
         }
@@ -955,8 +968,8 @@ fun CaretTracingSurface(
     }
 
     // Early release: spring lever & lowered slices back up and reset timer to 0
-    LaunchedEffect(isHolding, isComplete) {
-        if (isHolding || isComplete) return@LaunchedEffect
+    LaunchedEffect(effectiveHolding, isComplete) {
+        if (effectiveHolding || isComplete) return@LaunchedEffect
         val hadProgress = toastProgress.value > 0f || leverProgress.value > 0f || poppedCount > 0
         if (!hadProgress) return@LaunchedEffect
 
@@ -1002,13 +1015,24 @@ fun CaretTracingSurface(
     }
 
     val leverCd = stringResource(R.string.cd_toaster_lever)
+    val latchActionLabel = stringResource(R.string.action_latch_toaster_lever)
+    val releaseActionLabel = stringResource(R.string.action_release_toaster_lever)
     val idleHintText = stringResource(R.string.toaster_hint_idle)
     val stateDesc = when {
         isComplete -> stringResource(R.string.toaster_hint_ready, SLICE_COUNT)
-        isHolding -> stringResource(R.string.toaster_hint_holding, poppedCount, SLICE_COUNT)
+        effectiveHolding -> stringResource(R.string.toaster_hint_holding, poppedCount, SLICE_COUNT)
         else -> idleHintText
     }
-    val showIdleHint = !isHolding && !isComplete
+    val showIdleHint = !effectiveHolding && !isComplete
+
+    fun toggleAccessibleLatch(): Boolean {
+        if (isComplete) return false
+        val nextLatch = !effectiveHolding
+        isAccessibleLatchActive = nextLatch
+        isHolding = false
+        currentOnInteractionActiveChanged(nextLatch)
+        return true
+    }
 
     Column(modifier = rootModifier) {
         // Centered Isometric Dualit Toaster Stage — entire middle area acts as the hold-to-toast lever zone
@@ -1016,17 +1040,42 @@ fun CaretTracingSurface(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 .testTag("caret_tracing_lever")
                 .semantics {
                     role = Role.Button
                     contentDescription = leverCd
+                    liveRegion = LiveRegionMode.Polite
                     stateDescription = stateDesc
+                    if (!isComplete) {
+                        val actionLabel = if (effectiveHolding) releaseActionLabel else latchActionLabel
+                        onClick(label = actionLabel) {
+                            toggleAccessibleLatch()
+                        }
+                    }
+                }
+                .focusable()
+                .onKeyEvent { keyEvent ->
+                    if (!isComplete &&
+                        keyEvent.type == KeyEventType.KeyUp &&
+                        (
+                            keyEvent.key == Key.Enter ||
+                                keyEvent.key == Key.NumPadEnter ||
+                                keyEvent.key == Key.Spacebar ||
+                                keyEvent.key == Key.DirectionCenter
+                            )
+                    ) {
+                        toggleAccessibleLatch()
+                    } else {
+                        false
+                    }
                 }
                 .pointerInput(isComplete) {
                     if (isComplete) return@pointerInput
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
+                        isAccessibleLatchActive = false
                         isHolding = true
                         currentOnInteractionActiveChanged(true)
                         try {

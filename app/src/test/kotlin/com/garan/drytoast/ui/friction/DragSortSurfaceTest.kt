@@ -8,13 +8,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.window.layout.FoldingFeature
@@ -381,6 +390,70 @@ class DragSortSurfaceTest {
         val overlapsHorizontalHinge =
             tabletopCanvasWindowBounds.top < horizRect.bottom && tabletopCanvasWindowBounds.bottom > horizRect.top
         assertThat(overlapsHorizontalHinge).isFalse()
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun accessibilityActionsAndKeyboard_requireAllPairMatchesToUnlockOpen_andUpdateLiveRegionState() {
+        val haptic = TestHapticEngine()
+        var confirmed = false
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                DragSortSurface(
+                    pairCount = 3,
+                    seed = 42L,
+                    hapticEngine = haptic,
+                    onConfirmOpen = { confirmed = true },
+                    onDismiss = {},
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val canvasInteraction = composeTestRule.onNodeWithTag("drag_sort_canvas")
+        val initialNode = canvasInteraction.fetchSemanticsNode()
+
+        // Polite live-region + custom actions for each unmatched glyph + OnClick
+        assertThat(initialNode.config.getOrNull(SemanticsProperties.LiveRegion))
+            .isEqualTo(LiveRegionMode.Polite)
+        assertThat(SemanticsActions.OnClick in initialNode.config).isTrue()
+        val initialCustomActions = initialNode.config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+        assertThat(initialCustomActions).hasSize(3)
+        assertThat(initialNode.config.getOrNull(SemanticsProperties.StateDescription))
+            .contains("0 / 3")
+
+        // Step 1: Invoke first CustomAccessibilityAction -> matches 1 pair, MUST NOT unlock Open yet!
+        val firstActionResult = initialCustomActions.first().action.invoke()
+        composeTestRule.waitForIdle()
+        assertThat(firstActionResult).isTrue()
+        assertThat(haptic.relaySnapCount).isEqualTo(1)
+        assertThat(haptic.targetSnapCount).isEqualTo(0)
+        composeTestRule.onNodeWithText("Go back").assertIsDisplayed()
+        assertThat(
+            canvasInteraction.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription),
+        ).contains("1 / 3")
+
+        // Step 2: Invoke SemanticsActions.OnClick (Switch Access / TalkBack double-tap) -> matches 2nd pair!
+        canvasInteraction.performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
+        assertThat(haptic.relaySnapCount).isEqualTo(2)
+        assertThat(haptic.targetSnapCount).isEqualTo(0)
+        composeTestRule.onNodeWithText("Go back").assertIsDisplayed()
+        assertThat(
+            canvasInteraction.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription),
+        ).contains("2 / 3")
+
+        // Step 3: Hardware keyboard activation (Enter key) on focused canvas -> matches final 3rd pair!
+        canvasInteraction.performSemanticsAction(SemanticsActions.RequestFocus)
+        canvasInteraction.performKeyInput {
+            pressKey(Key.Enter)
+        }
+        composeTestRule.waitForIdle()
+        assertThat(haptic.relaySnapCount).isEqualTo(3)
+        assertThat(haptic.targetSnapCount).isEqualTo(1)
+        composeTestRule.onNodeWithText("Open").assertIsDisplayed().performClick()
+        assertThat(confirmed).isTrue()
     }
 
     private class TestHapticEngine : HapticEngine {

@@ -1,17 +1,19 @@
 # Current Task
 
-- **Issue:** [#247](https://github.com/garanj/drytoast/issues/247) — `fix(settings,data): make SettingsRepository mutations atomic, isolate per-item JSON errors, and fix ConfigureApps clobber`
-- **Branch:** `fix/247-atomic-settings-json-isolation-and-configure-apps`
-- **Status:** Verification & PR Gates
+- **Issues:**
+  - [#248](https://github.com/garanj/drytoast/issues/248) — `fix(ui): fix portrait IME Home clock collapse, bottom-sheet nav-bar clipping, and 2-pane ConfigureApps back-stack`
+  - [#249](https://github.com/garanj/drytoast/issues/249) — `fix(a11y): add TalkBack/Switch/keyboard actions on Friction & Home gestures and enforce 48dp touch targets`
+- **Branch:** `fix/248-249-ui-insets-two-pane-and-accessibility`
+- **Status:** PR Open / Awaiting Review
 
 ## Checklist
-- [x] **TDD Red:** Add unit tests in `AndroidSettingsRepositoryTest`, `SettingsViewModelTest`, and `ConfigureAppsScreenTest` covering:
-  - Partial JSON corruption in `custom_profiles`, `saved_triggers`, `quick_actions`, `nfc_latches`, and `nfc_daily_usage` skipping individual malformed entries without wiping valid siblings.
-  - Concurrent `SettingsViewModel` mutations across `GeneralSettings`, `BaseProfileSettings`, and `CustomProfile` preserving every update without read-modify-write clobbering.
-  - Rapid sequential app assignment taps in `ConfigureAppsScreen` + `SettingsViewModel` with delayed/async state emissions never clobbering earlier or later taps.
-- [x] **TDD Green:**
-  - Add atomic `transformGeneralSettings`, `transformBaseProfile`, `transformCustomProfile`, `updateBaseAppAssignment`, and `updateCustomProfileAppAssignment` on `SettingsRepository` (`AndroidSettingsRepository` & `FakeSettingsRepository`) and migrate `SettingsViewModel` mutators.
-  - Drive `ConfigureAppsScreen` directly from `initialAssignments` + `onUpdateAppAssignment` per-app delta callbacks without a duplicate `mutableStateMapOf`.
-  - Isolate per-element `runCatching` inside each JSON array iteration in `AndroidSettingsRepository`.
-  - Rethrow `CancellationException` in `MainActivity` backup export/import blocks.
-- [x] **Refactor & Gates:** Verify `./gradlew spotlessCheck test :app:compileReleaseKotlin`, push branch, and open PR assigned to `garanj`.
+- [x] **TDD Red:** Write failing unit & Compose UI tests for:
+  - Portrait IME height exclusion on `DryToastHomeCanvas` (`shouldUseCompactHomeHeader`) keeping `StandardHomeHeader` when portrait IME opens on `<= 800dp` phones, while compacting in landscape / `< 440dp` split-screen.
+  - Bottom-sheet navigation-bar inset protection & scrollability (`CapabilityFaultBottomSheet` + settings/profile sheets).
+  - `OnboardingScreen` Page 0 Back pass-through when `!isDefaultLauncher` (exiting `CATEGORY_LAUNCHER` task in `MainActivity`), while staying non-finishing when `isDefaultLauncher == true` or on Page `> 0`, plus Page 3 IME padding.
+  - Two-pane `ConfigureApps(profileId = null)` back-stack normalization and preserved filter/expanded-row state across `Compact <-> Expanded` fold/unfold transitions.
+  - Assistive-tech accessibility actions (`CustomAccessibilityAction`s, `SemanticsActions.OnClick`, hardware keyboard activation, polite live-region progress) on `DragSortSurface` and `CaretTracingSurface` preserving full step count and full timed duration without bypassing friction.
+  - `SemanticsActions.OnLongClick` and `touchSlop` drag cancellation on `DryToastHomeScreen.customLongClickable`.
+  - `>= 48.dp × 48.dp` touch targets enforced via `assertAllInteractiveNodesAtLeast48dp()` and `boundsInRoot` assertions across Home, Search, Friction (`DragSortSurface`, `CaretTracingSurface`, `TypedIntentionSurface`), and Onboarding screens.
+- [x] **TDD Green:** Implement fixes across `:app` UI & `MainActivity`.
+- [x] **Refactor & Gates:** Verify `./gradlew spotlessCheck test :app:compileReleaseKotlin`, visually inspect updated Roborazzi goldens, push branch, and open PR (`Closes #248`, `Closes #249`) assigned to `garanj`.

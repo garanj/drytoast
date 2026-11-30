@@ -396,7 +396,10 @@ fun TypedIntentionSurface(
                 matchedCount = session.matchedCount
             },
             modifier = Modifier
-                .size(1.dp)
+                .align(Alignment.TopStart)
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .fillMaxWidth()
+                .height(48.dp)
                 .alpha(0f)
                 .semantics {
                     contentDescription = inputLabel
