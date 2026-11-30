@@ -1488,4 +1488,116 @@ class CascadingResolutionEngineTest {
         assertThat(wsBreakGlass.effectiveProfile.defaultAccess).isEqualTo(AppAccessState.Direct)
         assertThat(wsBreakGlass.blockedComponents).isEmpty()
     }
+
+    @Test
+    fun `resolveAppAccess when Break-Glass active overrides Blocked, Guarded, BLOCK_ALL, and GUARD_ALL to Direct`() {
+        val schedule = ProfileTrigger.Schedule(
+            ScheduleTrigger(
+                days = setOf(DayOfWeek.MONDAY),
+                startTime = TimeOfDay(8, 0),
+                endTime = TimeOfDay(20, 0),
+            ),
+        )
+        val base = BaseProfileSettings(
+            defaultFriction = FrictionChoice.RANDOM,
+            appAssignments = mapOf(
+                socialComponent to AppAssignment.Blocked,
+                utilityComponent to AppAssignment.Guarded(FrictionChoice.DRAG_SORT),
+            ),
+        )
+        val strictBlockAll = CustomProfile(
+            id = "lockdown",
+            name = "Lockdown",
+            priority = 0,
+            enabled = true,
+            trigger = schedule,
+            appAssignments = mapOf(
+                workComponent to AppAssignment.Blocked,
+            ),
+            defaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.BLOCK_ALL,
+        )
+        val strictGuardAll = CustomProfile(
+            id = "guard-all",
+            name = "Guard All",
+            priority = 0,
+            enabled = true,
+            trigger = schedule,
+            defaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.GUARD_ALL,
+            frictionOverride = FrictionChoice.CARET_TRACING,
+        )
+
+        // Active Break-Glass overrides Base Blocked, Base Guarded, Custom explicit Blocked, BLOCK_ALL, and GUARD_ALL
+        for (target in listOf(socialComponent, utilityComponent, workComponent, dialerComponent)) {
+            assertThat(
+                engine.resolveAppAccess(
+                    component = target,
+                    baseProfile = base,
+                    customProfiles = listOf(strictBlockAll),
+                    currentDay = DayOfWeek.MONDAY,
+                    currentTime = TimeOfDay(12, 0),
+                    isDefaultDialer = (target == dialerComponent),
+                    isBreakGlassActive = true,
+                ),
+            ).isEqualTo(AppAccessState.Direct)
+
+            assertThat(
+                engine.resolveAppAccess(
+                    component = target,
+                    baseProfile = base,
+                    customProfiles = listOf(strictGuardAll),
+                    currentDay = DayOfWeek.MONDAY,
+                    currentTime = TimeOfDay(12, 0),
+                    isDefaultDialer = (target == dialerComponent),
+                    isBreakGlassActive = true,
+                ),
+            ).isEqualTo(AppAccessState.Direct)
+        }
+
+        // Inactive Break-Glass (default false) enforces underlying rules while preserving Universal Dialer Invariant
+        assertThat(
+            engine.resolveAppAccess(
+                component = socialComponent,
+                baseProfile = base,
+                customProfiles = emptyList(),
+                currentDay = DayOfWeek.MONDAY,
+                currentTime = TimeOfDay(12, 0),
+                isDefaultDialer = false,
+                isBreakGlassActive = false,
+            ),
+        ).isEqualTo(AppAccessState.Blocked)
+
+        assertThat(
+            engine.resolveAppAccess(
+                component = utilityComponent,
+                baseProfile = base,
+                customProfiles = emptyList(),
+                currentDay = DayOfWeek.MONDAY,
+                currentTime = TimeOfDay(12, 0),
+                isDefaultDialer = false,
+            ),
+        ).isEqualTo(AppAccessState.Guarded(FrictionPolicy.DragSort()))
+
+        assertThat(
+            engine.resolveAppAccess(
+                component = workComponent,
+                baseProfile = base,
+                customProfiles = listOf(strictBlockAll),
+                currentDay = DayOfWeek.MONDAY,
+                currentTime = TimeOfDay(12, 0),
+                isDefaultDialer = false,
+            ),
+        ).isEqualTo(AppAccessState.Blocked)
+
+        assertThat(
+            engine.resolveAppAccess(
+                component = dialerComponent,
+                baseProfile = base,
+                customProfiles = listOf(strictBlockAll),
+                currentDay = DayOfWeek.MONDAY,
+                currentTime = TimeOfDay(12, 0),
+                isDefaultDialer = true,
+                isBreakGlassActive = false,
+            ),
+        ).isEqualTo(AppAccessState.Direct)
+    }
 }

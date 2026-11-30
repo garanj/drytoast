@@ -430,6 +430,7 @@ class SearchViewModel(
         val settings = lastObservedSettings
         val access = if (settings != null) {
             val now = clockSource.now()
+            val nowMillis = nowEpochMillisProvider()
             cascadingEngine.resolveAppAccess(
                 component = item.component,
                 baseProfile = settings.baseProfile,
@@ -442,8 +443,9 @@ class SearchViewModel(
                 savedTriggers = settings.savedTriggers,
                 previouslyActiveTriggerIds = previouslyActiveTriggerIds,
                 nfcLatchStates = currentNfcLatches,
-                nowEpochMillis = nowEpochMillisProvider(),
+                nowEpochMillis = nowMillis,
                 random = random,
+                isBreakGlassActive = settings.isBreakGlassActive(nowMillis),
             )
         } else {
             item.accessState
@@ -578,6 +580,7 @@ class SearchViewModel(
                         nfcLatchStates = currentNfcLatches,
                         nowEpochMillis = nowMillis,
                         random = random,
+                        isBreakGlassActive = breakGlassActive,
                     )
             }
             QuickActionUiItem(
@@ -655,6 +658,7 @@ class SearchViewModel(
             val settings = lastObservedSettings
             val effectiveAccess = if (settings != null) {
                 val now = clockSource.now()
+                val nowMillis = nowEpochMillisProvider()
                 cascadingEngine.resolveAppAccess(
                     component = item.component,
                     baseProfile = settings.baseProfile,
@@ -667,8 +671,9 @@ class SearchViewModel(
                     savedTriggers = settings.savedTriggers,
                     previouslyActiveTriggerIds = previouslyActiveTriggerIds,
                     nfcLatchStates = currentNfcLatches,
-                    nowEpochMillis = nowEpochMillisProvider(),
+                    nowEpochMillis = nowMillis,
                     random = random,
+                    isBreakGlassActive = settings.isBreakGlassActive(nowMillis),
                 )
             } else {
                 gatekeeper.resolveAccess(item.component, activeProfile, resolvedDialerPackage)

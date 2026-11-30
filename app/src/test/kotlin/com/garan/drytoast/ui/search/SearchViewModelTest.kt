@@ -1443,6 +1443,196 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun breakGlassActive_launchQuickActionAndEvaluateLaunch_launchesBlockedAndGuardedAppsWithoutFrictionOrFullTyping() =
+        runTest(testDispatcher) {
+            var nowMillis = 1_700_000_000_000L
+            val fakeHaptic = TestHapticEngine()
+            val fakeRepo = com.garan.drytoast.ui.settings.FakeSettingsRepository(
+                com.garan.drytoast.core.model.DryToastSettings(
+                    general = com.garan.drytoast.core.model.GeneralSettings(
+                        requireFullTypingOfGuardedApps = true,
+                        breakGlassTagUid = "04:BB:CC:01",
+                        breakGlassDurationMinutes = 30,
+                    ),
+                    baseProfile = com.garan.drytoast.core.model.BaseProfileSettings(
+                        defaultFriction = com.garan.drytoast.core.model.FrictionChoice.RANDOM,
+                        quickActions = listOf(
+                            InstalledApp(blockedComponent, "Arcade Games"),
+                            InstalledApp(socialComponent, "Social Feed"),
+                        ),
+                        appAssignments = mapOf(
+                            blockedComponent to com.garan.drytoast.core.model.AppAssignment.Blocked,
+                            socialComponent to com.garan.drytoast.core.model.AppAssignment.Guarded(),
+                        ),
+                    ),
+                    isSettingsLocked = true,
+                ),
+            )
+
+            val vm = SearchViewModel(
+                packageIndexSource = fakePackageIndexSource,
+                hapticEngine = fakeHaptic,
+                settingsRepository = fakeRepo,
+                nowEpochMillisProvider = { nowMillis },
+                ioDispatcher = testDispatcher,
+            )
+            vm.reconcileForTesting()
+            advanceUntilIdle()
+
+            // Pre-Break-Glass baseline: Blocked Quick Action refuses launch; Guarded Quick Action opens Friction
+            var directLaunchCount = 0
+            val initialBlockedQuick = vm.uiState.value.quickActions.first { it.component == blockedComponent }
+            vm.launchQuickAction(initialBlockedQuick) { directLaunchCount++ }
+            assertThat(directLaunchCount).isEqualTo(0)
+            assertThat(fakeHaptic.resistanceDetentCount).isEqualTo(1)
+            assertThat(vm.uiState.value.activeFriction).isNull()
+
+            val initialGuardedQuick = vm.uiState.value.quickActions.first { it.component == socialComponent }
+            vm.launchQuickAction(initialGuardedQuick) { directLaunchCount++ }
+            assertThat(directLaunchCount).isEqualTo(0)
+            assertThat(vm.uiState.value.activeFriction?.app?.component).isEqualTo(socialComponent)
+            vm.dismissFriction()
+
+            // Pre-Break-Glass Search: partial query "Soc" is blocked by requireFullTypingOfGuardedApps
+            vm.onQueryChanged("Soc")
+            advanceUntilIdle()
+            val preGuardedItem = vm.uiState.value.results.first().item
+            assertThat(vm.evaluateLaunch(preGuardedItem)).isEqualTo(LaunchResult.Blocked)
+            assertThat(fakeHaptic.resistanceDetentCount).isEqualTo(2)
+            vm.dismissSearch()
+
+            // Activate Break-Glass via NFC tap
+            vm.processScannedNfcTag("04:BB:CC:01")
+            advanceUntilIdle()
+            assertThat(vm.uiState.value.isBreakGlassActive).isTrue()
+
+            // 1. Blocked Quick Action launches directly with zero resistance detent or friction
+            val breakGlassBlockedQuick = vm.uiState.value.quickActions.first { it.component == blockedComponent }
+            vm.launchQuickAction(breakGlassBlockedQuick) { directLaunchCount++ }
+            assertThat(directLaunchCount).isEqualTo(1)
+            assertThat(fakeHaptic.resistanceDetentCount).isEqualTo(2)
+            assertThat(vm.uiState.value.activeFriction).isNull()
+
+            // 2. Guarded Quick Action launches directly with zero friction
+            val breakGlassGuardedQuick = vm.uiState.value.quickActions.first { it.component == socialComponent }
+            vm.launchQuickAction(breakGlassGuardedQuick) { directLaunchCount++ }
+            assertThat(directLaunchCount).isEqualTo(2)
+            assertThat(vm.uiState.value.activeFriction).isNull()
+
+            // 3. Search for previously-blocked "Arcade Games" -> surfaces as Direct and evaluateLaunch returns Launched
+            vm.onQueryChanged("Arc")
+            advanceUntilIdle()
+            assertThat(vm.uiState.value.results).hasSize(1)
+            val searchedBlockedItem = vm.uiState.value.results.first().item
+            assertThat(vm.evaluateLaunch(searchedBlockedItem)).isEqualTo(LaunchResult.Launched)
+
+            // 4. Partial query "Soc" for Guarded app with requireFullTypingOfGuardedApps = true -> Launched!
+            vm.onQueryChanged("Soc")
+            advanceUntilIdle()
+            assertThat(vm.uiState.value.results).hasSize(1)
+            val searchedGuardedItem = vm.uiState.value.results.first().item
+            assertThat(vm.evaluateLaunch(searchedGuardedItem)).isEqualTo(LaunchResult.Launched)
+            assertThat(fakeHaptic.resistanceDetentCount).isEqualTo(2)
+        }
+
+    @Test
+    fun breakGlassActive_overridesBlockAllAndGuardAllProfiles_andImmediatelyRelocksAtExactExpiryBeforeUiTick() =
+        runTest(testDispatcher) {
+            var nowMillis = 1_700_000_000_000L
+            val fakeHaptic = TestHapticEngine()
+            val strictBlockAll = com.garan.drytoast.core.model.CustomProfile(
+                id = "bedtime",
+                name = "Bedtime",
+                priority = 0,
+                enabled = true,
+                trigger = com.garan.drytoast.core.model.ProfileTrigger.Schedule(
+                    com.garan.drytoast.core.model.ScheduleTrigger(
+                        days = com.garan.drytoast.core.model.DayOfWeek.entries.toSet(),
+                        startTime = com.garan.drytoast.core.model.TimeOfDay(0, 0),
+                        endTime = com.garan.drytoast.core.model.TimeOfDay(23, 59),
+                    ),
+                ),
+                appAssignments = mapOf(
+                    calculatorComponent to com.garan.drytoast.core.model.AppAssignment.Standard,
+                ),
+                defaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.BLOCK_ALL,
+            )
+
+            val fakeRepo = com.garan.drytoast.ui.settings.FakeSettingsRepository(
+                com.garan.drytoast.core.model.DryToastSettings(
+                    general = com.garan.drytoast.core.model.GeneralSettings(
+                        breakGlassTagUid = "04:AA:BB:CC",
+                        breakGlassDurationMinutes = 15,
+                    ),
+                    baseProfile = com.garan.drytoast.core.model.BaseProfileSettings(
+                        quickActions = listOf(
+                            InstalledApp(cameraComponent, "Camera"),
+                        ),
+                    ),
+                    customProfiles = listOf(strictBlockAll),
+                ),
+            )
+
+            val vm = SearchViewModel(
+                packageIndexSource = fakePackageIndexSource,
+                defaultDialerPackage = dialerComponent.packageName,
+                hapticEngine = fakeHaptic,
+                settingsRepository = fakeRepo,
+                nowEpochMillisProvider = { nowMillis },
+                ioDispatcher = testDispatcher,
+            )
+            vm.reconcileForTesting()
+            advanceUntilIdle()
+
+            // Under BLOCK_ALL before Break-Glass: unlisted Camera Quick Action is blocked
+            var launchedCount = 0
+            vm.launchQuickAction(vm.uiState.value.quickActions.single()) { launchedCount++ }
+            assertThat(launchedCount).isEqualTo(0)
+            assertThat(fakeHaptic.resistanceDetentCount).isEqualTo(1)
+
+            // Activate 15-minute Break-Glass override
+            vm.processScannedNfcTag("04:AA:BB:CC")
+            advanceUntilIdle()
+            val staleDirectQuickItem = vm.uiState.value.quickActions.single()
+            assertThat(staleDirectQuickItem.accessState).isEqualTo(AppAccessState.Direct)
+
+            vm.launchQuickAction(staleDirectQuickItem) { launchedCount++ }
+            assertThat(launchedCount).isEqualTo(1)
+
+            vm.onQueryChanged("Camera")
+            advanceUntilIdle()
+            val staleDirectSearchItem = vm.uiState.value.results
+                .first { (it.item as SearchItem.App).component == cameraComponent }
+                .item
+            assertThat(vm.evaluateLaunch(staleDirectSearchItem)).isEqualTo(LaunchResult.Launched)
+
+            // Advance clock to exact millisecond of expiry WITHOUT calling refreshScheduleEvaluation() yet:
+            // Gatekeepers must immediately enforce BLOCK_ALL even on stale Direct UI items!
+            nowMillis += 15 * 60_000L
+            vm.launchQuickAction(staleDirectQuickItem) { launchedCount++ }
+            assertThat(launchedCount).isEqualTo(1)
+            assertThat(fakeHaptic.resistanceDetentCount).isEqualTo(2)
+            assertThat(vm.evaluateLaunch(staleDirectSearchItem)).isEqualTo(LaunchResult.Blocked)
+
+            // Switch profile to GUARD_ALL and verify Break-Glass also overrides GUARD_ALL -> Direct -> FrictionRequired
+            fakeRepo.saveCustomProfile(
+                strictBlockAll.copy(
+                    defaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.GUARD_ALL,
+                    frictionOverride = com.garan.drytoast.core.model.FrictionChoice.CARET_TRACING,
+                ),
+            )
+            advanceUntilIdle()
+            assertThat(vm.evaluateLaunch(staleDirectSearchItem)).isInstanceOf(LaunchResult.FrictionRequired::class.java)
+
+            vm.processScannedNfcTag("04:AA:BB:CC")
+            advanceUntilIdle()
+            assertThat(vm.evaluateLaunch(staleDirectSearchItem)).isEqualTo(LaunchResult.Launched)
+            vm.launchQuickAction(vm.uiState.value.quickActions.single()) { launchedCount++ }
+            assertThat(launchedCount).isEqualTo(2)
+            assertThat(vm.uiState.value.activeFriction).isNull()
+        }
+
+    @Test
     fun profileDefaultRule_blockAll_hidesUnspecifiedAppsInSearchAndReconcilesDpcWhileAllowingExplicitAndDialer() =
         runTest(testDispatcher) {
             val reconciledBlocked = mutableListOf<Set<ComponentKey>>()
