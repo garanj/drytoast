@@ -394,4 +394,64 @@ class AndroidPackageIndexSourceTest {
                 ComponentKey("com.slack", "com.slack.SlackActivity", userSerial = 10L),
             )
         }
+
+    @Test
+    fun `observePackageChanges offloads callback label resolution onto ioDispatcher off main thread`() =
+        runTest(testDispatcher) {
+            val user = Process.myUserHandle()
+            registerUserProfile(user, 0L)
+
+            val mainLooper = android.os.Looper.getMainLooper()
+            var labelResolutionCount = 0
+
+            val info = Shadow.newInstanceOf(LauncherActivityInfo::class.java)
+            val component = ComponentName("com.example.heavy", "com.example.heavy.MainActivity")
+            val activityInfo = object : ActivityInfo() {
+                override fun loadLabel(pm: PackageManager): CharSequence {
+                    labelResolutionCount++
+                    return "Heavy App"
+                }
+            }.apply {
+                packageName = component.packageName
+                name = component.className
+                applicationInfo = ApplicationInfo().apply {
+                    packageName = component.packageName
+                }
+            }
+            val internal = ReflectionHelpers.callConstructor(
+                Class.forName("android.content.pm.LauncherActivityInfoInternal"),
+                ReflectionHelpers.ClassParameter(ActivityInfo::class.java, activityInfo),
+                ReflectionHelpers.ClassParameter(
+                    Class.forName("android.content.pm.IncrementalStatesInfo"),
+                    null,
+                ),
+                ReflectionHelpers.ClassParameter(UserHandle::class.java, user),
+            )
+            ReflectionHelpers.setField(internal, "mComponentName", component)
+            ReflectionHelpers.setField(info, "mInternal", internal)
+            ReflectionHelpers.setField(info, "mPm", context.packageManager)
+            shadowLauncherApps.addActivity(user, info)
+
+            val collected = mutableListOf<PackageChangeEvent>()
+            val job = launch(testDispatcher) {
+                packageIndexSource.observePackageChanges().collect {
+                    collected.add(it)
+                }
+            }
+            testScheduler.advanceUntilIdle()
+
+            // Deliver callback on main looper without advancing ioDispatcher (testDispatcher):
+            // Main thread must NOT perform label/IPC resolution synchronously!
+            shadowLauncherApps.notifyPackageAdded("com.example.heavy")
+            Shadows.shadowOf(mainLooper).idle()
+            assertThat(labelResolutionCount).isEqualTo(0)
+            assertThat(collected).isEmpty()
+
+            // Advancing ioDispatcher executes the offloaded IPC & emits the Added event
+            testScheduler.advanceUntilIdle()
+            assertThat(labelResolutionCount).isGreaterThan(0)
+            assertThat(collected).hasSize(1)
+
+            job.cancel()
+        }
 }

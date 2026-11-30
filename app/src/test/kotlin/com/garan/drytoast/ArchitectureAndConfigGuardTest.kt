@@ -296,4 +296,38 @@ class ArchitectureAndConfigGuardTest {
             ),
         ).isEqualTo(0)
     }
+
+    @Test
+    fun themeAndSemanticTokens_defineMonochromeErrorRolesAndAvoidDirectColorImportsInTargetSurfaces() {
+        val themeContent = File(rootDir, "app/src/main/kotlin/com/garan/drytoast/ui/theme/Theme.kt").readText()
+        assertThat(themeContent).contains("error =")
+        assertThat(themeContent).contains("onError =")
+        assertThat(themeContent).contains("errorContainer =")
+        assertThat(themeContent).contains("onErrorContainer =")
+
+        val semanticTokenFiles = listOf(
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/DryToastMultiStateToggle.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/search/DryToastSearchSurface.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/home/DryToastHomeScreen.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/friction/DragSortSurface.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/friction/TypedIntentionSurface.kt",
+        )
+        val forbiddenColorImports = listOf(
+            "import com.garan.drytoast.ui.theme.AmoledBlack",
+            "import com.garan.drytoast.ui.theme.PureWhite",
+            "import com.garan.drytoast.ui.theme.SubtleGray",
+            "import com.garan.drytoast.ui.theme.CharcoalGray",
+            "import com.garan.drytoast.ui.theme.HairlineBorder",
+        )
+        val violations = mutableListOf<String>()
+        for (relPath in semanticTokenFiles) {
+            val content = File(rootDir, relPath).readText()
+            for (forbidden in forbiddenColorImports) {
+                if (content.contains(forbidden)) {
+                    violations.add("$relPath -> $forbidden")
+                }
+            }
+        }
+        assertThat(violations).isEmpty()
+    }
 }

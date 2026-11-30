@@ -67,9 +67,6 @@ import com.garan.drytoast.core.friction.TypedIntentionSession
 import com.garan.drytoast.core.port.HapticEngine
 import com.garan.drytoast.core.port.NoOpHapticEngine
 import com.garan.drytoast.ui.motion.DryToastMotion
-import com.garan.drytoast.ui.theme.AmoledBlack
-import com.garan.drytoast.ui.theme.PureWhite
-import com.garan.drytoast.ui.theme.SubtleGray
 import kotlin.random.Random
 
 private val MAX_TYPED_INTENTION_WIDTH = 600.dp
@@ -261,10 +258,14 @@ fun TypedIntentionSurface(
         )
     }
 
+    val colorScheme = MaterialTheme.colorScheme
+    val onSurfaceColor = colorScheme.onSurface
+    val onSurfaceVariantColor = colorScheme.onSurfaceVariant
+
     val containerModifier = if (embedded) {
         modifier
             .fillMaxWidth()
-            .background(AmoledBlack)
+            .background(colorScheme.background)
             .pointerInput(Unit) {
                 detectTapGestures {
                     focusRequester.requestFocus()
@@ -274,7 +275,7 @@ fun TypedIntentionSurface(
     } else {
         modifier
             .fillMaxSize()
-            .background(AmoledBlack)
+            .background(colorScheme.background)
             .safeDrawingPadding()
             .imePadding()
             .pointerInput(Unit) {
@@ -307,18 +308,18 @@ fun TypedIntentionSurface(
             Text(
                 text = stringResource(R.string.friction_typed_intention_header),
                 style = headerStyle,
-                color = SubtleGray,
+                color = onSurfaceVariantColor,
             )
 
             Spacer(modifier = Modifier.height(if (compactHeight) 6.dp else 16.dp))
 
-            // Dual-tone illuminated phrase: matched text is PureWhite, remaining is SubtleGray
-            val annotatedPhrase = remember(matchedCount, targetPhrase) {
+            // Dual-tone illuminated phrase: matched text is onSurface, remaining is onSurfaceVariant
+            val annotatedPhrase = remember(matchedCount, targetPhrase, onSurfaceColor, onSurfaceVariantColor) {
                 buildAnnotatedString {
-                    withStyle(SpanStyle(color = PureWhite)) {
+                    withStyle(SpanStyle(color = onSurfaceColor)) {
                         append(session.matchedText)
                     }
-                    withStyle(SpanStyle(color = SubtleGray)) {
+                    withStyle(SpanStyle(color = onSurfaceVariantColor)) {
                         append(session.remainingText)
                     }
                 }
@@ -360,7 +361,7 @@ fun TypedIntentionSurface(
                     Text(
                         text = stringResource(if (complete) R.string.action_open else R.string.action_go_back),
                         style = MaterialTheme.typography.titleMedium,
-                        color = if (complete) PureWhite else SubtleGray,
+                        color = if (complete) onSurfaceColor else onSurfaceVariantColor,
                     )
                 }
             }

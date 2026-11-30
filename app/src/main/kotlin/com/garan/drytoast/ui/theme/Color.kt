@@ -15,6 +15,8 @@ val SurfaceContainer = Color(0xFF121212)
 val SurfaceContainerHigh = Color(0xFF1A1A1A)
 val SurfaceContainerHighest = Color(0xFF242424)
 val OutlineGray = Color(0xFF444444)
+val ErrorMonochrome = Color(0xFFE6E6E6)
+val ErrorContainerMonochrome = Color(0xFF222222)
 
 // 5-Step Monochrome Luminance Ramp for Caret Tracing Checkpoint
 val CaretPass1Gray = Color(0xFF2B2B2B)

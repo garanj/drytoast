@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import com.garan.drytoast.core.model.AntiMetrics
 import com.garan.drytoast.core.port.AntiMetricsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,7 +14,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlin.math.abs
 
 /**
  * Android implementation of [AntiMetricsRepository].
@@ -34,14 +34,17 @@ class AndroidAntiMetricsRepository(
 
     private val appContext = context.applicationContext ?: context
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val lock = Any()
+
+    @Volatile
+    private var registeredReceiver: BroadcastReceiver? = null
 
     private val _metrics = MutableStateFlow(loadInitialMetrics())
     override val metrics: StateFlow<AntiMetrics> = _metrics.asStateFlow()
 
     init {
-        synchronized(Companion) {
-            activeInstance = this
-            if (registerSystemReceiver && activeReceiver == null) {
+        if (registerSystemReceiver) {
+            synchronized(lock) {
                 val filter = IntentFilter().apply {
                     addAction(Intent.ACTION_SCREEN_OFF)
                     addAction(Intent.ACTION_USER_PRESENT)
@@ -49,44 +52,46 @@ class AndroidAntiMetricsRepository(
                     addAction(Intent.ACTION_TIME_CHANGED)
                     addAction(Intent.ACTION_TIMEZONE_CHANGED)
                 }
-                val newReceiver = object : BroadcastReceiver() {
+                val receiver = object : BroadcastReceiver() {
                     override fun onReceive(c: Context?, intent: Intent?) {
                         when (intent?.action) {
-                            Intent.ACTION_SCREEN_OFF -> activeInstance?.onScreenOff()
-                            Intent.ACTION_USER_PRESENT -> activeInstance?.onUnlock()
+                            Intent.ACTION_SCREEN_OFF -> onScreenOff()
+                            Intent.ACTION_USER_PRESENT -> onUnlock()
                             Intent.ACTION_DATE_CHANGED,
                             Intent.ACTION_TIME_CHANGED,
                             Intent.ACTION_TIMEZONE_CHANGED,
-                            -> activeInstance?.refreshForCurrentDate()
+                            -> refreshForCurrentDate()
                         }
                     }
                 }
-                appContext.registerReceiver(newReceiver, filter)
-                activeReceiver = newReceiver
+                ContextCompat.registerReceiver(
+                    appContext,
+                    receiver,
+                    filter,
+                    ContextCompat.RECEIVER_NOT_EXPORTED,
+                )
+                registeredReceiver = receiver
             }
         }
     }
 
     /**
-     * Unregisters the shared process-scoped [BroadcastReceiver] and clears static instance references.
+     * Unregisters this repository instance's [BroadcastReceiver] idempotently.
      */
     fun unregister() {
-        synchronized(Companion) {
-            activeReceiver?.let {
+        synchronized(lock) {
+            registeredReceiver?.let { receiver ->
                 try {
-                    appContext.unregisterReceiver(it)
+                    appContext.unregisterReceiver(receiver)
                 } catch (_: IllegalArgumentException) {
                     // Already unregistered
                 }
-                activeReceiver = null
-            }
-            if (activeInstance === this) {
-                activeInstance = null
+                registeredReceiver = null
             }
         }
     }
 
-    private fun loadInitialMetrics(): AntiMetrics {
+    private fun loadInitialMetrics(): AntiMetrics = synchronized(lock) {
         val storedDate = prefs.getString(KEY_LAST_UNLOCK_DATE, null)
         val todayDate = LocalDate.now(zoneIdProvider()).toString()
         val count = if (storedDate == todayDate) {
@@ -99,94 +104,114 @@ class AndroidAntiMetricsRepository(
         } else {
             null
         }
-        return AntiMetrics(
+        AntiMetrics(
             restDurationMs = lastRest,
             unlockCount = count,
         )
     }
 
     override fun onScreenOff(timestampMs: Long) {
-        prefs.edit()
-            .putLong(KEY_SCREEN_OFF_TIMESTAMP, timestampMs)
-            .putLong(KEY_SCREEN_OFF_ELAPSED, elapsedRealtimeProvider())
-            .apply()
+        synchronized(lock) {
+            prefs.edit()
+                .putLong(KEY_SCREEN_OFF_TIMESTAMP, timestampMs)
+                .putLong(KEY_SCREEN_OFF_ELAPSED, elapsedRealtimeProvider())
+                .apply()
+        }
         onScreenOffListener?.invoke()
     }
 
     override fun onUnlock(timestampMs: Long) {
-        val lastScreenOff = prefs.getLong(KEY_SCREEN_OFF_TIMESTAMP, -1L)
-        val lastElapsedOff = prefs.getLong(KEY_SCREEN_OFF_ELAPSED, -1L)
-        val lastUnlockTimestamp = prefs.getLong(KEY_LAST_UNLOCK_TIMESTAMP, 0L)
+        synchronized(lock) {
+            val lastScreenOff = prefs.getLong(KEY_SCREEN_OFF_TIMESTAMP, -1L)
+            val lastElapsedOff = prefs.getLong(KEY_SCREEN_OFF_ELAPSED, -1L)
+            val lastUnlockTimestamp = prefs.getLong(KEY_LAST_UNLOCK_TIMESTAMP, 0L)
+            val lastUnlockElapsed = prefs.getLong(KEY_LAST_UNLOCK_ELAPSED, -1L)
+            val currentElapsed = elapsedRealtimeProvider()
 
-        // If no intervening screen-off occurred and this broadcast arrived within the debounce window,
-        // it is a duplicate broadcast (e.g. Pixel two-stage biometric dismiss pipeline).
-        if (lastScreenOff == -1L &&
-            lastUnlockTimestamp > 0L &&
-            abs(timestampMs - lastUnlockTimestamp) < DEBOUNCE_WINDOW_MS
-        ) {
-            return
+            // If no intervening screen-off occurred and this broadcast arrived within the monotonic
+            // debounce window, ignore it (e.g. Pixel two-stage biometric dismiss pipeline).
+            if (lastScreenOff == -1L &&
+                isDuplicateUnlockWithinDebounceWindow(
+                    currentElapsed = currentElapsed,
+                    lastUnlockElapsed = lastUnlockElapsed,
+                    timestampMs = timestampMs,
+                    lastUnlockTimestamp = lastUnlockTimestamp,
+                )
+            ) {
+                return
+            }
+
+            val restDurationMs = when {
+                lastScreenOff > 0L && timestampMs >= lastScreenOff -> timestampMs - lastScreenOff
+                lastScreenOff > 0L && lastElapsedOff > 0L && currentElapsed >= lastElapsedOff ->
+                    currentElapsed - lastElapsedOff
+                else -> _metrics.value.restDurationMs
+            }
+
+            val todayDate = Instant.ofEpochMilli(timestampMs).atZone(zoneIdProvider()).toLocalDate().toString()
+            val storedDate = prefs.getString(KEY_LAST_UNLOCK_DATE, null)
+            val currentCount = prefs.getInt(KEY_UNLOCK_COUNT, 0)
+
+            val newCount = if (storedDate == todayDate) {
+                currentCount + 1
+            } else {
+                1
+            }
+
+            val editor = prefs.edit()
+                .putString(KEY_LAST_UNLOCK_DATE, todayDate)
+                .putLong(KEY_LAST_UNLOCK_TIMESTAMP, timestampMs)
+                .putLong(KEY_LAST_UNLOCK_ELAPSED, currentElapsed)
+                .putInt(KEY_UNLOCK_COUNT, newCount)
+                .remove(KEY_SCREEN_OFF_TIMESTAMP)
+                .remove(KEY_SCREEN_OFF_ELAPSED)
+
+            if (restDurationMs != null) {
+                editor.putLong(KEY_LAST_REST_DURATION, restDurationMs)
+            }
+            editor.apply()
+
+            _metrics.value = AntiMetrics(
+                restDurationMs = restDurationMs,
+                unlockCount = newCount,
+            )
         }
+    }
 
-        val currentElapsed = elapsedRealtimeProvider()
-        val restDurationMs = when {
-            lastScreenOff > 0L && timestampMs >= lastScreenOff -> timestampMs - lastScreenOff
-            lastScreenOff > 0L && lastElapsedOff > 0L && currentElapsed >= lastElapsedOff ->
-                currentElapsed - lastElapsedOff
-            else -> _metrics.value.restDurationMs
-        }
-
-        val todayDate = Instant.ofEpochMilli(timestampMs).atZone(zoneIdProvider()).toLocalDate().toString()
-        val storedDate = prefs.getString(KEY_LAST_UNLOCK_DATE, null)
-        val currentCount = prefs.getInt(KEY_UNLOCK_COUNT, 0)
-
-        val newCount = if (storedDate == todayDate) {
-            currentCount + 1
-        } else {
-            1
-        }
-
-        val editor = prefs.edit()
-            .putString(KEY_LAST_UNLOCK_DATE, todayDate)
-            .putLong(KEY_LAST_UNLOCK_TIMESTAMP, timestampMs)
-            .putInt(KEY_UNLOCK_COUNT, newCount)
-            .remove(KEY_SCREEN_OFF_TIMESTAMP)
-            .remove(KEY_SCREEN_OFF_ELAPSED)
-
-        if (restDurationMs != null) {
-            editor.putLong(KEY_LAST_REST_DURATION, restDurationMs)
-        }
-        editor.apply()
-
-        _metrics.value = AntiMetrics(
-            restDurationMs = restDurationMs,
-            unlockCount = newCount,
-        )
+    private fun isDuplicateUnlockWithinDebounceWindow(
+        currentElapsed: Long,
+        lastUnlockElapsed: Long,
+        timestampMs: Long,
+        lastUnlockTimestamp: Long,
+    ): Boolean = when {
+        lastUnlockElapsed >= 0L && currentElapsed > lastUnlockElapsed ->
+            (currentElapsed - lastUnlockElapsed) < DEBOUNCE_WINDOW_MS
+        lastUnlockElapsed >= 0L && currentElapsed == lastUnlockElapsed && lastUnlockTimestamp > 0L ->
+            (timestampMs - lastUnlockTimestamp) in 0 until DEBOUNCE_WINDOW_MS
+        else -> false
     }
 
     override fun refreshForCurrentDate(timestampMs: Long) {
-        val todayDate = Instant.ofEpochMilli(timestampMs).atZone(zoneIdProvider()).toLocalDate().toString()
-        val storedDate = prefs.getString(KEY_LAST_UNLOCK_DATE, null)
-        if (storedDate != null && storedDate != todayDate) {
-            prefs.edit()
-                .putString(KEY_LAST_UNLOCK_DATE, todayDate)
-                .putInt(KEY_UNLOCK_COUNT, 0)
-                .apply()
-            _metrics.value = _metrics.value.copy(unlockCount = 0)
+        synchronized(lock) {
+            val todayDate = Instant.ofEpochMilli(timestampMs).atZone(zoneIdProvider()).toLocalDate().toString()
+            val storedDate = prefs.getString(KEY_LAST_UNLOCK_DATE, null)
+            if (storedDate != null && storedDate != todayDate) {
+                prefs.edit()
+                    .putString(KEY_LAST_UNLOCK_DATE, todayDate)
+                    .putInt(KEY_UNLOCK_COUNT, 0)
+                    .apply()
+                _metrics.value = _metrics.value.copy(unlockCount = 0)
+            }
         }
     }
 
     companion object {
-        @Volatile
-        private var activeReceiver: BroadcastReceiver? = null
-
-        @Volatile
-        private var activeInstance: AndroidAntiMetricsRepository? = null
-
         private const val PREFS_NAME = "dry_toast_anti_metrics"
         private const val KEY_SCREEN_OFF_TIMESTAMP = "key_screen_off_timestamp"
         private const val KEY_SCREEN_OFF_ELAPSED = "key_screen_off_elapsed"
         private const val KEY_LAST_UNLOCK_DATE = "key_last_unlock_date"
         private const val KEY_LAST_UNLOCK_TIMESTAMP = "key_last_unlock_timestamp"
+        private const val KEY_LAST_UNLOCK_ELAPSED = "key_last_unlock_elapsed"
         private const val KEY_UNLOCK_COUNT = "key_unlock_count"
         private const val KEY_LAST_REST_DURATION = "key_last_rest_duration"
 

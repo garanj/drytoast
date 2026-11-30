@@ -319,9 +319,15 @@ fun DryToastHomeCanvas(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .safeDrawingPadding()
-            .onGloballyPositioned { coords ->
-                safeAreaBoundsInWindow = coords.boundsInWindow()
-            },
+            .then(
+                if (horizontalTabletopFold != null) {
+                    Modifier.onGloballyPositioned { coords ->
+                        safeAreaBoundsInWindow = coords.boundsInWindow()
+                    }
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = Alignment.TopCenter,
     ) {
         val safeTopPx = safeAreaBoundsInWindow?.top ?: 0f

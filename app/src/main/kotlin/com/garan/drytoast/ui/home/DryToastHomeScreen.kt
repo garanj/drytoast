@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -76,7 +77,6 @@ import com.garan.drytoast.ui.launcher.AppLauncher
 import com.garan.drytoast.ui.motion.DryToastMotion
 import com.garan.drytoast.ui.search.DryToastSearchSurface
 import com.garan.drytoast.ui.search.SearchViewModel
-import com.garan.drytoast.ui.theme.SubtleGray
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -442,7 +442,8 @@ fun DryToastHomeScreen(
                     Text(
                         text = stringResource(R.string.hint_long_press_to_configure),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = SubtleGray.copy(alpha = hintAlpha.value),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.graphicsLayer { alpha = hintAlpha.value },
                     )
                 }
             }

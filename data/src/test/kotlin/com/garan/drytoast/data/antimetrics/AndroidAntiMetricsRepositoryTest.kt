@@ -215,4 +215,45 @@ class AndroidAntiMetricsRepositoryTest {
 
         assertThat(callbackCount).isEqualTo(1)
     }
+
+    @Test
+    fun multipleInstances_maintainIndependentReceivers_andMonotonicDebounceIgnoresNtpWallClockJump() {
+        var monotonicMs = 50_000L
+        val repo1 = AndroidAntiMetricsRepository(
+            context = context,
+            zoneIdProvider = { fixedZone },
+            elapsedRealtimeProvider = { monotonicMs },
+            registerSystemReceiver = true,
+        )
+        val repo2 = AndroidAntiMetricsRepository(
+            context = context,
+            zoneIdProvider = { fixedZone },
+            elapsedRealtimeProvider = { monotonicMs },
+            registerSystemReceiver = true,
+        )
+
+        // Unregistering repo2 must NOT break repo1's registered system BroadcastReceiver
+        repo2.unregister()
+
+        context.sendBroadcast(android.content.Intent(android.content.Intent.ACTION_USER_PRESENT))
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertThat(repo1.metrics.value.unlockCount).isEqualTo(1)
+
+        // Monotonic debounce: 400ms monotonic later (< 2000ms), even if NTP jumps wall clock +60s, must still debounce
+        val baseWallTime = LocalDate.of(2026, 11, 5).atTime(12, 0, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+        monotonicMs += 5_000L
+        repo1.onUnlock(baseWallTime)
+        val countAfterFirstExplicitUnlock = repo1.metrics.value.unlockCount
+
+        monotonicMs += 400L
+        repo1.onUnlock(baseWallTime + 60_000L)
+        assertThat(repo1.metrics.value.unlockCount).isEqualTo(countAfterFirstExplicitUnlock)
+
+        // After 2500ms monotonic (> 2000ms), even if NTP jumps wall clock backward to exact same millisecond, counts!
+        monotonicMs += 2_500L
+        repo1.onUnlock(baseWallTime + 60_000L)
+        assertThat(repo1.metrics.value.unlockCount).isEqualTo(countAfterFirstExplicitUnlock + 1)
+
+        repo1.unregister()
+    }
 }
