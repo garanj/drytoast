@@ -1,5 +1,6 @@
 package com.garan.drytoast.core.port
 
+import com.garan.drytoast.core.model.AppAssignment
 import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.CustomProfile
@@ -33,9 +34,51 @@ interface SettingsRepository {
     suspend fun updateGeneralSettings(general: GeneralSettings)
 
     /**
+     * Atomically reads and updates the editable [GeneralSettings] inside the backing store's
+     * serialization lock so concurrent toggles never overwrite one another.
+     */
+    suspend fun transformGeneralSettings(transform: (GeneralSettings) -> GeneralSettings) {
+        val current = getSettings().editableSnapshot.general
+        val updated = transform(current)
+        if (updated != current) {
+            updateGeneralSettings(updated)
+        }
+    }
+
+    /**
      * Updates the [BaseProfileSettings] (friction preferences, quick actions, and app assignments).
      */
     suspend fun updateBaseProfile(baseProfile: BaseProfileSettings)
+
+    /**
+     * Atomically reads and updates the editable [BaseProfileSettings] inside the backing store's
+     * serialization lock so rapid toggles, quick-action edits, and app assignments never clobber.
+     */
+    suspend fun transformBaseProfile(transform: (BaseProfileSettings) -> BaseProfileSettings) {
+        val current = getSettings().editableSnapshot.baseProfile
+        val updated = transform(current)
+        if (updated != current) {
+            updateBaseProfile(updated)
+        }
+    }
+
+    /**
+     * Atomically updates or clears a single [component]'s [AppAssignment] on the Base Profile.
+     */
+    suspend fun updateBaseAppAssignment(component: ComponentKey, assignment: AppAssignment?) {
+        transformBaseProfile { current ->
+            val updatedAssignments = if (assignment == null) {
+                current.appAssignments - component
+            } else {
+                current.appAssignments + (component to assignment)
+            }
+            if (updatedAssignments == current.appAssignments) {
+                current
+            } else {
+                current.copy(appAssignments = updatedAssignments)
+            }
+        }
+    }
 
     /**
      * Sets whether the first-run onboarding hint has been displayed.
@@ -61,6 +104,40 @@ interface SettingsRepository {
      * Adds or updates a single [CustomProfile].
      */
     suspend fun saveCustomProfile(profile: CustomProfile)
+
+    /**
+     * Atomically transforms an existing [CustomProfile] matching [profileId] inside the backing
+     * store's serialization lock (no-op if no profile with [profileId] exists).
+     */
+    suspend fun transformCustomProfile(profileId: String, transform: (CustomProfile) -> CustomProfile) {
+        val existing = getSettings().editableSnapshot.customProfiles.firstOrNull { it.id == profileId } ?: return
+        val updated = transform(existing)
+        if (updated != existing) {
+            saveCustomProfile(updated)
+        }
+    }
+
+    /**
+     * Atomically updates or clears a single [component]'s [AppAssignment] override on [profileId].
+     */
+    suspend fun updateCustomProfileAppAssignment(
+        profileId: String,
+        component: ComponentKey,
+        assignment: AppAssignment?,
+    ) {
+        transformCustomProfile(profileId) { profile ->
+            val updatedAssignments = if (assignment == null) {
+                profile.appAssignments - component
+            } else {
+                profile.appAssignments + (component to assignment)
+            }
+            if (updatedAssignments == profile.appAssignments) {
+                profile
+            } else {
+                profile.copy(appAssignments = updatedAssignments)
+            }
+        }
+    }
 
     /**
      * Deletes a [CustomProfile] by its ID.

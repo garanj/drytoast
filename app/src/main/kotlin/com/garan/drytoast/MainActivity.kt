@@ -79,6 +79,7 @@ import com.garan.drytoast.ui.settings.navigateFromSettingsMaster
 import com.garan.drytoast.ui.settings.rememberSettingsTwoPaneSceneStrategy
 import com.garan.drytoast.ui.theme.DryToastTheme
 import com.garan.drytoast.ui.util.ImeUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -675,6 +676,7 @@ class MainActivity : ComponentActivity() {
                             if (backStack.size > 1) backStack.removeLastOrNull()
                         },
                         hapticEngine = hapticEngine,
+                        onUpdateAppAssignment = settingsViewModel::updateAppAssignment,
                     )
                 }
                 val sceneStrategies = remember(settingsTwoPaneStrategy) {
@@ -789,22 +791,31 @@ class MainActivity : ComponentActivity() {
                                     return@rememberLauncherForActivityResult
                                 }
                                 coroutineScope.launch {
-                                    val encoded = runCatching {
+                                    val encoded = try {
                                         settingsViewModel.consumePendingExportJson()
-                                    }.getOrNull()
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        null
+                                    }
                                     if (encoded == null) {
                                         backupStatusMessage = getString(R.string.backup_export_failed)
                                         return@launch
                                     }
-                                    val result = runCatching {
+                                    val wroteSuccessfully = try {
                                         withContext(Dispatchers.IO) {
                                             contentResolver.openOutputStream(uri)?.use { stream ->
                                                 stream.write(encoded.toByteArray(Charsets.UTF_8))
                                                 stream.flush()
                                             } ?: error("Unable to open destination file")
                                         }
+                                        true
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        false
                                     }
-                                    backupStatusMessage = if (result.isSuccess) {
+                                    backupStatusMessage = if (wroteSuccessfully) {
                                         getString(R.string.backup_export_success)
                                     } else {
                                         getString(R.string.backup_export_failed)
@@ -817,8 +828,14 @@ class MainActivity : ComponentActivity() {
                             ) { uri ->
                                 if (uri == null) return@rememberLauncherForActivityResult
                                 coroutineScope.launch {
-                                    val rawJson = withContext(Dispatchers.IO) {
-                                        runCatching { readBoundedUtf8Text(uri) }.getOrNull()
+                                    val rawJson = try {
+                                        withContext(Dispatchers.IO) {
+                                            readBoundedUtf8Text(uri)
+                                        }
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        null
                                     }
                                     if (rawJson == null) {
                                         backupStatusMessage = getString(R.string.backup_import_read_failed)
@@ -1130,6 +1147,17 @@ class MainActivity : ComponentActivity() {
                                 onUpdateProfileDefaultRule = { rule ->
                                     targetProfile?.let { profile ->
                                         settingsViewModel.updateCustomProfileDefaultRule(profile.id, rule)
+                                    }
+                                },
+                                onUpdateAppAssignment = { component, assignment ->
+                                    if (targetProfile != null) {
+                                        settingsViewModel.updateCustomProfileAppAssignment(
+                                            profileId = targetProfile.id,
+                                            component = component,
+                                            assignment = assignment,
+                                        )
+                                    } else {
+                                        settingsViewModel.updateAppAssignment(component, assignment)
                                     }
                                 },
                             )

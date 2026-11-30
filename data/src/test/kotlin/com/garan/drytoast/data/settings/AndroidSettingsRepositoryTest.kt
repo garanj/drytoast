@@ -1,6 +1,10 @@
 package com.garan.drytoast.data.settings
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.garan.drytoast.core.model.AppAssignment
 import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.ComponentKey
@@ -9,6 +13,7 @@ import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.InstalledApp
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -33,6 +38,7 @@ class AndroidSettingsRepositoryTest {
     private val testScope = TestScope(testDispatcher)
 
     private var currentBootCount: Int = 10
+    private lateinit var testDataStore: DataStore<Preferences>
     private lateinit var repository: AndroidSettingsRepository
 
     private val chromeKey = ComponentKey("com.android.chrome", "com.google.android.apps.chrome.Main")
@@ -46,12 +52,12 @@ class AndroidSettingsRepositoryTest {
     fun setUp() {
         currentBootCount = 10
         val testFile = tmpFolder.newFile("test_settings.preferences_pb")
-        val dataStore = PreferenceDataStoreFactory.create(
+        testDataStore = PreferenceDataStoreFactory.create(
             scope = testScope,
             produceFile = { testFile },
         )
         repository = AndroidSettingsRepository(
-            dataStore = dataStore,
+            dataStore = testDataStore,
             ioDispatcher = testDispatcher,
             bootCountProvider = { currentBootCount },
         )
@@ -1147,5 +1153,141 @@ class AndroidSettingsRepositoryTest {
             assertThat(byId.getValue("focus-guard-all").enabled).isTrue()
             assertThat(byId.getValue("calc-fallthrough").appAssignments).isEmpty()
             assertThat(byId.getValue("calc-fallthrough").enabled).isFalse()
+        }
+
+    @Test
+    fun partialJsonCorruption_skipsMalformedEntriesWithoutWipingValidSiblings() = runTest(testDispatcher) {
+        testDataStore.edit { prefs ->
+            prefs[stringPreferencesKey("quick_actions")] = """
+                [
+                  {"component": "${chromeKey.flattenToString()}", "label": "Chrome"},
+                  "not-an-object",
+                  {"component": "${clockKey.flattenToString()}", "label": "Clock"}
+                ]
+            """.trimIndent()
+            prefs[stringPreferencesKey("saved_triggers")] = """
+                [
+                  {"id": "", "name": "Invalid Blank Id", "trigger": {"type": "SCHEDULE"}},
+                  {"id": "t-corrupt-hour", "name": "Bad Hour", "trigger": {"type": "SCHEDULE", "startHour": 99, "endHour": 17}},
+                  {"id": "t-valid-morning", "name": "Morning", "trigger": {"type": "SCHEDULE", "days": ["MONDAY"], "startHour": 8, "startMinute": 0, "endHour": 12, "endMinute": 0}},
+                  {"missing_id_and_name": true},
+                  {"id": "t-valid-evening", "name": "Evening", "trigger": {"type": "SCHEDULE", "days": ["FRIDAY"], "startHour": 18, "startMinute": 0, "endHour": 22, "endMinute": 0}}
+                ]
+            """.trimIndent()
+            prefs[stringPreferencesKey("custom_profiles")] = """
+                [
+                  {"id": "corrupt-negative-priority", "name": "Broken", "priority": -5},
+                  {"id": "valid-work", "name": "Work", "enabled": true, "priority": 0, "activationRules": [["t-valid-morning"]], "defaultRule": "FALLTHROUGH"},
+                  {"missing_required_fields": 123},
+                  {"id": "valid-evening", "name": "Evening", "enabled": true, "priority": 1, "activationRules": [["t-valid-evening"]], "defaultRule": "BLOCK_ALL"}
+                ]
+            """.trimIndent()
+            prefs[stringPreferencesKey("nfc_latches")] = """
+                [
+                  {"triggerId": "bad-latch", "latchedAtEpochMillis": 1000, "expiresAtEpochMillis": "not-a-long"},
+                  {"triggerId": "t-valid-morning", "latchedAtEpochMillis": 1000, "expiresAtEpochMillis": 9000}
+                ]
+            """.trimIndent()
+            prefs[stringPreferencesKey("nfc_daily_usage")] = """
+                [
+                  {"triggerId": "bad-usage", "localDate": "not-iso-date", "tapCount": -10},
+                  {"triggerId": "t-valid-morning", "localDate": "2026-03-02", "tapCount": 2}
+                ]
+            """.trimIndent()
+        }
+
+        val settings = repository.getSettings()
+        assertThat(settings.baseProfile.quickActions).containsExactly(chromeApp, clockApp).inOrder()
+        assertThat(settings.savedTriggers.map { it.id })
+            .containsExactly("t-valid-morning", "t-valid-evening")
+        assertThat(settings.customProfiles.map { it.id })
+            .containsExactly("valid-work", "valid-evening")
+            .inOrder()
+        assertThat(settings.nfcLatches.keys).containsExactly("t-valid-morning")
+        assertThat(settings.nfcDailyUsage.keys).containsExactly("t-valid-morning")
+
+        // Subsequent save must retain all surviving valid profiles instead of overwriting with only the new one
+        repository.saveCustomProfile(
+            com.garan.drytoast.core.model.CustomProfile(
+                id = "new-weekend",
+                name = "Weekend",
+                priority = 2,
+            ),
+        )
+        assertThat(repository.getSettings().customProfiles.map { it.id })
+            .containsExactly("valid-work", "valid-evening", "new-weekend")
+    }
+
+    @Test
+    fun atomicTransforms_underConcurrentCoroutines_preserveEveryGeneralBaseAndProfileMutation() =
+        runTest(testDispatcher) {
+            val profile = com.garan.drytoast.core.model.CustomProfile(
+                id = "work",
+                name = "Work",
+                priority = 0,
+            )
+            repository.saveCustomProfile(profile)
+
+            val jobs = listOf(
+                async { repository.transformGeneralSettings { it.copy(showUnlocks = false) } },
+                async { repository.transformGeneralSettings { it.copy(showRest = false) } },
+                async { repository.transformGeneralSettings { it.copy(showDialerIcon = false) } },
+                async { repository.transformGeneralSettings { it.copy(showHelpIcon = false) } },
+                async {
+                    repository.transformGeneralSettings { it.copy(requireFullTypingOfGuardedApps = true) }
+                },
+                async {
+                    repository.transformGeneralSettings { it.copy(guardedSessionGraceMinutes = 25) }
+                },
+                async {
+                    repository.transformBaseProfile { it.copy(defaultFriction = FrictionChoice.CARET_TRACING) }
+                },
+                async {
+                    repository.transformBaseProfile { it.copy(quickActions = it.quickActions + chromeApp) }
+                },
+                async {
+                    repository.transformBaseProfile { it.copy(quickActions = it.quickActions + clockApp) }
+                },
+                async { repository.updateBaseAppAssignment(chromeKey, AppAssignment.Blocked) },
+                async {
+                    repository.updateBaseAppAssignment(socialKey, AppAssignment.Guarded(FrictionChoice.DRAG_SORT))
+                },
+                async {
+                    repository.updateCustomProfileAppAssignment("work", chromeKey, AppAssignment.Standard)
+                },
+                async {
+                    repository.updateCustomProfileAppAssignment("work", socialKey, AppAssignment.Blocked)
+                },
+                async {
+                    repository.transformCustomProfile("work") {
+                        it.copy(defaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.GUARD_ALL)
+                    }
+                },
+            )
+            jobs.forEach { it.await() }
+
+            val finalSettings = repository.getSettings()
+            assertThat(finalSettings.general.showUnlocks).isFalse()
+            assertThat(finalSettings.general.showRest).isFalse()
+            assertThat(finalSettings.general.showDialerIcon).isFalse()
+            assertThat(finalSettings.general.showHelpIcon).isFalse()
+            assertThat(finalSettings.general.requireFullTypingOfGuardedApps).isTrue()
+            assertThat(finalSettings.general.guardedSessionGraceMinutes).isEqualTo(25)
+            assertThat(finalSettings.baseProfile.defaultFriction).isEqualTo(FrictionChoice.CARET_TRACING)
+            assertThat(finalSettings.baseProfile.quickActions).containsExactly(chromeApp, clockApp)
+            assertThat(finalSettings.baseProfile.appAssignments).containsExactly(
+                chromeKey,
+                AppAssignment.Blocked,
+                socialKey,
+                AppAssignment.Guarded(FrictionChoice.DRAG_SORT),
+            )
+            val savedWork = finalSettings.customProfiles.single { it.id == "work" }
+            assertThat(savedWork.defaultRule).isEqualTo(com.garan.drytoast.core.model.ProfileDefaultRule.GUARD_ALL)
+            assertThat(savedWork.appAssignments).containsExactly(
+                chromeKey,
+                AppAssignment.Standard,
+                socialKey,
+                AppAssignment.Blocked,
+            )
         }
 }
