@@ -1,13 +1,11 @@
 [versions]
 agp = "9.2.1"
 kotlin = "2.4.0"
-ksp = "2.1.0-1.0.29"
 composeBom = "2026.06.00"
 coreKtx = "1.19.0"
 lifecycleRuntimeKtx = "2.11.0"
 activityCompose = "1.13.0"
 datastorePreferences = "1.2.1"
-room = "2.7.0-alpha13"
 coroutines = "1.11.0"
 collectionsImmutable = "0.3.8"
 kotlinxSerialization = "1.10.0"
@@ -57,9 +55,6 @@ androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 
 # Persistence
-androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
-androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
-androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastorePreferences" }
 
 # Testing & Quality
@@ -69,6 +64,9 @@ androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "j
 androidx-test-runner = { group = "androidx.test", name = "runner", version = "1.6.2" }
 leakcanary-android = { group = "com.squareup.leakcanary", name = "leakcanary-android", version.ref = "leakcanary" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+robolectric-android-all-sdk29 = { group = "org.robolectric", name = "android-all-instrumented", version = "10-robolectric-5803371-i7" }
+robolectric-android-all-sdk30 = { group = "org.robolectric", name = "android-all-instrumented", version = "11-robolectric-6757853-i7" }
+robolectric-android-all-sdk31 = { group = "org.robolectric", name = "android-all-instrumented", version = "12-robolectric-7732740-i7" }
 robolectric-android-all-sdk34 = { group = "org.robolectric", name = "android-all-instrumented", version = "14-robolectric-10818077-i7" }
 robolectric-android-all-sdk35 = { group = "org.robolectric", name = "android-all-instrumented", version = "15-robolectric-12650502-i7" }
 roborazzi = { group = "io.github.takahirom.roborazzi", name = "roborazzi", version.ref = "roborazzi" }
@@ -85,7 +83,6 @@ android-test = { id = "com.android.test", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
-ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
 baselineprofile = { id = "androidx.baselineprofile", version.ref = "baselineProfile" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }

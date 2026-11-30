@@ -4,6 +4,24 @@ plugins {
     alias(libs.plugins.android.library)
 }
 
+val robolectricSdk29 by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+}
+
+val robolectricSdk30 by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+}
+
+val robolectricSdk31 by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+}
+
 val robolectricSdk34 by configurations.creating {
     isCanBeConsumed = false
     isCanBeResolved = true
@@ -42,14 +60,22 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.isReturnDefaultValues = true
         unitTests.all {
-            it.inputs.files(robolectricSdk34, robolectricSdk35)
+            val robolectricSdks =
+                listOf(
+                    robolectricSdk29,
+                    robolectricSdk30,
+                    robolectricSdk31,
+                    robolectricSdk34,
+                    robolectricSdk35,
+                )
+            it.inputs.files(robolectricSdks)
             val depsPropsFile = layout.buildDirectory.file("robolectric/${it.name}-deps.properties")
             it.jvmArgumentProviders.add(
                 CommandLineArgumentProvider {
                     val file = depsPropsFile.get().asFile
                     file.parentFile.mkdirs()
                     val props = Properties()
-                    listOf(robolectricSdk34, robolectricSdk35)
+                    robolectricSdks
                         .flatMap { cfg -> cfg.resolvedConfiguration.resolvedArtifacts }
                         .forEach { artifact ->
                             val id = artifact.moduleVersion.id
@@ -114,8 +140,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     // Persistence
-    implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.datastore.preferences)
 
     testImplementation(libs.junit)
@@ -123,6 +147,9 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.junit)
     testImplementation(libs.robolectric)
+    robolectricSdk29(libs.robolectric.android.all.sdk29)
+    robolectricSdk30(libs.robolectric.android.all.sdk30)
+    robolectricSdk31(libs.robolectric.android.all.sdk31)
     robolectricSdk34(libs.robolectric.android.all.sdk34)
     robolectricSdk35(libs.robolectric.android.all.sdk35)
 

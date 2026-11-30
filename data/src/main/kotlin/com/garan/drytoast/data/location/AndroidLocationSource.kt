@@ -14,6 +14,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationListenerCompat
 import androidx.core.location.LocationManagerCompat
 import com.garan.drytoast.core.model.LocationFix
 import com.garan.drytoast.core.port.LocationSource
@@ -162,11 +163,6 @@ class AndroidLocationSource(context: Context, private val clockMs: () -> Long = 
         manager: LocationManager,
         onFixResolved: ((LocationFix?) -> Unit)? = null,
     ) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            onFixResolved?.invoke(null)
-            return
-        }
-
         val provider = selectPreferredProvider(manager)
         if (provider == null) {
             onFixResolved?.invoke(null)
@@ -187,15 +183,24 @@ class AndroidLocationSource(context: Context, private val clockMs: () -> Long = 
         lastActiveRequestWallClockMs = nowMs
         recordActiveRequestStarted(provider, nowMs)
 
+        val isSingleShotRequest = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         val completed = AtomicBoolean(false)
+        val listenerCounted = AtomicBoolean(false)
         var registeredListener: LocationListener? = null
+        lateinit var timeoutRunnable: Runnable
 
-        val timeoutRunnable = Runnable {
-            if (completed.compareAndSet(false, true)) {
+        fun releaseListener() {
+            if (listenerCounted.compareAndSet(true, false)) {
                 registeredListener?.let { listener ->
                     runCatching { manager.removeUpdates(listener) }
-                    activeListenersCount.decrementAndGet()
                 }
+                activeListenersCount.decrementAndGet()
+            }
+        }
+
+        timeoutRunnable = Runnable {
+            if (completed.compareAndSet(false, true)) {
+                releaseListener()
                 isRefreshInFlight.set(false)
                 recordTimeout(provider)
                 onFixResolved?.invoke(null)
@@ -206,10 +211,7 @@ class AndroidLocationSource(context: Context, private val clockMs: () -> Long = 
             if (location != null && isValidCoordinate(location) && !isStale(location)) {
                 if (completed.compareAndSet(false, true)) {
                     mainHandler.removeCallbacks(timeoutRunnable)
-                    registeredListener?.let { listener ->
-                        runCatching { manager.removeUpdates(listener) }
-                        activeListenersCount.decrementAndGet()
-                    }
+                    releaseListener()
                     isRefreshInFlight.set(false)
 
                     val latencyMs = (clockMs() - nowMs).coerceAtLeast(0L)
@@ -223,10 +225,17 @@ class AndroidLocationSource(context: Context, private val clockMs: () -> Long = 
                         onFixResolved?.invoke(null)
                     }
                 }
+            } else if (isSingleShotRequest) {
+                if (completed.compareAndSet(false, true)) {
+                    mainHandler.removeCallbacks(timeoutRunnable)
+                    releaseListener()
+                    isRefreshInFlight.set(false)
+                    onFixResolved?.invoke(null)
+                }
             }
         }
 
-        val oneShotListener = object : LocationListener {
+        val oneShotListener = object : LocationListenerCompat {
             override fun onLocationChanged(location: Location) {
                 handleLocationResult(location)
             }
@@ -236,8 +245,10 @@ class AndroidLocationSource(context: Context, private val clockMs: () -> Long = 
         mainHandler.postDelayed(timeoutRunnable, ACTIVE_REQUEST_TIMEOUT_MS)
 
         runCatching {
-            activeListenersCount.incrementAndGet()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (listenerCounted.compareAndSet(false, true)) {
+                activeListenersCount.incrementAndGet()
+            }
+            if (isSingleShotRequest) {
                 val request = LocationRequest.Builder(0L)
                     .setQuality(LocationRequest.QUALITY_BALANCED_POWER_ACCURACY)
                     .setMaxUpdates(1)
@@ -259,7 +270,12 @@ class AndroidLocationSource(context: Context, private val clockMs: () -> Long = 
                 )
             }
         }.onFailure {
-            activeListenersCount.decrementAndGet()
+            mainHandler.removeCallbacks(timeoutRunnable)
+            releaseListener()
+            if (completed.compareAndSet(false, true)) {
+                isRefreshInFlight.set(false)
+                onFixResolved?.invoke(null)
+            }
         }
     }
 
