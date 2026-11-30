@@ -1,5 +1,6 @@
 package com.garan.drytoast
 
+import android.graphics.BitmapFactory
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -43,6 +44,7 @@ import com.garan.drytoast.ui.settings.SettingsUiState
 import com.garan.drytoast.ui.settings.rememberSettingsTwoPaneSceneStrategy
 import com.garan.drytoast.ui.theme.DryToastTheme
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Rule
 import org.junit.Test
@@ -54,9 +56,12 @@ import java.io.File
 
 /**
  * Generates and verifies high-resolution Google Play Console store listing screenshots for:
- * - **7-inch Tablet:** `1920 × 1200` px (`w960dp-h600dp-xhdpi`)
- * - **10-inch Tablet:** `2560 × 1600` px (`w1280dp-h800dp-xhdpi`)
- * - **Unfolded Foldable:** `2016 × 2520` px (`w672dp-h840dp-xxhdpi`)
+ * - **7-inch Tablet:** `1920 × 1200` px (`16:10`, `w960dp-h600dp-xhdpi`)
+ * - **10-inch Tablet:** `2560 × 1600` px (`16:10`, `w1280dp-h800dp-xhdpi`)
+ * - **Foldable (Play Console 3–8 requirement):**
+ *   - Unfolded `1:1` (`2160 × 2160` px, `w720dp-h720dp-xxhdpi`)
+ *   - Unfolded `4:3` (`2520 × 1890` px, `w840dp-h630dp-xxhdpi`)
+ *   - Outer folded portrait `10:16` (`1200 × 1920` px, `w400dp-h640dp-xxhdpi`)
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -153,10 +158,16 @@ class PlayStoreAssetsScreenshotTest {
         ),
     )
 
-    private fun capturePlayAsset(relativePath: String) {
+    private fun capturePlayAsset(relativePath: String, expectedWidth: Int, expectedHeight: Int) {
         val assetFile = File("../docs/play-store/$relativePath")
         assetFile.parentFile?.mkdirs()
         composeTestRule.onRoot().captureRoboImage(assetFile)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(assetFile.absolutePath, bounds)
+        assertThat(bounds.outWidth).isEqualTo(expectedWidth)
+        assertThat(bounds.outHeight).isEqualTo(expectedHeight)
+        assertThat(bounds.outWidth).isIn(960..3840)
+        assertThat(bounds.outHeight).isIn(960..3840)
     }
 
     @Test
@@ -181,7 +192,7 @@ class PlayStoreAssetsScreenshotTest {
                 }
             }
         }
-        capturePlayAsset("tablet-7in/01_home_canvas_1920x1200.png")
+        capturePlayAsset("tablet-7in/01_home_canvas_1920x1200.png", expectedWidth = 1920, expectedHeight = 1200)
     }
 
     @Test
@@ -225,32 +236,17 @@ class PlayStoreAssetsScreenshotTest {
                 )
             }
         }
-        capturePlayAsset("tablet-7in/02_settings_master_detail_1920x1200.png")
+        capturePlayAsset(
+            "tablet-7in/02_settings_master_detail_1920x1200.png",
+            expectedWidth = 1920,
+            expectedHeight = 1200,
+        )
     }
 
     @Test
     @Config(sdk = [34], qualifiers = "w1280dp-h800dp-xhdpi")
     fun playStore_tablet10in_01_homeSearch() {
-        val results = persistentListOf(
-            SearchResult(
-                item = SearchItem.App(
-                    component = chromeKey,
-                    label = "Chrome",
-                    accessState = AppAccessState.Guarded(FrictionPolicy.TypedIntention),
-                ),
-                score = 100,
-                matchType = MatchType.PREFIX,
-            ),
-            SearchResult(
-                item = SearchItem.App(
-                    component = clockKey,
-                    label = "Clock",
-                    accessState = AppAccessState.Direct,
-                ),
-                score = 60,
-                matchType = MatchType.SUBSEQUENCE,
-            ),
-        )
+        val results = sampleSearchResults()
         composeTestRule.setContent {
             DryToastTheme {
                 DryToastHomeCanvas(
@@ -271,7 +267,7 @@ class PlayStoreAssetsScreenshotTest {
                 }
             }
         }
-        capturePlayAsset("tablet-10in/01_home_canvas_2560x1600.png")
+        capturePlayAsset("tablet-10in/01_home_canvas_2560x1600.png", expectedWidth = 2560, expectedHeight = 1600)
     }
 
     @Test
@@ -332,12 +328,16 @@ class PlayStoreAssetsScreenshotTest {
                 )
             }
         }
-        capturePlayAsset("tablet-10in/02_settings_master_detail_2560x1600.png")
+        capturePlayAsset(
+            "tablet-10in/02_settings_master_detail_2560x1600.png",
+            expectedWidth = 2560,
+            expectedHeight = 1600,
+        )
     }
 
     @Test
-    @Config(sdk = [34], qualifiers = "w672dp-h840dp-xxhdpi")
-    fun playStore_foldable_01_homeCanvasUnfolded() {
+    @Config(sdk = [34], qualifiers = "w720dp-h720dp-xxhdpi")
+    fun playStore_foldable_01_homeUnfolded1x1() {
         composeTestRule.setContent {
             DryToastTheme {
                 DryToastHomeCanvas(
@@ -357,14 +357,22 @@ class PlayStoreAssetsScreenshotTest {
                 }
             }
         }
-        capturePlayAsset("foldable/01_home_canvas_unfolded_2016x2520.png")
+        capturePlayAsset(
+            "foldable/01_home_unfolded_1x1_2160x2160.png",
+            expectedWidth = 2160,
+            expectedHeight = 2160,
+        )
     }
 
     @Test
-    @Config(sdk = [34], qualifiers = "w672dp-h840dp-xxhdpi")
-    fun playStore_foldable_02_configureAppsUnfolded() {
+    @Config(sdk = [34], qualifiers = "w840dp-h630dp-xxhdpi")
+    fun playStore_foldable_02_settingsUnfolded4x3() {
+        val uiState = sampleSettingsUiState()
         composeTestRule.setContent {
-            DryToastTheme {
+            val backStack = remember {
+                mutableStateListOf<DryToastRoute>(DryToastRoute.Home, DryToastRoute.Settings)
+            }
+            val twoPaneStrategy = rememberSettingsTwoPaneSceneStrategy<DryToastRoute>(isExpanded = true) {
                 ConfigureAppsScreen(
                     availableApps = sampleApps,
                     initialAssignments = baseAssignments,
@@ -373,9 +381,112 @@ class PlayStoreAssetsScreenshotTest {
                     onBack = {},
                 )
             }
+            DryToastTheme {
+                NavDisplay(
+                    backStack = backStack,
+                    sceneStrategies = listOf(twoPaneStrategy, SinglePaneSceneStrategy()),
+                    onBack = {},
+                    entryProvider = entryProvider {
+                        entry<DryToastRoute.Home> {}
+                        entry<DryToastRoute.Settings>(metadata = SettingsTwoPaneSceneStrategy.masterMetadata()) {
+                            DryToastSettingsScreen(
+                                uiState = uiState,
+                                onBack = {},
+                                onNavigateToConfigureApps = {},
+                                onUpdateShowUnlocks = {},
+                                onUpdateShowRest = {},
+                                onUpdateRequireFullTyping = {},
+                                onUpdateDefaultFriction = {},
+                                onAddQuickAction = {},
+                                onRemoveQuickAction = {},
+                            )
+                        }
+                    },
+                )
+            }
         }
-        capturePlayAsset("foldable/02_configure_apps_unfolded_2016x2520.png")
+        capturePlayAsset(
+            "foldable/02_settings_unfolded_4x3_2520x1890.png",
+            expectedWidth = 2520,
+            expectedHeight = 1890,
+        )
     }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w400dp-h640dp-xxhdpi")
+    fun playStore_foldable_03_outerFolded10x16() {
+        val results = sampleSearchResults()
+        composeTestRule.setContent {
+            DryToastTheme {
+                DryToastHomeCanvas(
+                    timeText = "10:09",
+                    dateText = "Monday, November 2",
+                    statusText = "REST 48M  ·  2 UNLOCKS",
+                    activeProfiles = persistentListOf(sampleProfiles[0]),
+                    showDialerIcon = false,
+                    showHelpIcon = false,
+                ) {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    DryToastSearchSurface(
+                        query = "ch",
+                        onQueryChange = {},
+                        results = results,
+                        onItemClick = {},
+                    )
+                }
+            }
+        }
+        capturePlayAsset(
+            "foldable/03_home_search_outer_10x16_1200x1920.png",
+            expectedWidth = 1200,
+            expectedHeight = 1920,
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w720dp-h720dp-xxhdpi")
+    fun playStore_foldable_04_profilesUnfolded1x1() {
+        val uiState = sampleSettingsUiState()
+        composeTestRule.setContent {
+            DryToastTheme {
+                ProfilesScreen(
+                    profiles = uiState.customProfiles,
+                    savedTriggers = uiState.savedTriggers,
+                    onSaveProfile = {},
+                    onDeleteProfile = {},
+                    onReorderProfiles = {},
+                    onConfigureProfileApps = {},
+                    onBack = {},
+                )
+            }
+        }
+        capturePlayAsset(
+            "foldable/04_profiles_unfolded_1x1_2160x2160.png",
+            expectedWidth = 2160,
+            expectedHeight = 2160,
+        )
+    }
+
+    private fun sampleSearchResults() = persistentListOf(
+        SearchResult(
+            item = SearchItem.App(
+                component = chromeKey,
+                label = "Chrome",
+                accessState = AppAccessState.Guarded(FrictionPolicy.TypedIntention),
+            ),
+            score = 100,
+            matchType = MatchType.PREFIX,
+        ),
+        SearchResult(
+            item = SearchItem.App(
+                component = clockKey,
+                label = "Clock",
+                accessState = AppAccessState.Direct,
+            ),
+            score = 60,
+            matchType = MatchType.SUBSEQUENCE,
+        ),
+    )
 
     private fun sampleSettingsUiState(): SettingsUiState = SettingsUiState(
         general = GeneralSettings(
