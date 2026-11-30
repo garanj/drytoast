@@ -141,23 +141,41 @@ internal fun <T : Any> normalizeSettingsBackStackForViewport(
     }
 }
 
-@Composable
-internal fun <T : Any> SyncAdaptiveSettingsBackStack(
-    backStack: MutableList<T>,
-    isExpanded: Boolean,
+private fun <T : Any> hasDuplicateDefaultConfigureAppsOnTop(
+    backStack: List<T>,
     defaultConfigureAppsRoute: T,
-) {
+): Boolean = backStack.size >= 2 &&
+    backStack[backStack.lastIndex - 1] == DryToastRoute.Settings &&
+    backStack.last() == defaultConfigureAppsRoute
+
+@Composable
+internal fun <T : Any> rememberSyncedExpandedSettingsState(
+    backStack: MutableList<T>,
+    rawIsExpanded: Boolean,
+    defaultConfigureAppsRoute: T,
+): Boolean {
     var previousExpanded by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var committedIsExpanded by remember {
+        mutableStateOf(
+            when {
+                rawIsExpanded && hasDuplicateDefaultConfigureAppsOnTop(backStack, defaultConfigureAppsRoute) -> false
+                !rawIsExpanded && previousExpanded == true && backStack.lastOrNull() == DryToastRoute.Settings -> true
+                else -> rawIsExpanded
+            },
+        )
+    }
     val topRoute = backStack.lastOrNull()
-    LaunchedEffect(isExpanded, topRoute) {
+    LaunchedEffect(rawIsExpanded, topRoute) {
         normalizeSettingsBackStackForViewport(
             backStack = backStack,
             wasExpanded = previousExpanded,
-            isExpanded = isExpanded,
+            isExpanded = rawIsExpanded,
             defaultConfigureAppsRoute = defaultConfigureAppsRoute,
         )
-        previousExpanded = isExpanded
+        previousExpanded = rawIsExpanded
+        committedIsExpanded = rawIsExpanded
     }
+    return committedIsExpanded
 }
 
 /**

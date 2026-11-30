@@ -364,9 +364,15 @@ class AdaptiveSettingsLayoutTest {
         composeRule.onNodeWithText("Camera").assertDoesNotExist()
         composeRule.onNodeWithText("Chrome").assertIsDisplayed()
 
-        // 2. Unfold Compact -> Expanded (1280dp): must pop duplicate ConfigureApps(null),
-        // preserve GUARDED filter, and exit Settings to Home on a SINGLE Back press!
+        // 2. Unfold Compact -> Expanded (1280dp): step frame-by-frame across the AnimatedContent cross-fade
+        // to guarantee zero duplicate SaveableStateHolder keys on intermediate transition frames,
+        // pop duplicate ConfigureApps(null), and preserve GUARDED filter!
+        composeRule.mainClock.autoAdvance = false
         viewportWidth = 1280.dp
+        repeat(15) {
+            composeRule.mainClock.advanceTimeBy(16L)
+        }
+        composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
 
         assertThat(backStackRef.toList()).containsExactly(
@@ -378,8 +384,13 @@ class AdaptiveSettingsLayoutTest {
         composeRule.onNodeWithText("Chrome").assertIsDisplayed()
 
         // 3. Fold Expanded -> Compact (390dp) while viewing default ConfigureApps in 2-pane:
-        // must push ConfigureApps(null) so user stays in ConfigureApps with GUARDED filter preserved!
+        // step frame-by-frame and verify ConfigureApps(null) is pushed with GUARDED filter preserved!
+        composeRule.mainClock.autoAdvance = false
         viewportWidth = 390.dp
+        repeat(15) {
+            composeRule.mainClock.advanceTimeBy(16L)
+        }
+        composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
 
         assertThat(backStackRef.toList()).containsExactly(
@@ -409,16 +420,16 @@ class AdaptiveSettingsLayoutTest {
     @Composable
     private fun TestAdaptiveSettingsNavHost(backStack: MutableList<DryToastRoute>) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val isExpanded = maxWidth >= SETTINGS_EXPANDED_BREAKPOINT
+            val rawIsExpanded = maxWidth >= SETTINGS_EXPANDED_BREAKPOINT
             var baseFilter by androidx.compose.runtime.saveable.rememberSaveable {
                 mutableStateOf(AppListFilter.ALL)
             }
             var baseExpandedAppId by androidx.compose.runtime.saveable.rememberSaveable {
                 mutableStateOf<String?>(null)
             }
-            SyncAdaptiveSettingsBackStack(
+            val isExpanded = rememberSyncedExpandedSettingsState(
                 backStack = backStack,
-                isExpanded = isExpanded,
+                rawIsExpanded = rawIsExpanded,
                 defaultConfigureAppsRoute = DryToastRoute.ConfigureApps(profileId = null),
             )
             val uiState = SettingsUiState(

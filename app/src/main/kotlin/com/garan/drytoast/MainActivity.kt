@@ -676,7 +676,7 @@ class MainActivity : ComponentActivity() {
                 BoxWithConstraints(
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    val isExpandedSettings = maxWidth >= SETTINGS_EXPANDED_BREAKPOINT
+                    val rawIsExpandedSettings = maxWidth >= SETTINGS_EXPANDED_BREAKPOINT
                     var baseConfigureAppsFilter by rememberSaveable {
                         mutableStateOf(com.garan.drytoast.ui.settings.AppListFilter.ALL)
                     }
@@ -688,11 +688,12 @@ class MainActivity : ComponentActivity() {
                             baseConfigureAppsExpandedAppId = null
                         }
                     }
-                    com.garan.drytoast.ui.settings.SyncAdaptiveSettingsBackStack(
-                        backStack = backStack,
-                        isExpanded = isExpandedSettings,
-                        defaultConfigureAppsRoute = DryToastRoute.ConfigureApps(profileId = null),
-                    )
+                    val isExpandedSettings =
+                        com.garan.drytoast.ui.settings.rememberSyncedExpandedSettingsState(
+                            backStack = backStack,
+                            rawIsExpanded = rawIsExpandedSettings,
+                            defaultConfigureAppsRoute = DryToastRoute.ConfigureApps(profileId = null),
+                        )
                     val settingsTwoPaneStrategy = rememberSettingsTwoPaneSceneStrategy<NavKey>(
                         isExpanded = isExpandedSettings,
                     ) {
