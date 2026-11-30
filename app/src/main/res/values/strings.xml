@@ -269,6 +269,9 @@
 
     <!-- Friction Headers -->
     <string name="friction_typed_intention_header">TYPED INTENTION</string>
+    <string name="friction_typed_intention_input_label">Type phrase: %1$s</string>
+    <string name="friction_typed_intention_progress">%1$d of %2$d characters typed</string>
+    <string name="friction_typed_intention_complete">Phrase complete</string>
 
     <string-array name="typed_intention_phrases">
         <!-- Category A: App-Conscious -->

@@ -246,6 +246,205 @@ class TypedIntentionSurfaceTest {
         assertThat(actionTouchBounds.width).isAtLeast(minTouchPx)
     }
 
+    @Test
+    fun nonAsciiAppLabels_supportsCjkImeCompositionArabicAccentsAndEmoji_withNonPasswordTalkBackSemantics() {
+        assertThat(typedIntentionKeyboardOptions(isComplete = false).keyboardType)
+            .isEqualTo(androidx.compose.ui.text.input.KeyboardType.Text)
+        assertThat(typedIntentionKeyboardOptions(isComplete = false).autoCorrectEnabled).isFalse()
+
+        val haptic = TestHapticEngine()
+        var confirmed = false
+
+        // 1. Verify TalkBack semantics (NO Password property; announces phrase + progress) & ZWJ Emoji + CJK + Accents
+        val phrase = "Open 微信 🎮 👨‍👩‍👧 Pokémon واتساب"
+        composeTestRule.setContent {
+            DryToastTheme {
+                TypedIntentionSurface(
+                    appLabel = "微信",
+                    overridePhrase = phrase,
+                    onConfirmOpen = { confirmed = true },
+                    onDismiss = {},
+                    hapticEngine = haptic,
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val inputNode = composeTestRule.onNodeWithTag("typed_intention_input").fetchSemanticsNode()
+        assertThat(SemanticsProperties.Password in inputNode.config).isFalse()
+        assertThat(inputNode.config[SemanticsProperties.ContentDescription].joinToString())
+            .contains(phrase)
+        assertThat(inputNode.config[SemanticsProperties.StateDescription]).contains("0 of ")
+
+        // Type "Open "
+        for (ch in listOf("O", "p", "e", "n", " ")) {
+            composeTestRule.onNodeWithTag("typed_intention_input").performTextInput(ch)
+        }
+        composeTestRule.waitForIdle()
+        assertThat(haptic.resistanceDetentCount).isEqualTo(0)
+
+        // Commit 2-char CJK word "微信", surrogate-pair "🎮", and 8-char ZWJ family emoji "👨‍👩‍👧"
+        composeTestRule.onNodeWithTag("typed_intention_input").performTextInput("微信")
+        composeTestRule.onNodeWithTag("typed_intention_input").performTextInput(" ")
+        composeTestRule.onNodeWithTag("typed_intention_input").performTextInput("🎮")
+        composeTestRule.onNodeWithTag("typed_intention_input").performTextInput(" ")
+        composeTestRule.onNodeWithTag("typed_intention_input").performTextInput("👨‍👩‍👧")
+        composeTestRule.onNodeWithTag("typed_intention_input").performTextInput(" ")
+        composeTestRule.waitForIdle()
+        assertThat(haptic.resistanceDetentCount).isEqualTo(0)
+
+        // Type accented Latin "Pokémon " + Arabic "واتساب"
+        for (ch in listOf("P", "o", "k", "é", "m", "o", "n", " ", "و", "ا", "ت", "س", "ا", "ب")) {
+            composeTestRule.onNodeWithTag("typed_intention_input").performTextInput(ch)
+        }
+        composeTestRule.waitForIdle()
+
+        assertThat(haptic.resistanceDetentCount).isEqualTo(0)
+        assertThat(haptic.targetSnapCount).isEqualTo(1)
+        val completedNode = composeTestRule.onNodeWithTag("typed_intention_input").fetchSemanticsNode()
+        assertThat(completedNode.config[SemanticsProperties.StateDescription]).isEqualTo("Phrase complete")
+        composeTestRule.onNodeWithText("Open").assertIsDisplayed().performClick()
+        assertThat(confirmed).isTrue()
+    }
+
+    @Test
+    fun imeComposition_supportsPinyinRomajiAndHangulWithoutResistance_whileRejectingMultiWordPaste() {
+        val haptic = TestHapticEngine()
+        var completed = false
+        val session = com.garan.drytoast.core.friction.TypedIntentionSession("微信 カメラ 한")
+        var tfv = androidx.compose.ui.text.input.TextFieldValue("")
+
+        // 1. Pinyin composition "w" -> "wei" -> "weixin" with active composition span -> commit "微信"
+        for (pinyin in listOf("w", "wei", "weixin")) {
+            tfv = processTypedIntentionInput(
+                previousValue = tfv,
+                newValue = androidx.compose.ui.text.input.TextFieldValue(
+                    text = pinyin,
+                    selection = androidx.compose.ui.text.TextRange(pinyin.length),
+                    composition = androidx.compose.ui.text.TextRange(0, pinyin.length),
+                ),
+                session = session,
+                hapticEngine = haptic,
+                onCompleted = { completed = true },
+            )
+            assertThat(haptic.resistanceDetentCount).isEqualTo(0)
+            assertThat(tfv.text).isEqualTo(pinyin)
+            assertThat(session.matchedCount).isEqualTo(0)
+        }
+        tfv = processTypedIntentionInput(
+            previousValue = tfv,
+            newValue = androidx.compose.ui.text.input.TextFieldValue(
+                text = "微信",
+                selection = androidx.compose.ui.text.TextRange(2),
+                composition = null,
+            ),
+            session = session,
+            hapticEngine = haptic,
+            onCompleted = { completed = true },
+        )
+        assertThat(session.matchedText).isEqualTo("微信")
+        assertThat(haptic.resistanceDetentCount).isEqualTo(0)
+
+        // Space
+        tfv = processTypedIntentionInput(
+            previousValue = tfv,
+            newValue = androidx.compose.ui.text.input.TextFieldValue("微信 ", androidx.compose.ui.text.TextRange(3)),
+            session = session,
+            hapticEngine = haptic,
+            onCompleted = { completed = true },
+        )
+
+        // 2. Japanese Romaji -> 3-grapheme Katakana commit "カメラ"
+        tfv = processTypedIntentionInput(
+            previousValue = tfv,
+            newValue = androidx.compose.ui.text.input.TextFieldValue(
+                text = "微信 kamera",
+                selection = androidx.compose.ui.text.TextRange(9),
+                composition = androidx.compose.ui.text.TextRange(3, 9),
+            ),
+            session = session,
+            hapticEngine = haptic,
+            onCompleted = { completed = true },
+        )
+        // Multi-word paste even during active composition MUST still be rejected!
+        tfv = processTypedIntentionInput(
+            previousValue = tfv,
+            newValue = androidx.compose.ui.text.input.TextFieldValue(
+                text = "微信 カメラ 한",
+                selection = androidx.compose.ui.text.TextRange(8),
+                composition = null,
+            ),
+            session = session,
+            hapticEngine = haptic,
+            onCompleted = { completed = true },
+        )
+        assertThat(haptic.resistanceDetentCount).isEqualTo(1)
+        assertThat(session.matchedText).isEqualTo("微信 ")
+
+        // Re-compose Romaji and commit single-token 3-grapheme "カメラ" -> succeeds!
+        tfv = processTypedIntentionInput(
+            previousValue = tfv,
+            newValue = androidx.compose.ui.text.input.TextFieldValue(
+                text = "微信 kamera",
+                selection = androidx.compose.ui.text.TextRange(9),
+                composition = androidx.compose.ui.text.TextRange(3, 9),
+            ),
+            session = session,
+            hapticEngine = haptic,
+            onCompleted = { completed = true },
+        )
+        tfv = processTypedIntentionInput(
+            previousValue = tfv,
+            newValue = androidx.compose.ui.text.input.TextFieldValue(
+                text = "微信 カメラ",
+                selection = androidx.compose.ui.text.TextRange(6),
+                composition = null,
+            ),
+            session = session,
+            hapticEngine = haptic,
+            onCompleted = { completed = true },
+        )
+        assertThat(session.matchedText).isEqualTo("微信 カメラ")
+        assertThat(haptic.resistanceDetentCount).isEqualTo(1)
+
+        // Space + Korean Hangul Jamo in-place composition "ㅎ" -> "하" -> "한"
+        tfv = processTypedIntentionInput(
+            previousValue = tfv,
+            newValue = androidx.compose.ui.text.input.TextFieldValue("微信 カメラ ", androidx.compose.ui.text.TextRange(7)),
+            session = session,
+            hapticEngine = haptic,
+            onCompleted = { completed = true },
+        )
+        for (jamo in listOf("ㅎ", "하")) {
+            tfv = processTypedIntentionInput(
+                previousValue = tfv,
+                newValue = androidx.compose.ui.text.input.TextFieldValue(
+                    text = "微信 カメラ $jamo",
+                    selection = androidx.compose.ui.text.TextRange(8),
+                    composition = androidx.compose.ui.text.TextRange(7, 8),
+                ),
+                session = session,
+                hapticEngine = haptic,
+                onCompleted = { completed = true },
+            )
+            assertThat(haptic.resistanceDetentCount).isEqualTo(1)
+        }
+        tfv = processTypedIntentionInput(
+            previousValue = tfv,
+            newValue = androidx.compose.ui.text.input.TextFieldValue(
+                text = "微信 カメラ 한",
+                selection = androidx.compose.ui.text.TextRange(8),
+                composition = androidx.compose.ui.text.TextRange(7, 8),
+            ),
+            session = session,
+            hapticEngine = haptic,
+            onCompleted = { completed = true },
+        )
+        assertThat(session.isComplete).isTrue()
+        assertThat(completed).isTrue()
+        assertThat(haptic.targetSnapCount).isEqualTo(1)
+    }
+
     private class TestHapticEngine : HapticEngine {
         var rotaryDetentCount = 0
             private set

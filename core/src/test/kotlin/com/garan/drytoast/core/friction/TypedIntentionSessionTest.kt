@@ -128,4 +128,38 @@ class TypedIntentionSessionTest {
         assertThat(clamped.matchedCount).isEqualTo(2)
         assertThat(clamped.isComplete).isTrue()
     }
+
+    @Test
+    fun unicodeGraphemes_handlesEmojiSurrogatesZwjCjkArabicAndAccentsWithoutSplittingPairs() {
+        // Surrogate pair emoji 🎮 (2 UTF-16 chars) + ZWJ family emoji 👨‍👩‍👧 (8 UTF-16 chars)
+        val emojiSession = TypedIntentionSession("Go 🎮 👨‍👩‍👧", initialMatchedCount = 4)
+        // initialMatchedCount = 4 falls mid-surrogate on 🎮 (indices 3..5); must snap safely to boundary 3 ("Go ")
+        assertThat(emojiSession.matchedText).isEqualTo("Go ")
+
+        emojiSession.typeChar('\uD83C')
+        // Single backspace on a matched surrogate-pair / ZWJ grapheme must undo the entire grapheme atomically
+        val fullEmoji = TypedIntentionSession("🎮 👨‍👩‍👧 👍🏽 ❤️")
+        assertThat(fullEmoji.totalGraphemeCount).isEqualTo(7)
+        assertThat(fullEmoji.typeGrapheme("🎮")).isEqualTo(TypedIntentionSession.MatchResult.Matched)
+        assertThat(fullEmoji.typeGrapheme(" ")).isEqualTo(TypedIntentionSession.MatchResult.Matched)
+        assertThat(fullEmoji.typeGrapheme("👨‍👩‍👧")).isEqualTo(TypedIntentionSession.MatchResult.Matched)
+        assertThat(fullEmoji.matchedCount).isEqualTo(11) // 2 + 1 + 8 UTF-16 chars
+        assertThat(fullEmoji.backspace()).isTrue()
+        assertThat(fullEmoji.matchedText).isEqualTo("🎮 ")
+        assertThat(fullEmoji.typeGrapheme("👨‍👩‍👧")).isEqualTo(TypedIntentionSession.MatchResult.Matched)
+        assertThat(fullEmoji.typeGrapheme(" ")).isEqualTo(TypedIntentionSession.MatchResult.Matched)
+        assertThat(fullEmoji.typeGrapheme("👍🏽")).isEqualTo(TypedIntentionSession.MatchResult.Matched)
+        assertThat(fullEmoji.typeGrapheme(" ")).isEqualTo(TypedIntentionSession.MatchResult.Matched)
+        // Variation-selector-insensitive match: plain U+2764 matches U+2764 U+FE0F
+        assertThat(fullEmoji.typeGrapheme("\u2764")).isEqualTo(TypedIntentionSession.MatchResult.Completed)
+        assertThat(fullEmoji.isComplete).isTrue()
+
+        // Non-ASCII case-insensitive matching ("Pokémon" / "Über") and NFD -> NFC normalization
+        val decomposedTarget = "Cafe\u0301" // NFD 'e' + combining acute
+        val accentSession = TypedIntentionSession(decomposedTarget)
+        accentSession.typeChar('c')
+        accentSession.typeChar('a')
+        accentSession.typeChar('f')
+        assertThat(accentSession.typeChar('É')).isEqualTo(TypedIntentionSession.MatchResult.Completed)
+    }
 }
