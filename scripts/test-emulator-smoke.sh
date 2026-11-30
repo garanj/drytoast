@@ -100,19 +100,28 @@ echo "$MEMINFO_OUTPUT"
 PHONE_PSS=$(echo "$MEMINFO_OUTPUT" | (grep "TOTAL PSS:" || true) | awk '{print $3}' || echo "0")
 echo "    Observed Phone TOTAL PSS: ${PHONE_PSS} KB (Budget: ${CEILING_KB} KB)"
 
-if [ -n "$PHONE_PSS" ] && [ "$PHONE_PSS" -gt "$CEILING_KB" ]; then
+if ! [[ "$PHONE_PSS" =~ ^[0-9]+$ ]] || [ "$PHONE_PSS" -le 0 ]; then
+    echo "ERROR: Failed to capture valid Phone TOTAL PSS ('${PHONE_PSS}')!" >&2
+    exit 1
+fi
+if [ "$PHONE_PSS" -gt "$CEILING_KB" ]; then
     echo "ERROR: Phone memory ceiling exceeded! ${PHONE_PSS} KB > ${CEILING_KB} KB" >&2
     exit 1
 fi
 echo "    SUCCESS: Phone memory consumption within strict budget (${PHONE_PSS} KB <= ${CEILING_KB} KB)."
 
 # 7. Memory Ceiling Check on Tablet 2560x1600 @ 320dpi (1280x800dp EXPANDED) Viewport
+# Uninstall before resizing so ActivityTaskManagerService discards the 1080x2400 @ 420dpi Home TaskRecord
+# instead of resurrecting and immediately recreating it into two live Activity/ViewRootImpl instances.
 echo "==> Step 7: Cold-starting on 2560x1600 @ 320dpi tablet viewport and asserting TOTAL PSS (< ${CEILING_KB} KB)..."
 adb shell cmd role remove-role-holder android.app.role.HOME "$PACKAGE_NAME" >/dev/null 2>&1 || true
-adb shell am force-stop "$PACKAGE_NAME"
+adb uninstall "$PACKAGE_NAME" >/dev/null 2>&1 || true
 adb shell wm size 2560x1600
 adb shell wm density 320
+adb shell am wait-for-broadcast-idle >/dev/null 2>&1 || true
 sleep 2
+
+adb install -r -d -g "$APK_PATH"
 
 TABLET_ROLE_GRANTED=0
 for i in {1..12}; do
@@ -154,7 +163,11 @@ echo "    Observed Tablet (2560x1600) TOTAL PSS: ${TABLET_PSS} KB (Budget: ${CEI
 
 cleanup_display
 
-if [ -n "$TABLET_PSS" ] && [ "$TABLET_PSS" -gt "$CEILING_KB" ]; then
+if ! [[ "$TABLET_PSS" =~ ^[0-9]+$ ]] || [ "$TABLET_PSS" -le 0 ]; then
+    echo "ERROR: Failed to capture valid Tablet TOTAL PSS ('${TABLET_PSS}')!" >&2
+    exit 1
+fi
+if [ "$TABLET_PSS" -gt "$CEILING_KB" ]; then
     echo "ERROR: Tablet (2560x1600) memory ceiling exceeded! ${TABLET_PSS} KB > ${CEILING_KB} KB" >&2
     exit 1
 fi
