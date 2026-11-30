@@ -150,17 +150,150 @@ class ArchitectureAndConfigGuardTest {
         assertThat(proguard).contains("com.garan.drytoast.dpc.DryToastDeviceAdminReceiver")
         assertThat(proguard).contains("com.garan.drytoast.dpc.DryToastProvisioningActivity")
 
-        val baselineProfFile = File(rootDir, "app/src/main/baseline-prof.txt")
+        val legacyDuplicateProfile = File(rootDir, "app/src/main/baseline-prof.txt")
+        assertThat(legacyDuplicateProfile.exists()).isFalse()
+
+        val baselineProfFile = File(rootDir, "app/src/main/baselineProfiles/baseline-prof.txt")
         assertThat(baselineProfFile.exists()).isTrue()
         val baselineProf = baselineProfFile.readText()
         assertThat(baselineProf).contains("com/garan/drytoast/MainActivity")
+        assertThat(baselineProf).contains("com/garan/drytoast/ui/theme/ThemeKt")
+        assertThat(baselineProf).contains("com/garan/drytoast/ui/home/DryToastHomeCanvasKt")
         assertThat(baselineProf).contains("com/garan/drytoast/core/search/SearchEngine")
         assertThat(baselineProf).contains("com/garan/drytoast/core/cascading/CascadingResolutionEngine")
+        assertThat(baselineProf).doesNotContain("DryToastThemeKt")
+        assertThat(baselineProf).doesNotContain("Lcom/garan/drytoast/DryToastHomeCanvasKt;")
+
+        val baselineGeneratorFile = File(
+            rootDir,
+            "benchmark/src/main/kotlin/com/garan/drytoast/benchmark/BaselineProfileGenerator.kt",
+        )
+        assertThat(baselineGeneratorFile.exists()).isTrue()
+        val generatorContent = baselineGeneratorFile.readText()
+        assertThat(generatorContent).contains("android.app.role.HOME")
+        assertThat(generatorContent).contains("search_input_placeholder")
+        assertThat(generatorContent).doesNotContain("search_prompt_bar")
 
         val startupBenchmarkFile = File(
             rootDir,
             "benchmark/src/main/kotlin/com/garan/drytoast/benchmark/StartupAndFrameTimingBenchmark.kt",
         )
         assertThat(startupBenchmarkFile.exists()).isTrue()
+        val benchmarkContent = startupBenchmarkFile.readText()
+        assertThat(benchmarkContent).contains("ensureDefaultHomeRoleGranted")
+        assertThat(benchmarkContent).contains("SEARCH_PLACEHOLDER_TAG")
+        assertThat(benchmarkContent).doesNotContain("search_prompt_bar")
+    }
+
+    @Test
+    fun ciAndReleaseWorkflows_enforceSafeInputEnvReleaseSigningLintAndBenchmarkGates() {
+        val releaseYml = File(rootDir, ".github/workflows/release.yml").readText()
+        assertThat(releaseYml).doesNotContain("RAW_TAG=\"\${{ inputs.version }}\"")
+        assertThat(releaseYml).contains("INPUT_VERSION: \${{ inputs.version }}")
+        assertThat(releaseYml).doesNotContain("falling back to debug signing config")
+        assertThat(releaseYml).contains("signed_with_release_key == 'true'")
+        assertThat(releaseYml).contains("REQUIRE_RELEASE_SIGNING")
+
+        val ciYml = File(rootDir, ".github/workflows/ci.yml").readText()
+        assertThat(ciYml).doesNotContain(".github/workflows/ci.yml)")
+        assertThat(ciYml).contains("lintRelease")
+        assertThat(ciYml).contains(":benchmark:assemble")
+    }
+
+    @Test
+    fun emulatorSmokeScript_failsOnEmptyOrZeroPssAndPassesOnValidPss() {
+        val smokeScript = File(rootDir, "scripts/test-emulator-smoke.sh")
+        assertThat(smokeScript.exists()).isTrue()
+
+        fun runWithStubbedAdb(phoneMeminfoLine: String, tabletMeminfoLine: String): Int {
+            val tempDir = kotlin.io.path.createTempDirectory("smoke-pss-guard").toFile()
+            try {
+                val fakeApk = File(tempDir, "app/build/outputs/apk/release/app-release.apk")
+                fakeApk.parentFile?.mkdirs()
+                fakeApk.writeText("stub")
+
+                val binDir = File(tempDir, "bin").apply { mkdirs() }
+                val stateFile = File(tempDir, "meminfo_calls")
+                val adbStub = File(binDir, "adb")
+                adbStub.writeText(
+                    """
+                    #!/usr/bin/env bash
+                    case "$*" in
+                      "devices")
+                        printf "List of devices attached\nemulator-5554\tdevice\n"
+                        ;;
+                      "wait-for-device")
+                        exit 0
+                        ;;
+                      *"getprop sys.boot_completed"*)
+                        echo "1"
+                        ;;
+                      *"cmd role get-role-holders android.app.role.HOME"*)
+                        echo "com.garan.drytoast"
+                        ;;
+                      *"dumpsys window"*)
+                        echo "  mCurrentFocus=Window{123 u0 com.garan.drytoast/com.garan.drytoast.MainActivity}"
+                        ;;
+                      *"pidof com.garan.drytoast"*)
+                        echo "4242"
+                        ;;
+                      *"dumpsys meminfo com.garan.drytoast"*)
+                        if [ ! -f "${stateFile.absolutePath}" ]; then
+                          touch "${stateFile.absolutePath}"
+                          printf "%s\n" "$phoneMeminfoLine"
+                        else
+                          printf "%s\n" "$tabletMeminfoLine"
+                        fi
+                        ;;
+                      *)
+                        exit 0
+                        ;;
+                    esac
+                    """.trimIndent(),
+                )
+                adbStub.setExecutable(true)
+
+                val sleepStub = File(binDir, "sleep")
+                sleepStub.writeText("#!/usr/bin/env bash\nexit 0\n")
+                sleepStub.setExecutable(true)
+
+                val pb = ProcessBuilder("bash", smokeScript.absolutePath)
+                    .directory(tempDir)
+                    .redirectErrorStream(true)
+                val existingPath = pb.environment()["PATH"].orEmpty()
+                pb.environment()["PATH"] = "${binDir.absolutePath}:$existingPath"
+                val proc = pb.start()
+                proc.inputStream.bufferedReader().readText()
+                return proc.waitFor()
+            } finally {
+                tempDir.deleteRecursively()
+            }
+        }
+
+        // Empty meminfo (missing TOTAL PSS:) must fail
+        assertThat(runWithStubbedAdb("", "        TOTAL PSS:    21000       TOTAL RSS: 50000")).isNotEqualTo(0)
+        // Zero PSS on Phone must fail
+        assertThat(
+            runWithStubbedAdb(
+                "        TOTAL PSS:        0       TOTAL RSS: 50000",
+                "        TOTAL PSS:    21000       TOTAL RSS: 50000",
+            ),
+        ).isNotEqualTo(0)
+        // Empty meminfo on Tablet must fail
+        assertThat(runWithStubbedAdb("        TOTAL PSS:    21000       TOTAL RSS: 50000", "")).isNotEqualTo(0)
+        // Zero PSS on Tablet must fail
+        assertThat(
+            runWithStubbedAdb(
+                "        TOTAL PSS:    21000       TOTAL RSS: 50000",
+                "        TOTAL PSS:        0       TOTAL RSS: 50000",
+            ),
+        ).isNotEqualTo(0)
+        // Valid Phone & Tablet PSS within ceiling must pass
+        assertThat(
+            runWithStubbedAdb(
+                "        TOTAL PSS:    21450       TOTAL RSS: 50000",
+                "        TOTAL PSS:    23800       TOTAL RSS: 55000",
+            ),
+        ).isEqualTo(0)
     }
 }

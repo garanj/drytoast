@@ -47,7 +47,7 @@ jobs:
           while IFS= read -r file; do
             [[ -z "$file" ]] && continue
             case "$file" in
-              site/*|firebase.json|.firebaserc|.agent/*|*.md|.github/workflows/ci.yml)
+              site/*|firebase.json|.firebaserc|.agent/*|*.md)
                 ;;
               *)
                 ANDROID_CHANGED="true"
@@ -94,13 +94,17 @@ jobs:
         if: needs.detect-changes.outputs.android == 'true'
         run: ./gradlew spotlessCheck
 
+      - name: Run Android Lint (Release)
+        if: needs.detect-changes.outputs.android == 'true'
+        run: ./gradlew lintRelease
+
       - name: Run Host JVM Unit & Screenshot Tests
         if: needs.detect-changes.outputs.android == 'true'
         run: ./gradlew test
 
-      - name: Validate Minified Release Build (R8 / ProGuard)
+      - name: Validate Minified Release Build (R8 / ProGuard) & Benchmark APKs
         if: needs.detect-changes.outputs.android == 'true'
-        run: ./gradlew :app:assembleRelease
+        run: ./gradlew :app:assembleRelease :benchmark:assemble
 
       - name: Upload Release APK Artifact
         if: needs.detect-changes.outputs.android == 'true'
@@ -281,7 +285,7 @@ jobs:
         run: |
           if [ "$HOST_RESULT" = "success" ]; then
             HOST_STATUS="✅ Pass"
-            HOST_DETAILS="${TEST_PASSED:-0}/${TEST_COUNT:-0} unit tests passed · Spotless clean"
+            HOST_DETAILS="${TEST_PASSED:-0}/${TEST_COUNT:-0} unit tests passed · Lint & Spotless clean"
           else
             HOST_STATUS="❌ Fail"
             HOST_DETAILS="${TEST_FAILED:-0} failed out of ${TEST_COUNT:-0} tests"

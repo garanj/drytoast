@@ -7,6 +7,7 @@ import android.content.Intent
 import android.location.LocationManager
 import android.nfc.NfcAdapter
 import com.garan.drytoast.DryToastAppContainer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -42,8 +43,12 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
                     }
                     container.reconcileDpcFromSettings(syncAlarms = true)
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // Guard background broadcast scope from crashing process via UncaughtExceptionHandler
             } finally {
-                pendingResult?.finish()
+                runCatching { pendingResult?.finish() }
             }
         }
     }
