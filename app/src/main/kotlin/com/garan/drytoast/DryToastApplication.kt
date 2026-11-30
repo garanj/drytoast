@@ -110,12 +110,17 @@ class DryToastAppContainer(context: Context) {
         nowEpochMillisOverrideForTesting ?: System.currentTimeMillis()
     }
 
+    val dialerPackageResolver: () -> String = {
+        DialerPackageResolver.resolveDefaultDialerPackage(appContext)
+    }
+
     val appAccessController by lazy {
         AndroidAppAccessController(
             context = appContext,
             settingsRepository = settingsRepository,
             deviceOwnerOverrideProvider = { deviceOwnerOverrideForTesting },
             nowEpochMillisProvider = activeNowEpochMillisProvider,
+            defaultDialerPackageProvider = dialerPackageResolver,
         )
     }
 
@@ -139,10 +144,6 @@ class DryToastAppContainer(context: Context) {
             exactAlarmOverride = { exactAlarmOverrideForTesting },
             nfcCapabilityOverride = { nfcCapabilityOverrideForTesting },
         )
-    }
-
-    val dialerPackageResolver: () -> String = {
-        DialerPackageResolver.resolveDefaultDialerPackage(appContext)
     }
 
     /**

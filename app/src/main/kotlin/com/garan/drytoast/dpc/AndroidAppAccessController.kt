@@ -11,6 +11,7 @@ import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.port.AppAccessController
 import com.garan.drytoast.core.port.SettingsRepository
+import com.garan.drytoast.ui.launcher.DialerPackageResolver
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -124,6 +125,9 @@ class AndroidAppAccessController(
     private val selfPackageName: String = (context.applicationContext ?: context).packageName,
     private val deviceOwnerOverrideProvider: () -> Boolean? = { null },
     private val nowEpochMillisProvider: () -> Long = System::currentTimeMillis,
+    private val defaultDialerPackageProvider: () -> String = {
+        DialerPackageResolver.resolveDefaultDialerPackage(context.applicationContext ?: context)
+    },
 ) : AppAccessController {
 
     private val mutex = Mutex()
@@ -250,18 +254,24 @@ class AndroidAppAccessController(
         syncInstallAppsRestrictionLocked(effectiveBlockNewAppInstalls)
         syncLockScreenBrandingLocked(currentSettings.general)
 
+        val effectiveDialerPackage = defaultDialerPackage.ifBlank { defaultDialerPackageProvider() }
+
         // O(1) fast-path short-circuit when no guarded session lease has expired, no prior partial
         // OS failure needs retrying, and the resolved blocked/guarded component sets are unchanged.
         if (!hasPendingRetry &&
             now < nextLeaseExpiryEpochMillis &&
             lastReconciledBlocked == blockedComponents &&
             lastReconciledGuarded == guardedComponents &&
-            lastReconciledDialer == defaultDialerPackage
+            lastReconciledDialer == effectiveDialerPackage
         ) {
             return lastSuspendedPackages
         }
 
-        val blockedPackageNames = blockedComponents.mapTo(hashSetOf()) { it.packageName }
+        // DevicePolicyManager.setPackagesSuspended operates on the Device Owner user (userSerial == 0L);
+        // strictly exclude managed Work Profile components (userSerial != 0L) so rules never bleed across users.
+        val blockedPackageNames = blockedComponents.mapNotNullTo(hashSetOf()) { comp ->
+            if (comp.userSerial == OWNER_USER_SERIAL) comp.packageName else null
+        }
 
         // Prune expired guarded leases and any lease for a package that is now explicitly Blocked
         if (activeGuardedLeases.isNotEmpty()) {
@@ -283,15 +293,16 @@ class AndroidAppAccessController(
         // Guarded packages are suspended at rest except while holding an active, non-expired session lease.
         val targetPackages = buildSet {
             for (pkg in blockedPackageNames) {
-                if (isSuspendablePackage(pkg, defaultDialerPackage)) {
+                if (isSuspendablePackage(pkg, effectiveDialerPackage)) {
                     add(pkg)
                 }
             }
             for (comp in guardedComponents) {
+                if (comp.userSerial != OWNER_USER_SERIAL) continue
                 val pkg = comp.packageName
                 if (pkg !in blockedPackageNames &&
                     pkg !in activeGuardedLeases &&
-                    isSuspendablePackage(pkg, defaultDialerPackage)
+                    isSuspendablePackage(pkg, effectiveDialerPackage)
                 ) {
                     add(pkg)
                 }
@@ -330,7 +341,7 @@ class AndroidAppAccessController(
         lastSuspendedPackages = updatedSuspended
         lastReconciledBlocked = blockedComponents
         lastReconciledGuarded = guardedComponents
-        lastReconciledDialer = defaultDialerPackage
+        lastReconciledDialer = effectiveDialerPackage
         hasPendingRetry = failedToSuspend.isNotEmpty() || failedToUnsuspend.isNotEmpty()
 
         if (updatedSuspended != settings.dpcSuspendedPackages) {
@@ -345,8 +356,10 @@ class AndroidAppAccessController(
         defaultDialerPackage: String,
     ): Boolean = mutex.withLock {
         if (!isDeviceOwner()) return false
+        if (component.userSerial != OWNER_USER_SERIAL) return false
+        val effectiveDialerPackage = defaultDialerPackage.ifBlank { defaultDialerPackageProvider() }
         val pkg = component.packageName
-        if (!isSuspendablePackage(pkg, defaultDialerPackage)) return false
+        if (!isSuspendablePackage(pkg, effectiveDialerPackage)) return false
 
         val now = nowEpochMillisProvider()
         val effectiveGraceMs = maxOf(graceDurationMillis, MIN_LAUNCH_HANDOVER_GRACE_MS)
@@ -381,11 +394,15 @@ class AndroidAppAccessController(
     override suspend fun setPackagesSuspended(components: Set<ComponentKey>, suspended: Boolean): Boolean =
         mutex.withLock {
             if (!isDeviceOwner()) return false
+            val effectiveDialerPackage = if (suspended) defaultDialerPackageProvider() else ""
             val packages = components
+                .asSequence()
+                .filter { it.userSerial == OWNER_USER_SERIAL }
                 .map { it.packageName }
-                .filter { pkg -> isSuspendablePackage(pkg, defaultDialerPackage = "") }
+                .filter { pkg -> isSuspendablePackage(pkg, defaultDialerPackage = effectiveDialerPackage) }
                 .distinct()
                 .sorted()
+                .toList()
                 .toTypedArray()
             if (packages.isEmpty()) return true
             val failed = bridge.setPackagesSuspended(adminComponent, packages, suspended)
@@ -460,10 +477,12 @@ class AndroidAppAccessController(
     private fun isSuspendablePackage(packageName: String, defaultDialerPackage: String): Boolean =
         packageName.isNotBlank() &&
             packageName != selfPackageName &&
-            packageName != defaultDialerPackage &&
+            !packageName.equals(defaultDialerPackage, ignoreCase = true) &&
             packageName !in PROTECTED_SYSTEM_PACKAGES
 
     companion object {
+        const val OWNER_USER_SERIAL = 0L
+
         /**
          * Minimum handover window (5 seconds) when a guarded app is launched with a 0-minute grace period
          * so activity transition lifecycle callbacks cannot re-suspend the target package before it starts.

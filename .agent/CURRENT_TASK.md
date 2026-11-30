@@ -1,10 +1,10 @@
 # Current Task
 
-- **Issue:** [#242](https://github.com/garanj/drytoast/issues/242) — `perf(memory): prevent eager getInstalledApps() +25MB PSS spike when BLOCK_ALL or GUARD_ALL profiles exist`
-- **Branch:** `fix/242-prevent-eager-package-index-pss-spike`
+- **Issue:** [#243](https://github.com/garanj/drytoast/issues/243) — `fix(core,data): isolate Work Profile userSerial rules, preserve BLOCK_ALL on uninstall, and refresh default dialer`
+- **Branch:** `fix/243-work-profile-isolation-uninstall-and-dialer`
 - **Status:** Verification & PR Gates
 
 ## Checklist
-- [x] **TDD Red:** Add `AndroidPackageIndexSourceTest` verifying `getInstalledComponents()` never touches `LauncherActivityInfo.getLabel()`, plus `LazyPackageIndexMemoryInvariantTest` verifying `SearchViewModel` and `DryToastAppContainer.reconcileDpcFromSettings()` (including `ACTION_SCREEN_OFF`) never call `getInstalledApps()` and only call `getInstalledComponents()` when a `BLOCK_ALL`/`GUARD_ALL` profile is currently active AND `isDeviceOwner()` is `true`.
-- [x] **TDD Green:** Override `AndroidPackageIndexSource.getInstalledComponents()` without label resolution, and gate component enumeration in `SearchViewModel.reconcileWorkingSetLocked` and `DryToastAppContainer.reconcileDpcFromSettings` on `effectiveProfile.defaultAccess !is AppAccessState.Direct && appAccessController.isDeviceOwner()`.
+- [x] **TDD Red:** Add unit tests across `:core` (`CascadingResolutionEngineTest`), `:data` (`AndroidSettingsRepositoryTest`), and `:app` (`AndroidAppAccessControllerTest`, `SearchViewModelTest`) for multi-user `userSerial` isolation, `BLOCK_ALL`/`GUARD_ALL` exception uninstalls + `SETTINGS_LOCKED` protection, and runtime `ROLE_DIALER` switching.
+- [x] **TDD Green:** Isolate package wildcard fallbacks and `removeApps` by `userSerial`, filter DPC suspension/leases to owner `userSerial == 0L`, auto-disable only `FALLTHROUGH` profiles on uninstall (respecting `SETTINGS_LOCKED`), refresh `SearchViewModel`'s cached default dialer on reconciliation/search activation/launch, and wire `defaultDialerPackageProvider` into `AndroidAppAccessController.setPackagesSuspended`.
 - [x] **Refactor & Gates:** Verify `./gradlew spotlessCheck test :app:compileReleaseKotlin`, push branch, and open PR assigned to `garanj`.

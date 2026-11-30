@@ -1066,4 +1066,86 @@ class AndroidSettingsRepositoryTest {
         assertThat(promoted.hasPendingRebootChanges).isFalse()
         assertThat(promoted.general.showHelpIcon).isFalse()
     }
+
+    @Test
+    fun removeApps_isolatesWorkProfileUserSerial_preservesNonFallthroughProfiles_andRespectsSettingsLock() =
+        runTest(testDispatcher) {
+            val personalSlack = ComponentKey("com.Slack", "com.Slack.MainActivity", userSerial = 0L)
+            val workSlack = ComponentKey("com.Slack", "com.Slack.MainActivity", userSerial = 10L)
+            val calcKey = ComponentKey("com.example.calc", "com.example.calc.MainActivity", userSerial = 0L)
+
+            repository.updateBaseProfile(
+                BaseProfileSettings(
+                    quickActions = listOf(
+                        InstalledApp(personalSlack, "Slack"),
+                        InstalledApp(workSlack, "Slack (Work)"),
+                    ),
+                    appAssignments = mapOf(
+                        personalSlack to AppAssignment.Guarded(FrictionChoice.TYPED_INTENTION),
+                        workSlack to AppAssignment.Blocked,
+                    ),
+                ),
+            )
+            repository.updateCustomProfiles(
+                listOf(
+                    com.garan.drytoast.core.model.CustomProfile(
+                        id = "bedtime-block-all",
+                        name = "Bedtime",
+                        priority = 0,
+                        enabled = true,
+                        defaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.BLOCK_ALL,
+                        appAssignments = mapOf(calcKey to AppAssignment.Standard),
+                    ),
+                    com.garan.drytoast.core.model.CustomProfile(
+                        id = "focus-guard-all",
+                        name = "Focus",
+                        priority = 1,
+                        enabled = true,
+                        defaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.GUARD_ALL,
+                        appAssignments = mapOf(calcKey to AppAssignment.Standard),
+                    ),
+                    com.garan.drytoast.core.model.CustomProfile(
+                        id = "calc-fallthrough",
+                        name = "No Calc",
+                        priority = 2,
+                        enabled = true,
+                        defaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.FALLTHROUGH,
+                        appAssignments = mapOf(
+                            calcKey to AppAssignment.Blocked,
+                            personalSlack to AppAssignment.Blocked,
+                            workSlack to AppAssignment.Blocked,
+                        ),
+                    ),
+                ),
+            )
+
+            // 1. While Settings Lock is active, removeApps must NOT erase locked block rules or disable profiles
+            repository.setSettingsLocked(true)
+            repository.removeApps(setOf(calcKey))
+            assertThat(repository.getSettings().customProfiles.first { it.id == "calc-fallthrough" }.appAssignments)
+                .containsKey(calcKey)
+            repository.setSettingsLocked(false)
+
+            // 2. Uninstalling Work Slack (#10) must NOT delete Personal Slack (#0) quick actions or rules!
+            repository.removeApps(setOf(workSlack))
+            val afterWorkUninstall = repository.getSettings()
+            assertThat(afterWorkUninstall.baseProfile.quickActions.map { it.component })
+                .containsExactly(personalSlack)
+            assertThat(afterWorkUninstall.baseProfile.appAssignments.keys)
+                .containsExactly(personalSlack)
+            assertThat(afterWorkUninstall.customProfiles.first { it.id == "calc-fallthrough" }.appAssignments.keys)
+                .containsExactly(calcKey, personalSlack)
+
+            // 3. Uninstalling calcKey + personalSlack empties all 3 profiles' appAssignments:
+            //    FALLTHROUGH auto-disables, whereas BLOCK_ALL and GUARD_ALL MUST stay enabled!
+            repository.removeApps(setOf(calcKey, personalSlack))
+            val afterExceptionUninstall = repository.getSettings()
+            val byId = afterExceptionUninstall.customProfiles.associateBy { it.id }
+            assertThat(byId.getValue("bedtime-block-all").appAssignments).isEmpty()
+            assertThat(byId.getValue("bedtime-block-all").enabled).isTrue()
+            assertThat(byId.getValue("focus-guard-all").appAssignments).isEmpty()
+            assertThat(byId.getValue("focus-guard-all").enabled).isTrue()
+            assertThat(byId.getValue("calc-fallthrough").appAssignments).isEmpty()
+            assertThat(byId.getValue("calc-fallthrough").enabled).isFalse()
+        }
 }

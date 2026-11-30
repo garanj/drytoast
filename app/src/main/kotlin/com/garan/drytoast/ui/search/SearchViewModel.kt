@@ -110,9 +110,13 @@ class SearchViewModel(
     private val random: Random = Random.Default,
 ) : ViewModel() {
 
-    private val resolvedDialerPackage: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        dialerPackageResolver()
-    }
+    @Volatile
+    private var cachedDialerPackage: String? = null
+
+    private val currentDialerPackage: String
+        get() = cachedDialerPackage ?: refreshDialerPackage()
+
+    private fun refreshDialerPackage(): String = dialerPackageResolver().also { cachedDialerPackage = it }
 
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
@@ -350,6 +354,7 @@ class SearchViewModel(
     }
 
     fun activateSearch() {
+        refreshDialerPackage()
         ensureIndexLoaded()
         _uiState.update { it.copy(isSearching = true) }
     }
@@ -391,7 +396,7 @@ class SearchViewModel(
         return appAccessController.grantGuardedSession(
             component = component,
             graceDurationMillis = graceMinutes * 60_000L,
-            defaultDialerPackage = resolvedDialerPackage,
+            defaultDialerPackage = refreshDialerPackage(),
         )
     }
 
@@ -419,9 +424,12 @@ class SearchViewModel(
     }
 
     fun launchQuickAction(item: QuickActionUiItem, onDirectLaunch: () -> Unit) {
-        val isDefaultDialer = (item.component.packageName == resolvedDialerPackage)
+        val dialerPkg = refreshDialerPackage()
+        val isDefaultDialer = item.component.packageName.equals(dialerPkg, ignoreCase = true)
         val settings = lastObservedSettings
-        val access = if (settings != null) {
+        val access = if (isDefaultDialer) {
+            AppAccessState.Direct
+        } else if (settings != null) {
             val now = clockSource.now()
             val nowMillis = nowEpochMillisProvider()
             cascadingEngine.resolveAppAccess(
@@ -430,7 +438,7 @@ class SearchViewModel(
                 customProfiles = settings.customProfiles,
                 currentDay = now.dayOfWeek,
                 currentTime = now.timeOfDay,
-                isDefaultDialer = isDefaultDialer,
+                isDefaultDialer = false,
                 currentLocation = locationSource?.currentLocation?.value,
                 previouslyActiveProfileIds = previouslyActiveProfileIds,
                 savedTriggers = settings.savedTriggers,
@@ -506,12 +514,13 @@ class SearchViewModel(
         } else {
             quickActionComponents
         }
+        val dialerPkg = refreshDialerPackage()
         var workingSet = cascadingEngine.resolveWorkingSet(
             baseProfile = effectiveSettings.baseProfile,
             customProfiles = effectiveSettings.customProfiles,
             currentDay = now.dayOfWeek,
             currentTime = now.timeOfDay,
-            defaultDialerPackage = resolvedDialerPackage,
+            defaultDialerPackage = dialerPkg,
             additionalComponents = initialAdditionalComponents,
             currentLocation = currentLocation,
             previouslyActiveProfileIds = previouslyActiveProfileIds,
@@ -532,7 +541,7 @@ class SearchViewModel(
                 customProfiles = effectiveSettings.customProfiles,
                 currentDay = now.dayOfWeek,
                 currentTime = now.timeOfDay,
-                defaultDialerPackage = resolvedDialerPackage,
+                defaultDialerPackage = dialerPkg,
                 additionalComponents = buildSet {
                     addAll(quickActionComponents)
                     addAll(installedComponents)
@@ -563,7 +572,7 @@ class SearchViewModel(
         }
         appAccessController.reconcileBlockedPackages(
             blockedComponents = workingSet.blockedComponents,
-            defaultDialerPackage = resolvedDialerPackage,
+            defaultDialerPackage = dialerPkg,
             guardedComponents = workingSet.guardedComponents,
         )
 
@@ -580,7 +589,7 @@ class SearchViewModel(
                         customProfiles = effectiveSettings.customProfiles,
                         currentDay = now.dayOfWeek,
                         currentTime = now.timeOfDay,
-                        isDefaultDialer = (comp.packageName == resolvedDialerPackage),
+                        isDefaultDialer = comp.packageName.equals(dialerPkg, ignoreCase = true),
                         currentLocation = currentLocation,
                         previouslyActiveProfileIds = previouslyActiveProfileIds,
                         savedTriggers = effectiveSettings.savedTriggers,
@@ -612,7 +621,7 @@ class SearchViewModel(
                     candidates = snapshotCandidates,
                     actions = actions,
                     profile = workingSet.effectiveProfile,
-                    defaultDialerPackage = resolvedDialerPackage,
+                    defaultDialerPackage = dialerPkg,
                 )
                 current.copy(
                     generalSettings = effectiveSettings.general,
@@ -662,9 +671,12 @@ class SearchViewModel(
 
     fun evaluateLaunch(item: SearchItem): LaunchResult = when (item) {
         is SearchItem.App -> {
-            val isDefaultDialer = (item.component.packageName == resolvedDialerPackage)
+            val dialerPkg = refreshDialerPackage()
+            val isDefaultDialer = item.component.packageName.equals(dialerPkg, ignoreCase = true)
             val settings = lastObservedSettings
-            val effectiveAccess = if (settings != null) {
+            val effectiveAccess = if (isDefaultDialer) {
+                AppAccessState.Direct
+            } else if (settings != null) {
                 val now = clockSource.now()
                 val nowMillis = nowEpochMillisProvider()
                 cascadingEngine.resolveAppAccess(
@@ -673,7 +685,7 @@ class SearchViewModel(
                     customProfiles = settings.customProfiles,
                     currentDay = now.dayOfWeek,
                     currentTime = now.timeOfDay,
-                    isDefaultDialer = isDefaultDialer,
+                    isDefaultDialer = false,
                     currentLocation = locationSource?.currentLocation?.value,
                     previouslyActiveProfileIds = previouslyActiveProfileIds,
                     savedTriggers = settings.savedTriggers,
@@ -684,7 +696,7 @@ class SearchViewModel(
                     isBreakGlassActive = settings.isBreakGlassActive(nowMillis),
                 )
             } else {
-                gatekeeper.resolveAccess(item.component, activeProfile, resolvedDialerPackage)
+                gatekeeper.resolveAccess(item.component, activeProfile, dialerPkg)
             }
 
             val result = when (effectiveAccess) {
@@ -727,7 +739,7 @@ class SearchViewModel(
             candidates = snapshotCandidates,
             actions = actions,
             profile = activeProfile,
-            defaultDialerPackage = resolvedDialerPackage,
+            defaultDialerPackage = currentDialerPackage,
         )
 
         val trimmed = query.trim()

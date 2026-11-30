@@ -436,21 +436,24 @@ class AndroidSettingsRepository(
         if (keys.isEmpty()) return
         withContext(ioDispatcher) {
             dataStore.edit { prefs ->
+                if (prefs[Keys.SETTINGS_LOCKED] == true) return@edit
                 val currentSettings = mapToSettings(prefs)
-                val removedPkgNames = keys.map { it.packageName }.toSet()
+                val removedPackageUsers = keys.mapTo(hashSetOf()) { it.packageName to it.userSerial }
+                fun isRemoved(comp: ComponentKey): Boolean =
+                    comp in keys || (comp.packageName to comp.userSerial) in removedPackageUsers
 
-                val prunedQuickActions = currentSettings.baseProfile.quickActions.filter {
-                    it.component !in keys && it.component.packageName !in removedPkgNames
+                val prunedQuickActions = currentSettings.baseProfile.quickActions.filterNot {
+                    isRemoved(it.component)
                 }
-                val prunedAssignments = currentSettings.baseProfile.appAssignments.filter { (comp, _) ->
-                    comp !in keys && comp.packageName !in removedPkgNames
+                val prunedAssignments = currentSettings.baseProfile.appAssignments.filterKeys { comp ->
+                    !isRemoved(comp)
                 }
 
                 val prunedProfiles = currentSettings.customProfiles.map { profile ->
-                    val pruned = profile.appAssignments.filter { (comp, _) ->
-                        comp !in keys && comp.packageName !in removedPkgNames
-                    }
-                    val shouldDisable = pruned.isEmpty() && profile.appAssignments.isNotEmpty()
+                    val pruned = profile.appAssignments.filterKeys { comp -> !isRemoved(comp) }
+                    val shouldDisable = profile.defaultRule == ProfileDefaultRule.FALLTHROUGH &&
+                        pruned.isEmpty() &&
+                        profile.appAssignments.isNotEmpty()
                     profile.copy(
                         appAssignments = pruned,
                         enabled = if (shouldDisable) false else profile.enabled,
@@ -463,17 +466,17 @@ class AndroidSettingsRepository(
 
                 val existingShadow = currentSettings.stagedShadow
                 if (existingShadow != null) {
-                    val prunedShadowQuickActions = existingShadow.baseProfile.quickActions.filter {
-                        it.component !in keys && it.component.packageName !in removedPkgNames
+                    val prunedShadowQuickActions = existingShadow.baseProfile.quickActions.filterNot {
+                        isRemoved(it.component)
                     }
-                    val prunedShadowAssignments = existingShadow.baseProfile.appAssignments.filter { (comp, _) ->
-                        comp !in keys && comp.packageName !in removedPkgNames
+                    val prunedShadowAssignments = existingShadow.baseProfile.appAssignments.filterKeys { comp ->
+                        !isRemoved(comp)
                     }
                     val prunedShadowProfiles = existingShadow.customProfiles.map { profile ->
-                        val pruned = profile.appAssignments.filter { (comp, _) ->
-                            comp !in keys && comp.packageName !in removedPkgNames
-                        }
-                        val shouldDisable = pruned.isEmpty() && profile.appAssignments.isNotEmpty()
+                        val pruned = profile.appAssignments.filterKeys { comp -> !isRemoved(comp) }
+                        val shouldDisable = profile.defaultRule == ProfileDefaultRule.FALLTHROUGH &&
+                            pruned.isEmpty() &&
+                            profile.appAssignments.isNotEmpty()
                         profile.copy(
                             appAssignments = pruned,
                             enabled = if (shouldDisable) false else profile.enabled,

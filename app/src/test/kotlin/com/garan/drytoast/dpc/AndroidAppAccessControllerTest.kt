@@ -766,6 +766,53 @@ class AndroidAppAccessControllerTest {
         )
     }
 
+    @Test
+    fun workProfileComponents_neverBleedToOwnerSuspension_andSetPackagesSuspendedProtectsDynamicDialer() = runTest {
+        recordingBridge.isDeviceOwner = true
+        val personalSlack = ComponentKey("com.Slack", "com.Slack.MainActivity", userSerial = 0L)
+        val workSlack = ComponentKey("com.Slack", "com.Slack.MainActivity", userSerial = 10L)
+        val workZoom = ComponentKey("com.zoom.videomeetings", "MainActivity", userSerial = 10L)
+        val truecallerKey = ComponentKey("com.truecaller", "com.truecaller.MainActivity", userSerial = 0L)
+
+        // 1. Work Profile (#10) Blocked/Guarded components must NEVER suspend Personal (#0) packages
+        val initialSuspended = controller.reconcileBlockedPackages(
+            blockedComponents = setOf(workSlack),
+            defaultDialerPackage = dialerKey.packageName,
+            guardedComponents = setOf(workZoom),
+        )
+        assertThat(initialSuspended).isEmpty()
+        assertThat(recordingBridge.suspendCalls).isEmpty()
+
+        // 2. When Personal Slack (#0) is Guarded (suspended at rest), granting a guarded session for
+        //    Work Slack (#10) must NOT unsuspend Personal Slack (#0)!
+        controller.reconcileBlockedPackages(
+            blockedComponents = emptySet(),
+            defaultDialerPackage = dialerKey.packageName,
+            guardedComponents = setOf(personalSlack),
+        )
+        recordingBridge.suspendCalls.clear()
+
+        val workLeaseGranted = controller.grantGuardedSession(
+            component = workSlack,
+            graceDurationMillis = 15 * 60_000L,
+            defaultDialerPackage = dialerKey.packageName,
+        )
+        assertThat(workLeaseGranted).isFalse()
+        assertThat(recordingBridge.suspendCalls).isEmpty()
+
+        // 3. Direct setPackagesSuspended ignores Work Profile (#10) AND protects the live OS Default Dialer!
+        val telecomManager = context.getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager
+        Shadows.shadowOf(telecomManager).setDefaultDialerPackage("com.truecaller")
+
+        controller.setPackagesSuspended(
+            components = setOf(truecallerKey, instagramKey, workZoom),
+            suspended = true,
+        )
+        assertThat(recordingBridge.suspendCalls).containsExactly(
+            SuspendCall(packages = listOf("com.instagram.android"), suspended = true),
+        )
+    }
+
     private data class SuspendCall(val packages: List<String>, val suspended: Boolean)
 
     private class RecordingDpcPolicyBridge(var isDeviceOwner: Boolean) : DpcPolicyBridge {

@@ -1711,6 +1711,90 @@ class SearchViewModelTest {
                 .isEqualTo(AppAccessState.Direct)
         }
 
+    @Test
+    fun runtimeDefaultDialerSwitch_refreshesDialerSafetyInvariantWithoutPerKeystrokeResolverCalls() =
+        runTest(testDispatcher) {
+            val altDialerComponent = ComponentKey("com.truecaller", "com.truecaller.MainActivity")
+            val indexSource = FakePackageIndexSource(
+                listOf(
+                    InstalledApp(dialerComponent, "Phone"),
+                    InstalledApp(altDialerComponent, "Truecaller"),
+                    InstalledApp(cameraComponent, "Camera"),
+                ),
+            )
+            val strictBedtime = com.garan.drytoast.core.model.CustomProfile(
+                id = "bedtime",
+                name = "Bedtime",
+                priority = 0,
+                enabled = true,
+                trigger = com.garan.drytoast.core.model.ProfileTrigger.Schedule(
+                    com.garan.drytoast.core.model.ScheduleTrigger(
+                        days = com.garan.drytoast.core.model.DayOfWeek.entries.toSet(),
+                        startTime = com.garan.drytoast.core.model.TimeOfDay(0, 0),
+                        endTime = com.garan.drytoast.core.model.TimeOfDay(23, 59),
+                    ),
+                ),
+                defaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.BLOCK_ALL,
+            )
+            val fakeRepo = com.garan.drytoast.ui.settings.FakeSettingsRepository(
+                com.garan.drytoast.core.model.DryToastSettings(
+                    baseProfile = com.garan.drytoast.core.model.BaseProfileSettings(
+                        quickActions = listOf(InstalledApp(altDialerComponent, "Truecaller")),
+                    ),
+                    customProfiles = listOf(strictBedtime),
+                ),
+            )
+
+            var activeDialerPkg = dialerComponent.packageName
+            var resolverCalls = 0
+            val vm = SearchViewModel(
+                packageIndexSource = indexSource,
+                dialerPackageResolver = {
+                    resolverCalls++
+                    activeDialerPkg
+                },
+                settingsRepository = fakeRepo,
+                ioDispatcher = testDispatcher,
+            )
+            advanceUntilIdle()
+
+            // Initially Truecaller is NOT the default dialer -> Blocked under BLOCK_ALL
+            assertThat(vm.uiState.value.quickActions.single().accessState).isEqualTo(AppAccessState.Blocked)
+
+            // User switches OS Default Phone App (ROLE_DIALER) to Truecaller at runtime!
+            activeDialerPkg = altDialerComponent.packageName
+
+            // Even before the next schedule tick, tapping Quick Action or evaluateLaunch immediately
+            // honors Prime Invariant #2 for the new Default Dialer!
+            var quickLaunched = false
+            vm.launchQuickAction(vm.uiState.value.quickActions.single()) { quickLaunched = true }
+            assertThat(quickLaunched).isTrue()
+            assertThat(
+                vm.evaluateLaunch(SearchItem.App(altDialerComponent, "Truecaller", AppAccessState.Blocked)),
+            ).isEqualTo(LaunchResult.Launched)
+
+            // Next schedule/resume reconciliation updates Quick Action UI and Search visibility
+            vm.refreshScheduleEvaluation()
+            advanceUntilIdle()
+            assertThat(vm.uiState.value.quickActions.single().accessState).isEqualTo(AppAccessState.Direct)
+
+            vm.activateSearch()
+            advanceUntilIdle()
+            resolverCalls = 0
+
+            // Per-keystroke search queries must NOT invoke dialerPackageResolver() (no Binder IPC per keystroke)
+            vm.onQueryChanged("t")
+            vm.onQueryChanged("tr")
+            vm.onQueryChanged("tru")
+            vm.onQueryChanged("true")
+            advanceUntilIdle()
+
+            assertThat(resolverCalls).isEqualTo(0)
+            assertThat(vm.uiState.value.results).hasSize(1)
+            assertThat((vm.uiState.value.results.single().item as SearchItem.App).component)
+                .isEqualTo(altDialerComponent)
+        }
+
     private class FakePackageIndexSource(initialApps: List<InstalledApp> = emptyList()) : PackageIndexSource {
         private val apps = initialApps.toMutableList()
         private val changesFlow = MutableSharedFlow<PackageChangeEvent>()
