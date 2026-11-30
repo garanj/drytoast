@@ -6,6 +6,7 @@ import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
@@ -324,5 +325,73 @@ class AndroidPackageIndexSourceTest {
             assertThat(added.app.label).isEqualTo("Delayed App")
 
             job.cancel()
+        }
+
+    @Test
+    fun `getInstalledComponents enumerates personal and work components without reading LauncherActivityInfo label`() =
+        runTest(testDispatcher) {
+            val personalUser = Process.myUserHandle()
+            val workUser = UserHandle.getUserHandleForUid(100000)
+            registerUserProfile(personalUser, 0L)
+            registerUserProfile(workUser, 10L)
+
+            fun createLabelForbiddenActivityInfo(
+                component: ComponentName,
+                userHandle: UserHandle,
+            ): LauncherActivityInfo {
+                val info = Shadow.newInstanceOf(LauncherActivityInfo::class.java)
+                val activityInfo = object : ActivityInfo() {
+                    override fun loadLabel(pm: PackageManager): CharSequence = throw AssertionError(
+                        "getInstalledComponents() must NEVER resolve LauncherActivityInfo.getLabel()!",
+                    )
+                }.apply {
+                    packageName = component.packageName
+                    name = component.className
+                    applicationInfo = ApplicationInfo().apply {
+                        packageName = component.packageName
+                    }
+                }
+                val internal = ReflectionHelpers.callConstructor(
+                    Class.forName("android.content.pm.LauncherActivityInfoInternal"),
+                    ReflectionHelpers.ClassParameter(ActivityInfo::class.java, activityInfo),
+                    ReflectionHelpers.ClassParameter(
+                        Class.forName("android.content.pm.IncrementalStatesInfo"),
+                        null,
+                    ),
+                    ReflectionHelpers.ClassParameter(UserHandle::class.java, userHandle),
+                )
+                ReflectionHelpers.setField(internal, "mComponentName", component)
+                ReflectionHelpers.setField(info, "mInternal", internal)
+                ReflectionHelpers.setField(info, "mPm", context.packageManager)
+                return info
+            }
+
+            shadowLauncherApps.addActivity(
+                personalUser,
+                createLabelForbiddenActivityInfo(
+                    ComponentName("com.garan.drytoast", "com.garan.drytoast.MainActivity"),
+                    personalUser,
+                ),
+            )
+            shadowLauncherApps.addActivity(
+                personalUser,
+                createLabelForbiddenActivityInfo(
+                    ComponentName("com.example.camera", "com.example.camera.CameraActivity"),
+                    personalUser,
+                ),
+            )
+            shadowLauncherApps.addActivity(
+                workUser,
+                createLabelForbiddenActivityInfo(
+                    ComponentName("com.slack", "com.slack.SlackActivity"),
+                    workUser,
+                ),
+            )
+
+            val components = packageIndexSource.getInstalledComponents()
+            assertThat(components).containsExactly(
+                ComponentKey("com.example.camera", "com.example.camera.CameraActivity", userSerial = 0L),
+                ComponentKey("com.slack", "com.slack.SlackActivity", userSerial = 10L),
+            )
         }
 }
