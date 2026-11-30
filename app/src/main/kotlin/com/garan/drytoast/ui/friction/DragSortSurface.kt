@@ -12,6 +12,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -51,6 +52,11 @@ import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.boundsInWindow
@@ -60,7 +66,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -92,6 +107,15 @@ private val GLYPH_DRAWABLES = listOf(
     R.drawable.ic_glyph_egg_cup,
     R.drawable.ic_glyph_knife,
     R.drawable.ic_glyph_mug,
+)
+
+private val GLYPH_NAME_STRINGS = listOf(
+    R.string.glyph_name_toast,
+    R.string.glyph_name_plate,
+    R.string.glyph_name_jam_jar,
+    R.string.glyph_name_egg_cup,
+    R.string.glyph_name_knife,
+    R.string.glyph_name_mug,
 )
 
 private val TARGET_COLOR_FILTER = ColorFilter.tint(SubtleGray.copy(alpha = 0.45f))
@@ -239,10 +263,88 @@ fun DragSortSurface(
                 var unmatchedIds by remember(session) { mutableStateOf(session.unmatchedIds.toSet()) }
                 var activeDragId by remember(session) { mutableStateOf<Int?>(null) }
 
+                val canvasCd = stringResource(R.string.cd_drag_sort_canvas)
+                val matchNextLabel = stringResource(R.string.action_match_next_pair)
+                val matchedCount = (pairCount - unmatchedIds.size).coerceIn(0, pairCount)
+                val progressStateDesc = if (isComplete) {
+                    stringResource(R.string.drag_sort_complete_state, pairCount)
+                } else {
+                    stringResource(R.string.drag_sort_progress_state, matchedCount, pairCount)
+                }
+                val matchGlyphLabels = GLYPH_NAME_STRINGS.map { nameRes ->
+                    stringResource(R.string.action_match_glyph_format, stringResource(nameRes))
+                }
+
+                fun matchSinglePairForAccessibility(targetId: Int? = null): Boolean {
+                    val pairId = targetId?.takeIf { it in unmatchedIds }
+                        ?: session.pairs.firstOrNull { it.id in unmatchedIds }?.id
+                        ?: return false
+                    snapBackJobs[pairId]?.cancel()
+                    val pair = session.pairs[pairId]
+                    val exactTarget = Offset(pair.targetPosition.x, pair.targetPosition.y)
+                    currentPositions[pairId] = exactTarget
+                    val result = session.drop(
+                        id = pairId,
+                        dropPosition = Vector2D(exactTarget.x, exactTarget.y),
+                        toleranceRadius = tolerancePx,
+                    )
+                    if (result is DropResult.Match) {
+                        currentHapticEngine.relaySnap()
+                        val remaining = session.unmatchedIds.toSet()
+                        unmatchedIds = remaining
+                        completedPairIds = session.pairs
+                            .map { it.id }
+                            .filterNot { it in remaining }
+                            .toIntArray()
+                        if (session.isComplete) {
+                            currentHapticEngine.targetSnap()
+                        }
+                        return true
+                    }
+                    return false
+                }
+
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .testTag("drag_sort_canvas")
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = canvasCd
+                            liveRegion = LiveRegionMode.Polite
+                            stateDescription = progressStateDesc
+                            if (!isComplete) {
+                                onClick(label = matchNextLabel) {
+                                    matchSinglePairForAccessibility()
+                                }
+                                customActions = session.pairs
+                                    .filter { it.id in unmatchedIds }
+                                    .map { pair ->
+                                        CustomAccessibilityAction(
+                                            label = matchGlyphLabels[pair.id % matchGlyphLabels.size],
+                                        ) {
+                                            matchSinglePairForAccessibility(pair.id)
+                                        }
+                                    }
+                            }
+                        }
+                        .focusable()
+                        .onKeyEvent { keyEvent ->
+                            if (!isComplete &&
+                                keyEvent.type == KeyEventType.KeyUp &&
+                                (
+                                    keyEvent.key == Key.Enter ||
+                                        keyEvent.key == Key.NumPadEnter ||
+                                        keyEvent.key == Key.Spacebar ||
+                                        keyEvent.key == Key.DirectionCenter
+                                    )
+                            ) {
+                                matchSinglePairForAccessibility()
+                            } else {
+                                false
+                            }
+                        }
                         .pointerInput(session, grabRadiusPx, tolerancePx) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)

@@ -5,18 +5,23 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -25,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.SinglePaneSceneStrategy
@@ -324,152 +330,248 @@ class AdaptiveSettingsLayoutTest {
         assertThat(secondTriggerBounds.left).isGreaterThan(firstTriggerBounds.right)
     }
 
+    @Test
+    fun unfoldAndFoldTransitions_normalizeBaseConfigureAppsRoute_withoutDeadBackOrStateLoss() {
+        lateinit var backStackRef: MutableList<DryToastRoute>
+        var viewportWidth by mutableStateOf(390.dp)
+
+        composeRule.setContent {
+            val backStack = remember {
+                mutableStateListOf<DryToastRoute>(DryToastRoute.Home, DryToastRoute.Settings)
+            }
+            backStackRef = backStack
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(viewportWidth, 840.dp)),
+            ) {
+                DryToastTheme {
+                    TestAdaptiveSettingsNavHost(backStack = backStack)
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        // 1. In Compact (390dp), open ConfigureApps(null), select GUARDED filter, and expand Chrome's friction row
+        composeRule.onNodeWithTag(SettingsTestTags.NAV_CONFIGURE_APPS).performClick()
+        composeRule.waitForIdle()
+        assertThat(backStackRef.toList()).containsExactly(
+            DryToastRoute.Home,
+            DryToastRoute.Settings,
+            DryToastRoute.ConfigureApps(profileId = null),
+        ).inOrder()
+
+        composeRule.onNodeWithText("GUARDED (1)").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Camera").assertDoesNotExist()
+        composeRule.onNodeWithText("Chrome").assertIsDisplayed()
+
+        // 2. Unfold Compact -> Expanded (1280dp): must pop duplicate ConfigureApps(null),
+        // preserve GUARDED filter, and exit Settings to Home on a SINGLE Back press!
+        viewportWidth = 1280.dp
+        composeRule.waitForIdle()
+
+        assertThat(backStackRef.toList()).containsExactly(
+            DryToastRoute.Home,
+            DryToastRoute.Settings,
+        ).inOrder()
+        composeRule.onNodeWithTag(AdaptiveSettingsTestTags.TWO_PANE_ROOT).assertIsDisplayed()
+        composeRule.onNodeWithText("Camera").assertDoesNotExist()
+        composeRule.onNodeWithText("Chrome").assertIsDisplayed()
+
+        // 3. Fold Expanded -> Compact (390dp) while viewing default ConfigureApps in 2-pane:
+        // must push ConfigureApps(null) so user stays in ConfigureApps with GUARDED filter preserved!
+        viewportWidth = 390.dp
+        composeRule.waitForIdle()
+
+        assertThat(backStackRef.toList()).containsExactly(
+            DryToastRoute.Home,
+            DryToastRoute.Settings,
+            DryToastRoute.ConfigureApps(profileId = null),
+        ).inOrder()
+        composeRule.onNodeWithTag("configure_apps_list").assertIsDisplayed()
+        composeRule.onNodeWithText("Camera").assertDoesNotExist()
+        composeRule.onNodeWithText("Chrome").assertIsDisplayed()
+
+        // 4. Unfold back to Expanded (1280dp) and verify a single Back press exits Settings directly to Home!
+        viewportWidth = 1280.dp
+        composeRule.waitForIdle()
+        assertThat(backStackRef.toList()).containsExactly(
+            DryToastRoute.Home,
+            DryToastRoute.Settings,
+        ).inOrder()
+
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        assertThat(backStackRef.toList()).containsExactly(DryToastRoute.Home)
+        composeRule.onNodeWithTag("stub_home").assertIsDisplayed()
+    }
+
     @OptIn(ExperimentalComposeUiApi::class)
     @Composable
     private fun TestAdaptiveSettingsNavHost(backStack: MutableList<DryToastRoute>) {
-        val isExpanded = LocalConfiguration.current.screenWidthDp.dp >= SETTINGS_EXPANDED_BREAKPOINT
-        val uiState = SettingsUiState(
-            availableApps = sampleApps,
-            baseProfile = BaseProfileSettings(
-                appAssignments = mapOf(sampleApps[1].component to AppAssignment.Guarded()),
-            ),
-            customProfiles = sampleProfiles,
-            savedTriggers = sampleTriggers,
-            isLoading = false,
-        )
-        val twoPaneStrategy = rememberSettingsTwoPaneSceneStrategy<DryToastRoute>(
-            isExpanded = isExpanded,
-        ) {
-            ConfigureAppsScreen(
-                availableApps = uiState.availableApps,
-                initialAssignments = uiState.baseProfile.appAssignments,
-                defaultFriction = FrictionChoice.TYPED_INTENTION,
-                onSave = {},
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isExpanded = maxWidth >= SETTINGS_EXPANDED_BREAKPOINT
+            var baseFilter by androidx.compose.runtime.saveable.rememberSaveable {
+                mutableStateOf(AppListFilter.ALL)
+            }
+            var baseExpandedAppId by androidx.compose.runtime.saveable.rememberSaveable {
+                mutableStateOf<String?>(null)
+            }
+            SyncAdaptiveSettingsBackStack(
+                backStack = backStack,
+                isExpanded = isExpanded,
+                defaultConfigureAppsRoute = DryToastRoute.ConfigureApps(profileId = null),
+            )
+            val uiState = SettingsUiState(
+                availableApps = sampleApps,
+                baseProfile = BaseProfileSettings(
+                    appAssignments = mapOf(sampleApps[1].component to AppAssignment.Guarded()),
+                ),
+                customProfiles = sampleProfiles,
+                savedTriggers = sampleTriggers,
+                isLoading = false,
+            )
+            val twoPaneStrategy = rememberSettingsTwoPaneSceneStrategy<DryToastRoute>(
+                isExpanded = isExpanded,
+            ) {
+                ConfigureAppsScreen(
+                    availableApps = uiState.availableApps,
+                    initialAssignments = uiState.baseProfile.appAssignments,
+                    defaultFriction = FrictionChoice.TYPED_INTENTION,
+                    onSave = {},
+                    onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                    selectedFilterOverride = baseFilter,
+                    onSelectedFilterChange = { baseFilter = it },
+                    expandedAppIdOverride = baseExpandedAppId,
+                    onExpandedAppIdChange = { baseExpandedAppId = it },
+                )
+            }
+            val sceneStrategies = remember(twoPaneStrategy) {
+                listOf(twoPaneStrategy, SinglePaneSceneStrategy())
+            }
+
+            NavDisplay(
+                backStack = backStack,
+                modifier = Modifier.semantics { testTagsAsResourceId = true },
+                sceneStrategies = sceneStrategies,
                 onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                transitionSpec = {
+                    fadeIn(DryToastMotion.opticalTween(DryToastMotion.SHUTTER_OPEN_DURATION_MS)) togetherWith
+                        fadeOut(DryToastMotion.opticalTween(DryToastMotion.SHUTTER_CLOSE_DURATION_MS))
+                },
+                popTransitionSpec = {
+                    fadeIn(DryToastMotion.opticalTween(DryToastMotion.SHUTTER_OPEN_DURATION_MS)) togetherWith
+                        fadeOut(DryToastMotion.opticalTween(DryToastMotion.SHUTTER_CLOSE_DURATION_MS))
+                },
+                entryProvider = entryProvider {
+                    entry<DryToastRoute.Home> {
+                        Box(modifier = Modifier.fillMaxSize().testTag("stub_home")) {
+                            Text("Home")
+                        }
+                    }
+                    entry<DryToastRoute.Settings>(metadata = SettingsTwoPaneSceneStrategy.masterMetadata()) {
+                        DryToastSettingsScreen(
+                            uiState = uiState,
+                            onBack = { exitSettingsFromMaster(backStack) },
+                            onNavigateToConfigureApps = {
+                                navigateFromSettingsMaster(
+                                    backStack = backStack,
+                                    target = DryToastRoute.ConfigureApps(profileId = null),
+                                    isExpanded = isExpanded,
+                                )
+                            },
+                            onNavigateToProfiles = {
+                                navigateFromSettingsMaster(
+                                    backStack = backStack,
+                                    target = DryToastRoute.Profiles,
+                                    isExpanded = isExpanded,
+                                )
+                            },
+                            onNavigateToHardenedMode = {
+                                navigateFromSettingsMaster(
+                                    backStack = backStack,
+                                    target = DryToastRoute.HardenedMode,
+                                    isExpanded = isExpanded,
+                                )
+                            },
+                            onNavigateToBreakGlass = {
+                                navigateFromSettingsMaster(
+                                    backStack = backStack,
+                                    target = DryToastRoute.BreakGlass,
+                                    isExpanded = isExpanded,
+                                )
+                            },
+                            onUpdateShowUnlocks = {},
+                            onUpdateShowRest = {},
+                            onUpdateRequireFullTyping = {},
+                            onUpdateDefaultFriction = {},
+                            onAddQuickAction = {},
+                            onRemoveQuickAction = {},
+                        )
+                    }
+                    entry<DryToastRoute.ConfigureApps>(
+                        metadata = { route ->
+                            SettingsTwoPaneSceneStrategy.detailMetadata(
+                                section = SettingsDetailSection.CONFIGURE_APPS,
+                                isSubDetail = route.profileId != null,
+                            )
+                        },
+                    ) { route ->
+                        val profile = uiState.customProfiles.firstOrNull { it.id == route.profileId }
+                        ConfigureAppsScreen(
+                            availableApps = uiState.availableApps,
+                            initialAssignments = profile?.appAssignments ?: uiState.baseProfile.appAssignments,
+                            defaultFriction = FrictionChoice.TYPED_INTENTION,
+                            onSave = {},
+                            onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                            isCustomProfile = profile != null,
+                            customProfileName = profile?.name,
+                            selectedFilterOverride = if (profile != null) null else baseFilter,
+                            onSelectedFilterChange = if (profile != null) null else ({ baseFilter = it }),
+                            expandedAppIdOverride = if (profile != null) null else baseExpandedAppId,
+                            onExpandedAppIdChange = if (profile != null) null else ({ baseExpandedAppId = it }),
+                        )
+                    }
+                    entry<DryToastRoute.Profiles>(
+                        metadata = SettingsTwoPaneSceneStrategy.detailMetadata(SettingsDetailSection.PROFILES),
+                    ) {
+                        ProfilesScreen(
+                            profiles = uiState.customProfiles,
+                            savedTriggers = uiState.savedTriggers,
+                            onSaveProfile = {},
+                            onDeleteProfile = {},
+                            onReorderProfiles = {},
+                            onConfigureProfileApps = { id ->
+                                backStack.add(DryToastRoute.ConfigureApps(profileId = id))
+                            },
+                            onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<DryToastRoute.HardenedMode>(
+                        metadata = SettingsTwoPaneSceneStrategy.detailMetadata(SettingsDetailSection.HARDENED_MODE),
+                    ) {
+                        HardenedModeScreen(
+                            isHardenedModeActive = false,
+                            onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<DryToastRoute.BreakGlass>(
+                        metadata = SettingsTwoPaneSceneStrategy.detailMetadata(SettingsDetailSection.BREAK_GLASS),
+                    ) {
+                        BreakGlassScreen(
+                            breakGlassTagUid = null,
+                            breakGlassDurationMinutes = 15,
+                            breakGlassUntilEpochMillis = null,
+                            savedTriggers = emptyList(),
+                            isSettingsLocked = false,
+                            onSaveBreakGlassTagUid = {},
+                            onUpdateDurationMinutes = {},
+                            onEndBreakGlassEarly = {},
+                            onSetNfcRegistrationListener = {},
+                            onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                        )
+                    }
+                },
             )
         }
-        val sceneStrategies = remember(twoPaneStrategy) {
-            listOf(twoPaneStrategy, SinglePaneSceneStrategy())
-        }
-
-        NavDisplay(
-            backStack = backStack,
-            modifier = Modifier.semantics { testTagsAsResourceId = true },
-            sceneStrategies = sceneStrategies,
-            onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-            transitionSpec = {
-                fadeIn(DryToastMotion.opticalTween(DryToastMotion.SHUTTER_OPEN_DURATION_MS)) togetherWith
-                    fadeOut(DryToastMotion.opticalTween(DryToastMotion.SHUTTER_CLOSE_DURATION_MS))
-            },
-            popTransitionSpec = {
-                fadeIn(DryToastMotion.opticalTween(DryToastMotion.SHUTTER_OPEN_DURATION_MS)) togetherWith
-                    fadeOut(DryToastMotion.opticalTween(DryToastMotion.SHUTTER_CLOSE_DURATION_MS))
-            },
-            entryProvider = entryProvider {
-                entry<DryToastRoute.Home> {
-                    Box(modifier = Modifier.fillMaxSize().testTag("stub_home")) {
-                        Text("Home")
-                    }
-                }
-                entry<DryToastRoute.Settings>(metadata = SettingsTwoPaneSceneStrategy.masterMetadata()) {
-                    DryToastSettingsScreen(
-                        uiState = uiState,
-                        onBack = { exitSettingsFromMaster(backStack) },
-                        onNavigateToConfigureApps = {
-                            navigateFromSettingsMaster(
-                                backStack = backStack,
-                                target = DryToastRoute.ConfigureApps(profileId = null),
-                                isExpanded = isExpanded,
-                            )
-                        },
-                        onNavigateToProfiles = {
-                            navigateFromSettingsMaster(
-                                backStack = backStack,
-                                target = DryToastRoute.Profiles,
-                                isExpanded = isExpanded,
-                            )
-                        },
-                        onNavigateToHardenedMode = {
-                            navigateFromSettingsMaster(
-                                backStack = backStack,
-                                target = DryToastRoute.HardenedMode,
-                                isExpanded = isExpanded,
-                            )
-                        },
-                        onNavigateToBreakGlass = {
-                            navigateFromSettingsMaster(
-                                backStack = backStack,
-                                target = DryToastRoute.BreakGlass,
-                                isExpanded = isExpanded,
-                            )
-                        },
-                        onUpdateShowUnlocks = {},
-                        onUpdateShowRest = {},
-                        onUpdateRequireFullTyping = {},
-                        onUpdateDefaultFriction = {},
-                        onAddQuickAction = {},
-                        onRemoveQuickAction = {},
-                    )
-                }
-                entry<DryToastRoute.ConfigureApps>(
-                    metadata = { route ->
-                        SettingsTwoPaneSceneStrategy.detailMetadata(
-                            section = SettingsDetailSection.CONFIGURE_APPS,
-                            isSubDetail = route.profileId != null,
-                        )
-                    },
-                ) { route ->
-                    val profile = uiState.customProfiles.firstOrNull { it.id == route.profileId }
-                    ConfigureAppsScreen(
-                        availableApps = uiState.availableApps,
-                        initialAssignments = profile?.appAssignments ?: uiState.baseProfile.appAssignments,
-                        defaultFriction = FrictionChoice.TYPED_INTENTION,
-                        onSave = {},
-                        onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-                        isCustomProfile = profile != null,
-                        customProfileName = profile?.name,
-                    )
-                }
-                entry<DryToastRoute.Profiles>(
-                    metadata = SettingsTwoPaneSceneStrategy.detailMetadata(SettingsDetailSection.PROFILES),
-                ) {
-                    ProfilesScreen(
-                        profiles = uiState.customProfiles,
-                        savedTriggers = uiState.savedTriggers,
-                        onSaveProfile = {},
-                        onDeleteProfile = {},
-                        onReorderProfiles = {},
-                        onConfigureProfileApps = { id ->
-                            backStack.add(DryToastRoute.ConfigureApps(profileId = id))
-                        },
-                        onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-                    )
-                }
-                entry<DryToastRoute.HardenedMode>(
-                    metadata = SettingsTwoPaneSceneStrategy.detailMetadata(SettingsDetailSection.HARDENED_MODE),
-                ) {
-                    HardenedModeScreen(
-                        isHardenedModeActive = false,
-                        onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-                    )
-                }
-                entry<DryToastRoute.BreakGlass>(
-                    metadata = SettingsTwoPaneSceneStrategy.detailMetadata(SettingsDetailSection.BREAK_GLASS),
-                ) {
-                    BreakGlassScreen(
-                        breakGlassTagUid = null,
-                        breakGlassDurationMinutes = 15,
-                        breakGlassUntilEpochMillis = null,
-                        savedTriggers = emptyList(),
-                        isSettingsLocked = false,
-                        onSaveBreakGlassTagUid = {},
-                        onUpdateDurationMinutes = {},
-                        onEndBreakGlassEarly = {},
-                        onSetNfcRegistrationListener = {},
-                        onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-                    )
-                }
-            },
-        )
     }
 }

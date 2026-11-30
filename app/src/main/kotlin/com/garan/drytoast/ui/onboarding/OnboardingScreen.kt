@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -117,7 +118,7 @@ fun OnboardingScreen(
             }
     }
 
-    BackHandler(enabled = true) {
+    BackHandler(enabled = pagerState.currentPage > 0 || isDefaultLauncher) {
         if (pagerState.currentPage > 0) {
             coroutineScope.launch {
                 pagerState.animateScrollToPage(
@@ -755,6 +756,7 @@ private fun OnboardingPageContainer(
             modifier = Modifier
                 .widthIn(max = ONBOARDING_MAX_WIDTH)
                 .fillMaxSize()
+                .imePadding()
                 .testTag(OnboardingTestTags.PAGE_CONTENT)
                 .verticalScroll(rememberScrollState(), enabled = scrollEnabled)
                 .padding(horizontal = 24.dp, vertical = if (isCompactHeight) 16.dp else 24.dp),

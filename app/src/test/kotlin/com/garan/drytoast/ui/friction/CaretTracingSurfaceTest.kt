@@ -2,12 +2,17 @@ package com.garan.drytoast.ui.friction
 
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.core.port.HapticEngine
@@ -323,6 +328,59 @@ class CaretTracingSurfaceTest {
 
         composeTestRule.mainClock.autoAdvance = true
         restorationTester.emulateSavedInstanceStateRestore()
+
+        composeTestRule.onNodeWithText("Open").assertIsDisplayed().performClick()
+        assertThat(confirmed).isTrue()
+    }
+
+    @Test
+    fun accessibilityOnClick_triggersFullTimedHoldWithoutBypassingDuration_whileTouchTapDoesNotLatch() {
+        var confirmed = false
+        val haptic = TestHapticEngine()
+        composeTestRule.mainClock.autoAdvance = false
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                CaretTracingSurface(
+                    onConfirmOpen = { confirmed = true },
+                    onDismiss = {},
+                    hapticEngine = haptic,
+                    totalDurationMs = 1_600L,
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val leverInteraction = composeTestRule.onNodeWithTag("caret_tracing_lever")
+        val leverNode = leverInteraction.fetchSemanticsNode()
+        assertThat(leverNode.config.getOrNull(SemanticsProperties.LiveRegion))
+            .isEqualTo(LiveRegionMode.Polite)
+        assertThat(SemanticsActions.OnClick in leverNode.config).isTrue()
+
+        // 1. A quick touch tap (down + up after 32ms) must NOT latch the toaster!
+        leverInteraction.performTouchInput {
+            down(center)
+        }
+        composeTestRule.mainClock.advanceTimeBy(32L)
+        leverInteraction.performTouchInput {
+            up()
+        }
+        composeTestRule.mainClock.advanceTimeBy(2_000L)
+        composeTestRule.onNodeWithText("Go back").assertIsDisplayed()
+        assertThat(haptic.relaySnapCount).isEqualTo(0)
+
+        // 2. Invoking TalkBack / Switch Access SemanticsActions.OnClick latches the lever down,
+        // MUST NOT unlock immediately at 100ms, and unlocks Open only after full 1,600ms!
+        leverInteraction.performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.mainClock.advanceTimeBy(100L)
+        composeTestRule.onNodeWithText("Go back").assertIsDisplayed()
+        assertThat(haptic.relaySnapCount).isEqualTo(0)
+
+        repeat(105) {
+            composeTestRule.mainClock.advanceTimeBy(16L)
+        }
+        assertThat(haptic.relaySnapCount).isEqualTo(1)
+        composeTestRule.mainClock.advanceTimeBy(DryToastMotion.SHUTTER_OPEN_DURATION_MS.toLong() + 50L)
 
         composeTestRule.onNodeWithText("Open").assertIsDisplayed().performClick()
         assertThat(confirmed).isTrue()

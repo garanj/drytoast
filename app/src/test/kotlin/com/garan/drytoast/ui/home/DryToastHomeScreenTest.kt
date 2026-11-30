@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -1252,6 +1254,101 @@ class DryToastHomeScreenTest {
         composeTestRule.waitForIdle()
         assertThat(launcher.launchedComponents).hasSize(3)
         assertThat(viewModel.uiState.value.activeFriction?.app?.component).isEqualTo(socialComponent)
+    }
+
+    @Test
+    fun homeCanvas_customLongClickable_exposesOnLongClickSemantics_andCancelsWhenDraggedPastTouchSlop() {
+        val viewModel = SearchViewModel(packageIndexSource = fakePackageIndexSource)
+        val launcher = FakeAppLauncher()
+        var settingsOpenedCount = 0
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                DryToastHomeScreen(
+                    viewModel = viewModel,
+                    appLauncher = launcher,
+                    onOpenSettings = { settingsOpenedCount++ },
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // 1. Assistive tech (TalkBack / Switch Access / Voice Access) must see SemanticsActions.OnLongClick
+        val canvasNode = composeTestRule.onNodeWithTag(HOME_CANVAS_TEST_TAG).fetchSemanticsNode()
+        assertThat(SemanticsActions.OnLongClick in canvasNode.config).isTrue()
+        val invoked = canvasNode.config[SemanticsActions.OnLongClick].action?.invoke()
+        composeTestRule.waitForIdle()
+        assertThat(invoked).isTrue()
+        assertThat(settingsOpenedCount).isEqualTo(1)
+
+        // 2. Dragging pointer past touchSlop before 3,000ms must cancel the long-press even if held > 3,000ms
+        composeTestRule.onNodeWithText("DRY TOAST").performTouchInput {
+            down(center)
+            advanceEventTime(300L)
+            moveBy(Offset(x = 64f, y = 0f))
+            advanceEventTime(3_000L)
+            up()
+        }
+        composeTestRule.waitForIdle()
+        assertThat(settingsOpenedCount).isEqualTo(1)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w891dp-h360dp-land-mdpi")
+    fun capabilityFaultBottomSheet_scrollsAndKeepsButtonsAccessibleInCompactLandscape() {
+        val fakeSettingsRepo = com.garan.drytoast.ui.settings.FakeSettingsRepository()
+        val workProfile = com.garan.drytoast.core.model.CustomProfile(
+            id = "work",
+            name = "Work",
+            priority = 0,
+            enabled = true,
+            colorIndex = 0,
+            trigger = com.garan.drytoast.core.model.ProfileTrigger.Schedule(
+                com.garan.drytoast.core.model.ScheduleTrigger(
+                    days = setOf(com.garan.drytoast.core.model.DayOfWeek.MONDAY),
+                    startTime = com.garan.drytoast.core.model.TimeOfDay(9, 0),
+                    endTime = com.garan.drytoast.core.model.TimeOfDay(17, 0),
+                ),
+            ),
+        )
+        kotlinx.coroutines.runBlocking {
+            fakeSettingsRepo.updateCustomProfiles(
+                listOf(
+                    workProfile,
+                    workProfile.copy(id = "sleep", name = "Sleep", priority = 1),
+                    workProfile.copy(id = "focus", name = "Deep Focus", priority = 2),
+                ),
+            )
+        }
+        val viewModel = SearchViewModel(
+            packageIndexSource = fakePackageIndexSource,
+            settingsRepository = fakeSettingsRepo,
+            capabilityChecker = com.garan.drytoast.core.port.ProfileCapabilityChecker { false },
+        )
+        var grantedCapability: com.garan.drytoast.core.model.ProfileCapability? = null
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                DryToastHomeScreen(
+                    viewModel = viewModel,
+                    appLauncher = FakeAppLauncher(),
+                    onResolveCapabilityIssue = { grantedCapability = it },
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(HOME_CAPABILITY_FAULT_BADGE_TEST_TAG).performClick()
+        composeTestRule.waitForIdle()
+
+        // Must be scrollable so Grant Permission button is reachable in 360dp landscape
+        composeTestRule.onNodeWithTag(CAPABILITY_FAULT_GRANT_BUTTON_TEST_TAG)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
+
+        assertThat(grantedCapability).isEqualTo(com.garan.drytoast.core.model.ProfileCapability.EXACT_ALARM)
     }
 
     private class FakeSoftwareKeyboardController : SoftwareKeyboardController {

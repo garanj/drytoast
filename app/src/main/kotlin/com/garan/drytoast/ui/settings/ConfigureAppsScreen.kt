@@ -102,6 +102,10 @@ fun ConfigureAppsScreen(
     profileDefaultRule: ProfileDefaultRule = ProfileDefaultRule.FALLTHROUGH,
     onUpdateProfileDefaultRule: (ProfileDefaultRule) -> Unit = {},
     onUpdateAppAssignment: ((ComponentKey, AppAssignment?) -> Unit)? = null,
+    selectedFilterOverride: AppListFilter? = null,
+    onSelectedFilterChange: ((AppListFilter) -> Unit)? = null,
+    expandedAppIdOverride: String? = null,
+    onExpandedAppIdChange: ((String?) -> Unit)? = null,
 ) {
     val hideBackArrow = LocalHideSettingsDetailBackArrow.current
     val isDefaultSettingsDetail = LocalIsDefaultSettingsDetail.current
@@ -126,8 +130,19 @@ fun ConfigureAppsScreen(
         }
     }
 
-    var selectedFilter by rememberSaveable { mutableStateOf(AppListFilter.ALL) }
-    var expandedAppId by rememberSaveable { mutableStateOf<String?>(null) }
+    var internalSelectedFilter by rememberSaveable { mutableStateOf(AppListFilter.ALL) }
+    var internalExpandedAppId by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedFilter = selectedFilterOverride ?: internalSelectedFilter
+    val currentSelectedFilter by rememberUpdatedState(selectedFilter)
+    val setSelectedFilter: (AppListFilter) -> Unit = { next ->
+        internalSelectedFilter = next
+        onSelectedFilterChange?.invoke(next)
+    }
+    val expandedAppId = if (onExpandedAppIdChange != null) expandedAppIdOverride else internalExpandedAppId
+    val setExpandedAppId: (String?) -> Unit = { next ->
+        internalExpandedAppId = next
+        onExpandedAppIdChange?.invoke(next)
+    }
 
     // Efficient derived counts for filter chip bar driven directly from hoisted assignments
     val blockedCount by remember {
@@ -171,7 +186,7 @@ fun ConfigureAppsScreen(
             currentAvailableApps
                 .filter { app ->
                     val assignment = currentAssignments[app.component]
-                    when (selectedFilter) {
+                    when (currentSelectedFilter) {
                         AppListFilter.ALL -> true
                         AppListFilter.BLOCKED -> assignment is AppAssignment.Blocked
                         AppListFilter.GUARDED -> assignment is AppAssignment.Guarded
@@ -239,7 +254,7 @@ fun ConfigureAppsScreen(
                         onSelectFilter = { filter ->
                             if (filter != selectedFilter) {
                                 hapticEngine.rotaryDetent()
-                                selectedFilter = filter
+                                setSelectedFilter(filter)
                             }
                         },
                         allCount = allCount,
@@ -312,22 +327,22 @@ fun ConfigureAppsScreen(
                             defaultFriction = defaultFriction,
                             isExpanded = isExpanded,
                             onToggleExpand = {
-                                expandedAppId = if (isExpanded) null else app.component.id
+                                setExpandedAppId(if (isExpanded) null else app.component.id)
                             },
                             onSelectToggle = { toggleState ->
                                 when (toggleState) {
                                     BaseToggleState.ALLOW -> {
                                         dispatchAssignmentDelta(app.component, null)
-                                        if (isExpanded) expandedAppId = null
+                                        if (isExpanded) setExpandedAppId(null)
                                     }
                                     BaseToggleState.GUARD -> {
                                         val existing = assignment as? AppAssignment.Guarded
                                         dispatchAssignmentDelta(app.component, existing ?: AppAssignment.Guarded(null))
-                                        expandedAppId = app.component.id
+                                        setExpandedAppId(app.component.id)
                                     }
                                     BaseToggleState.BLOCK -> {
                                         dispatchAssignmentDelta(app.component, AppAssignment.Blocked)
-                                        if (isExpanded) expandedAppId = null
+                                        if (isExpanded) setExpandedAppId(null)
                                     }
                                 }
                             },
@@ -335,20 +350,20 @@ fun ConfigureAppsScreen(
                                 when (override) {
                                     null -> {
                                         dispatchAssignmentDelta(app.component, null)
-                                        if (isExpanded) expandedAppId = null
+                                        if (isExpanded) setExpandedAppId(null)
                                     }
                                     BaseToggleState.ALLOW -> {
                                         dispatchAssignmentDelta(app.component, AppAssignment.Standard)
-                                        if (isExpanded) expandedAppId = null
+                                        if (isExpanded) setExpandedAppId(null)
                                     }
                                     BaseToggleState.GUARD -> {
                                         val existing = assignment as? AppAssignment.Guarded
                                         dispatchAssignmentDelta(app.component, existing ?: AppAssignment.Guarded(null))
-                                        expandedAppId = app.component.id
+                                        setExpandedAppId(app.component.id)
                                     }
                                     BaseToggleState.BLOCK -> {
                                         dispatchAssignmentDelta(app.component, AppAssignment.Blocked)
-                                        if (isExpanded) expandedAppId = null
+                                        if (isExpanded) setExpandedAppId(null)
                                     }
                                 }
                             },

@@ -15,12 +15,18 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -49,6 +55,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -80,11 +87,33 @@ const val HOME_HELP_BUTTON_TEST_TAG = "home_help_button"
 const val HOME_HEADER_STANDARD_TEST_TAG = "home_header_standard"
 const val HOME_HEADER_COMPACT_TEST_TAG = "home_header_compact"
 const val HOME_CANVAS_CONTENT_TEST_TAG = "home_canvas_content"
+const val HOME_CAPABILITY_FAULT_BADGE_TEST_TAG = "home_capability_fault_badge"
 
 internal val CEREMONIAL_CANVAS_MAX_WIDTH = 600.dp
 internal val COMPACT_CANVAS_HEIGHT_THRESHOLD = 440.dp
-private val ULTRA_COMPACT_CANVAS_HEIGHT_THRESHOLD = 250.dp
+internal val ULTRA_COMPACT_CANVAS_HEIGHT_THRESHOLD = 250.dp
+private val MIN_PORTRAIT_IME_STANDARD_HEADER_HEIGHT = 300.dp
 private val MIN_TABLETOP_PANE_HEIGHT = 140.dp
+
+internal fun shouldUseCompactHomeHeader(
+    availableSafeHeight: Dp,
+    availableSafeWidth: Dp,
+    extraImeHeight: Dp = 0.dp,
+    hasHorizontalTabletopFold: Boolean = false,
+): Boolean {
+    if (hasHorizontalTabletopFold) return true
+    if (availableSafeHeight < MIN_PORTRAIT_IME_STANDARD_HEADER_HEIGHT) return true
+    val fullSafeHeightExcludingIme = availableSafeHeight + extraImeHeight.coerceAtLeast(0.dp)
+    val isPortraitWindow = fullSafeHeightExcludingIme > availableSafeWidth
+    val effectiveHeight = if (isPortraitWindow) fullSafeHeightExcludingIme else availableSafeHeight
+    return effectiveHeight < COMPACT_CANVAS_HEIGHT_THRESHOLD
+}
+
+internal fun shouldUseUltraCompactHomeHeader(
+    availableSafeHeight: Dp,
+    availableSafeWidth: Dp,
+    extraImeHeight: Dp = 0.dp,
+): Boolean = availableSafeHeight < ULTRA_COMPACT_CANVAS_HEIGHT_THRESHOLD
 
 internal val LocalHomeCanvasCompact = compositionLocalOf { false }
 
@@ -330,9 +359,22 @@ fun DryToastHomeCanvas(
                 }
             }
         } else {
-            val isCompactHeader =
-                maxHeight < COMPACT_CANVAS_HEIGHT_THRESHOLD || horizontalTabletopFold != null
-            val isUltraCompact = maxHeight < ULTRA_COMPACT_CANVAS_HEIGHT_THRESHOLD
+            val imeBottomDp = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+            val systemBottomDp = with(density) {
+                WindowInsets.systemBars.union(WindowInsets.displayCutout).getBottom(this).toDp()
+            }
+            val extraImeHeight = (imeBottomDp - systemBottomDp).coerceAtLeast(0.dp)
+            val isCompactHeader = shouldUseCompactHomeHeader(
+                availableSafeHeight = maxHeight,
+                availableSafeWidth = maxWidth,
+                extraImeHeight = extraImeHeight,
+                hasHorizontalTabletopFold = horizontalTabletopFold != null,
+            )
+            val isUltraCompact = shouldUseUltraCompactHomeHeader(
+                availableSafeHeight = maxHeight,
+                availableSafeWidth = maxWidth,
+                extraImeHeight = extraImeHeight,
+            )
             val outerVerticalPadding = when {
                 isUltraCompact -> 4.dp
                 isCompactHeader -> 8.dp
@@ -747,24 +789,35 @@ internal fun ActiveProfileSquareBadge(profile: CustomProfile, modifier: Modifier
 @Composable
 internal fun CapabilityFaultSquareBadge(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val cdMissingPermissions = stringResource(R.string.cd_missing_profile_permissions)
-    Surface(
-        modifier = modifier
-            .size(22.dp)
-            .clickable(onClick = onClick)
-            .semantics {
-                contentDescription = cdMissingPermissions
-            },
-        shape = RoundedCornerShape(3.dp),
-        color = MaterialTheme.colorScheme.errorContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+    Box(
+        modifier = modifier.size(22.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = "!",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-            )
+        Box(
+            modifier = Modifier
+                .requiredSize(48.dp)
+                .testTag(HOME_CAPABILITY_FAULT_BADGE_TEST_TAG)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics {
+                    contentDescription = cdMissingPermissions
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                modifier = Modifier.size(22.dp),
+                shape = RoundedCornerShape(3.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "!",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                }
+            }
         }
     }
 }

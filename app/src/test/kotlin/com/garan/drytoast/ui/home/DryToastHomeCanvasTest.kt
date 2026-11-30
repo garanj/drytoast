@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -246,5 +247,72 @@ class DryToastHomeCanvasTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag(HOME_DIALER_BUTTON_TEST_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun shouldUseCompactHomeHeader_portraitWithImeOpen_keepsStandardHomeHeader_whileLandscapeAndShortSplitCompact() {
+        // 1. Portrait 360x780dp phone with 350dp keyboard open (remaining safe height 406dp < 440dp threshold):
+        // Window excluding IME is 732dp (> 360dp portrait and >= 440dp) -> MUST keep StandardHomeHeader!
+        assertThat(
+            shouldUseCompactHomeHeader(
+                availableSafeHeight = 406.dp,
+                availableSafeWidth = 360.dp,
+                extraImeHeight = 326.dp,
+                hasHorizontalTabletopFold = false,
+            ),
+        ).isFalse()
+
+        // 2. Genuine short split-screen portrait (360x400dp, no IME, safe height 376dp < 440dp) -> compacts!
+        assertThat(
+            shouldUseCompactHomeHeader(
+                availableSafeHeight = 376.dp,
+                availableSafeWidth = 360.dp,
+                extraImeHeight = 0.dp,
+                hasHorizontalTabletopFold = false,
+            ),
+        ).isTrue()
+
+        // 3. Landscape phone (780x360dp, safe height 336dp < 440dp) -> compacts!
+        assertThat(
+            shouldUseCompactHomeHeader(
+                availableSafeHeight = 336.dp,
+                availableSafeWidth = 780.dp,
+                extraImeHeight = 0.dp,
+                hasHorizontalTabletopFold = false,
+            ),
+        ).isTrue()
+
+        // 4. Extreme tiny remaining safe height (< 300dp even in portrait) -> compacts so search never clips!
+        assertThat(
+            shouldUseCompactHomeHeader(
+                availableSafeHeight = 260.dp,
+                availableSafeWidth = 360.dp,
+                extraImeHeight = 472.dp,
+                hasHorizontalTabletopFold = false,
+            ),
+        ).isTrue()
+    }
+
+    @Test
+    fun capabilityFaultBadge_hasAtLeast48dpTouchTargetBounds() {
+        composeTestRule.setContent {
+            DryToastTheme {
+                DryToastHomeCanvas(
+                    timeText = "09:41",
+                    dateText = "Monday, November 2",
+                    statusText = "DRY TOAST",
+                    hasCapabilityIssues = true,
+                    onCapabilityFaultClick = {},
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val badgeNode = composeTestRule.onNodeWithTag(HOME_CAPABILITY_FAULT_BADGE_TEST_TAG).fetchSemanticsNode()
+        val minTouchPx = with(composeTestRule.density) { 48.dp.toPx() } - 0.5f
+        assertThat(badgeNode.boundsInRoot.width).isAtLeast(minTouchPx)
+        assertThat(badgeNode.boundsInRoot.height).isAtLeast(minTouchPx)
+        assertThat(badgeNode.touchBoundsInRoot.width).isAtLeast(minTouchPx)
+        assertThat(badgeNode.touchBoundsInRoot.height).isAtLeast(minTouchPx)
     }
 }

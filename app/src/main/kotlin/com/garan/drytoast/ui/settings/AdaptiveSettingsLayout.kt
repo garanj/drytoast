@@ -11,10 +11,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -104,6 +109,54 @@ internal fun <T : Any> navigateFromSettingsMaster(backStack: MutableList<T>, tar
     }
     if (target != DryToastRoute.ConfigureApps(profileId = null) && backStack.lastOrNull() != target) {
         backStack.add(target)
+    }
+}
+
+/**
+ * Normalizes the default [DryToastRoute.ConfigureApps] (`profileId == null`) entry across
+ * `Compact/Medium <-> Expanded` fold/unfold transitions so:
+ * - Unfolding `Compact -> Expanded` pops any duplicate `ConfigureApps(profileId = null)` entry
+ *   above [DryToastRoute.Settings] (eliminating a dead Back press).
+ * - Folding `Expanded -> Compact` while viewing the default `ConfigureApps` detail alongside
+ *   [DryToastRoute.Settings] pushes `ConfigureApps(profileId = null)` so the user stays in
+ *   `ConfigureApps` with [DryToastRoute.Settings] directly beneath on Back.
+ */
+internal fun <T : Any> normalizeSettingsBackStackForViewport(
+    backStack: MutableList<T>,
+    wasExpanded: Boolean?,
+    isExpanded: Boolean,
+    defaultConfigureAppsRoute: T,
+) {
+    if (isExpanded) {
+        if (backStack.size >= 2 &&
+            backStack[backStack.lastIndex - 1] == DryToastRoute.Settings &&
+            backStack.last() == defaultConfigureAppsRoute
+        ) {
+            backStack.removeLastOrNull()
+        }
+    } else if (wasExpanded == true) {
+        if (backStack.lastOrNull() == DryToastRoute.Settings) {
+            backStack.add(defaultConfigureAppsRoute)
+        }
+    }
+}
+
+@Composable
+internal fun <T : Any> SyncAdaptiveSettingsBackStack(
+    backStack: MutableList<T>,
+    isExpanded: Boolean,
+    defaultConfigureAppsRoute: T,
+) {
+    var previousExpanded by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val topRoute = backStack.lastOrNull()
+    LaunchedEffect(isExpanded, topRoute) {
+        normalizeSettingsBackStackForViewport(
+            backStack = backStack,
+            wasExpanded = previousExpanded,
+            isExpanded = isExpanded,
+            defaultConfigureAppsRoute = defaultConfigureAppsRoute,
+        )
+        previousExpanded = isExpanded
     }
 }
 

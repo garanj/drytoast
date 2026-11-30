@@ -1,6 +1,9 @@
 package com.garan.drytoast.ui.settings
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -22,6 +25,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.core.model.AppAssignment
+import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.DayOfWeek
@@ -32,10 +36,26 @@ import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.ScheduleTrigger
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.TriggerRule
+import com.garan.drytoast.core.port.PackageChangeEvent
+import com.garan.drytoast.core.port.PackageIndexSource
+import com.garan.drytoast.core.port.ProfileCapabilityChecker
+import com.garan.drytoast.ui.friction.CaretTracingSurface
+import com.garan.drytoast.ui.friction.DragSortSurface
+import com.garan.drytoast.ui.friction.TypedIntentionSurface
+import com.garan.drytoast.ui.home.DryToastHomeScreen
+import com.garan.drytoast.ui.launcher.AppLauncher
+import com.garan.drytoast.ui.onboarding.OnboardingScreen
+import com.garan.drytoast.ui.onboarding.OnboardingTestTags
+import com.garan.drytoast.ui.search.SEARCH_INPUT_TEST_TAG
+import com.garan.drytoast.ui.search.SEARCH_PLACEHOLDER_TEST_TAG
+import com.garan.drytoast.ui.search.SearchViewModel
 import com.garan.drytoast.ui.theme.DryToastTheme
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -304,6 +324,127 @@ class AccessibilityTouchTargetAndSnackbarTest {
 
         composeRule.onNodeWithText("Link copied").assertIsDisplayed()
         assertThat(ShadowToast.getLatestToast()).isNull()
+    }
+
+    @Test
+    fun homeAndSearchSurfaces_allInteractiveNodesMeet48dpMinimumTouchTarget() {
+        val fakeSettings = FakeSettingsRepository()
+        runBlocking {
+            fakeSettings.updateBaseProfile(
+                BaseProfileSettings(
+                    quickActions = listOf(sampleApps[0], sampleApps[1]),
+                    appAssignments = mapOf(sampleApps[2].component to AppAssignment.Guarded()),
+                ),
+            )
+            fakeSettings.updateCustomProfiles(sampleProfiles)
+        }
+        val viewModel = SearchViewModel(
+            packageIndexSource = object : PackageIndexSource {
+                override suspend fun getInstalledApps(): List<InstalledApp> = sampleApps
+                override fun observePackageChanges(): Flow<PackageChangeEvent> = MutableSharedFlow()
+            },
+            settingsRepository = fakeSettings,
+            capabilityChecker = ProfileCapabilityChecker { false },
+        )
+
+        composeRule.setContent {
+            DryToastTheme {
+                DryToastHomeScreen(
+                    viewModel = viewModel,
+                    appLauncher = object : AppLauncher {
+                        override fun launchApp(component: ComponentKey): Boolean = true
+                        override fun openAppInfo(component: ComponentKey): Boolean = true
+                    },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // 1. Ambient Home with CapabilityFaultSquareBadge, QuickActions, SearchPlaceholder, Dialer & Help
+        assertAllInteractiveNodesAtLeast48dp()
+        val min48Px = with(composeRule.density) { 48.dp.toPx() } - 0.5f
+        val placeholderBounds = composeRule.onNodeWithTag(SEARCH_PLACEHOLDER_TEST_TAG)
+            .fetchSemanticsNode()
+            .boundsInRoot
+        assertThat(placeholderBounds.height).isAtLeast(min48Px)
+
+        // 2. Active Search with SearchInput and non-compact SearchResultRows
+        composeRule.onNodeWithTag(SEARCH_PLACEHOLDER_TEST_TAG).performClick()
+        composeRule.waitForIdle()
+        viewModel.onQueryChanged("a")
+        composeRule.waitForIdle()
+        val searchInputBounds = composeRule.onNodeWithTag(SEARCH_INPUT_TEST_TAG)
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .boundsInRoot
+        assertThat(searchInputBounds.height).isAtLeast(min48Px)
+        val cameraResultBounds = composeRule.onNodeWithText("Camera")
+            .fetchSemanticsNode()
+            .boundsInRoot
+        assertThat(cameraResultBounds.height).isAtLeast(min48Px)
+        assertAllInteractiveNodesAtLeast48dp()
+    }
+
+    @Test
+    fun frictionAndOnboardingSurfaces_allInteractiveNodesMeet48dpMinimumTouchTarget() {
+        var surfaceMode by mutableIntStateOf(0)
+
+        composeRule.setContent {
+            DryToastTheme {
+                when (surfaceMode) {
+                    0 -> DragSortSurface(pairCount = 4, seed = 42L, onConfirmOpen = {}, onDismiss = {})
+                    1 -> CaretTracingSurface(onConfirmOpen = {}, onDismiss = {})
+                    2 -> TypedIntentionSurface(
+                        appLabel = "Instagram",
+                        overridePhrase = "I am here for one thing",
+                        onConfirmOpen = {},
+                        onDismiss = {},
+                    )
+                    else -> OnboardingScreen(
+                        isDefaultLauncher = false,
+                        onRequestDefaultLauncher = {},
+                        onCompleteOnboarding = {},
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        // DragSortSurface
+        assertAllInteractiveNodesAtLeast48dp()
+
+        // CaretTracingSurface
+        surfaceMode = 1
+        composeRule.waitForIdle()
+        assertAllInteractiveNodesAtLeast48dp()
+
+        // TypedIntentionSurface
+        surfaceMode = 2
+        composeRule.waitForIdle()
+        val min48Px = with(composeRule.density) { 48.dp.toPx() } - 0.5f
+        val typedInputBounds = composeRule.onNodeWithTag("typed_intention_input")
+            .fetchSemanticsNode()
+            .boundsInRoot
+        assertThat(typedInputBounds.width).isAtLeast(min48Px)
+        assertThat(typedInputBounds.height).isAtLeast(min48Px)
+        assertAllInteractiveNodesAtLeast48dp()
+
+        // OnboardingScreen (Page 1, Page 3 with embedded Friction, and Page 6)
+        surfaceMode = 3
+        composeRule.waitForIdle()
+        assertAllInteractiveNodesAtLeast48dp()
+
+        repeat(2) {
+            composeRule.onNodeWithTag(OnboardingTestTags.NEXT_BUTTON).performClick()
+            composeRule.waitForIdle()
+        }
+        assertAllInteractiveNodesAtLeast48dp()
+
+        repeat(3) {
+            composeRule.onNodeWithTag(OnboardingTestTags.NEXT_BUTTON).performClick()
+            composeRule.waitForIdle()
+        }
+        assertAllInteractiveNodesAtLeast48dp()
     }
 
     private fun assertAllInteractiveNodesAtLeast48dp() {

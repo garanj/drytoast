@@ -206,6 +206,35 @@ class MainActivityBackAndIntentLifecycleTest {
             composeRule.waitForIdle()
             composeRule.onNodeWithText("01 / 06").assertIsDisplayed()
             assertThat(activity.isFinishing).isFalse()
+
+            // Pressing Back again on Page 01 / 06 while NOT default launcher in a CATEGORY_LAUNCHER
+            // preview task must NOT trap the user — it must exit cleanly!
+            activity.onBackPressedDispatcher.onBackPressed()
+            composeRule.waitForIdle()
+            assertThat(activity.isFinishing).isTrue()
+        }
+    }
+
+    @Test
+    fun backDispatcher_onOnboardingPageZero_doesNotFinishWhenDefaultLauncherRoleHeld() {
+        container.defaultLauncherOverrideForTesting = true
+        runBlocking {
+            container.settingsRepository.setHasCompletedOnboarding(false)
+        }
+
+        Robolectric.buildActivity(MainActivity::class.java, homeIntent()).use { controller ->
+            controller.setup()
+            val activity = controller.get()
+
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                composeRule.onAllNodesWithTag(OnboardingTestTags.NEXT_BUTTON).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("01 / 06").assertIsDisplayed()
+
+            // When Dry Toast IS the default Home launcher, pressing Back on Page 01 / 06 must NOT finish Home!
+            activity.onBackPressedDispatcher.onBackPressed()
+            composeRule.waitForIdle()
+            assertThat(activity.isFinishing).isFalse()
         }
     }
 
