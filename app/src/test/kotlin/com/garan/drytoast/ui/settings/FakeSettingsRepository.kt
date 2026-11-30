@@ -6,6 +6,7 @@ import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
+import com.garan.drytoast.core.model.ProfileDefaultRule
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
@@ -106,21 +107,23 @@ class FakeSettingsRepository(initialSettings: DryToastSettings = DryToastSetting
     }
 
     override suspend fun removeApps(keys: Set<ComponentKey>) {
+        if (keys.isEmpty()) return
         _settings.update { current ->
-            val pkgNames = keys.map { it.packageName }.toSet()
-            val newQuick = current.baseProfile.quickActions.filter {
-                it.component !in keys && it.component.packageName !in pkgNames
-            }
-            val newAssignments = current.baseProfile.appAssignments.filter { (comp, _) ->
-                comp !in keys && comp.packageName !in pkgNames
-            }
+            if (current.isSettingsLocked) return@update current
+            val removedPackageUsers = keys.mapTo(hashSetOf()) { it.packageName to it.userSerial }
+            fun isRemoved(comp: ComponentKey): Boolean =
+                comp in keys || (comp.packageName to comp.userSerial) in removedPackageUsers
+
+            val newQuick = current.baseProfile.quickActions.filterNot { isRemoved(it.component) }
+            val newAssignments = current.baseProfile.appAssignments.filterKeys { !isRemoved(it) }
             val newProfiles = current.customProfiles.map { profile ->
-                val pruned = profile.appAssignments.filter { (comp, _) ->
-                    comp !in keys && comp.packageName !in pkgNames
-                }
+                val pruned = profile.appAssignments.filterKeys { !isRemoved(it) }
+                val shouldDisable = profile.defaultRule == ProfileDefaultRule.FALLTHROUGH &&
+                    pruned.isEmpty() &&
+                    profile.appAssignments.isNotEmpty()
                 profile.copy(
                     appAssignments = pruned,
-                    enabled = if (pruned.isEmpty() && profile.appAssignments.isNotEmpty()) false else profile.enabled,
+                    enabled = if (shouldDisable) false else profile.enabled,
                 )
             }
             val prunedLive = current.copy(
@@ -136,26 +139,21 @@ class FakeSettingsRepository(initialSettings: DryToastSettings = DryToastSetting
             } else {
                 val prunedShadow = existingShadow.copy(
                     baseProfile = existingShadow.baseProfile.copy(
-                        quickActions = existingShadow.baseProfile.quickActions.filter {
-                            it.component !in keys && it.component.packageName !in pkgNames
+                        quickActions = existingShadow.baseProfile.quickActions.filterNot {
+                            isRemoved(it.component)
                         },
-                        appAssignments = existingShadow.baseProfile.appAssignments.filter { (comp, _) ->
-                            comp !in keys && comp.packageName !in pkgNames
+                        appAssignments = existingShadow.baseProfile.appAssignments.filterKeys {
+                            !isRemoved(it)
                         },
                     ),
                     customProfiles = existingShadow.customProfiles.map { profile ->
-                        val pruned = profile.appAssignments.filter { (comp, _) ->
-                            comp !in keys && comp.packageName !in pkgNames
-                        }
+                        val pruned = profile.appAssignments.filterKeys { !isRemoved(it) }
+                        val shouldDisable = profile.defaultRule == ProfileDefaultRule.FALLTHROUGH &&
+                            pruned.isEmpty() &&
+                            profile.appAssignments.isNotEmpty()
                         profile.copy(
                             appAssignments = pruned,
-                            enabled = if (pruned.isEmpty() &&
-                                profile.appAssignments.isNotEmpty()
-                            ) {
-                                false
-                            } else {
-                                profile.enabled
-                            },
+                            enabled = if (shouldDisable) false else profile.enabled,
                         )
                     },
                 )

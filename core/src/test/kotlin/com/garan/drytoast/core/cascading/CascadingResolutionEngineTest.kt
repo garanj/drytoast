@@ -1600,4 +1600,61 @@ class CascadingResolutionEngineTest {
             ),
         ).isEqualTo(AppAccessState.Direct)
     }
+
+    @Test
+    fun `work profile userSerial isolation prevents personal package assignments from bleeding across profiles`() {
+        val personalSlackMain = ComponentKey("com.Slack", "com.Slack.MainActivity", userSerial = 0L)
+        val personalSlackShare = ComponentKey("com.Slack", "com.Slack.ShareActivity", userSerial = 0L)
+        val workSlackMain = ComponentKey("com.Slack", "com.Slack.MainActivity", userSerial = 10L)
+        val workSlackShare = ComponentKey("com.Slack", "com.Slack.ShareActivity", userSerial = 10L)
+
+        val base = BaseProfileSettings(
+            appAssignments = mapOf(
+                personalSlackMain to AppAssignment.Blocked,
+            ),
+        )
+        // Same-user sibling activity falls back to package rule; Work Profile (#10) stays Direct!
+        assertThat(base.resolveAccess(personalSlackShare, isDefaultDialer = false))
+            .isEqualTo(AppAccessState.Blocked)
+        assertThat(base.resolveAccess(workSlackMain, isDefaultDialer = false))
+            .isEqualTo(AppAccessState.Direct)
+        assertThat(base.resolveAccess(workSlackShare, isDefaultDialer = false))
+            .isEqualTo(AppAccessState.Direct)
+
+        val focusProfile = CustomProfile(
+            id = "focus",
+            name = "Focus",
+            priority = 0,
+            enabled = true,
+            trigger = ProfileTrigger.Schedule(
+                ScheduleTrigger(
+                    days = setOf(DayOfWeek.MONDAY),
+                    startTime = TimeOfDay(9, 0),
+                    endTime = TimeOfDay(17, 0),
+                ),
+            ),
+            appAssignments = mapOf(
+                workSlackMain to AppAssignment.Blocked,
+            ),
+        )
+        val baseWithoutBlocks = BaseProfileSettings()
+        val ws = engine.resolveWorkingSet(
+            baseProfile = baseWithoutBlocks,
+            customProfiles = listOf(focusProfile),
+            currentDay = DayOfWeek.MONDAY,
+            currentTime = TimeOfDay(12, 0),
+            defaultDialerPackage = dialerComponent.packageName,
+            additionalComponents = listOf(personalSlackMain, personalSlackShare, workSlackShare),
+        )
+
+        // Work Slack (#10) main + sibling activity are Blocked; Personal Slack (#0) stays Direct!
+        assertThat(ws.effectiveProfile.resolveAccess(workSlackMain, isDefaultDialer = false))
+            .isEqualTo(AppAccessState.Blocked)
+        assertThat(ws.effectiveProfile.resolveAccess(workSlackShare, isDefaultDialer = false))
+            .isEqualTo(AppAccessState.Blocked)
+        assertThat(ws.effectiveProfile.resolveAccess(personalSlackMain, isDefaultDialer = false))
+            .isEqualTo(AppAccessState.Direct)
+        assertThat(ws.effectiveProfile.resolveAccess(personalSlackShare, isDefaultDialer = false))
+            .isEqualTo(AppAccessState.Direct)
+    }
 }

@@ -38,7 +38,9 @@ data class BaseProfileSettings(
             return AppAccessState.Direct
         }
         val assignment = appAssignments[component]
-            ?: appAssignments.entries.firstOrNull { it.key.packageName == component.packageName }?.value
+            ?: appAssignments.entries.firstOrNull {
+                it.key.packageName == component.packageName && it.key.userSerial == component.userSerial
+            }?.value
             ?: AppAssignment.Standard
 
         return when (assignment) {

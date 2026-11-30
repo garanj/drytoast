@@ -32,7 +32,9 @@ data class Profile(
             return AppAccessState.Direct
         }
         return appRules[component]
-            ?: appRules.entries.firstOrNull { it.key.packageName == component.packageName }?.value
+            ?: appRules.entries.firstOrNull {
+                it.key.packageName == component.packageName && it.key.userSerial == component.userSerial
+            }?.value
             ?: defaultAccess
     }
 }

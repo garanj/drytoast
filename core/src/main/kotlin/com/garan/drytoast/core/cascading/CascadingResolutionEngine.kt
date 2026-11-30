@@ -565,7 +565,9 @@ class CascadingResolutionEngine {
 
         for (profile in activeProfiles) {
             val assignment = profile.appAssignments[component]
-                ?: profile.appAssignments.entries.firstOrNull { it.key.packageName == component.packageName }?.value
+                ?: profile.appAssignments.entries.firstOrNull {
+                    it.key.packageName == component.packageName && it.key.userSerial == component.userSerial
+                }?.value
 
             if (assignment != null) {
                 return when (assignment) {
