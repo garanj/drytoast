@@ -89,14 +89,21 @@ class DryToastMasterDetailInstrumentedTest {
             }
             assertThat(waitForActivityWindowFocus()).isTrue()
 
-            // 2. Open Settings via ':settings' command
-            checkNotNull(
-                device.waitForFresh(By.text("Dry Toast Settings"), 10_000L),
-            ) { "Expected ':settings' action row on Home" }.click()
-            device.waitForIdle()
+            // 2. Open Settings via ':settings' command (retrying click if IME animation shifted bounds mid-tap)
+            assertThat(
+                pollFresh(10_000L) {
+                    if (device.findObject(By.res(AdaptiveSettingsTestTags.TWO_PANE_ROOT)) != null) {
+                        true
+                    } else {
+                        device.findObject(By.text("Dry Toast Settings"))?.click()
+                        device.waitForIdle()
+                        device.findObject(By.res(AdaptiveSettingsTestTags.TWO_PANE_ROOT)) != null
+                    }
+                },
+            ).isTrue()
 
             // 3. Verify simultaneous 2-pane Settings master rail + default ConfigureApps detail pane
-            assertThat(device.waitForFresh(By.res(AdaptiveSettingsTestTags.TWO_PANE_ROOT), 10_000L)).isNotNull()
+            assertThat(device.waitForFresh(By.res(AdaptiveSettingsTestTags.TWO_PANE_ROOT), 5_000L)).isNotNull()
             val masterPane = checkNotNull(
                 device.waitForFresh(By.res(AdaptiveSettingsTestTags.MASTER_PANE), 5_000L),
             ) { "Expected Settings master pane" }

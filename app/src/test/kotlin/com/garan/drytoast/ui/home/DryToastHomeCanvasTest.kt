@@ -282,7 +282,18 @@ class DryToastHomeCanvasTest {
             ),
         ).isTrue()
 
-        // 4. Extreme tiny remaining safe height (< 300dp even in portrait) -> compacts so search never clips!
+        // 4. Landscape tablet (1280x800dp) with 350dp IME open (remaining safe height 426dp >= 300dp,
+        // full window height excluding IME 752dp >= 440dp) -> keeps StandardHomeHeader without snapping!
+        assertThat(
+            shouldUseCompactHomeHeader(
+                availableSafeHeight = 426.dp,
+                availableSafeWidth = 1280.dp,
+                extraImeHeight = 326.dp,
+                hasHorizontalTabletopFold = false,
+            ),
+        ).isFalse()
+
+        // 5. Extreme tiny remaining safe height (< 300dp even with tall window) -> compacts so search never clips!
         assertThat(
             shouldUseCompactHomeHeader(
                 availableSafeHeight = 260.dp,

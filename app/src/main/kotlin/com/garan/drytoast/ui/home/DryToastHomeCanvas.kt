@@ -97,16 +97,14 @@ private val MIN_TABLETOP_PANE_HEIGHT = 140.dp
 
 internal fun shouldUseCompactHomeHeader(
     availableSafeHeight: Dp,
-    availableSafeWidth: Dp,
+    availableSafeWidth: Dp = 0.dp,
     extraImeHeight: Dp = 0.dp,
     hasHorizontalTabletopFold: Boolean = false,
 ): Boolean {
     if (hasHorizontalTabletopFold) return true
     if (availableSafeHeight < MIN_PORTRAIT_IME_STANDARD_HEADER_HEIGHT) return true
     val fullSafeHeightExcludingIme = availableSafeHeight + extraImeHeight.coerceAtLeast(0.dp)
-    val isPortraitWindow = fullSafeHeightExcludingIme > availableSafeWidth
-    val effectiveHeight = if (isPortraitWindow) fullSafeHeightExcludingIme else availableSafeHeight
-    return effectiveHeight < COMPACT_CANVAS_HEIGHT_THRESHOLD
+    return fullSafeHeightExcludingIme < COMPACT_CANVAS_HEIGHT_THRESHOLD
 }
 
 internal fun shouldUseUltraCompactHomeHeader(
