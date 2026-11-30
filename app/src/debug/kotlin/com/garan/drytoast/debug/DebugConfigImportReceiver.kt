@@ -8,6 +8,7 @@ import com.garan.drytoast.core.backup.ConfigBackupCodec
 import com.garan.drytoast.core.backup.ConfigImportResult
 import com.garan.drytoast.core.port.SettingsRepository
 import com.garan.drytoast.schedule.ScheduleTransitionNotifier
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -71,15 +72,19 @@ class DebugConfigImportReceiver internal constructor(
                     )
                 }
                 val (code, message) = outcome ?: (RESULT_ERROR to "ERROR [TIMEOUT]: Config import timed out")
-                pendingResult?.setResult(code, message, null)
+                runCatching { pendingResult?.setResult(code, message, null) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (t: Throwable) {
-                pendingResult?.setResult(
-                    RESULT_ERROR,
-                    "ERROR [UNEXPECTED]: ${t.message ?: t::class.java.simpleName}",
-                    null,
-                )
+                runCatching {
+                    pendingResult?.setResult(
+                        RESULT_ERROR,
+                        "ERROR [UNEXPECTED]: ${t.message ?: t::class.java.simpleName}",
+                        null,
+                    )
+                }
             } finally {
-                pendingResult?.finish()
+                runCatching { pendingResult?.finish() }
             }
         }
     }

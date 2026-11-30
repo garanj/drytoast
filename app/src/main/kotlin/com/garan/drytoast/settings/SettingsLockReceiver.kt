@@ -7,6 +7,7 @@ import com.garan.drytoast.DryToastAppContainer
 import com.garan.drytoast.core.port.AppAccessController
 import com.garan.drytoast.core.port.SettingsRepository
 import com.garan.drytoast.schedule.ScheduleTransitionNotifier
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,8 +87,12 @@ class SettingsLockReceiver internal constructor(
                         }
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // Guard background broadcast scope from crashing process via UncaughtExceptionHandler
             } finally {
-                pendingResult?.finish()
+                runCatching { pendingResult?.finish() }
             }
         }
     }
