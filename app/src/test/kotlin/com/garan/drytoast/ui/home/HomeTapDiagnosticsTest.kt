@@ -232,7 +232,7 @@ class HomeTapDiagnosticsTest {
         repeat(9) {
             composeTestRule.onNodeWithText("DRY TOAST").performClick()
         }
-        composeTestRule.onNodeWithText("01   Camera").performClick()
+        composeTestRule.onNodeWithText("Camera").performClick()
         composeTestRule.onNodeWithText("DRY TOAST").performClick()
         composeTestRule.waitForIdle()
 

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
+import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,10 +39,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +53,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -61,11 +65,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -81,6 +87,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.emptyFlow
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 const val HOME_DIALER_BUTTON_TEST_TAG = "home_dialer_button"
 const val HOME_HELP_BUTTON_TEST_TAG = "home_help_button"
@@ -115,9 +122,27 @@ internal fun shouldUseUltraCompactHomeHeader(
 
 internal val LocalHomeCanvasCompact = compositionLocalOf { false }
 
-private val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-private val DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, MMMM d")
+private const val DATE_SKELETON = "EEEEMMMMd"
+private const val FALLBACK_DATE_PATTERN = "EEEE, MMMM d"
 private val SizerReferenceProfile = CustomProfile(id = "__sizer__", name = "M", colorIndex = 0)
+
+internal fun buildHomeTimeFormatter(is24Hour: Boolean, locale: Locale): DateTimeFormatter =
+    DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h:mm", locale)
+
+internal fun buildHomeDateFormatter(locale: Locale): DateTimeFormatter {
+    val bestPattern = runCatching {
+        DateFormat.getBestDateTimePattern(locale, DATE_SKELETON)
+    }.getOrDefault(FALLBACK_DATE_PATTERN)
+    return runCatching {
+        DateTimeFormatter.ofPattern(bestPattern, locale)
+    }.getOrElse {
+        DateTimeFormatter.ofPattern(FALLBACK_DATE_PATTERN, locale)
+    }
+}
+
+private fun resolveIs24HourFormat(context: Context): Boolean = runCatching {
+    DateFormat.is24HourFormat(context)
+}.getOrDefault(true)
 
 /**
  * Clean typographic home display for Dry Toast.
@@ -143,27 +168,67 @@ fun DryToastHomeCanvas(
     onTimeTick: () -> Unit = {},
     content: @Composable () -> Unit = {},
 ) {
-    // Initialize synchronously on Frame 0 so the canvas never flashes "00:00" or "Dry Toast"
-    var liveTime by remember {
-        mutableStateOf(if (timeText == null) clockProvider().format(TIME_FORMATTER) else "")
-    }
-    var liveDate by remember {
-        mutableStateOf(if (dateText == null) clockProvider().format(DATE_FORMATTER) else "")
-    }
-
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val currentLocale = remember(configuration) {
+        ConfigurationCompat.getLocales(configuration)[0] ?: Locale.getDefault()
+    }
+    val latestLocale by rememberUpdatedState(currentLocale)
+    val latestClockProvider by rememberUpdatedState(clockProvider)
+    val latestOnTimeTick by rememberUpdatedState(onTimeTick)
     val isInspection = LocalInspectionMode.current
 
+    // Initialize synchronously on Frame 0 so the canvas never flashes "00:00" or "Dry Toast"
+    var liveTime by remember {
+        mutableStateOf(
+            if (timeText == null) {
+                val is24h = resolveIs24HourFormat(context)
+                clockProvider().format(buildHomeTimeFormatter(is24h, currentLocale))
+            } else {
+                ""
+            },
+        )
+    }
+    var liveDate by remember {
+        mutableStateOf(
+            if (dateText == null) {
+                clockProvider().format(buildHomeDateFormatter(currentLocale))
+            } else {
+                ""
+            },
+        )
+    }
+
     if (timeText == null || dateText == null) {
+        LaunchedEffect(currentLocale) {
+            val now = latestClockProvider()
+            val is24h = resolveIs24HourFormat(context)
+            liveTime = now.format(buildHomeTimeFormatter(is24h, currentLocale))
+            liveDate = now.format(buildHomeDateFormatter(currentLocale))
+        }
+
         val lifecycleOwner = LocalLifecycleOwner.current
 
         if (!isInspection) {
             DisposableEffect(context, lifecycleOwner) {
+                var cachedIs24Hour: Boolean? = null
+                var cachedLocale: Locale? = null
+                var cachedTimeFormatter: DateTimeFormatter? = null
+                var cachedDateFormatter: DateTimeFormatter? = null
+
                 fun updateTime() {
-                    val now = clockProvider()
-                    liveTime = now.format(TIME_FORMATTER)
-                    liveDate = now.format(DATE_FORMATTER)
-                    onTimeTick()
+                    val now = latestClockProvider()
+                    val is24h = resolveIs24HourFormat(context)
+                    val locale = latestLocale
+                    if (cachedTimeFormatter == null || cachedIs24Hour != is24h || cachedLocale != locale) {
+                        cachedTimeFormatter = buildHomeTimeFormatter(is24h, locale)
+                        cachedDateFormatter = buildHomeDateFormatter(locale)
+                        cachedIs24Hour = is24h
+                        cachedLocale = locale
+                    }
+                    liveTime = now.format(cachedTimeFormatter)
+                    liveDate = now.format(cachedDateFormatter)
+                    latestOnTimeTick()
                 }
 
                 val receiver = object : BroadcastReceiver() {
@@ -176,6 +241,7 @@ fun DryToastHomeCanvas(
                     addAction(Intent.ACTION_TIME_TICK)
                     addAction(Intent.ACTION_TIME_CHANGED)
                     addAction(Intent.ACTION_TIMEZONE_CHANGED)
+                    addAction(Intent.ACTION_LOCALE_CHANGED)
                 }
 
                 var isReceiverRegistered = false
@@ -471,9 +537,13 @@ private fun StandardHomeHeader(
         Spacer(modifier = Modifier.height(6.dp))
 
         // Ambient calendar date
+        val baseHeadlineSmall = MaterialTheme.typography.headlineSmall
+        val dateTextStyle = remember(baseHeadlineSmall) {
+            baseHeadlineSmall.copy(textDirection = TextDirection.Content)
+        }
         Text(
             text = displayDate,
-            style = MaterialTheme.typography.headlineSmall,
+            style = dateTextStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
@@ -565,9 +635,13 @@ private fun CompactHomeHeader(
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                 )
+                val baseBodyMedium = MaterialTheme.typography.bodyMedium
+                val compactDateStyle = remember(baseBodyMedium) {
+                    baseBodyMedium.copy(textDirection = TextDirection.Content)
+                }
                 Text(
                     text = displayDate,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = compactDateStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

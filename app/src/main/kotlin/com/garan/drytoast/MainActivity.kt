@@ -1,6 +1,7 @@
 package com.garan.drytoast
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -29,6 +30,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.ViewModel
@@ -489,24 +492,9 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(rootCallback)
 
         val container = appContainer
+        val appCtx = applicationContext
         val hapticEngine = container.hapticEngine
         val scheduleAlarmScheduler = container.scheduleAlarmScheduler
-
-        val settingsAction = ActionCandidate(
-            id = "settings",
-            label = getString(R.string.action_dry_toast_settings),
-            shortcutKeyword = ":settings",
-        )
-        val wallpaperAction = ActionCandidate(
-            id = "wallpaper",
-            label = getString(R.string.action_set_black_wallpaper_command),
-            shortcutKeyword = ":wallpaper",
-        )
-        val feedbackAction = ActionCandidate(
-            id = "feedback",
-            label = getString(R.string.action_send_feedback),
-            shortcutKeyword = ":feedback",
-        )
 
         searchViewModel = ViewModelProvider(
             this,
@@ -516,7 +504,7 @@ class MainActivity : ComponentActivity() {
                     packageIndexSource = container.packageIndexSource,
                     hapticEngine = container.hapticEngine,
                     dialerPackageResolver = container.dialerPackageResolver,
-                    actions = listOf(settingsAction, wallpaperAction, feedbackAction),
+                    actions = buildLauncherActions(appCtx),
                     settingsRepository = container.settingsRepository,
                     clockSource = container.activeClockSource,
                     scheduleAlarmScheduler = container.scheduleAlarmScheduler,
@@ -529,6 +517,7 @@ class MainActivity : ComponentActivity() {
                 ) as T
             },
         )[SearchViewModel::class.java]
+        searchViewModel.updateActions(buildLauncherActions(this))
 
         settingsViewModel = ViewModelProvider(
             this,
@@ -581,6 +570,11 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             DryToastTheme {
+                val currentConfiguration = LocalConfiguration.current
+                val composeContext = LocalContext.current
+                LaunchedEffect(currentConfiguration) {
+                    searchViewModel.updateActions(buildLauncherActions(composeContext))
+                }
                 val initialRoute = if (container.launcherRoleController.isDefaultLauncher()) {
                     DryToastRoute.Home
                 } else {
@@ -1265,3 +1259,21 @@ class MainActivity : ComponentActivity() {
         private const val DEEP_LINK_SETTINGS_LOCK = "settings_lock"
     }
 }
+
+internal fun buildLauncherActions(context: Context): List<ActionCandidate> = listOf(
+    ActionCandidate(
+        id = "settings",
+        label = context.getString(R.string.action_dry_toast_settings),
+        shortcutKeyword = ":settings",
+    ),
+    ActionCandidate(
+        id = "wallpaper",
+        label = context.getString(R.string.action_set_black_wallpaper_command),
+        shortcutKeyword = ":wallpaper",
+    ),
+    ActionCandidate(
+        id = "feedback",
+        label = context.getString(R.string.action_send_feedback),
+        shortcutKeyword = ":feedback",
+    ),
+)

@@ -326,4 +326,71 @@ class DryToastHomeCanvasTest {
         assertThat(badgeNode.touchBoundsInRoot.width).isAtLeast(minTouchPx)
         assertThat(badgeNode.touchBoundsInRoot.height).isAtLeast(minTouchPx)
     }
+
+    @Test
+    fun defaultCanvas_respectsSystem12Or24HourSettingAndLocaleDatePattern() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        android.provider.Settings.System.putString(
+            context.contentResolver,
+            android.provider.Settings.System.TIME_12_24,
+            "24",
+        )
+
+        var simulatedNow = ZonedDateTime.of(2026, 11, 2, 14, 32, 0, 0, java.time.ZoneId.of("UTC"))
+        var currentLocale by mutableStateOf(java.util.Locale.US)
+
+        composeTestRule.setContent {
+            val baseConfig = androidx.compose.ui.platform.LocalConfiguration.current
+            val localizedConfig = android.content.res.Configuration(baseConfig).apply {
+                setLocale(currentLocale)
+            }
+            CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalConfiguration provides localizedConfig,
+            ) {
+                DryToastTheme {
+                    DryToastHomeCanvas(
+                        clockProvider = { simulatedNow },
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // 1. 24-hour mode + en-US locale -> "14:32" and "Monday, November 2"
+        composeTestRule.onNodeWithText("14:32").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Monday, November 2").assertIsDisplayed()
+
+        // 2. Switch OS setting to 12-hour mode and broadcast ACTION_TIME_CHANGED -> "2:32"
+        android.provider.Settings.System.putString(
+            context.contentResolver,
+            android.provider.Settings.System.TIME_12_24,
+            "12",
+        )
+        context.sendBroadcast(Intent(Intent.ACTION_TIME_CHANGED))
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("2:32").assertIsDisplayed()
+
+        // 3. Midnight 00:05 in 12-hour mode -> "12:05"; in 24-hour mode -> "00:05"
+        simulatedNow = ZonedDateTime.of(2026, 11, 2, 0, 5, 0, 0, java.time.ZoneId.of("UTC"))
+        context.sendBroadcast(Intent(Intent.ACTION_TIME_TICK))
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("12:05").assertIsDisplayed()
+
+        android.provider.Settings.System.putString(
+            context.contentResolver,
+            android.provider.Settings.System.TIME_12_24,
+            "24",
+        )
+        context.sendBroadcast(Intent(Intent.ACTION_TIME_CHANGED))
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("00:05").assertIsDisplayed()
+
+        // 4. Switch locale to en-GB -> "Monday, 2 November"
+        composeTestRule.runOnIdle {
+            currentLocale = java.util.Locale.UK
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Monday, 2 November").assertIsDisplayed()
+    }
 }

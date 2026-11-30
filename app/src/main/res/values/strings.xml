@@ -243,6 +243,8 @@
     <string name="toggle_default">DEFAULT</string>
     <string name="filter_all">All</string>
     <string name="setting_override_friction">Override friction</string>
+    <string name="guarded_subtitle_default_format">GUARD · default (%1$s)</string>
+    <string name="guarded_subtitle_override_format">GUARD · %1$s (override)</string>
     <string name="label_empty">empty</string>
     <string name="label_apps_count">%d apps</string>
     <string name="label_one_app">1 app</string>
@@ -371,6 +373,13 @@
     <string name="profile_default_rule_summary_allow_all">Default: Allow all</string>
     <string name="profile_default_rule_summary_guard_all">Default: Guard all</string>
     <string name="profile_default_rule_summary_block_all">Default: Block all</string>
+    <string name="profile_apps_inherit_default">All apps inherit default behavior</string>
+    <string name="profile_app_rule_counts_format">%1$d Blocked · %2$d Guarded · %3$d Allow</string>
+    <string name="profile_app_summary_with_default_format">%1$s · %2$s</string>
+    <string name="profile_edit_action_schedule">Schedule</string>
+    <string name="profile_edit_action_location">Location</string>
+    <string name="profile_edit_action_nfc">NFC</string>
+    <string name="profile_edit_action_triggers">Triggers</string>
 
     <!-- Local JSON configuration export & import -->
     <string name="section_backup_and_restore">Backup &amp; restore</string>

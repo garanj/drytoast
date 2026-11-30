@@ -1795,6 +1795,52 @@ class SearchViewModelTest {
                 .isEqualTo(altDialerComponent)
         }
 
+    @Test
+    fun updateActions_refreshesLauncherActionLabelsDynamicallyAcrossLocaleChanges() = runTest(testDispatcher) {
+        val englishActions = listOf(
+            com.garan.drytoast.core.search.ActionCandidate(
+                id = "settings",
+                label = "Dry Toast Settings",
+                shortcutKeyword = ":settings",
+            ),
+            com.garan.drytoast.core.search.ActionCandidate(
+                id = "wallpaper",
+                label = "Set Pure Black Wallpaper",
+                shortcutKeyword = ":wallpaper",
+            ),
+        )
+        val vm = SearchViewModel(
+            packageIndexSource = FakePackageIndexSource(),
+            actions = englishActions,
+            ioDispatcher = testDispatcher,
+        )
+
+        vm.activateSearch()
+        vm.onQueryChanged(":settings")
+        advanceUntilIdle()
+
+        assertThat(vm.uiState.value.results).hasSize(1)
+        assertThat(vm.uiState.value.results.single().item.label).isEqualTo("Dry Toast Settings")
+
+        val germanActions = listOf(
+            com.garan.drytoast.core.search.ActionCandidate(
+                id = "settings",
+                label = "Dry Toast-Einstellungen",
+                shortcutKeyword = ":settings",
+            ),
+            com.garan.drytoast.core.search.ActionCandidate(
+                id = "wallpaper",
+                label = "Tiefschwarzes Hintergrundbild festlegen",
+                shortcutKeyword = ":wallpaper",
+            ),
+        )
+        vm.updateActions(germanActions)
+        advanceUntilIdle()
+
+        assertThat(vm.uiState.value.results).hasSize(1)
+        assertThat(vm.uiState.value.results.single().item.label).isEqualTo("Dry Toast-Einstellungen")
+    }
+
     private class FakePackageIndexSource(initialApps: List<InstalledApp> = emptyList()) : PackageIndexSource {
         private val apps = initialApps.toMutableList()
         private val changesFlow = MutableSharedFlow<PackageChangeEvent>()

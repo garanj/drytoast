@@ -29,9 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.garan.drytoast.R
 import com.garan.drytoast.core.model.AppAssignment
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.LocationFix
@@ -156,27 +158,39 @@ internal fun ProfileCard(
     )
 
     val editButtonLabel = when {
-        hasSchedule && !hasGeo && !hasNfc && profile.referencedTriggerIds.size <= 1 -> "Schedule"
-        hasGeo && !hasSchedule && !hasNfc && profile.referencedTriggerIds.size <= 1 -> "Location"
-        hasNfc && !hasSchedule && !hasGeo && profile.referencedTriggerIds.size <= 1 -> "NFC"
-        else -> "Triggers"
+        hasSchedule && !hasGeo && !hasNfc && profile.referencedTriggerIds.size <= 1 ->
+            stringResource(R.string.profile_edit_action_schedule)
+        hasGeo && !hasSchedule && !hasNfc && profile.referencedTriggerIds.size <= 1 ->
+            stringResource(R.string.profile_edit_action_location)
+        hasNfc && !hasSchedule && !hasGeo && profile.referencedTriggerIds.size <= 1 ->
+            stringResource(R.string.profile_edit_action_nfc)
+        else -> stringResource(R.string.profile_edit_action_triggers)
     }
 
     val blockedCount = profile.appAssignments.count { it.value is AppAssignment.Blocked }
     val guardedCount = profile.appAssignments.count { it.value is AppAssignment.Guarded }
     val allowCount = profile.appAssignments.count { it.value is AppAssignment.Standard }
     val totalOverrides = blockedCount + guardedCount + allowCount
+    val defaultPrefix = when (profile.defaultRule) {
+        ProfileDefaultRule.FALLTHROUGH -> null
+        ProfileDefaultRule.ALLOW_ALL -> stringResource(R.string.profile_default_rule_summary_allow_all)
+        ProfileDefaultRule.GUARD_ALL -> stringResource(R.string.profile_default_rule_summary_guard_all)
+        ProfileDefaultRule.BLOCK_ALL -> stringResource(R.string.profile_default_rule_summary_block_all)
+    }
     val appSummary = if (totalOverrides == 0) {
-        "All apps inherit default behavior"
+        defaultPrefix ?: stringResource(R.string.profile_apps_inherit_default)
     } else {
-        val ruleCounts = "$blockedCount Blocked · $guardedCount Guarded · $allowCount Allow"
-        val defaultPrefix = when (profile.defaultRule) {
-            ProfileDefaultRule.FALLTHROUGH -> null
-            ProfileDefaultRule.ALLOW_ALL -> "Default: Allow all"
-            ProfileDefaultRule.GUARD_ALL -> "Default: Guard all"
-            ProfileDefaultRule.BLOCK_ALL -> "Default: Block all"
+        val ruleCounts = stringResource(
+            R.string.profile_app_rule_counts_format,
+            blockedCount,
+            guardedCount,
+            allowCount,
+        )
+        if (defaultPrefix != null) {
+            stringResource(R.string.profile_app_summary_with_default_format, defaultPrefix, ruleCounts)
+        } else {
+            ruleCounts
         }
-        if (defaultPrefix != null) "$defaultPrefix · $ruleCounts" else ruleCounts
     }
 
     val baseColor = profileBaseColor(profile.colorIndex)

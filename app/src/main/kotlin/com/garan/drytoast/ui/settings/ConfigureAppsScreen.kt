@@ -501,6 +501,14 @@ private fun FilterCounterHeaderBar(
     }
 }
 
+@Composable
+internal fun frictionChoiceLabel(choice: FrictionChoice): String = when (choice) {
+    FrictionChoice.TYPED_INTENTION -> stringResource(R.string.friction_typed_intention)
+    FrictionChoice.DRAG_SORT -> stringResource(R.string.friction_drag_sort)
+    FrictionChoice.CARET_TRACING -> stringResource(R.string.friction_caret_tracing)
+    FrictionChoice.RANDOM -> stringResource(R.string.friction_random)
+}
+
 /**
  * Single app row in the unified alphabetical list.
  *
@@ -532,12 +540,12 @@ private fun UnifiedAppRow(
 
     val guardedSubtitle = if (assignment is AppAssignment.Guarded) {
         val effectiveFriction = assignment.frictionOverride ?: defaultFriction
-        val overrideText = if (assignment.frictionOverride != null) {
-            "${effectiveFriction.name.lowercase().replace('_', ' ')} (override)"
+        val frictionLabel = frictionChoiceLabel(effectiveFriction)
+        if (assignment.frictionOverride != null) {
+            stringResource(R.string.guarded_subtitle_override_format, frictionLabel)
         } else {
-            "default (${defaultFriction.name.lowercase().replace('_', ' ')})"
+            stringResource(R.string.guarded_subtitle_default_format, frictionLabel)
         }
-        "GUARD · $overrideText"
     } else {
         null
     }

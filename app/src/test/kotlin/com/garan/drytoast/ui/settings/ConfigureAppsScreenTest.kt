@@ -287,4 +287,29 @@ class ConfigureAppsScreenTest {
             AppAssignment.Blocked,
         )
     }
+
+    @Test
+    fun guardedSubtitles_useLocalizedFrictionNamesInsteadOfRawEnumStrings() {
+        val initial = mapOf(
+            chromeKey to AppAssignment.Guarded(frictionOverride = null),
+            clockKey to AppAssignment.Guarded(frictionOverride = FrictionChoice.DRAG_SORT),
+        )
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                ConfigureAppsScreen(
+                    availableApps = apps,
+                    initialAssignments = initial,
+                    defaultFriction = FrictionChoice.CARET_TRACING,
+                    onSave = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("GUARD · default (Toaster Timer)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("GUARD · Drag-to-Match (override)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("caret tracing", substring = true).assertDoesNotExist()
+        composeTestRule.onNodeWithText("drag sort", substring = true).assertDoesNotExist()
+    }
 }

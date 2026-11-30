@@ -116,19 +116,22 @@ class DryToastMasterDetailInstrumentedTest {
             assertThat(device.waitForFresh(By.res("configure_apps_list"), 5_000L)).isNotNull()
 
             // 4. Switch across Profiles (2-column grid in 919dp detail pane), Hardened Mode, and Break-Glass
-            findInMasterSettingsList(SettingsTestTags.NAV_PROFILES).click()
-            device.waitForIdle()
-            assertThat(device.waitForFresh(By.res(ProfilesTestTags.PROFILES_GRID), 10_000L)).isNotNull()
+            selectMasterSectionAndVerifyDetail(
+                navTag = SettingsTestTags.NAV_PROFILES,
+                detailTag = ProfilesTestTags.PROFILES_GRID,
+            )
             assertThat(device.waitForFresh(By.res(SettingsTestTags.SETTINGS_LIST), 5_000L)).isNotNull()
 
-            findInMasterSettingsList(SettingsTestTags.NAV_HARDENED_MODE).click()
-            device.waitForIdle()
-            assertThat(device.waitForFresh(By.res(HardenedModeTestTags.SCREEN_LIST), 10_000L)).isNotNull()
+            selectMasterSectionAndVerifyDetail(
+                navTag = SettingsTestTags.NAV_HARDENED_MODE,
+                detailTag = HardenedModeTestTags.SCREEN_LIST,
+            )
             assertThat(device.waitForFresh(By.res(SettingsTestTags.SETTINGS_LIST), 5_000L)).isNotNull()
 
-            findInMasterSettingsList(SettingsTestTags.NAV_BREAK_GLASS).click()
-            device.waitForIdle()
-            assertThat(device.waitForFresh(By.res(BreakGlassTestTags.SCREEN), 10_000L)).isNotNull()
+            selectMasterSectionAndVerifyDetail(
+                navTag = SettingsTestTags.NAV_BREAK_GLASS,
+                detailTag = BreakGlassTestTags.SCREEN,
+            )
             assertThat(device.waitForFresh(By.res(SettingsTestTags.SETTINGS_LIST), 5_000L)).isNotNull()
 
             // 5. Back 1 pops Break-Glass back to default ConfigureApps; Back 2 exits 2-pane Settings to Home
@@ -157,6 +160,20 @@ class DryToastMasterDetailInstrumentedTest {
         }
     }
 
+    private fun selectMasterSectionAndVerifyDetail(navTag: String, detailTag: String) {
+        assertThat(
+            pollFresh(10_000L) {
+                if (device.findObject(By.res(detailTag)) != null) {
+                    true
+                } else {
+                    findInMasterSettingsList(navTag).click()
+                    device.waitForIdle()
+                    device.findObject(By.res(detailTag)) != null
+                }
+            },
+        ).isTrue()
+    }
+
     private fun findInMasterSettingsList(tag: String): UiObject2 {
         fun findComfortablyVisible(): UiObject2? {
             val candidate = device.waitForFresh(By.res(tag), 1_500L) ?: return null
@@ -174,7 +191,7 @@ class DryToastMasterDetailInstrumentedTest {
             val centerX = bounds.centerX()
             val startY = (bounds.top + bounds.height() * 0.75f).toInt()
             val endY = (bounds.top + bounds.height() * 0.25f).toInt()
-            device.swipe(centerX, startY, centerX, endY, 15)
+            device.swipe(centerX, startY, centerX, endY, 40)
             device.waitForIdle()
             findComfortablyVisible()?.let { return it }
         }

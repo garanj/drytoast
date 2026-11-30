@@ -89,7 +89,7 @@ class SearchViewModel(
     ),
     defaultDialerPackage: String = DialerPackageResolver.FALLBACK_DIALER_PACKAGE,
     private val dialerPackageResolver: () -> String = { defaultDialerPackage },
-    private val actions: List<ActionCandidate> = emptyList(),
+    actions: List<ActionCandidate> = emptyList(),
     initialProfile: Profile = Profile(
         id = "ambient",
         name = "Ambient",
@@ -129,7 +129,19 @@ class SearchViewModel(
     private var candidates: List<AppSearchCandidate> = emptyList()
 
     @Volatile
+    private var currentActions: List<ActionCandidate> = actions
+
+    @Volatile
     private var activeProfile: Profile = initialProfile
+
+    fun updateActions(newActions: List<ActionCandidate>) {
+        if (currentActions == newActions) return
+        currentActions = newActions
+        val currentQuery = _uiState.value.query
+        if (currentQuery.isNotBlank()) {
+            performSearch(currentQuery)
+        }
+    }
 
     private val isIndexInitialized = AtomicBoolean(false)
     private var lastDecisiveCandidateKey: String? = null
@@ -425,7 +437,7 @@ class SearchViewModel(
                 val response = searchEngine.searchWithAutoLaunch(
                     query = currentQuery,
                     candidates = snapshotCandidates,
-                    actions = actions,
+                    actions = currentActions,
                     profile = workingSet.effectiveProfile,
                     defaultDialerPackage = dialerPkg,
                 )
@@ -520,7 +532,7 @@ class SearchViewModel(
         val response = searchEngine.searchWithAutoLaunch(
             query = query,
             candidates = snapshotCandidates,
-            actions = actions,
+            actions = currentActions,
             profile = activeProfile,
             defaultDialerPackage = currentDialerPackage,
         )
