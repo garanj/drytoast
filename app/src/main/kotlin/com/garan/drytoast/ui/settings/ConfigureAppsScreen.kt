@@ -180,11 +180,27 @@ fun ConfigureAppsScreen(
         derivedStateOf { currentAvailableApps.size }
     }
 
-    // Filtered unified alphabetical list
+    // Pre-sorted alphabetical list (avoids re-sorting or lowercasing on assignment toggles)
+    val sortedApps by remember {
+        derivedStateOf {
+            val alreadySorted = currentAvailableApps.zipWithNext().all { (a, b) ->
+                a.label.compareTo(b.label, ignoreCase = true) <= 0
+            }
+            if (alreadySorted) {
+                currentAvailableApps
+            } else {
+                currentAvailableApps.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+            }
+        }
+    }
+
+    // Filtered unified alphabetical list (skips assignment map lookups completely in ALL filter)
     val filteredApps by remember(isCustomProfile) {
         derivedStateOf {
-            currentAvailableApps
-                .filter { app ->
+            if (currentSelectedFilter == AppListFilter.ALL) {
+                sortedApps
+            } else {
+                sortedApps.filter { app ->
                     val assignment = currentAssignments[app.component]
                     when (currentSelectedFilter) {
                         AppListFilter.ALL -> true
@@ -198,7 +214,7 @@ fun ConfigureAppsScreen(
                         AppListFilter.DEFAULT -> assignment == null
                     }
                 }
-                .sortedBy { it.label.lowercase() }
+            }
         }
     }
 
@@ -560,10 +576,15 @@ private fun UnifiedAppRow(
             ),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val density = LocalDensity.current
             val stackCompactAccessibilityRow =
                 !isCustomProfile &&
-                    maxWidth < 420.dp &&
-                    LocalDensity.current.fontScale >= 1.3f
+                    maxWidth < 520.dp &&
+                    density.fontScale >= 1.3f
+            val inlineToggleWidth = maxOf(
+                168.dp,
+                with(density) { (MaterialTheme.typography.labelSmall.fontSize.toDp() * 15.2f) },
+            ).coerceAtMost(maxWidth * 0.52f)
 
             if (isCustomProfile) {
                 Column(
@@ -678,7 +699,7 @@ private fun UnifiedAppRow(
                             selected = currentToggleState,
                             onSelect = onSelectToggle,
                             label = { stringResource(it.labelRes) },
-                            modifier = Modifier.width(168.dp),
+                            modifier = Modifier.width(inlineToggleWidth),
                             hapticEngine = hapticEngine,
                             isResistanceState = { it == BaseToggleState.BLOCK },
                         )

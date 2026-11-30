@@ -88,9 +88,6 @@ import com.garan.drytoast.core.friction.Vector2D
 import com.garan.drytoast.core.port.HapticEngine
 import com.garan.drytoast.core.port.NoOpHapticEngine
 import com.garan.drytoast.ui.motion.DryToastMotion
-import com.garan.drytoast.ui.theme.AmoledBlack
-import com.garan.drytoast.ui.theme.PureWhite
-import com.garan.drytoast.ui.theme.SubtleGray
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -117,9 +114,6 @@ private val GLYPH_NAME_STRINGS = listOf(
     R.string.glyph_name_knife,
     R.string.glyph_name_mug,
 )
-
-private val TARGET_COLOR_FILTER = ColorFilter.tint(SubtleGray.copy(alpha = 0.45f))
-private val DRAGGABLE_COLOR_FILTER = ColorFilter.tint(PureWhite)
 
 /**
  * Full-screen sensory Drag-to-Match Icon Sorting friction checkpoint.
@@ -182,15 +176,25 @@ fun DragSortSurface(
     }
     val isComplete = completedPairIds.size >= pairCount
 
+    val colorScheme = MaterialTheme.colorScheme
+    val onSurfaceColor = colorScheme.onSurface
+    val onSurfaceVariantColor = colorScheme.onSurfaceVariant
+    val targetColorFilter = remember(onSurfaceVariantColor) {
+        ColorFilter.tint(onSurfaceVariantColor.copy(alpha = 0.45f))
+    }
+    val draggableColorFilter = remember(onSurfaceColor) {
+        ColorFilter.tint(onSurfaceColor)
+    }
+
     val rootModifier = if (embedded) {
         modifier
             .fillMaxSize()
-            .background(AmoledBlack)
+            .background(colorScheme.background)
             .testTag("drag_sort_surface")
     } else {
         modifier
             .fillMaxSize()
-            .background(AmoledBlack)
+            .background(colorScheme.background)
             .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
             .testTag("drag_sort_surface")
     }
@@ -457,7 +461,7 @@ fun DragSortSurface(
                                 top = pair.targetPosition.y - halfIconPx,
                             ) {
                                 with(painter) {
-                                    draw(size = normalDrawSize, colorFilter = TARGET_COLOR_FILTER)
+                                    draw(size = normalDrawSize, colorFilter = targetColorFilter)
                                 }
                             }
                         }
@@ -474,7 +478,7 @@ fun DragSortSurface(
                                 top = pos.y - halfIconPx,
                             ) {
                                 with(painter) {
-                                    draw(size = normalDrawSize, colorFilter = DRAGGABLE_COLOR_FILTER)
+                                    draw(size = normalDrawSize, colorFilter = draggableColorFilter)
                                 }
                             }
                         }
@@ -490,7 +494,7 @@ fun DragSortSurface(
                             top = pos.y - halfActiveIconPx,
                         ) {
                             with(painter) {
-                                draw(size = activeDrawSize, colorFilter = DRAGGABLE_COLOR_FILTER)
+                                draw(size = activeDrawSize, colorFilter = draggableColorFilter)
                             }
                         }
                     }
@@ -539,7 +543,7 @@ fun DragSortSurface(
                         Text(
                             text = stringResource(if (complete) R.string.action_open else R.string.action_go_back),
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (complete) PureWhite else SubtleGray,
+                            color = if (complete) onSurfaceColor else onSurfaceVariantColor,
                         )
                     }
                 }

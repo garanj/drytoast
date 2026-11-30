@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,18 +37,13 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.garan.drytoast.R
 import com.garan.drytoast.core.port.HapticEngine
 import com.garan.drytoast.core.port.NoOpHapticEngine
 import com.garan.drytoast.ui.motion.DryToastMotion
-import com.garan.drytoast.ui.theme.AmoledBlack
-import com.garan.drytoast.ui.theme.CharcoalGray
-import com.garan.drytoast.ui.theme.HairlineBorder
-import com.garan.drytoast.ui.theme.PureWhite
-import com.garan.drytoast.ui.theme.SubtleGray
 
 private val MIN_TOUCH_TARGET_SIZE = 48.dp
 
@@ -65,7 +61,7 @@ enum class BaseToggleState(val label: String, @StringRes val labelRes: Int) {
  * Precision mechanical segmented slider toggle.
  *
  * Implements Dry Toast's tactile instrument aesthetic:
- * - Solid monochrome sliding indicator inside a crisp [height] (`32.dp` default) bordered housing.
+ * - Solid monochrome sliding indicator inside a crisp [height] (`32.dp` default at `1.0x`, scaling with `fontScale`).
  * - Full `>= 48.dp × 48.dp` accessible touch bounds on each interactive segment.
  * - Decelerating optical easing (`cubic-bezier(0.16, 1.0, 0.3, 1.0)`).
  * - Hairline framing (1dp rule) with crisp minimal corners.
@@ -92,11 +88,12 @@ fun <T> DryToastMultiStateToggle(
     val innerPadding = 2.dp
     val containerShape = RoundedCornerShape(2.dp)
     val indicatorShape = RoundedCornerShape(1.dp)
-    val touchHeight = maxOf(height, MIN_TOUCH_TARGET_SIZE)
-
     val density = LocalDensity.current
-    val cappedFontScale = density.fontScale.coerceAtMost(1.25f)
-    val labelFontSize = ((11f * cappedFontScale) / density.fontScale.coerceAtLeast(0.01f)).sp
+    val labelStyle = MaterialTheme.typography.labelSmall
+    val scaledMinVisualHeight = with(density) { labelStyle.lineHeight.toDp() + 16.dp }
+    val visualHeight = maxOf(height, scaledMinVisualHeight)
+    val touchHeight = maxOf(visualHeight, MIN_TOUCH_TARGET_SIZE)
+    val colorScheme = MaterialTheme.colorScheme
 
     val animatedAlpha by animateFloatAsState(
         targetValue = if (enabled && selected != null) 1.0f else 0.4f,
@@ -112,15 +109,15 @@ fun <T> DryToastMultiStateToggle(
         val innerTrackWidth = (maxWidth - innerPadding * 2).coerceAtLeast(0.dp)
         val segmentWidth = innerTrackWidth / count
 
-        // Crisp 32.dp (or custom `height`) visual pill housing + sliding mechanical indicator
+        // Crisp visual pill housing + sliding mechanical indicator
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(height)
+                .height(visualHeight)
                 .alpha(animatedAlpha)
                 .clip(containerShape)
-                .background(CharcoalGray)
-                .border(1.dp, HairlineBorder, containerShape)
+                .background(colorScheme.surfaceVariant)
+                .border(1.dp, colorScheme.outlineVariant, containerShape)
                 .padding(innerPadding),
         ) {
             if (selectedIndex >= 0) {
@@ -137,7 +134,7 @@ fun <T> DryToastMultiStateToggle(
                         .width(segmentWidth)
                         .fillMaxHeight()
                         .clip(indicatorShape)
-                        .background(PureWhite),
+                        .background(colorScheme.primary),
                 )
             }
         }
@@ -183,13 +180,13 @@ fun <T> DryToastMultiStateToggle(
                 ) {
                     Text(
                         text = label(option),
-                        color = if (isSelected && enabled) AmoledBlack else SubtleGray,
-                        fontSize = labelFontSize,
+                        style = labelStyle,
+                        color = if (isSelected && enabled) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
                         fontWeight = if (isSelected && enabled) FontWeight.Bold else FontWeight.Medium,
-                        letterSpacing = 0.5.sp,
                         textAlign = TextAlign.Center,
                         maxLines = maxLines,
                         softWrap = maxLines > 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -199,7 +196,7 @@ fun <T> DryToastMultiStateToggle(
 
 /**
  * Combined profile override toggle:
- * - A standalone [DEFAULT] button (`>= 48.dp × 48.dp` touch target around a crisp `32.dp` visual pill).
+ * - A standalone [DEFAULT] button (`>= 48.dp × 48.dp` touch target around a crisp visual pill).
  * - Followed by a hairline vertical separator.
  * - Followed by the 3-state slider ([ALLOW | GUARD | BLOCK]).
  */
@@ -211,10 +208,12 @@ fun DryToastProfileOverrideToggle(
     height: Dp = 32.dp,
     hapticEngine: HapticEngine = NoOpHapticEngine,
 ) {
-    val touchHeight = maxOf(height, MIN_TOUCH_TARGET_SIZE)
     val density = LocalDensity.current
-    val cappedFontScale = density.fontScale.coerceAtMost(1.25f)
-    val labelFontSize = ((11f * cappedFontScale) / density.fontScale.coerceAtLeast(0.01f)).sp
+    val labelStyle = MaterialTheme.typography.labelSmall
+    val scaledMinVisualHeight = with(density) { labelStyle.lineHeight.toDp() + 16.dp }
+    val visualHeight = maxOf(height, scaledMinVisualHeight)
+    val touchHeight = maxOf(visualHeight, MIN_TOUCH_TARGET_SIZE)
+    val colorScheme = MaterialTheme.colorScheme
 
     Row(
         modifier = modifier.height(touchHeight),
@@ -224,7 +223,7 @@ fun DryToastProfileOverrideToggle(
         val isDefault = overrideState == null
         val interactionSource = remember { MutableInteractionSource() }
 
-        // [DEFAULT] Button (>= 48.dp × 48.dp interactive bounds with 32.dp visual pill frame)
+        // [DEFAULT] Button (>= 48.dp × 48.dp interactive bounds with visual pill frame)
         Box(
             modifier = Modifier
                 .defaultMinSize(minWidth = MIN_TOUCH_TARGET_SIZE, minHeight = MIN_TOUCH_TARGET_SIZE)
@@ -243,19 +242,22 @@ fun DryToastProfileOverrideToggle(
         ) {
             Box(
                 modifier = Modifier
-                    .height(height)
+                    .height(visualHeight)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(if (isDefault) PureWhite else CharcoalGray)
-                    .border(1.dp, if (isDefault) PureWhite else HairlineBorder, RoundedCornerShape(2.dp))
+                    .background(if (isDefault) colorScheme.primary else colorScheme.surfaceVariant)
+                    .border(
+                        1.dp,
+                        if (isDefault) colorScheme.primary else colorScheme.outlineVariant,
+                        RoundedCornerShape(2.dp),
+                    )
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = stringResource(R.string.toggle_default),
-                    color = if (isDefault) AmoledBlack else SubtleGray,
-                    fontSize = labelFontSize,
+                    style = labelStyle,
+                    color = if (isDefault) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp,
                     softWrap = false,
                 )
             }
@@ -264,9 +266,9 @@ fun DryToastProfileOverrideToggle(
         // Hairline vertical notch
         Box(
             modifier = Modifier
-                .height(height / 2)
+                .height(visualHeight / 2)
                 .width(1.dp)
-                .background(HairlineBorder),
+                .background(colorScheme.outlineVariant),
         )
 
         // 3-State Slider (dimmed when isDefault is true)

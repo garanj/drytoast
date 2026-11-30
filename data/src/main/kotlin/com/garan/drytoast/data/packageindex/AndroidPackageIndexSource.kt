@@ -14,6 +14,7 @@ import com.garan.drytoast.core.port.PackageIndexSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -125,33 +126,41 @@ class AndroidPackageIndexSource(
     }
 
     override fun observePackageChanges(): Flow<PackageChangeEvent> = callbackFlow {
+        val workChannel = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+        launch {
+            for (work in workChannel) {
+                work()
+            }
+        }
+
         val callback = createLauncherCallback(
             retryScope = this,
+            enqueueWork = { work -> workChannel.trySend(work) },
             onEvent = { event -> trySend(event) },
         )
 
         launcherApps.registerCallback(callback, mainHandler)
 
         awaitClose {
+            workChannel.close()
             launcherApps.unregisterCallback(callback)
         }
     }.flowOn(ioDispatcher)
 
     internal fun createLauncherCallback(
         retryScope: CoroutineScope? = null,
+        enqueueWork: ((suspend () -> Unit) -> Unit)? = null,
         onEvent: (PackageChangeEvent) -> Unit,
     ): LauncherApps.Callback = object : LauncherApps.Callback() {
-        override fun onPackageAdded(packageName: String, user: UserHandle) {
-            if (packageName == selfPackageName) return
-
+        private fun handlePackageAddedSync(packageName: String, user: UserHandle, allowRetry: Boolean): Boolean {
+            if (packageName == selfPackageName) return true
             val serial = userManager.getSerialNumberForUser(user)
             val activities = launcherApps.getActivityList(packageName, user)
-
             if (activities.isNotEmpty()) {
                 emitAddedActivities(activities, serial, onEvent)
-            } else if (retryScope != null) {
-                // Non-blocking coroutine retry on ioDispatcher for newly installed packages
-                // whose launcher intent filters are still being parsed by PackageManager.
+                return true
+            }
+            if (allowRetry && retryScope != null) {
                 retryScope.launch {
                     var retries = 0
                     while (retries < 5) {
@@ -165,27 +174,43 @@ class AndroidPackageIndexSource(
                     }
                 }
             }
+            return false
         }
 
-        override fun onPackageRemoved(packageName: String, user: UserHandle) {
+        private suspend fun handlePackageAddedAsync(packageName: String, user: UserHandle) {
             if (packageName == selfPackageName) return
-
             val serial = userManager.getSerialNumberForUser(user)
+            val activities = launcherApps.getActivityList(packageName, user)
+            if (activities.isNotEmpty()) {
+                emitAddedActivities(activities, serial, onEvent)
+                return
+            }
+            var retries = 0
+            while (retries < 5) {
+                delay(200)
+                val delayedActivities = launcherApps.getActivityList(packageName, user)
+                if (delayedActivities.isNotEmpty()) {
+                    emitAddedActivities(delayedActivities, serial, onEvent)
+                    break
+                }
+                retries++
+            }
+        }
 
-            // Match and remove all known components for this package and user serial
+        private fun handlePackageRemovedSync(packageName: String, user: UserHandle) {
+            if (packageName == selfPackageName) return
+            val serial = userManager.getSerialNumberForUser(user)
             val removed = knownComponents.keys.filter {
                 it.packageName == packageName && it.userSerial == serial
             }
-
             for (component in removed) {
                 knownComponents.remove(component)
                 onEvent(PackageChangeEvent.Removed(component))
             }
         }
 
-        override fun onPackageChanged(packageName: String, user: UserHandle) {
+        private fun handlePackageChangedSync(packageName: String, user: UserHandle) {
             if (packageName == selfPackageName) return
-
             val serial = userManager.getSerialNumberForUser(user)
             val activities = launcherApps.getActivityList(packageName, user)
             val currentComponentKeys = mutableSetOf<ComponentKey>()
@@ -203,7 +228,6 @@ class AndroidPackageIndexSource(
                 onEvent(PackageChangeEvent.Changed(app))
             }
 
-            // Any previously known component for this package that is no longer in activities was removed
             val stale = knownComponents.keys.filter {
                 it.packageName == packageName && it.userSerial == serial && it !in currentComponentKeys
             }
@@ -213,20 +237,69 @@ class AndroidPackageIndexSource(
             }
         }
 
+        override fun onPackageAdded(packageName: String, user: UserHandle) {
+            if (packageName == selfPackageName) return
+            if (enqueueWork != null) {
+                enqueueWork { handlePackageAddedAsync(packageName, user) }
+            } else {
+                handlePackageAddedSync(packageName, user, allowRetry = true)
+            }
+        }
+
+        override fun onPackageRemoved(packageName: String, user: UserHandle) {
+            if (packageName == selfPackageName) return
+            if (enqueueWork != null) {
+                enqueueWork { handlePackageRemovedSync(packageName, user) }
+            } else {
+                handlePackageRemovedSync(packageName, user)
+            }
+        }
+
+        override fun onPackageChanged(packageName: String, user: UserHandle) {
+            if (packageName == selfPackageName) return
+            if (enqueueWork != null) {
+                enqueueWork { handlePackageChangedSync(packageName, user) }
+            } else {
+                handlePackageChangedSync(packageName, user)
+            }
+        }
+
         override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) {
-            for (pkg in packageNames) {
-                if (replacing) {
-                    onPackageChanged(pkg, user)
-                } else {
-                    onPackageAdded(pkg, user)
+            val packagesSnapshot = packageNames.toList()
+            if (enqueueWork != null) {
+                enqueueWork {
+                    for (pkg in packagesSnapshot) {
+                        if (replacing) {
+                            handlePackageChangedSync(pkg, user)
+                        } else {
+                            handlePackageAddedAsync(pkg, user)
+                        }
+                    }
+                }
+            } else {
+                for (pkg in packagesSnapshot) {
+                    if (replacing) {
+                        handlePackageChangedSync(pkg, user)
+                    } else {
+                        handlePackageAddedSync(pkg, user, allowRetry = true)
+                    }
                 }
             }
         }
 
         override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) {
             if (replacing) return
-            for (pkg in packageNames) {
-                onPackageRemoved(pkg, user)
+            val packagesSnapshot = packageNames.toList()
+            if (enqueueWork != null) {
+                enqueueWork {
+                    for (pkg in packagesSnapshot) {
+                        handlePackageRemovedSync(pkg, user)
+                    }
+                }
+            } else {
+                for (pkg in packagesSnapshot) {
+                    handlePackageRemovedSync(pkg, user)
+                }
             }
         }
 

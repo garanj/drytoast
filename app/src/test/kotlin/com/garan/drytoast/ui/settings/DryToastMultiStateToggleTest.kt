@@ -290,4 +290,52 @@ class DryToastMultiStateToggleTest {
             )
         }
     }
+
+    @Test
+    fun multiStateToggle_scalesTypographyAbove1_25xFontScaleWithoutCap() {
+        var fontScale by mutableStateOf(1.0f)
+
+        composeTestRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides
+                    androidx.compose.ui.unit.Density(density = 1f, fontScale = fontScale),
+            ) {
+                DryToastTheme {
+                    DryToastMultiStateToggle(
+                        options = BaseToggleState.entries,
+                        selected = BaseToggleState.ALLOW,
+                        onSelect = {},
+                        label = { it.label },
+                        modifier = Modifier.width(320.dp),
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val layouts1x = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        composeTestRule.onNodeWithText("ALLOW", useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(layouts1x)
+        val fontSizePx1x = with(androidx.compose.ui.unit.Density(1f, 1.0f)) {
+            layouts1x.single().layoutInput.style.fontSize.toPx()
+        }
+
+        fontScale = 2.0f
+        composeTestRule.waitForIdle()
+
+        val layouts2x = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        composeTestRule.onNodeWithText("ALLOW", useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(layouts2x)
+        val fontSizePx2x = with(androidx.compose.ui.unit.Density(1f, 2.0f)) {
+            layouts2x.single().layoutInput.style.fontSize.toPx()
+        }
+
+        assertThat(fontSizePx2x).isGreaterThan(fontSizePx1x * 1.8f)
+    }
 }

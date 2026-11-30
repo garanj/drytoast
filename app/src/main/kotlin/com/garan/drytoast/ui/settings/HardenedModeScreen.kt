@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -654,6 +656,9 @@ fun DisableHardenedModeScreen(
     isMultiWindowOverride: Boolean? = null,
 ) {
     BackHandler(onBack = onCancel)
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    SecureChallengeWindowEffect(activity)
 
     Scaffold(
         modifier = modifier
@@ -767,6 +772,9 @@ fun SettingsLockScreen(
     isMultiWindowOverride: Boolean? = null,
 ) {
     BackHandler(onBack = onCancel)
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    SecureChallengeWindowEffect(activity)
 
     val headlineRes = if (isSettingsLocked) {
         R.string.settings_lock_headline_locked
@@ -847,6 +855,25 @@ fun SettingsLockScreen(
     }
 }
 
+private const val MAX_CHALLENGE_FAILED_ATTEMPTS = 3
+
+@Composable
+private fun SecureChallengeWindowEffect(activity: Activity?) {
+    DisposableEffect(activity) {
+        val window = activity?.window
+        val hadSecureFlag = window != null &&
+            (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+        if (window != null && !hadSecureFlag) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        onDispose {
+            if (window != null && !hadSecureFlag) {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+        }
+    }
+}
+
 @Composable
 private fun ChallengeVerificationSection(
     domain: VerificationDomain,
@@ -878,6 +905,7 @@ private fun ChallengeVerificationSection(
     }
     var enteredCode by rememberSaveable { mutableStateOf("") }
     var hasError by rememberSaveable { mutableStateOf(false) }
+    var failedAttempts by rememberSaveable { mutableIntStateOf(0) }
     var lastObservedMultiWindow by rememberSaveable { mutableStateOf(isMultiWindow) }
     var hadWindowFocus by remember { mutableStateOf(false) }
 
@@ -892,6 +920,7 @@ private fun ChallengeVerificationSection(
         }
         enteredCode = ""
         hasError = false
+        failedAttempts = 0
     }
 
     val appendDigit: (Int) -> Unit = { digit ->
@@ -910,10 +939,18 @@ private fun ChallengeVerificationSection(
                 nowEpochMillis = nowEpochMillisProvider(),
             )
             if (valid) {
+                failedAttempts = 0
                 onVerified()
             } else {
-                hasError = true
-                enteredCode = ""
+                val nextFailures = failedAttempts + 1
+                if (nextFailures >= MAX_CHALLENGE_FAILED_ATTEMPTS) {
+                    rotateChallenge()
+                    hasError = true
+                } else {
+                    failedAttempts = nextFailures
+                    hasError = true
+                    enteredCode = ""
+                }
             }
         }
     }

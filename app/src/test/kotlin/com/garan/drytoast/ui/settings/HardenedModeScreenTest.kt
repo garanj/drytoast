@@ -576,4 +576,57 @@ class HardenedModeScreenTest {
         assertThat(disableChallengeBounds.width).isAtMost(480.5f)
         assertThat(kotlin.math.abs(disableChallengeBounds.center.x - disableRootBounds.center.x)).isAtMost(2f)
     }
+
+    @Test
+    fun challengeScreens_applyScopedFlagSecureAndRotateChallengeAfterThreeFailedAttempts() {
+        val showChallengeScreen = androidx.compose.runtime.mutableStateOf(true)
+        val fixedNowMillis = 1_795_549_500_000L
+
+        composeRule.setContent {
+            DryToastTheme {
+                if (showChallengeScreen.value) {
+                    SettingsLockScreen(
+                        isSettingsLocked = true,
+                        onConfirmSetSettingsLocked = {},
+                        onCancel = {},
+                        initialChallenge = "815",
+                        nowEpochMillisProvider = { fixedNowMillis },
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        // 1. FLAG_SECURE must be active on the host Window while SettingsLockScreen is visible
+        val flagsWhileMounted = composeRule.activity.window.attributes.flags
+        assertThat(flagsWhileMounted and android.view.WindowManager.LayoutParams.FLAG_SECURE).isNotEqualTo(0)
+
+        // 2. First 2 failed attempts preserve challenge "815"; 3rd failed attempt rotates challenge away from "815"
+        repeat(2) {
+            repeat(6) { composeRule.onNodeWithTag(HardenedModeTestTags.keypadDigitTag(0)).performClick() }
+            composeRule.onNodeWithTag(HardenedModeTestTags.CONFIRM_SETTINGS_LOCK_BUTTON).performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag(HardenedModeTestTags.CHALLENGE_CODE_VALUE).assertTextEquals("815")
+            composeRule.onNodeWithTag(HardenedModeTestTags.CHALLENGE_ERROR_TEXT).assertIsDisplayed()
+        }
+
+        repeat(6) { composeRule.onNodeWithTag(HardenedModeTestTags.keypadDigitTag(0)).performClick() }
+        composeRule.onNodeWithTag(HardenedModeTestTags.CONFIRM_SETTINGS_LOCK_BUTTON).performClick()
+        composeRule.waitForIdle()
+
+        val rotatedChallenge = composeRule.onNodeWithTag(HardenedModeTestTags.CHALLENGE_CODE_VALUE)
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.Text]
+            .first()
+            .text
+        assertThat(rotatedChallenge).isNotEqualTo("815")
+        assertThat(rotatedChallenge).hasLength(3)
+        composeRule.onNodeWithTag(HardenedModeTestTags.CHALLENGE_ERROR_TEXT).assertIsDisplayed()
+
+        // 3. Navigating away clears FLAG_SECURE
+        showChallengeScreen.value = false
+        composeRule.waitForIdle()
+        val flagsAfterDispose = composeRule.activity.window.attributes.flags
+        assertThat(flagsAfterDispose and android.view.WindowManager.LayoutParams.FLAG_SECURE).isEqualTo(0)
+    }
 }

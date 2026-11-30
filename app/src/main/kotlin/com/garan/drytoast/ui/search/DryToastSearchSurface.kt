@@ -69,16 +69,11 @@ import com.garan.drytoast.core.search.SearchItem
 import com.garan.drytoast.core.search.SearchResult
 import com.garan.drytoast.ui.home.LocalHomeCanvasCompact
 import com.garan.drytoast.ui.motion.DryToastMotion
-import com.garan.drytoast.ui.theme.AmoledBlack
-import com.garan.drytoast.ui.theme.HairlineBorder
-import com.garan.drytoast.ui.theme.PureWhite
-import com.garan.drytoast.ui.theme.SubtleGray
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import java.util.Locale
 
-private val CursorSolidBrush = SolidColor(PureWhite)
 const val SEARCH_PLACEHOLDER_TEST_TAG = "search_input_placeholder"
 const val SEARCH_INPUT_TEST_TAG = "search_input_field"
 const val SEARCH_RESULTS_LIST_TEST_TAG = "search_results_list"
@@ -113,15 +108,19 @@ fun DryToastSearchSurface(
     onQuickActionClick: (QuickActionUiItem) -> Unit = {},
 ) {
     val isCompact = LocalHomeCanvasCompact.current
+    val colorScheme = MaterialTheme.colorScheme
+    val onSurfaceColor = colorScheme.onSurface
+    val onSurfaceVariantColor = colorScheme.onSurfaceVariant
+    val cursorBrush = remember(onSurfaceColor) { SolidColor(onSurfaceColor) }
     val layoutDirection = LocalLayoutDirection.current
     val inputTextAlign = if (layoutDirection == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
     val baseBodyLarge = MaterialTheme.typography.bodyLarge
     val placeholderTextStyle = remember(baseBodyLarge) {
         baseBodyLarge.copy(textDirection = TextDirection.Content)
     }
-    val inputTextStyle = remember(baseBodyLarge, inputTextAlign) {
+    val inputTextStyle = remember(baseBodyLarge, inputTextAlign, onSurfaceColor) {
         baseBodyLarge.copy(
-            color = PureWhite,
+            color = onSurfaceColor,
             textDirection = TextDirection.ContentOrLtr,
             textAlign = inputTextAlign,
         )
@@ -137,7 +136,7 @@ fun DryToastSearchSurface(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(AmoledBlack),
+            .background(colorScheme.background),
     ) {
         // Search Input Box with Optical Transition (>= 48dp touch bounds in both states)
         Box(
@@ -167,7 +166,7 @@ fun DryToastSearchSurface(
                         Text(
                             text = placeholderText,
                             style = placeholderTextStyle,
-                            color = SubtleGray,
+                            color = onSurfaceVariantColor,
                         )
                     }
                 } else {
@@ -211,7 +210,7 @@ fun DryToastSearchSurface(
                             .testTag(SEARCH_INPUT_TEST_TAG)
                             .focusRequester(focusRequester),
                         textStyle = inputTextStyle,
-                        cursorBrush = CursorSolidBrush,
+                        cursorBrush = cursorBrush,
                         singleLine = true,
                         keyboardOptions = SearchKeyboardOptions,
                         keyboardActions = KeyboardActions(
@@ -242,7 +241,7 @@ fun DryToastSearchSurface(
                                     Text(
                                         text = placeholderText,
                                         style = placeholderTextStyle,
-                                        color = SubtleGray,
+                                        color = onSurfaceVariantColor,
                                     )
                                 }
                                 innerTextField()
@@ -259,7 +258,7 @@ fun DryToastSearchSurface(
         HorizontalDivider(
             modifier = Modifier.fillMaxWidth(),
             thickness = 1.dp,
-            color = HairlineBorder,
+            color = colorScheme.outlineVariant,
         )
 
         // Quick Actions (visible strictly when search query is blank)
@@ -310,7 +309,7 @@ fun DryToastSearchSurface(
                     Text(
                         text = stringResource(R.string.search_no_matching_apps),
                         style = emptyStateTextStyle,
-                        color = SubtleGray,
+                        color = onSurfaceVariantColor,
                         modifier = Modifier.padding(vertical = if (isCompact) 8.dp else 12.dp),
                     )
                 } else {
@@ -413,6 +412,7 @@ fun SearchResultRow(
         baseTitleMedium.copy(textDirection = TextDirection.Content)
     }
 
+    val colorScheme = MaterialTheme.colorScheme
     Row(
         modifier = rowModifier,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -421,7 +421,7 @@ fun SearchResultRow(
         Text(
             text = result.item.label,
             style = labelTextStyle,
-            color = PureWhite,
+            color = colorScheme.onSurface,
         )
 
         when (val item = result.item) {
@@ -430,7 +430,7 @@ fun SearchResultRow(
                     Text(
                         text = stringResource(R.string.badge_guarded),
                         style = badgeTextStyle,
-                        color = SubtleGray,
+                        color = colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -438,7 +438,7 @@ fun SearchResultRow(
                 Text(
                     text = stringResource(R.string.badge_action),
                     style = badgeTextStyle,
-                    color = SubtleGray,
+                    color = colorScheme.onSurfaceVariant,
                 )
             }
         }

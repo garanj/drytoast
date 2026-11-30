@@ -27,6 +27,10 @@ private val DarkColorScheme =
         surfaceContainerHighest = SurfaceContainerHighest,
         outline = OutlineGray,
         outlineVariant = HairlineBorder,
+        error = ErrorMonochrome,
+        onError = AmoledBlack,
+        errorContainer = ErrorContainerMonochrome,
+        onErrorContainer = PureWhite,
     )
 
 @Composable
