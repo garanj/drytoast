@@ -120,63 +120,74 @@ class DryToastRuntimeCoordinationTest {
         container.settingsRepository.updateCustomProfiles(listOf(focusProfile))
 
         val testDispatcher = UnconfinedTestDispatcher(testScheduler)
-        val searchViewModel = SearchViewModel(
-            packageIndexSource = container.packageIndexSource,
-            hapticEngine = container.hapticEngine,
-            dialerPackageResolver = container.dialerPackageResolver,
-            settingsRepository = container.settingsRepository,
-            clockSource = container.activeClockSource,
-            scheduleAlarmScheduler = container.scheduleAlarmScheduler,
-            capabilityChecker = container.capabilityChecker,
-            locationSource = container.locationSource,
-            nfcReaderSource = container.nfcReaderSource,
-            appAccessController = container.appAccessController,
-            nowEpochMillisProvider = container.activeNowEpochMillisProvider,
-            ioDispatcher = testDispatcher,
-            runtimeCoordinator = container.profileRuntimeCoordinator,
-        )
+        val vmStore = androidx.lifecycle.ViewModelStore()
+        val searchViewModel = androidx.lifecycle.ViewModelProvider(
+            vmStore,
+            object : androidx.lifecycle.ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T = SearchViewModel(
+                    packageIndexSource = container.packageIndexSource,
+                    hapticEngine = container.hapticEngine,
+                    dialerPackageResolver = container.dialerPackageResolver,
+                    settingsRepository = container.settingsRepository,
+                    clockSource = container.activeClockSource,
+                    scheduleAlarmScheduler = container.scheduleAlarmScheduler,
+                    capabilityChecker = container.capabilityChecker,
+                    locationSource = container.locationSource,
+                    nfcReaderSource = container.nfcReaderSource,
+                    appAccessController = container.appAccessController,
+                    nowEpochMillisProvider = container.activeNowEpochMillisProvider,
+                    ioDispatcher = testDispatcher,
+                    runtimeCoordinator = container.profileRuntimeCoordinator,
+                ) as T
+            },
+        )[SearchViewModel::class.java]
 
-        // 1. User is ~50m inside the 100m geofence and taps the Desk NFC tag -> profile & latch activate
-        setGpsLocation(lat = 0.00045, lon = 0.0)
-        container.locationSource.refreshLocation()
-        searchViewModel.reconcileForTesting()
-        searchViewModel.processScannedNfcTag("04:AA:BB:CC")
+        try {
+            // 1. User is ~50m inside the 100m geofence and taps the Desk NFC tag -> profile & latch activate
+            setGpsLocation(lat = 0.00045, lon = 0.0)
+            container.locationSource.refreshLocation()
+            searchViewModel.reconcileForTesting()
+            searchViewModel.processScannedNfcTag("04:AA:BB:CC")
 
-        assertThat(container.settingsRepository.getSettings().nfcLatches).containsKey("t-desk-nfc")
-        assertThat(searchViewModel.uiState.value.activeProfiles.map { it.id })
-            .containsExactly("office-deep-work")
+            assertThat(container.settingsRepository.getSettings().nfcLatches).containsKey("t-desk-nfc")
+            assertThat(searchViewModel.uiState.value.activeProfiles.map { it.id })
+                .containsExactly("office-deep-work")
 
-        // 2. GPS drifts to ~114.5m (outside 100m entry radius, INSIDE 100m + 25m = 125m exit hysteresis buffer)
-        setGpsLocation(lat = 0.00103, lon = 0.0)
-        container.locationSource.refreshLocation()
+            // 2. GPS drifts to ~114.5m (outside 100m entry radius, INSIDE 100m + 25m = 125m exit hysteresis buffer)
+            setGpsLocation(lat = 0.00103, lon = 0.0)
+            container.locationSource.refreshLocation()
 
-        // 3. ACTION_SCREEN_OFF triggers container.reconcileDpcFromSettings() -> MUST preserve hysteresis & NFC latch!
-        container.reconcileDpcFromSettings()
-        searchViewModel.reconcileForTesting()
+            // 3. ACTION_SCREEN_OFF triggers container.reconcileDpcFromSettings() -> MUST preserve hysteresis & NFC latch!
+            container.reconcileDpcFromSettings()
+            searchViewModel.reconcileForTesting()
 
-        assertThat(container.settingsRepository.getSettings().nfcLatches).containsKey("t-desk-nfc")
-        assertThat(searchViewModel.uiState.value.activeProfiles.map { it.id })
-            .containsExactly("office-deep-work")
+            assertThat(container.settingsRepository.getSettings().nfcLatches).containsKey("t-desk-nfc")
+            assertThat(searchViewModel.uiState.value.activeProfiles.map { it.id })
+                .containsExactly("office-deep-work")
 
-        // 4. Background NFC tap while inside hysteresis buffer unlatches cleanly and updates SearchViewModel
-        container.processBackgroundNfcTagScan("04:AA:BB:CC").join()
-        assertThat(container.settingsRepository.getSettings().nfcLatches).isEmpty()
-        assertThat(searchViewModel.uiState.value.activeProfiles).isEmpty()
+            // 4. Background NFC tap while inside hysteresis buffer unlatches cleanly and updates SearchViewModel
+            container.processBackgroundNfcTagScan("04:AA:BB:CC").join()
+            assertThat(container.settingsRepository.getSettings().nfcLatches).isEmpty()
+            assertThat(searchViewModel.uiState.value.activeProfiles).isEmpty()
 
-        // 5. Re-enter at 50m, tap ON, then walk to ~144.5m (beyond 125m hysteresis) -> exits and prunes latch
-        setGpsLocation(lat = 0.00045, lon = 0.0)
-        container.locationSource.refreshLocation()
-        container.reconcileDpcFromSettings()
-        searchViewModel.processScannedNfcTag("04:AA:BB:CC")
-        assertThat(container.settingsRepository.getSettings().nfcLatches).containsKey("t-desk-nfc")
+            // 5. Re-enter at 50m, tap ON, then walk to ~144.5m (beyond 125m hysteresis) -> exits and prunes latch
+            setGpsLocation(lat = 0.00045, lon = 0.0)
+            container.locationSource.refreshLocation()
+            container.reconcileDpcFromSettings()
+            searchViewModel.processScannedNfcTag("04:AA:BB:CC")
+            assertThat(container.settingsRepository.getSettings().nfcLatches).containsKey("t-desk-nfc")
 
-        setGpsLocation(lat = 0.00130, lon = 0.0)
-        container.locationSource.refreshLocation()
-        container.reconcileDpcFromSettings()
-        searchViewModel.reconcileForTesting()
+            setGpsLocation(lat = 0.00130, lon = 0.0)
+            container.locationSource.refreshLocation()
+            container.reconcileDpcFromSettings()
+            searchViewModel.reconcileForTesting()
 
-        assertThat(container.settingsRepository.getSettings().nfcLatches).isEmpty()
-        assertThat(searchViewModel.uiState.value.activeProfiles).isEmpty()
+            assertThat(container.settingsRepository.getSettings().nfcLatches).isEmpty()
+            assertThat(searchViewModel.uiState.value.activeProfiles).isEmpty()
+        } finally {
+            vmStore.clear()
+        }
     }
 
     @Test

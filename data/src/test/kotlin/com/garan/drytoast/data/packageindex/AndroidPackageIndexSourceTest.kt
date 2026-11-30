@@ -229,6 +229,10 @@ class AndroidPackageIndexSourceTest {
         val user = Process.myUserHandle()
         registerUserProfile(user, 0L)
 
+        val clockComponent = ComponentName("com.example.clock", "com.example.clock.ClockActivity")
+        val clockInfo = createLauncherActivityInfo(clockComponent, "Clock", user)
+        shadowLauncherApps.addActivity(user, clockInfo)
+
         val emittedEvents = mutableListOf<PackageChangeEvent>()
         val job = launch(testDispatcher) {
             packageIndexSource.observePackageChanges().collect {
@@ -237,10 +241,30 @@ class AndroidPackageIndexSourceTest {
         }
 
         testScheduler.advanceUntilIdle()
+        val callbacksWhileActive = ReflectionHelpers.getField<List<*>>(shadowLauncherApps, "callbacks")
+        assertThat(callbacksWhileActive).hasSize(1)
 
-        // Cancel collection
+        shadowLauncherApps.notifyPackageAdded("com.example.clock")
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        testScheduler.advanceUntilIdle()
+        assertThat(emittedEvents).hasSize(1)
+
+        // Cancel collection -> awaitClose must unregister callback from LauncherApps
         job.cancel()
         testScheduler.advanceUntilIdle()
+
+        val callbacksAfterCancel = ReflectionHelpers.getField<List<*>>(shadowLauncherApps, "callbacks")
+        assertThat(callbacksAfterCancel).isEmpty()
+
+        // Subsequent OS package notifications must NOT emit into cancelled collector
+        val postCancelComponent = ComponentName("com.example.camera", "com.example.camera.CameraActivity")
+        val postCancelInfo = createLauncherActivityInfo(postCancelComponent, "Camera", user)
+        shadowLauncherApps.addActivity(user, postCancelInfo)
+        shadowLauncherApps.notifyPackageAdded("com.example.camera")
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        testScheduler.advanceUntilIdle()
+
+        assertThat(emittedEvents).hasSize(1)
     }
 
     @Test
