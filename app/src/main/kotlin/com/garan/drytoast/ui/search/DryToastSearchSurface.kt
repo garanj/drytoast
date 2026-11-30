@@ -80,7 +80,7 @@ const val QUICK_ACTIONS_LIST_TEST_TAG = "home_quick_actions_list"
 internal val SearchKeyboardOptions = KeyboardOptions(
     capitalization = KeyboardCapitalization.None,
     autoCorrectEnabled = false,
-    keyboardType = KeyboardType.Password,
+    keyboardType = KeyboardType.Text,
     imeAction = ImeAction.Go,
 )
 

@@ -48,6 +48,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
@@ -70,6 +73,123 @@ import com.garan.drytoast.ui.theme.SubtleGray
 import kotlin.random.Random
 
 private val MAX_TYPED_INTENTION_WIDTH = 600.dp
+private const val MAX_COMPOSED_TOKEN_GRAPHEMES = 8
+
+internal fun typedIntentionKeyboardOptions(isComplete: Boolean): KeyboardOptions = KeyboardOptions(
+    capitalization = KeyboardCapitalization.None,
+    autoCorrectEnabled = false,
+    keyboardType = KeyboardType.Text,
+    imeAction = if (isComplete) ImeAction.Go else ImeAction.None,
+)
+
+internal fun processTypedIntentionInput(
+    previousValue: TextFieldValue,
+    newValue: TextFieldValue,
+    session: TypedIntentionSession,
+    hapticEngine: HapticEngine,
+    onCompleted: () -> Unit,
+): TextFieldValue {
+    if (session.isComplete) {
+        val done = session.matchedText
+        return TextFieldValue(text = done, selection = TextRange(done.length))
+    }
+
+    val hadActiveComposition = previousValue.composition != null
+    val locked = session.matchedText
+    val newText = newValue.text
+
+    if (newText.length < locked.length) {
+        while (session.matchedCount > newText.length) {
+            if (!session.backspace()) break
+        }
+        val afterBackspace = session.matchedText
+        return TextFieldValue(
+            text = afterBackspace,
+            selection = TextRange(afterBackspace.length),
+        )
+    }
+
+    val tail = if (newText.startsWith(locked)) {
+        newText.substring(locked.length)
+    } else {
+        val commonLen = locked.commonPrefixWith(newText).length
+        newText.substring(commonLen)
+    }
+
+    if (tail.isEmpty()) {
+        return TextFieldValue(
+            text = locked,
+            selection = TextRange(locked.length),
+        )
+    }
+
+    val graphemes = TypedIntentionSession.splitGraphemes(tail)
+    val isSingleTokenImeCompositionOrCommit =
+        (hadActiveComposition || newValue.composition != null) && tail.none { it.isWhitespace() }
+    val maxAllowedGraphemes = if (isSingleTokenImeCompositionOrCommit) MAX_COMPOSED_TOKEN_GRAPHEMES else 2
+
+    if (graphemes.size > maxAllowedGraphemes) {
+        // Reject multi-word or bulk clipboard paste bypass attempts
+        hapticEngine.resistanceDetent()
+        return TextFieldValue(
+            text = locked,
+            selection = TextRange(locked.length),
+        )
+    }
+
+    val nextExpected = session.peekNextGrapheme()
+    val isExpectedNonAscii = nextExpected != null && nextExpected.any { it >= '\u0080' }
+    if (newValue.composition != null &&
+        isExpectedNonAscii &&
+        graphemes.isNotEmpty() &&
+        !session.wouldMatchGrapheme(graphemes.first())
+    ) {
+        // Preserve in-flight IME composition (Pinyin, Romaji->Kana, Hangul Jamo, dead-key accents)
+        // until the composed candidate matches or is committed.
+        val composedText = locked + tail
+        val compStart = (newValue.composition?.start ?: locked.length).coerceIn(locked.length, composedText.length)
+        val compEnd = (newValue.composition?.end ?: composedText.length).coerceIn(compStart, composedText.length)
+        return TextFieldValue(
+            text = composedText,
+            selection = TextRange(composedText.length),
+            composition = if (compStart <
+                compEnd
+            ) {
+                TextRange(compStart, compEnd)
+            } else {
+                TextRange(locked.length, composedText.length)
+            },
+        )
+    }
+
+    for (grapheme in graphemes) {
+        when (session.typeGrapheme(grapheme)) {
+            TypedIntentionSession.MatchResult.Matched -> Unit
+            TypedIntentionSession.MatchResult.Completed -> {
+                hapticEngine.targetSnap()
+                onCompleted()
+                break
+            }
+            TypedIntentionSession.MatchResult.Mismatch -> {
+                hapticEngine.resistanceDetent()
+                break
+            }
+        }
+    }
+
+    val currentMatched = session.matchedText
+    val preservedComposition = newValue.composition?.takeIf {
+        !session.isComplete &&
+            it.start >= 0 &&
+            it.end <= currentMatched.length &&
+            it.start < it.end
+    }
+    return TextFieldValue(
+        text = currentMatched,
+        selection = TextRange(currentMatched.length),
+        composition = preservedComposition,
+    )
+}
 
 /**
  * Full-screen Typed Intention anti-impulse checkpoint for guarded applications.
@@ -246,71 +366,45 @@ fun TypedIntentionSurface(
             }
         }
 
-        // Invisible text field capturing keyboard strokes with suggestions disabled
+        val matchedGraphemes = remember(matchedCount, session) { session.matchedGraphemeCount }
+        val inputLabel = stringResource(R.string.friction_typed_intention_input_label, targetPhrase)
+        val progressDescription = if (isComplete) {
+            stringResource(R.string.friction_typed_intention_complete)
+        } else {
+            stringResource(
+                R.string.friction_typed_intention_progress,
+                matchedGraphemes,
+                session.totalGraphemeCount,
+            )
+        }
+
+        // Invisible text field capturing keyboard strokes with suggestions disabled and non-password semantics
         BasicTextField(
             value = textFieldValue,
             onValueChange = { newValue ->
-                if (!session.isComplete) {
-                    val newText = newValue.text
-                    val oldText = session.matchedText
-
-                    if (newText.length > oldText.length) {
-                        val deltaCount = newText.length - oldText.length
-                        if (deltaCount > 2) {
-                            // Reject bulk clipboard paste or whole-word autocommit
-                            hapticEngine.resistanceDetent()
-                        } else {
-                            val charsToProcess = if (newText.startsWith(oldText)) {
-                                newText.substring(oldText.length)
-                            } else {
-                                newText.takeLast(1)
-                            }
-                            for (c in charsToProcess) {
-                                when (session.typeChar(c)) {
-                                    TypedIntentionSession.MatchResult.Matched -> {
-                                        matchedCount = session.matchedCount
-                                    }
-                                    TypedIntentionSession.MatchResult.Completed -> {
-                                        matchedCount = session.matchedCount
-                                        hapticEngine.targetSnap()
-                                        if (!embedded) {
-                                            keyboardController?.hide()
-                                        }
-                                        break
-                                    }
-                                    TypedIntentionSession.MatchResult.Mismatch -> {
-                                        hapticEngine.resistanceDetent()
-                                        break
-                                    }
-                                }
-                            }
+                textFieldValue = processTypedIntentionInput(
+                    previousValue = textFieldValue,
+                    newValue = newValue,
+                    session = session,
+                    hapticEngine = hapticEngine,
+                    onCompleted = {
+                        if (!embedded) {
+                            keyboardController?.hide()
                         }
-                    } else if (newText.length < oldText.length) {
-                        val deleteCount = oldText.length - newText.length
-                        repeat(deleteCount) {
-                            session.backspace()
-                        }
-                        matchedCount = session.matchedCount
-                    }
-                }
-
-                val currentMatched = session.matchedText
-                textFieldValue = TextFieldValue(
-                    text = currentMatched,
-                    selection = TextRange(currentMatched.length),
+                    },
                 )
+                matchedCount = session.matchedCount
             },
             modifier = Modifier
                 .size(1.dp)
                 .alpha(0f)
+                .semantics {
+                    contentDescription = inputLabel
+                    stateDescription = progressDescription
+                }
                 .testTag("typed_intention_input")
                 .focusRequester(focusRequester),
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.None,
-                autoCorrectEnabled = false,
-                keyboardType = KeyboardType.Password,
-                imeAction = if (isComplete) ImeAction.Go else ImeAction.None,
-            ),
+            keyboardOptions = typedIntentionKeyboardOptions(isComplete),
             keyboardActions = KeyboardActions(
                 onGo = {
                     if (session.isComplete) {
