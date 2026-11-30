@@ -29,8 +29,10 @@ class AndroidProfileCapabilityChecker(
             if (overrideValue != null) {
                 overrideValue
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-                alarmManager?.canScheduleExactAlarms() ?: true
+                runCatching {
+                    val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+                    alarmManager?.canScheduleExactAlarms() ?: true
+                }.getOrDefault(true)
             } else {
                 true
             }
@@ -40,18 +42,20 @@ class AndroidProfileCapabilityChecker(
             if (overrideValue != null) {
                 overrideValue
             } else {
-                val fineGranted = ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                ) == PackageManager.PERMISSION_GRANTED
-                val coarseGranted = ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.ACCESS_COARSE_LOCATION,
-                ) == PackageManager.PERMISSION_GRANTED
-                val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-                val servicesEnabled = locationManager != null &&
-                    runCatching { LocationManagerCompat.isLocationEnabled(locationManager) }.getOrDefault(false)
-                (fineGranted || coarseGranted) && servicesEnabled
+                runCatching {
+                    val fineGranted = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                    ) == PackageManager.PERMISSION_GRANTED
+                    val coarseGranted = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                    ) == PackageManager.PERMISSION_GRANTED
+                    val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+                    val servicesEnabled = locationManager != null &&
+                        LocationManagerCompat.isLocationEnabled(locationManager)
+                    (fineGranted || coarseGranted) && servicesEnabled
+                }.getOrDefault(false)
             }
         }
         ProfileCapability.NFC_HARDWARE_ENABLED -> {
@@ -59,8 +63,10 @@ class AndroidProfileCapabilityChecker(
             if (overrideValue != null) {
                 overrideValue
             } else {
-                val adapter = NfcAdapter.getDefaultAdapter(context)
-                adapter != null && adapter.isEnabled
+                runCatching {
+                    val adapter = NfcAdapter.getDefaultAdapter(context)
+                    adapter != null && adapter.isEnabled
+                }.getOrDefault(false)
             }
         }
     }

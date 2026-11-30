@@ -166,6 +166,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.androidx.datastore.preferences)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.window.testing)
     testImplementation(libs.robolectric)

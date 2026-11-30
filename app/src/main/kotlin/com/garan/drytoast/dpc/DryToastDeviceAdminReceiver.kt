@@ -9,6 +9,8 @@ import android.content.Intent
 import android.os.Bundle
 import com.garan.drytoast.DryToastAppContainer
 import com.garan.drytoast.schedule.ScheduleTransitionNotifier
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -20,6 +22,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  * `adb shell dpm set-device-owner com.garan.drytoast/.dpc.DryToastDeviceAdminReceiver`
  */
 class DryToastDeviceAdminReceiver : DeviceAdminReceiver() {
+
+    @Volatile
+    internal var lastSyncJobForTesting: Job? = null
 
     override fun onEnabled(context: Context, intent: Intent) {
         super.onEnabled(context, intent)
@@ -42,15 +47,17 @@ class DryToastDeviceAdminReceiver : DeviceAdminReceiver() {
         val pendingResult = goAsync()
         val appContext = context.applicationContext ?: context
         val container = DryToastAppContainer.from(appContext)
-        container.backgroundScope.launch {
+        lastSyncJobForTesting = container.backgroundScope.launch {
             try {
                 withTimeoutOrNull(DryToastAppContainer.RECEIVER_GO_ASYNC_TIMEOUT_MS) {
                     container.appAccessController.enforceHardenedSelfProtection()
                     container.reconcileDpcFromSettings(syncAlarms = true)
                     ScheduleTransitionNotifier.notifyTransition()
                 }
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
             } finally {
-                pendingResult?.finish()
+                runCatching { pendingResult?.finish() }
             }
         }
     }

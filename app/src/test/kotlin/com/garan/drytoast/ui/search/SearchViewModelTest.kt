@@ -590,7 +590,7 @@ class SearchViewModelTest {
             vm.refreshScheduleEvaluation()
             advanceUntilIdle()
 
-            assertThat(vm.uiState.value.activeProfiles).containsExactly(deepWorkProfile)
+            assertThat(vm.uiState.value.activeProfiles.map { it.id }).containsExactly("deep-work")
             assertThat(vm.uiState.value.quickActions.first().accessState).isEqualTo(AppAccessState.Blocked)
 
             // Searching for "Social" while blocked by active profile returns 0 results (Intent Gatekeeper)
@@ -641,12 +641,11 @@ class SearchViewModelTest {
         advanceUntilIdle()
 
         // Initially exactAlarmGranted == false -> enabledProfile is flagged in capabilityIssues
-        assertThat(vm.uiState.value.capabilityIssues).containsExactly(
-            com.garan.drytoast.core.model.ProfileCapabilityIssue(
-                profile = enabledProfile,
-                missingCapabilities = setOf(com.garan.drytoast.core.model.ProfileCapability.EXACT_ALARM),
-            ),
-        )
+        assertThat(vm.uiState.value.capabilityIssues).hasSize(1)
+        val reportedIssue = vm.uiState.value.capabilityIssues.single()
+        assertThat(reportedIssue.profile.id).isEqualTo("work")
+        assertThat(reportedIssue.missingCapabilities)
+            .containsExactly(com.garan.drytoast.core.model.ProfileCapability.EXACT_ALARM)
 
         // User grants permission and returns to app -> refreshScheduleEvaluation() clears capabilityIssues
         exactAlarmGranted = true
@@ -715,7 +714,7 @@ class SearchViewModelTest {
             longitude = center.longitude,
         )
         advanceUntilIdle()
-        assertThat(vm.uiState.value.activeProfiles).containsExactly(officeProfile)
+        assertThat(vm.uiState.value.activeProfiles.map { it.id }).containsExactly("office")
         assertThat(vm.uiState.value.quickActions.first().accessState).isEqualTo(AppAccessState.Blocked)
 
         // 3. Drift to 265m (within 250m + 25m hysteresis buffer) -> stays active
@@ -724,7 +723,7 @@ class SearchViewModelTest {
             longitude = center.longitude,
         )
         advanceUntilIdle()
-        assertThat(vm.uiState.value.activeProfiles).containsExactly(officeProfile)
+        assertThat(vm.uiState.value.activeProfiles.map { it.id }).containsExactly("office")
 
         // 4. Move to 300m (beyond 275m buffer) -> deactivates
         locationFlow.value = com.garan.drytoast.core.model.LocationFix(

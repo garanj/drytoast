@@ -91,6 +91,9 @@ class DryToastAppContainer(context: Context) {
     internal var lastBackgroundReconcileJobForTesting: Job? = null
 
     @Volatile
+    internal var lastBackgroundNfcScanJobForTesting: Job? = null
+
+    @Volatile
     var defaultLauncherOverrideForTesting: Boolean? = null
         set(value) {
             field = value
@@ -240,7 +243,7 @@ class DryToastAppContainer(context: Context) {
             profileRuntimeCoordinator.processNfcTagScan(rawUid)
             ScheduleTransitionNotifier.notifyTransition()
         }
-    }
+    }.also { lastBackgroundNfcScanJobForTesting = it }
 
     companion object {
         const val RECEIVER_GO_ASYNC_TIMEOUT_MS = 8_000L
