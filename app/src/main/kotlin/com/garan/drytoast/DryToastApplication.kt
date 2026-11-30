@@ -3,12 +3,11 @@ package com.garan.drytoast
 import android.app.Application
 import android.content.Context
 import com.garan.drytoast.core.cascading.CascadingResolutionEngine
-import com.garan.drytoast.core.cascading.NfcTapOutcome
-import com.garan.drytoast.core.model.AppAccessState
-import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.port.ClockSource
 import com.garan.drytoast.core.port.PackageIndexSource
+import com.garan.drytoast.core.port.ScheduleAlarmScheduler
 import com.garan.drytoast.core.port.SystemClockSource
+import com.garan.drytoast.core.runtime.ProfileRuntimeCoordinator
 import com.garan.drytoast.data.antimetrics.AndroidAntiMetricsRepository
 import com.garan.drytoast.data.haptics.AndroidHapticEngine
 import com.garan.drytoast.data.location.AndroidLocationSource
@@ -24,8 +23,12 @@ import com.garan.drytoast.ui.launcher.AndroidLauncherRoleController
 import com.garan.drytoast.ui.launcher.DialerPackageResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.time.Instant
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 
@@ -40,7 +43,7 @@ class DryToastApplication : Application() {
  */
 class DryToastAppContainer(context: Context) {
     private val appContext: Context = context.applicationContext ?: context
-    private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val defaultPackageIndexSource by lazy { AndroidPackageIndexSource(appContext) }
 
@@ -56,9 +59,9 @@ class DryToastAppContainer(context: Context) {
         AndroidAntiMetricsRepository(
             context = appContext,
             onScreenOffListener = {
-                ScheduleTransitionNotifier.notifyTransition()
                 backgroundScope.launch {
                     reconcileDpcFromSettings()
+                    ScheduleTransitionNotifier.notifyTransition()
                 }
             },
         )
@@ -79,7 +82,13 @@ class DryToastAppContainer(context: Context) {
     var nowEpochMillisOverrideForTesting: Long? = null
 
     @Volatile
+    var scheduleAlarmSchedulerOverrideForTesting: ScheduleAlarmScheduler? = null
+
+    @Volatile
     var pendingOnboardingRoleRequest: Boolean = false
+
+    @Volatile
+    internal var lastBackgroundReconcileJobForTesting: Job? = null
 
     @Volatile
     var defaultLauncherOverrideForTesting: Boolean? = null
@@ -124,9 +133,7 @@ class DryToastAppContainer(context: Context) {
         )
     }
 
-    private val dpcCascadingEngine = CascadingResolutionEngine()
-
-    val scheduleAlarmScheduler by lazy {
+    private val defaultScheduleAlarmScheduler by lazy {
         AndroidScheduleAlarmScheduler(
             context = appContext,
             clockSource = activeClockSource,
@@ -135,7 +142,47 @@ class DryToastAppContainer(context: Context) {
                     ?: ZonedDateTime.now().truncatedTo(ChronoUnit.MINUTES).toInstant().toEpochMilli()
             },
             exactNowEpochMillisProvider = activeNowEpochMillisProvider,
+            zonedNowProvider = {
+                if (clockOverrideForTesting != null) {
+                    null
+                } else {
+                    val overrideMillis = nowEpochMillisOverrideForTesting
+                    if (overrideMillis != null) {
+                        Instant.ofEpochMilli(overrideMillis).atZone(ZoneId.systemDefault())
+                    } else {
+                        ZonedDateTime.now()
+                    }
+                }
+            },
         )
+    }
+
+    val scheduleAlarmScheduler: AndroidScheduleAlarmScheduler
+        get() = defaultScheduleAlarmScheduler
+
+    private val activeScheduleAlarmScheduler: ScheduleAlarmScheduler = object : ScheduleAlarmScheduler {
+        override fun canScheduleExactAlarms(): Boolean =
+            (scheduleAlarmSchedulerOverrideForTesting ?: defaultScheduleAlarmScheduler).canScheduleExactAlarms()
+
+        override fun syncNextScheduleAlarm(profiles: List<com.garan.drytoast.core.model.CustomProfile>) {
+            (scheduleAlarmSchedulerOverrideForTesting ?: defaultScheduleAlarmScheduler)
+                .syncNextScheduleAlarm(profiles)
+        }
+
+        override fun syncNextScheduleAlarm(
+            profiles: List<com.garan.drytoast.core.model.CustomProfile>,
+            savedTriggers: List<com.garan.drytoast.core.model.SavedTrigger>,
+            nfcLatches: Map<String, com.garan.drytoast.core.model.NfcLatchState>,
+            extraExpiryEpochMillis: Long?,
+        ) {
+            (scheduleAlarmSchedulerOverrideForTesting ?: defaultScheduleAlarmScheduler)
+                .syncNextScheduleAlarm(
+                    profiles = profiles,
+                    savedTriggers = savedTriggers,
+                    nfcLatches = nfcLatches,
+                    extraExpiryEpochMillis = extraExpiryEpochMillis,
+                )
+        }
     }
 
     val capabilityChecker by lazy {
@@ -146,163 +193,58 @@ class DryToastAppContainer(context: Context) {
         )
     }
 
-    /**
-     * Evaluates the current effective working set from persisted [settingsRepository] state,
-     * prunes expired or companion-invalidated NFC latches, and reconciles OS-level package
-     * suspension via [appAccessController] when Hardened Mode is active.
-     * Safe to call from background receivers ([com.garan.drytoast.schedule.ScheduleAlarmReceiver],
-     * [com.garan.drytoast.dpc.DryToastDeviceAdminReceiver], [com.garan.drytoast.settings.SettingsLockReceiver])
-     * even when [MainActivity] is not running.
-     */
-    suspend fun reconcileDpcFromSettings() {
-        val settings = settingsRepository.getSettings()
-        val triggersById = settings.savedTriggersById
-        val hasEnabledGeoProfiles = settings.customProfiles.any { profile ->
-            profile.enabled && profile.resolvedTriggers(triggersById).any { it is ProfileTrigger.Geo }
-        }
-        if (hasEnabledGeoProfiles && locationSource.currentLocation.value == null) {
-            locationSource.refreshLocation()
-        }
-        val now = activeClockSource.now()
-        val nowMillis = activeNowEpochMillisProvider()
-        val breakGlassActive = settings.isBreakGlassActive(nowMillis)
-        if (!breakGlassActive && settings.breakGlassUntilEpochMillis != null) {
-            settingsRepository.updateBreakGlassUntil(null)
-        }
-        val currentLocation = locationSource.currentLocation.value
-        val dialerPkg = dialerPackageResolver()
-        val quickActionComponents = settings.baseProfile.quickActions.map { it.component }
-        var workingSet = dpcCascadingEngine.resolveWorkingSet(
-            baseProfile = settings.baseProfile,
-            customProfiles = settings.customProfiles,
-            currentDay = now.dayOfWeek,
-            currentTime = now.timeOfDay,
-            defaultDialerPackage = dialerPkg,
-            additionalComponents = quickActionComponents,
-            currentLocation = currentLocation,
-            savedTriggers = settings.savedTriggers,
-            nfcLatchStates = settings.nfcLatches,
-            nowEpochMillis = nowMillis,
-            isBreakGlassActive = breakGlassActive,
+    val profileRuntimeCoordinator by lazy {
+        ProfileRuntimeCoordinator(
+            settingsRepository = settingsRepository,
+            packageIndexSourceProvider = { packageIndexSource },
+            dialerPackageResolver = dialerPackageResolver,
+            locationSource = locationSource,
+            hapticEngine = hapticEngine,
+            scheduleAlarmScheduler = activeScheduleAlarmScheduler,
+            appAccessController = appAccessController,
+            clockSource = activeClockSource,
+            nowEpochMillisProvider = activeNowEpochMillisProvider,
+            cascadingEngine = CascadingResolutionEngine(),
         )
-        val isDeviceOwner = appAccessController.isDeviceOwner()
-        if (isDeviceOwner && workingSet.effectiveProfile.defaultAccess !is AppAccessState.Direct) {
-            val installedComponents = packageIndexSource.getInstalledComponents()
-            workingSet = dpcCascadingEngine.resolveWorkingSet(
-                baseProfile = settings.baseProfile,
-                customProfiles = settings.customProfiles,
-                currentDay = now.dayOfWeek,
-                currentTime = now.timeOfDay,
-                defaultDialerPackage = dialerPkg,
-                additionalComponents = buildSet {
-                    addAll(quickActionComponents)
-                    addAll(installedComponents)
-                },
-                currentLocation = currentLocation,
-                savedTriggers = settings.savedTriggers,
-                nfcLatchStates = settings.nfcLatches,
-                nowEpochMillis = nowMillis,
-                isBreakGlassActive = breakGlassActive,
-            )
-        }
-        val latchesChanged = workingSet.activeNfcLatches != settings.nfcLatches
-        if (latchesChanged) {
-            settingsRepository.updateNfcLatches(workingSet.activeNfcLatches)
-        }
-        if (latchesChanged || breakGlassActive || settings.breakGlassUntilEpochMillis != null) {
-            scheduleAlarmScheduler.syncNextScheduleAlarm(
-                profiles = settings.customProfiles,
-                savedTriggers = settings.savedTriggers,
-                nfcLatches = workingSet.activeNfcLatches,
-                extraExpiryEpochMillis = if (breakGlassActive) settings.breakGlassUntilEpochMillis else null,
-            )
-        }
-        if (isDeviceOwner) {
-            appAccessController.reconcileBlockedPackages(
-                blockedComponents = workingSet.blockedComponents,
-                defaultDialerPackage = dialerPkg,
-                guardedComponents = workingSet.guardedComponents,
-            )
-        }
     }
+
+    /**
+     * Evaluates the current effective working set through the shared [profileRuntimeCoordinator],
+     * preserving 25m Geo exit hysteresis and companion Geo+NFC latches across foreground and
+     * background reconciliations (`ACTION_SCREEN_OFF`, [com.garan.drytoast.schedule.ScheduleAlarmReceiver],
+     * [com.garan.drytoast.dpc.DryToastDeviceAdminReceiver], [com.garan.drytoast.settings.SettingsLockReceiver]).
+     */
+    suspend fun reconcileDpcFromSettings(syncAlarms: Boolean = false) {
+        profileRuntimeCoordinator.reconcile(syncAlarms = syncAlarms)
+    }
+
+    /**
+     * Dispatches a bounded DPC reconciliation job onto the process-scoped [backgroundScope]
+     * (used by headless provisioning callbacks that must not block the main thread or rely on an
+     * ephemeral Activity coroutine scope).
+     */
+    fun launchBackgroundDpcReconcile(syncAlarms: Boolean = false): Job = backgroundScope.launch {
+        withTimeoutOrNull(RECEIVER_GO_ASYNC_TIMEOUT_MS) {
+            reconcileDpcFromSettings(syncAlarms = syncAlarms)
+            ScheduleTransitionNotifier.notifyTransition()
+        }
+    }.also { lastBackgroundReconcileJobForTesting = it }
 
     /**
      * Fallback handler when an NFC tag is tapped via [com.garan.drytoast.nfc.NfcTagDispatchActivity]
      * while no active [com.garan.drytoast.ui.search.SearchViewModel] is currently subscribed to
      * [nfcReaderSource].
      */
-    fun processBackgroundNfcTagScan(rawUid: String) {
-        backgroundScope.launch {
-            val settings = settingsRepository.getSettings()
-            val nowMillis = activeNowEpochMillisProvider()
-            if (dpcCascadingEngine.matchesBreakGlassTag(rawUid, settings.general.breakGlassTagUid)) {
-                val nextUntil = if (settings.isBreakGlassActive(nowMillis)) {
-                    null
-                } else {
-                    nowMillis + settings.general.breakGlassDurationMinutes.coerceAtLeast(1) * 60_000L
-                }
-                settingsRepository.updateBreakGlassUntil(nextUntil)
-                hapticEngine.relaySnap()
-                scheduleAlarmScheduler.syncNextScheduleAlarm(
-                    profiles = settings.customProfiles,
-                    savedTriggers = settings.savedTriggers,
-                    nfcLatches = settings.nfcLatches,
-                    extraExpiryEpochMillis = nextUntil,
-                )
-                ScheduleTransitionNotifier.notifyTransition()
-                reconcileDpcFromSettings()
-                return@launch
-            }
-            val triggersById = settings.savedTriggersById
-            val hasEnabledGeoProfiles = settings.customProfiles.any { profile ->
-                profile.enabled && profile.resolvedTriggers(triggersById).any { it is ProfileTrigger.Geo }
-            }
-            if (hasEnabledGeoProfiles && locationSource.currentLocation.value == null) {
-                locationSource.refreshLocation()
-            }
-            val now = activeClockSource.now()
-            val currentLocation = locationSource.currentLocation.value
-            val tapResult = dpcCascadingEngine.processNfcTagTap(
-                rawTagUid = rawUid,
-                customProfiles = settings.customProfiles,
-                savedTriggers = settings.savedTriggers,
-                currentDay = now.dayOfWeek,
-                currentTime = now.timeOfDay,
-                currentLocation = currentLocation,
-                currentNfcLatches = settings.nfcLatches,
-                nowEpochMillis = nowMillis,
-                currentDailyUsage = settings.nfcDailyUsage,
-                currentLocalDate = now.localDate,
-            )
-            if (tapResult.updatedLatches != settings.nfcLatches ||
-                tapResult.updatedDailyUsage != settings.nfcDailyUsage
-            ) {
-                settingsRepository.updateNfcLatches(
-                    latches = tapResult.updatedLatches,
-                    dailyUsage = tapResult.updatedDailyUsage,
-                )
-            }
-            when (tapResult.outcome) {
-                NfcTapOutcome.LATCHED_ON,
-                NfcTapOutcome.UNLATCHED_OFF,
-                -> hapticEngine.relaySnap()
-                NfcTapOutcome.COMPANION_CONDITIONS_NOT_MET,
-                NfcTapOutcome.DAILY_LIMIT_REACHED,
-                -> hapticEngine.resistanceDetent()
-                NfcTapOutcome.UNRECOGNIZED_TAG -> Unit
-            }
-            scheduleAlarmScheduler.syncNextScheduleAlarm(
-                profiles = settings.customProfiles,
-                savedTriggers = settings.savedTriggers,
-                nfcLatches = tapResult.updatedLatches,
-                extraExpiryEpochMillis = settings.breakGlassUntilEpochMillis?.takeIf { it > nowMillis },
-            )
+    fun processBackgroundNfcTagScan(rawUid: String): Job = backgroundScope.launch {
+        withTimeoutOrNull(RECEIVER_GO_ASYNC_TIMEOUT_MS) {
+            profileRuntimeCoordinator.processNfcTagScan(rawUid)
             ScheduleTransitionNotifier.notifyTransition()
-            reconcileDpcFromSettings()
         }
     }
 
     companion object {
+        const val RECEIVER_GO_ASYNC_TIMEOUT_MS = 8_000L
+
         @Volatile
         private var fallbackInstance: DryToastAppContainer? = null
 

@@ -514,6 +514,7 @@ class MainActivity : ComponentActivity() {
                     nfcReaderSource = container.nfcReaderSource,
                     appAccessController = container.appAccessController,
                     nowEpochMillisProvider = container.activeNowEpochMillisProvider,
+                    runtimeCoordinator = container.profileRuntimeCoordinator,
                 ) as T
             },
         )[SearchViewModel::class.java]

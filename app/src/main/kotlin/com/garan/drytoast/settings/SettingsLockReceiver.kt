@@ -10,7 +10,9 @@ import com.garan.drytoast.schedule.ScheduleTransitionNotifier
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * BroadcastReceiver allowing power users to lock/unlock Dry Toast settings or manage
@@ -55,31 +57,33 @@ class SettingsLockReceiver internal constructor(
 
         val pendingResult = goAsync()
         val appContext = context.applicationContext ?: context
-        CoroutineScope(ioDispatcher).launch {
+        CoroutineScope(SupervisorJob() + ioDispatcher).launch {
             try {
-                when (action) {
-                    ACTION_LOCK_SETTINGS,
-                    ACTION_UNLOCK_SETTINGS,
-                    -> {
-                        val targetLockState = (action == ACTION_LOCK_SETTINGS)
-                        val repository = settingsRepositoryOverride
-                            ?: DryToastAppContainer.from(appContext).settingsRepository
-                        repository.setSettingsLocked(targetLockState)
-                    }
-                    ACTION_DISABLE_HARDENED_MODE -> {
-                        val controller = appAccessControllerOverride
-                            ?: DryToastAppContainer.from(appContext).appAccessController
-                        controller.deactivateHardenedMode()
-                        ScheduleTransitionNotifier.notifyTransition()
-                    }
-                    ACTION_SYNC_HARDENED_MODE -> {
-                        val container = DryToastAppContainer.from(appContext)
-                        val controller = appAccessControllerOverride ?: container.appAccessController
-                        controller.enforceHardenedSelfProtection()
-                        if (appAccessControllerOverride == null) {
-                            container.reconcileDpcFromSettings()
+                withTimeoutOrNull(DryToastAppContainer.RECEIVER_GO_ASYNC_TIMEOUT_MS) {
+                    when (action) {
+                        ACTION_LOCK_SETTINGS,
+                        ACTION_UNLOCK_SETTINGS,
+                        -> {
+                            val targetLockState = (action == ACTION_LOCK_SETTINGS)
+                            val repository = settingsRepositoryOverride
+                                ?: DryToastAppContainer.from(appContext).settingsRepository
+                            repository.setSettingsLocked(targetLockState)
                         }
-                        ScheduleTransitionNotifier.notifyTransition()
+                        ACTION_DISABLE_HARDENED_MODE -> {
+                            val controller = appAccessControllerOverride
+                                ?: DryToastAppContainer.from(appContext).appAccessController
+                            controller.deactivateHardenedMode()
+                            ScheduleTransitionNotifier.notifyTransition()
+                        }
+                        ACTION_SYNC_HARDENED_MODE -> {
+                            val container = DryToastAppContainer.from(appContext)
+                            val controller = appAccessControllerOverride ?: container.appAccessController
+                            controller.enforceHardenedSelfProtection()
+                            if (appAccessControllerOverride == null) {
+                                container.reconcileDpcFromSettings(syncAlarms = true)
+                            }
+                            ScheduleTransitionNotifier.notifyTransition()
+                        }
                     }
                 }
             } finally {

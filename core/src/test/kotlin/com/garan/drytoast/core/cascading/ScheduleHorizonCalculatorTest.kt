@@ -11,6 +11,8 @@ import com.garan.drytoast.core.model.TimeWindow
 import com.garan.drytoast.core.model.TriggerRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 class ScheduleHorizonCalculatorTest {
 
@@ -317,5 +319,126 @@ class ScheduleHorizonCalculatorTest {
                 minutesFromNow = 5 * 60,
             ),
         )
+    }
+
+    @Test
+    fun findNextTransitionEpochMillis_acrossDstSpringForward_schedulesExactMorningHourWithoutOneHourDrift() {
+        val nyZone = ZoneId.of("America/New_York")
+        // Saturday 2026-03-07 22:00 EST (-05:00); clocks spring forward 02:00 -> 03:00 on Sunday 2026-03-08
+        val satNight = ZonedDateTime.of(2026, 3, 7, 22, 0, 0, 0, nyZone)
+        val expectedSunMorning = ZonedDateTime.of(2026, 3, 8, 7, 0, 0, 0, nyZone)
+
+        val bedtimeProfile = CustomProfile(
+            id = "bedtime",
+            name = "Bedtime",
+            enabled = true,
+            trigger = ProfileTrigger.Schedule(
+                ScheduleTrigger(
+                    days = setOf(DayOfWeek.SATURDAY),
+                    startTime = TimeOfDay(22, 0),
+                    endTime = TimeOfDay(7, 0),
+                ),
+            ),
+        )
+
+        val nextMillis = calculator.findNextTransitionEpochMillis(
+            customProfiles = listOf(bedtimeProfile),
+            now = satNight,
+        )
+
+        // Real elapsed duration across 23-hour spring-forward night is 8 hours (not 9 hours)
+        assertThat(nextMillis).isEqualTo(expectedSunMorning.toInstant().toEpochMilli())
+        assertThat(nextMillis!! - satNight.toInstant().toEpochMilli()).isEqualTo(8L * 60L * 60_000L)
+    }
+
+    @Test
+    fun findNextTransitionEpochMillis_acrossDstFallBack_schedulesExactMorningHourWithoutOneHourEarlyDrift() {
+        val nyZone = ZoneId.of("America/New_York")
+        // Saturday 2026-10-31 22:00 EDT (-04:00); clocks fall back 02:00 -> 01:00 on Sunday 2026-11-01
+        val satNight = ZonedDateTime.of(2026, 10, 31, 22, 0, 0, 0, nyZone)
+        val expectedSunMorning = ZonedDateTime.of(2026, 11, 1, 7, 0, 0, 0, nyZone)
+
+        val bedtimeProfile = CustomProfile(
+            id = "bedtime",
+            name = "Bedtime",
+            enabled = true,
+            trigger = ProfileTrigger.Schedule(
+                ScheduleTrigger(
+                    days = setOf(DayOfWeek.SATURDAY),
+                    startTime = TimeOfDay(22, 0),
+                    endTime = TimeOfDay(7, 0),
+                ),
+            ),
+        )
+
+        val nextMillis = calculator.findNextTransitionEpochMillis(
+            customProfiles = listOf(bedtimeProfile),
+            now = satNight,
+        )
+
+        // Real elapsed duration across 25-hour fall-back night is 10 hours (not 9 hours)
+        assertThat(nextMillis).isEqualTo(expectedSunMorning.toInstant().toEpochMilli())
+        assertThat(nextMillis!! - satNight.toInstant().toEpochMilli()).isEqualTo(10L * 60L * 60_000L)
+    }
+
+    @Test
+    fun findNextTransitionEpochMillis_whenBoundaryFallsInSpringForwardGap_firesAtGapJumpAndAdvancesCleanly() {
+        val nyZone = ZoneId.of("America/New_York")
+        val beforeGap = ZonedDateTime.of(2026, 3, 8, 1, 30, 0, 0, nyZone)
+        val gapJumpInstant = ZonedDateTime.of(2026, 3, 8, 3, 0, 0, 0, nyZone)
+        val endBoundary = ZonedDateTime.of(2026, 3, 8, 6, 0, 0, 0, nyZone)
+
+        val gapProfile = CustomProfile(
+            id = "gap-profile",
+            name = "Gap Profile",
+            enabled = true,
+            trigger = ProfileTrigger.Schedule(
+                ScheduleTrigger(
+                    days = setOf(DayOfWeek.SUNDAY),
+                    startTime = TimeOfDay(2, 30),
+                    endTime = TimeOfDay(6, 0),
+                ),
+            ),
+        )
+
+        val triggerAtGap = calculator.findNextTransitionEpochMillis(
+            customProfiles = listOf(gapProfile),
+            now = beforeGap,
+        )
+        assertThat(triggerAtGap).isEqualTo(gapJumpInstant.toInstant().toEpochMilli())
+
+        // Once the alarm fires at 03:00:00.100 EDT, next boundary must advance to 06:00 EDT (never re-firing 03:00)
+        val justAfterGapJump = gapJumpInstant.plusNanos(100_000_000L)
+        val nextAfterJump = calculator.findNextTransitionEpochMillis(
+            customProfiles = listOf(gapProfile),
+            now = justAfterGapJump,
+        )
+        assertThat(nextAfterJump).isEqualTo(endBoundary.toInstant().toEpochMilli())
+    }
+
+    @Test
+    fun findNextTransitionEpochMillis_at59Seconds999Millis_usesSingleSnapshotWithoutMinuteTear() {
+        val nyZone = ZoneId.of("America/New_York")
+        val almostNineAm = ZonedDateTime.of(2026, 3, 2, 8, 59, 59, 999_000_000, nyZone)
+        val exactNineAm = ZonedDateTime.of(2026, 3, 2, 9, 0, 0, 0, nyZone)
+
+        val workProfile = CustomProfile(
+            id = "work",
+            name = "Work",
+            enabled = true,
+            trigger = ProfileTrigger.Schedule(
+                ScheduleTrigger(
+                    days = setOf(DayOfWeek.MONDAY),
+                    startTime = TimeOfDay(9, 0),
+                    endTime = TimeOfDay(17, 0),
+                ),
+            ),
+        )
+
+        val nextMillis = calculator.findNextTransitionEpochMillis(
+            customProfiles = listOf(workProfile),
+            now = almostNineAm,
+        )
+        assertThat(nextMillis).isEqualTo(exactNineAm.toInstant().toEpochMilli())
     }
 }

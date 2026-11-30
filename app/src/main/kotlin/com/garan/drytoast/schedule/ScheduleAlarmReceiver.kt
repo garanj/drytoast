@@ -7,9 +7,8 @@ import android.content.Intent
 import android.location.LocationManager
 import android.nfc.NfcAdapter
 import com.garan.drytoast.DryToastAppContainer
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * BroadcastReceiver handling custom profile schedule boundary alarms, system clock/timezone
@@ -18,7 +17,8 @@ import kotlinx.coroutines.launch
  * On each trigger:
  * 1. Emits a transition signal on [ScheduleTransitionNotifier] so any live UI/ViewModel
  *    immediately re-evaluates the working set of apps and active profiles.
- * 2. Reads persisted custom profiles and schedules the next chronological boundary alarm.
+ * 2. Reconciles active profiles, prunes expired NFC/Break-Glass latches, updates DPC suspension,
+ *    and schedules the next chronological boundary alarm under a bounded `goAsync()` timeout.
  */
 class ScheduleAlarmReceiver : BroadcastReceiver() {
 
@@ -30,22 +30,18 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
 
         val pendingResult = goAsync()
         val appContext = context.applicationContext ?: context
-        CoroutineScope(Dispatchers.IO).launch {
+        val container = DryToastAppContainer.from(appContext)
+        container.backgroundScope.launch {
             try {
-                val container = DryToastAppContainer.from(appContext)
-                if (action == Intent.ACTION_BOOT_COMPLETED) {
-                    val promoted = container.settingsRepository.promotePendingSettingsOnBoot()
-                    if (promoted) {
-                        ScheduleTransitionNotifier.notifyTransition()
+                withTimeoutOrNull(DryToastAppContainer.RECEIVER_GO_ASYNC_TIMEOUT_MS) {
+                    if (action == Intent.ACTION_BOOT_COMPLETED) {
+                        val promoted = container.settingsRepository.promotePendingSettingsOnBoot()
+                        if (promoted) {
+                            ScheduleTransitionNotifier.notifyTransition()
+                        }
                     }
+                    container.reconcileDpcFromSettings(syncAlarms = true)
                 }
-                val settings = container.settingsRepository.getSettings()
-                container.scheduleAlarmScheduler.syncNextScheduleAlarm(
-                    profiles = settings.customProfiles,
-                    savedTriggers = settings.savedTriggers,
-                    nfcLatches = settings.nfcLatches,
-                )
-                container.reconcileDpcFromSettings()
             } finally {
                 pendingResult?.finish()
             }

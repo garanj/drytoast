@@ -9,9 +9,8 @@ import android.content.Intent
 import android.os.Bundle
 import com.garan.drytoast.DryToastAppContainer
 import com.garan.drytoast.schedule.ScheduleTransitionNotifier
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Device Policy Controller (DPC) receiver enabling Dry Toast's optional Hardened Mode
@@ -42,12 +41,14 @@ class DryToastDeviceAdminReceiver : DeviceAdminReceiver() {
     private fun syncHardenedModeState(context: Context) {
         val pendingResult = goAsync()
         val appContext = context.applicationContext ?: context
-        CoroutineScope(Dispatchers.IO).launch {
+        val container = DryToastAppContainer.from(appContext)
+        container.backgroundScope.launch {
             try {
-                val container = DryToastAppContainer.from(appContext)
-                container.appAccessController.enforceHardenedSelfProtection()
-                container.reconcileDpcFromSettings()
-                ScheduleTransitionNotifier.notifyTransition()
+                withTimeoutOrNull(DryToastAppContainer.RECEIVER_GO_ASYNC_TIMEOUT_MS) {
+                    container.appAccessController.enforceHardenedSelfProtection()
+                    container.reconcileDpcFromSettings(syncAlarms = true)
+                    ScheduleTransitionNotifier.notifyTransition()
+                }
             } finally {
                 pendingResult?.finish()
             }
@@ -85,10 +86,7 @@ class DryToastProvisioningActivity : Activity() {
                 val appContext = applicationContext ?: this
                 val container = DryToastAppContainer.from(appContext)
                 container.appAccessController.applySelfProtectionImmediate()
-                CoroutineScope(Dispatchers.IO).launch {
-                    container.reconcileDpcFromSettings()
-                    ScheduleTransitionNotifier.notifyTransition()
-                }
+                container.launchBackgroundDpcReconcile(syncAlarms = true)
                 setResult(RESULT_OK)
             }
             else -> {

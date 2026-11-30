@@ -1,0 +1,380 @@
+package com.garan.drytoast.core.runtime
+
+import com.garan.drytoast.core.cascading.CascadingResolutionEngine
+import com.garan.drytoast.core.cascading.NfcTapOutcome
+import com.garan.drytoast.core.cascading.ResolvedWorkingSet
+import com.garan.drytoast.core.model.AppAccessState
+import com.garan.drytoast.core.model.ComponentKey
+import com.garan.drytoast.core.model.DryToastSettings
+import com.garan.drytoast.core.model.LocationFix
+import com.garan.drytoast.core.model.NfcDailyUsage
+import com.garan.drytoast.core.model.NfcLatchState
+import com.garan.drytoast.core.model.ProfileTrigger
+import com.garan.drytoast.core.port.AppAccessController
+import com.garan.drytoast.core.port.ClockSource
+import com.garan.drytoast.core.port.HapticEngine
+import com.garan.drytoast.core.port.LocationSource
+import com.garan.drytoast.core.port.NoOpAppAccessController
+import com.garan.drytoast.core.port.NoOpHapticEngine
+import com.garan.drytoast.core.port.NoOpScheduleAlarmScheduler
+import com.garan.drytoast.core.port.PackageIndexSource
+import com.garan.drytoast.core.port.ScheduleAlarmScheduler
+import com.garan.drytoast.core.port.SettingsRepository
+import com.garan.drytoast.core.port.SystemClockSource
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.random.Random
+
+/**
+ * Immutable snapshot produced by [ProfileRuntimeCoordinator] after evaluating active profiles,
+ * hysteresis state, NFC latches, Break-Glass expiry, and DPC package suspension.
+ */
+data class ProfileRuntimeSnapshot(
+    val settings: DryToastSettings,
+    val workingSet: ResolvedWorkingSet,
+    val defaultDialerPackage: String,
+    val currentLocation: LocationFix?,
+    val previouslyActiveProfileIds: Set<String>,
+    val previouslyActiveTriggerIds: Set<String>,
+    val activeNfcLatches: Map<String, NfcLatchState>,
+    val breakGlassActive: Boolean,
+    val breakGlassRemainingMinutes: Int,
+)
+
+/**
+ * Single mutex-guarded runtime coordinator owning active profile/trigger hysteresis state
+ * (`previouslyActiveProfileIds` and `previouslyActiveTriggerIds`), NFC tap latching, Break-Glass
+ * expiry pruning, schedule alarm syncing, and DPC package suspension reconciliation.
+ *
+ * Shared across foreground UI (`SearchViewModel`) and background entry points (`ACTION_SCREEN_OFF`,
+ * `ScheduleAlarmReceiver`, `DryToastDeviceAdminReceiver`, `SettingsLockReceiver`, and
+ * `NfcTagDispatchActivity`) so background reconciliations never race with UI state or drop
+ * 25m Geo exit hysteresis / active companion Geo+NFC latches.
+ */
+class ProfileRuntimeCoordinator(
+    private val settingsRepository: SettingsRepository?,
+    private val packageIndexSourceProvider: () -> PackageIndexSource,
+    private val dialerPackageResolver: () -> String,
+    private val locationSource: LocationSource? = null,
+    private val hapticEngine: HapticEngine = NoOpHapticEngine,
+    private val scheduleAlarmScheduler: ScheduleAlarmScheduler = NoOpScheduleAlarmScheduler,
+    private val appAccessController: AppAccessController = NoOpAppAccessController,
+    private val clockSource: ClockSource = SystemClockSource,
+    private val nowEpochMillisProvider: () -> Long = { System.currentTimeMillis() },
+    private val cascadingEngine: CascadingResolutionEngine = CascadingResolutionEngine(),
+    private val random: Random = Random.Default,
+) {
+    private val mutex = Mutex()
+
+    @Volatile
+    private var lastSettings: DryToastSettings? = null
+
+    @Volatile
+    private var previouslyActiveProfileIds: Set<String> = emptySet()
+
+    @Volatile
+    private var previouslyActiveTriggerIds: Set<String> = emptySet()
+
+    @Volatile
+    private var currentNfcLatches: Map<String, NfcLatchState> = emptyMap()
+
+    @Volatile
+    private var currentNfcDailyUsage: Map<String, NfcDailyUsage> = emptyMap()
+
+    private val _latestSnapshot = MutableStateFlow<ProfileRuntimeSnapshot?>(null)
+    val latestSnapshot: StateFlow<ProfileRuntimeSnapshot?> = _latestSnapshot.asStateFlow()
+
+    val currentSettings: DryToastSettings?
+        get() = lastSettings
+
+    suspend fun onSettingsObserved(
+        settings: DryToastSettings,
+        loadedCandidateComponents: Collection<ComponentKey> = emptyList(),
+    ): ProfileRuntimeSnapshot {
+        if (hasEnabledGeoProfiles(settings) && locationSource?.currentLocation?.value == null) {
+            locationSource?.refreshLocation()
+        }
+        return mutex.withLock {
+            currentNfcLatches = settings.nfcLatches
+            currentNfcDailyUsage = settings.nfcDailyUsage
+            lastSettings = settings
+            val snapshot = reconcileLocked(settings, loadedCandidateComponents)
+            scheduleAlarmScheduler.syncNextScheduleAlarm(
+                profiles = snapshot.settings.customProfiles,
+                savedTriggers = snapshot.settings.savedTriggers,
+                nfcLatches = snapshot.activeNfcLatches,
+                extraExpiryEpochMillis = snapshot.settings.breakGlassUntilEpochMillis,
+            )
+            snapshot
+        }
+    }
+
+    suspend fun reconcile(
+        settingsOverride: DryToastSettings? = null,
+        loadedCandidateComponents: Collection<ComponentKey> = emptyList(),
+        refreshLocationOnGeo: Boolean = false,
+        syncAlarms: Boolean = false,
+        preserveInMemoryLatchesWhenOverrideEmpty: Boolean = false,
+    ): ProfileRuntimeSnapshot? {
+        val preSettings = settingsOverride ?: settingsRepository?.getSettings() ?: lastSettings ?: return null
+        if (hasEnabledGeoProfiles(preSettings) &&
+            (refreshLocationOnGeo || locationSource?.currentLocation?.value == null)
+        ) {
+            locationSource?.refreshLocation()
+        }
+        return mutex.withLock {
+            val effectiveInput = settingsOverride ?: settingsRepository?.getSettings() ?: lastSettings
+                ?: return@withLock null
+            if (settingsOverride == null) {
+                currentNfcLatches = effectiveInput.nfcLatches
+                currentNfcDailyUsage = effectiveInput.nfcDailyUsage
+            } else if (!preserveInMemoryLatchesWhenOverrideEmpty || settingsOverride.nfcLatches.isNotEmpty()) {
+                currentNfcLatches = settingsOverride.nfcLatches
+                currentNfcDailyUsage = settingsOverride.nfcDailyUsage
+            }
+            lastSettings = effectiveInput
+            val hadBreakGlassTimestamp = effectiveInput.breakGlassUntilEpochMillis != null
+            val snapshot = reconcileLocked(effectiveInput, loadedCandidateComponents)
+            if (syncAlarms || snapshot.breakGlassActive || hadBreakGlassTimestamp) {
+                scheduleAlarmScheduler.syncNextScheduleAlarm(
+                    profiles = snapshot.settings.customProfiles,
+                    savedTriggers = snapshot.settings.savedTriggers,
+                    nfcLatches = snapshot.activeNfcLatches,
+                    extraExpiryEpochMillis = if (snapshot.breakGlassActive) {
+                        snapshot.settings.breakGlassUntilEpochMillis
+                    } else {
+                        null
+                    },
+                )
+            }
+            snapshot
+        }
+    }
+
+    suspend fun processNfcTagScan(
+        rawUid: String,
+        loadedCandidateComponents: Collection<ComponentKey> = emptyList(),
+    ): ProfileRuntimeSnapshot? {
+        val preSettings = settingsRepository?.getSettings() ?: lastSettings ?: return null
+        if (hasEnabledGeoProfiles(preSettings) && locationSource?.currentLocation?.value == null) {
+            locationSource?.refreshLocation()
+        }
+        return mutex.withLock {
+            val effective = settingsRepository?.getSettings() ?: lastSettings ?: return@withLock null
+            if (settingsRepository != null) {
+                currentNfcLatches = effective.nfcLatches
+                currentNfcDailyUsage = effective.nfcDailyUsage
+            }
+            lastSettings = effective
+            val nowMillis = nowEpochMillisProvider()
+
+            if (cascadingEngine.matchesBreakGlassTag(rawUid, effective.general.breakGlassTagUid)) {
+                val nextUntil = if (effective.isBreakGlassActive(nowMillis)) {
+                    null
+                } else {
+                    nowMillis + effective.general.breakGlassDurationMinutes.coerceAtLeast(1) * 60_000L
+                }
+                val updatedSettings = effective.copy(breakGlassUntilEpochMillis = nextUntil)
+                lastSettings = updatedSettings
+                settingsRepository?.updateBreakGlassUntil(nextUntil)
+                hapticEngine.relaySnap()
+                val snapshot = reconcileLocked(updatedSettings, loadedCandidateComponents)
+                scheduleAlarmScheduler.syncNextScheduleAlarm(
+                    profiles = snapshot.settings.customProfiles,
+                    savedTriggers = snapshot.settings.savedTriggers,
+                    nfcLatches = snapshot.activeNfcLatches,
+                    extraExpiryEpochMillis = nextUntil,
+                )
+                return@withLock snapshot
+            }
+
+            val now = clockSource.now()
+            val currentLocation = locationSource?.currentLocation?.value
+            val tapResult = cascadingEngine.processNfcTagTap(
+                rawTagUid = rawUid,
+                customProfiles = effective.customProfiles,
+                savedTriggers = effective.savedTriggers,
+                currentDay = now.dayOfWeek,
+                currentTime = now.timeOfDay,
+                currentLocation = currentLocation,
+                previouslyActiveTriggerIds = previouslyActiveTriggerIds,
+                previouslyActiveProfileIds = previouslyActiveProfileIds,
+                currentNfcLatches = currentNfcLatches,
+                nowEpochMillis = nowMillis,
+                currentDailyUsage = currentNfcDailyUsage,
+                currentLocalDate = now.localDate,
+            )
+            val latchesChanged = tapResult.updatedLatches != currentNfcLatches
+            val usageChanged = tapResult.updatedDailyUsage != currentNfcDailyUsage
+            currentNfcLatches = tapResult.updatedLatches
+            currentNfcDailyUsage = tapResult.updatedDailyUsage
+            val updatedSettings = effective.copy(
+                nfcLatches = currentNfcLatches,
+                nfcDailyUsage = currentNfcDailyUsage,
+            )
+            lastSettings = updatedSettings
+            if (latchesChanged || usageChanged) {
+                settingsRepository?.updateNfcLatches(
+                    latches = currentNfcLatches,
+                    dailyUsage = currentNfcDailyUsage,
+                )
+            }
+            when (tapResult.outcome) {
+                NfcTapOutcome.LATCHED_ON,
+                NfcTapOutcome.UNLATCHED_OFF,
+                -> hapticEngine.relaySnap()
+                NfcTapOutcome.COMPANION_CONDITIONS_NOT_MET,
+                NfcTapOutcome.DAILY_LIMIT_REACHED,
+                -> hapticEngine.resistanceDetent()
+                NfcTapOutcome.UNRECOGNIZED_TAG -> Unit
+            }
+            val snapshot = reconcileLocked(updatedSettings, loadedCandidateComponents)
+            scheduleAlarmScheduler.syncNextScheduleAlarm(
+                profiles = snapshot.settings.customProfiles,
+                savedTriggers = snapshot.settings.savedTriggers,
+                nfcLatches = snapshot.activeNfcLatches,
+                extraExpiryEpochMillis = snapshot.settings.breakGlassUntilEpochMillis?.takeIf { it > nowMillis },
+            )
+            snapshot
+        }
+    }
+
+    fun resolveAppAccess(component: ComponentKey, isDefaultDialer: Boolean): AppAccessState? {
+        if (isDefaultDialer) return AppAccessState.Direct
+        val settings = lastSettings ?: return null
+        val now = clockSource.now()
+        val nowMillis = nowEpochMillisProvider()
+        return cascadingEngine.resolveAppAccess(
+            component = component,
+            baseProfile = settings.baseProfile,
+            customProfiles = settings.customProfiles,
+            currentDay = now.dayOfWeek,
+            currentTime = now.timeOfDay,
+            isDefaultDialer = false,
+            currentLocation = locationSource?.currentLocation?.value,
+            previouslyActiveProfileIds = previouslyActiveProfileIds,
+            savedTriggers = settings.savedTriggers,
+            previouslyActiveTriggerIds = previouslyActiveTriggerIds,
+            nfcLatchStates = currentNfcLatches,
+            nowEpochMillis = nowMillis,
+            random = random,
+            isBreakGlassActive = settings.isBreakGlassActive(nowMillis),
+        )
+    }
+
+    private suspend fun reconcileLocked(
+        settings: DryToastSettings,
+        loadedCandidateComponents: Collection<ComponentKey>,
+    ): ProfileRuntimeSnapshot {
+        val now = clockSource.now()
+        val nowMillis = nowEpochMillisProvider()
+        val breakGlassActive = settings.isBreakGlassActive(nowMillis)
+        val breakGlassRemainingMinutes = settings.breakGlassRemainingMinutes(nowMillis)
+        val effectiveSettings = if (!breakGlassActive && settings.breakGlassUntilEpochMillis != null) {
+            settingsRepository?.updateBreakGlassUntil(null)
+            settings.copy(breakGlassUntilEpochMillis = null).also { lastSettings = it }
+        } else {
+            settings
+        }
+
+        val currentLocation = locationSource?.currentLocation?.value
+        val previousLatches = currentNfcLatches
+        val quickActionComponents = effectiveSettings.baseProfile.quickActions.map { it.component }
+        val isDeviceOwner = appAccessController.isDeviceOwner()
+        val initialAdditionalComponents = if (isDeviceOwner && loadedCandidateComponents.isNotEmpty()) {
+            buildSet {
+                addAll(quickActionComponents)
+                addAll(loadedCandidateComponents)
+            }
+        } else {
+            quickActionComponents
+        }
+        val dialerPkg = dialerPackageResolver()
+
+        var workingSet = cascadingEngine.resolveWorkingSet(
+            baseProfile = effectiveSettings.baseProfile,
+            customProfiles = effectiveSettings.customProfiles,
+            currentDay = now.dayOfWeek,
+            currentTime = now.timeOfDay,
+            defaultDialerPackage = dialerPkg,
+            additionalComponents = initialAdditionalComponents,
+            currentLocation = currentLocation,
+            previouslyActiveProfileIds = previouslyActiveProfileIds,
+            savedTriggers = effectiveSettings.savedTriggers,
+            previouslyActiveTriggerIds = previouslyActiveTriggerIds,
+            nfcLatchStates = previousLatches,
+            nowEpochMillis = nowMillis,
+            random = random,
+            isBreakGlassActive = breakGlassActive,
+        )
+        if (isDeviceOwner &&
+            loadedCandidateComponents.isEmpty() &&
+            workingSet.effectiveProfile.defaultAccess !is AppAccessState.Direct
+        ) {
+            val installedComponents = packageIndexSourceProvider().getInstalledComponents()
+            workingSet = cascadingEngine.resolveWorkingSet(
+                baseProfile = effectiveSettings.baseProfile,
+                customProfiles = effectiveSettings.customProfiles,
+                currentDay = now.dayOfWeek,
+                currentTime = now.timeOfDay,
+                defaultDialerPackage = dialerPkg,
+                additionalComponents = buildSet {
+                    addAll(quickActionComponents)
+                    addAll(installedComponents)
+                },
+                currentLocation = currentLocation,
+                previouslyActiveProfileIds = previouslyActiveProfileIds,
+                savedTriggers = effectiveSettings.savedTriggers,
+                previouslyActiveTriggerIds = previouslyActiveTriggerIds,
+                nfcLatchStates = previousLatches,
+                nowEpochMillis = nowMillis,
+                random = random,
+                isBreakGlassActive = breakGlassActive,
+            )
+        }
+
+        previouslyActiveProfileIds = workingSet.activeProfiles.map { it.id }.toSet()
+        previouslyActiveTriggerIds = workingSet.activeTriggerIds
+        currentNfcLatches = workingSet.activeNfcLatches
+        val resolvedSettings = if (currentNfcLatches != previousLatches) {
+            settingsRepository?.updateNfcLatches(currentNfcLatches)
+            scheduleAlarmScheduler.syncNextScheduleAlarm(
+                profiles = effectiveSettings.customProfiles,
+                savedTriggers = effectiveSettings.savedTriggers,
+                nfcLatches = currentNfcLatches,
+                extraExpiryEpochMillis = if (breakGlassActive) effectiveSettings.breakGlassUntilEpochMillis else null,
+            )
+            effectiveSettings.copy(nfcLatches = currentNfcLatches).also { lastSettings = it }
+        } else {
+            effectiveSettings
+        }
+
+        appAccessController.reconcileBlockedPackages(
+            blockedComponents = workingSet.blockedComponents,
+            defaultDialerPackage = dialerPkg,
+            guardedComponents = workingSet.guardedComponents,
+        )
+
+        return ProfileRuntimeSnapshot(
+            settings = resolvedSettings,
+            workingSet = workingSet,
+            defaultDialerPackage = dialerPkg,
+            currentLocation = currentLocation,
+            previouslyActiveProfileIds = previouslyActiveProfileIds,
+            previouslyActiveTriggerIds = previouslyActiveTriggerIds,
+            activeNfcLatches = currentNfcLatches,
+            breakGlassActive = breakGlassActive,
+            breakGlassRemainingMinutes = breakGlassRemainingMinutes,
+        ).also { _latestSnapshot.value = it }
+    }
+
+    private fun hasEnabledGeoProfiles(settings: DryToastSettings): Boolean {
+        val triggersById = settings.savedTriggersById
+        return settings.customProfiles.any { profile ->
+            profile.enabled && profile.resolvedTriggers(triggersById).any { it is ProfileTrigger.Geo }
+        }
+    }
+}

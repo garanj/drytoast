@@ -41,8 +41,9 @@ object ScheduleTransitionNotifier {
  * Android [AlarmManager] implementation of [ScheduleAlarmScheduler].
  *
  * Computes the single next chronological schedule transition across all enabled custom profiles
- * and registers an exact wakeup alarm (`setExactAndAllowWhileIdle` when permitted, with a safe
- * fallback to `setAndAllowWhileIdle`).
+ * from an atomic [ZonedDateTime] snapshot (handling DST spring-forward/fall-back nights and
+ * preventing `:59.999 -> :00.000` minute-boundary tears) and registers an exact wakeup alarm
+ * (`setExactAndAllowWhileIdle` when permitted, with a safe fallback to `setAndAllowWhileIdle`).
  */
 class AndroidScheduleAlarmScheduler(
     private val context: Context,
@@ -52,7 +53,23 @@ class AndroidScheduleAlarmScheduler(
         ZonedDateTime.now().truncatedTo(ChronoUnit.MINUTES).toInstant().toEpochMilli()
     },
     private val exactNowEpochMillisProvider: () -> Long = nowEpochMillisProvider,
+    private val zonedNowProvider: () -> ZonedDateTime? = { null },
 ) : ScheduleAlarmScheduler {
+
+    constructor(
+        context: Context,
+        zonedNowProvider: () -> ZonedDateTime,
+        horizonCalculator: ScheduleHorizonCalculator = ScheduleHorizonCalculator(),
+    ) : this(
+        context = context,
+        clockSource = SystemClockSource,
+        horizonCalculator = horizonCalculator,
+        nowEpochMillisProvider = {
+            zonedNowProvider().truncatedTo(ChronoUnit.MINUTES).toInstant().toEpochMilli()
+        },
+        exactNowEpochMillisProvider = { zonedNowProvider().toInstant().toEpochMilli() },
+        zonedNowProvider = zonedNowProvider,
+    )
 
     private val alarmManager: AlarmManager?
         get() = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
@@ -83,19 +100,32 @@ class AndroidScheduleAlarmScheduler(
     ) {
         val manager = alarmManager ?: return
         val pendingIntent = createAlarmPendingIntent(context)
-        val now = clockSource.now()
-        val nextTransition = horizonCalculator.findNextTransition(
-            customProfiles = profiles,
-            currentDay = now.dayOfWeek,
-            currentTime = now.timeOfDay,
-            savedTriggers = savedTriggers,
-        )
+        val zonedNow = zonedNowProvider()
 
-        val currentMinuteFloorMillis = nowEpochMillisProvider()
-        val exactNowMillis = exactNowEpochMillisProvider()
-        val scheduleTriggerAtMillis = nextTransition?.let {
-            currentMinuteFloorMillis + it.minutesFromNow * 60_000L
+        val exactNowMillis: Long
+        val scheduleTriggerAtMillis: Long?
+        if (zonedNow != null) {
+            exactNowMillis = zonedNow.toInstant().toEpochMilli()
+            scheduleTriggerAtMillis = horizonCalculator.findNextTransitionEpochMillis(
+                customProfiles = profiles,
+                now = zonedNow,
+                savedTriggers = savedTriggers,
+            )
+        } else {
+            val now = clockSource.now()
+            val nextTransition = horizonCalculator.findNextTransition(
+                customProfiles = profiles,
+                currentDay = now.dayOfWeek,
+                currentTime = now.timeOfDay,
+                savedTriggers = savedTriggers,
+            )
+            val currentMinuteFloorMillis = nowEpochMillisProvider()
+            exactNowMillis = exactNowEpochMillisProvider()
+            scheduleTriggerAtMillis = nextTransition?.let {
+                currentMinuteFloorMillis + it.minutesFromNow * 60_000L
+            }
         }
+
         val earliestNfcExpiryMillis = nfcLatches.values
             .mapNotNull { it.expiresAtEpochMillis }
             .filter { it > exactNowMillis }
