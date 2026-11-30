@@ -1,0 +1,306 @@
+package com.garan.drytoast.runtime
+
+import android.Manifest
+import android.app.Application
+import android.app.admin.DevicePolicyManager
+import android.content.Context
+import android.content.Intent
+import android.location.Location
+import android.location.LocationManager
+import android.os.SystemClock
+import androidx.test.core.app.ApplicationProvider
+import com.garan.drytoast.DryToastAppContainer
+import com.garan.drytoast.core.model.AppAssignment
+import com.garan.drytoast.core.model.ComponentKey
+import com.garan.drytoast.core.model.CustomProfile
+import com.garan.drytoast.core.model.DayOfWeek
+import com.garan.drytoast.core.model.GeoTrigger
+import com.garan.drytoast.core.model.GeoTriggerMode
+import com.garan.drytoast.core.model.NfcLatchState
+import com.garan.drytoast.core.model.NfcTagEntry
+import com.garan.drytoast.core.model.NfcTrigger
+import com.garan.drytoast.core.model.NfcTriggerMode
+import com.garan.drytoast.core.model.ProfileTrigger
+import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.ScheduleTrigger
+import com.garan.drytoast.core.model.TimeOfDay
+import com.garan.drytoast.core.model.TriggerRule
+import com.garan.drytoast.core.port.ScheduleAlarmScheduler
+import com.garan.drytoast.dpc.DryToastProvisioningActivity
+import com.garan.drytoast.schedule.AndroidScheduleAlarmScheduler
+import com.garan.drytoast.schedule.ScheduleAlarmReceiver
+import com.garan.drytoast.ui.search.SearchViewModel
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.util.concurrent.CopyOnWriteArrayList
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class DryToastRuntimeCoordinationTest {
+
+    private val context: Application = ApplicationProvider.getApplicationContext()
+    private val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+
+    @Before
+    fun setUp() {
+        shadowOf(context).grantPermissions(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+        )
+        shadowOf(locationManager).setLocationEnabled(true)
+        shadowOf(locationManager).setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        DryToastAppContainer.from(context).scheduleAlarmSchedulerOverrideForTesting = null
+    }
+
+    @After
+    fun tearDown() {
+        DryToastAppContainer.from(context).scheduleAlarmSchedulerOverrideForTesting = null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun setGpsLocation(lat: Double, lon: Double) {
+        val loc = Location(LocationManager.GPS_PROVIDER).apply {
+            latitude = lat
+            longitude = lon
+            accuracy = 5f
+            time = System.currentTimeMillis()
+            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos().coerceAtLeast(1_000L)
+        }
+        shadowOf(locationManager).setLastKnownLocation(LocationManager.GPS_PROVIDER, loc)
+    }
+
+    @Test
+    fun screenOffReconcile_inside25mGeoExitHysteresisBuffer_preservesActiveCompanionGeoNfcLatch() = runTest {
+        val container = DryToastAppContainer(context)
+        val blockedApp = ComponentKey("com.social.feed", "com.social.feed.MainActivity")
+        val officeGeo = SavedTrigger(
+            id = "t-office-geo",
+            name = "Office Zone",
+            trigger = ProfileTrigger.Geo(
+                GeoTrigger(
+                    latitude = 0.0,
+                    longitude = 0.0,
+                    radiusMeters = 100,
+                    mode = GeoTriggerMode.INSIDE,
+                ),
+            ),
+        )
+        val deskNfc = SavedTrigger(
+            id = "t-desk-nfc",
+            name = "Desk Tag",
+            trigger = ProfileTrigger.Nfc(
+                NfcTrigger(
+                    tags = listOf(NfcTagEntry(uid = "04:AA:BB:CC", label = "Desk")),
+                    mode = NfcTriggerMode.TOGGLE_ON_TAP,
+                ),
+            ),
+        )
+        val focusProfile = CustomProfile(
+            id = "office-deep-work",
+            name = "Office Deep Work",
+            enabled = true,
+            trigger = null,
+            activationRules = listOf(TriggerRule(listOf("t-office-geo", "t-desk-nfc"))),
+            appAssignments = mapOf(blockedApp to AppAssignment.Blocked),
+        )
+
+        container.settingsRepository.saveTrigger(officeGeo)
+        container.settingsRepository.saveTrigger(deskNfc)
+        container.settingsRepository.updateCustomProfiles(listOf(focusProfile))
+
+        val testDispatcher = UnconfinedTestDispatcher(testScheduler)
+        val searchViewModel = SearchViewModel(
+            packageIndexSource = container.packageIndexSource,
+            hapticEngine = container.hapticEngine,
+            dialerPackageResolver = container.dialerPackageResolver,
+            settingsRepository = container.settingsRepository,
+            clockSource = container.activeClockSource,
+            scheduleAlarmScheduler = container.scheduleAlarmScheduler,
+            capabilityChecker = container.capabilityChecker,
+            locationSource = container.locationSource,
+            nfcReaderSource = container.nfcReaderSource,
+            appAccessController = container.appAccessController,
+            nowEpochMillisProvider = container.activeNowEpochMillisProvider,
+            ioDispatcher = testDispatcher,
+            runtimeCoordinator = container.profileRuntimeCoordinator,
+        )
+
+        // 1. User is ~50m inside the 100m geofence and taps the Desk NFC tag -> profile & latch activate
+        setGpsLocation(lat = 0.00045, lon = 0.0)
+        container.locationSource.refreshLocation()
+        searchViewModel.reconcileForTesting()
+        searchViewModel.processScannedNfcTag("04:AA:BB:CC")
+
+        assertThat(container.settingsRepository.getSettings().nfcLatches).containsKey("t-desk-nfc")
+        assertThat(searchViewModel.uiState.value.activeProfiles.map { it.id })
+            .containsExactly("office-deep-work")
+
+        // 2. GPS drifts to ~114.5m (outside 100m entry radius, INSIDE 100m + 25m = 125m exit hysteresis buffer)
+        setGpsLocation(lat = 0.00103, lon = 0.0)
+        container.locationSource.refreshLocation()
+
+        // 3. ACTION_SCREEN_OFF triggers container.reconcileDpcFromSettings() -> MUST preserve hysteresis & NFC latch!
+        container.reconcileDpcFromSettings()
+        searchViewModel.reconcileForTesting()
+
+        assertThat(container.settingsRepository.getSettings().nfcLatches).containsKey("t-desk-nfc")
+        assertThat(searchViewModel.uiState.value.activeProfiles.map { it.id })
+            .containsExactly("office-deep-work")
+
+        // 4. Background NFC tap while inside hysteresis buffer unlatches cleanly and updates SearchViewModel
+        container.processBackgroundNfcTagScan("04:AA:BB:CC").join()
+        assertThat(container.settingsRepository.getSettings().nfcLatches).isEmpty()
+        assertThat(searchViewModel.uiState.value.activeProfiles).isEmpty()
+
+        // 5. Re-enter at 50m, tap ON, then walk to ~144.5m (beyond 125m hysteresis) -> exits and prunes latch
+        setGpsLocation(lat = 0.00045, lon = 0.0)
+        container.locationSource.refreshLocation()
+        container.reconcileDpcFromSettings()
+        searchViewModel.processScannedNfcTag("04:AA:BB:CC")
+        assertThat(container.settingsRepository.getSettings().nfcLatches).containsKey("t-desk-nfc")
+
+        setGpsLocation(lat = 0.00130, lon = 0.0)
+        container.locationSource.refreshLocation()
+        container.reconcileDpcFromSettings()
+        searchViewModel.reconcileForTesting()
+
+        assertThat(container.settingsRepository.getSettings().nfcLatches).isEmpty()
+        assertThat(searchViewModel.uiState.value.activeProfiles).isEmpty()
+    }
+
+    @Test
+    fun scheduleAlarmReceiver_syncsAlarmOnceAfterPruningExpiredLatch_withoutRedundantPreReconcileCall() = runTest {
+        val container = DryToastAppContainer.from(context)
+        val nowMillis = 1_750_000_000_000L
+        container.nowEpochMillisOverrideForTesting = nowMillis
+
+        val deskNfc = SavedTrigger(
+            id = "t-timed-nfc",
+            name = "Timed Desk",
+            trigger = ProfileTrigger.Nfc(
+                NfcTrigger(
+                    tags = listOf(NfcTagEntry(uid = "04:11:22:33", label = "Desk")),
+                    mode = NfcTriggerMode.TIMED_SESSION,
+                    durationMinutes = 15,
+                ),
+            ),
+        )
+        val scheduleProfile = CustomProfile(
+            id = "work-schedule",
+            name = "Work Schedule",
+            enabled = true,
+            trigger = ProfileTrigger.Schedule(
+                ScheduleTrigger(
+                    days = setOf(DayOfWeek.MONDAY),
+                    startTime = TimeOfDay(9, 0),
+                    endTime = TimeOfDay(17, 0),
+                ),
+            ),
+        )
+        val nfcProfile = CustomProfile(
+            id = "timed-focus",
+            name = "Timed Focus",
+            enabled = true,
+            trigger = null,
+            activationRules = listOf(TriggerRule(listOf("t-timed-nfc"))),
+        )
+        container.settingsRepository.saveTrigger(deskNfc)
+        container.settingsRepository.updateCustomProfiles(listOf(scheduleProfile, nfcProfile))
+        // Seed an ALREADY-expired NFC latch so pruning occurs during reconcile
+        container.settingsRepository.updateNfcLatches(
+            mapOf(
+                "t-timed-nfc" to NfcLatchState(
+                    triggerId = "t-timed-nfc",
+                    latchedAtEpochMillis = nowMillis - 20 * 60_000L,
+                    expiresAtEpochMillis = nowMillis - 5 * 60_000L,
+                ),
+            ),
+        )
+
+        val recordedLatchSnapshots = CopyOnWriteArrayList<Map<String, NfcLatchState>>()
+        container.scheduleAlarmSchedulerOverrideForTesting = object : ScheduleAlarmScheduler {
+            override fun canScheduleExactAlarms(): Boolean = true
+            override fun syncNextScheduleAlarm(profiles: List<CustomProfile>) {
+                recordedLatchSnapshots.add(emptyMap())
+            }
+            override fun syncNextScheduleAlarm(
+                profiles: List<CustomProfile>,
+                savedTriggers: List<SavedTrigger>,
+                nfcLatches: Map<String, NfcLatchState>,
+                extraExpiryEpochMillis: Long?,
+            ) {
+                recordedLatchSnapshots.add(nfcLatches)
+            }
+        }
+
+        try {
+            val receiver = ScheduleAlarmReceiver()
+            receiver.onReceive(
+                context,
+                Intent(AndroidScheduleAlarmScheduler.ACTION_SCHEDULE_TRANSITION_ALARM),
+            )
+            // Wait briefly for the container.backgroundScope receiver job to finish
+            val deadline = System.currentTimeMillis() + 3_000L
+            while (container.settingsRepository.getSettings().nfcLatches.isNotEmpty() &&
+                System.currentTimeMillis() < deadline
+            ) {
+                Thread.sleep(20L)
+            }
+            Thread.sleep(50L)
+
+            // Every alarm sync call must see ONLY the post-prune empty latch map (never the stale pre-reconcile map)
+            assertThat(recordedLatchSnapshots).isNotEmpty()
+            assertThat(recordedLatchSnapshots.all { it.isEmpty() }).isTrue()
+        } finally {
+            container.nowEpochMillisOverrideForTesting = null
+            container.scheduleAlarmSchedulerOverrideForTesting = null
+        }
+    }
+
+    @Test
+    fun dryToastProvisioningActivity_adminPolicyCompliance_completesInitialReconcileOnContainerBackgroundScope() =
+        runTest {
+            val container = DryToastAppContainer.from(context)
+            var alarmSyncedOnBackgroundScope = false
+            container.scheduleAlarmSchedulerOverrideForTesting = object : ScheduleAlarmScheduler {
+                override fun canScheduleExactAlarms(): Boolean = true
+                override fun syncNextScheduleAlarm(profiles: List<CustomProfile>) {
+                    alarmSyncedOnBackgroundScope = true
+                }
+                override fun syncNextScheduleAlarm(
+                    profiles: List<CustomProfile>,
+                    savedTriggers: List<SavedTrigger>,
+                    nfcLatches: Map<String, NfcLatchState>,
+                    extraExpiryEpochMillis: Long?,
+                ) {
+                    alarmSyncedOnBackgroundScope = true
+                }
+            }
+
+            try {
+                val complianceIntent = Intent(DevicePolicyManager.ACTION_ADMIN_POLICY_COMPLIANCE)
+                Robolectric.buildActivity(DryToastProvisioningActivity::class.java, complianceIntent)
+                    .use { controller ->
+                        controller.setup()
+                        assertThat(controller.get().isFinishing).isTrue()
+                    }
+                val job = container.lastBackgroundReconcileJobForTesting
+                assertThat(job).isNotNull()
+                job!!.join()
+                assertThat(alarmSyncedOnBackgroundScope).isTrue()
+            } finally {
+                container.scheduleAlarmSchedulerOverrideForTesting = null
+            }
+        }
+}

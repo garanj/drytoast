@@ -28,6 +28,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -333,5 +335,52 @@ class AndroidScheduleAlarmSchedulerTest {
             extraExpiryEpochMillis = baseMillis - 1_000L,
         )
         assertThat(shadowAlarmManager.scheduledAlarms).isEmpty()
+    }
+
+    @Test
+    fun syncNextScheduleAlarm_withAtomicZonedNow_handlesDstSpringForwardFallBackAndMinuteBoundaryWithoutDrift() {
+        val nyZone = ZoneId.of("America/New_York")
+        var currentZonedNow = ZonedDateTime.of(2026, 3, 7, 22, 0, 0, 0, nyZone)
+        var snapshotReads = 0
+        val scheduler = AndroidScheduleAlarmScheduler(
+            context = context,
+            zonedNowProvider = {
+                snapshotReads++
+                currentZonedNow
+            },
+        )
+
+        val bedtimeProfile = CustomProfile(
+            id = "bedtime",
+            name = "Bedtime",
+            enabled = true,
+            trigger = ProfileTrigger.Schedule(
+                ScheduleTrigger(
+                    days = setOf(DayOfWeek.SATURDAY),
+                    startTime = TimeOfDay(22, 0),
+                    endTime = TimeOfDay(7, 0),
+                ),
+            ),
+        )
+
+        val shadowAlarmManager = shadowOf(alarmManager)
+
+        // 1. DST Spring-Forward night (Saturday 22:00 EST -> Sunday 07:00 EDT = 8 real hours, single clock read)
+        scheduler.syncNextScheduleAlarm(listOf(bedtimeProfile))
+        val expectedSpringMorningMillis = ZonedDateTime.of(2026, 3, 8, 7, 0, 0, 0, nyZone).toInstant().toEpochMilli()
+        assertThat(snapshotReads).isEqualTo(1)
+        assertThat(shadowAlarmManager.scheduledAlarms.single().triggerAtMs).isEqualTo(expectedSpringMorningMillis)
+
+        // 2. DST Fall-Back night (Saturday 22:00 EDT -> Sunday 07:00 EST = 10 real hours)
+        currentZonedNow = ZonedDateTime.of(2026, 10, 31, 22, 0, 0, 0, nyZone)
+        scheduler.syncNextScheduleAlarm(listOf(bedtimeProfile))
+        val expectedFallMorningMillis = ZonedDateTime.of(2026, 11, 1, 7, 0, 0, 0, nyZone).toInstant().toEpochMilli()
+        assertThat(shadowAlarmManager.scheduledAlarms.single().triggerAtMs).isEqualTo(expectedFallMorningMillis)
+
+        // 3. Sub-millisecond before minute rollover (21:59:59.999) -> schedules exact 22:00:00.000 without 1m slip
+        currentZonedNow = ZonedDateTime.of(2026, 3, 7, 21, 59, 59, 999_000_000, nyZone)
+        scheduler.syncNextScheduleAlarm(listOf(bedtimeProfile))
+        val expectedExactStartMillis = ZonedDateTime.of(2026, 3, 7, 22, 0, 0, 0, nyZone).toInstant().toEpochMilli()
+        assertThat(shadowAlarmManager.scheduledAlarms.single().triggerAtMs).isEqualTo(expectedExactStartMillis)
     }
 }

@@ -11,7 +11,9 @@ import com.garan.drytoast.schedule.ScheduleTransitionNotifier
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.InputStreamReader
 
@@ -58,14 +60,17 @@ class DebugConfigImportReceiver internal constructor(
         val inlineJson = intent.getStringExtra(EXTRA_JSON)
         val passphrase = intent.getStringExtra(EXTRA_PASSPHRASE)
 
-        CoroutineScope(ioDispatcher).launch {
+        CoroutineScope(SupervisorJob() + ioDispatcher).launch {
             try {
-                val (code, message) = handleImport(
-                    appContext = appContext,
-                    path = path,
-                    inlineJson = inlineJson,
-                    passphrase = passphrase,
-                )
+                val outcome = withTimeoutOrNull(DryToastAppContainer.RECEIVER_GO_ASYNC_TIMEOUT_MS) {
+                    handleImport(
+                        appContext = appContext,
+                        path = path,
+                        inlineJson = inlineJson,
+                        passphrase = passphrase,
+                    )
+                }
+                val (code, message) = outcome ?: (RESULT_ERROR to "ERROR [TIMEOUT]: Config import timed out")
                 pendingResult?.setResult(code, message, null)
             } catch (t: Throwable) {
                 pendingResult?.setResult(
