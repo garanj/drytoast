@@ -1,0 +1,325 @@
+package com.garan.drytoast
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import com.garan.drytoast.core.model.AppAssignment
+import com.garan.drytoast.core.model.BaseProfileSettings
+import com.garan.drytoast.core.model.ComponentKey
+import com.garan.drytoast.core.model.FrictionChoice
+import com.garan.drytoast.core.model.GeneralSettings
+import com.garan.drytoast.core.model.InstalledApp
+import com.garan.drytoast.ui.home.HOME_CANVAS_TEST_TAG
+import com.garan.drytoast.ui.onboarding.OnboardingTestTags
+import com.garan.drytoast.ui.search.SEARCH_PLACEHOLDER_TEST_TAG
+import com.garan.drytoast.ui.settings.HardenedModeDeepLink
+import com.garan.drytoast.ui.settings.HardenedModeTestTags
+import com.garan.drytoast.ui.settings.ProfilesTestTags
+import com.garan.drytoast.ui.settings.SettingsTestTags
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+class MainActivityBackAndIntentLifecycleTest {
+
+    @get:Rule
+    val composeRule = createEmptyComposeRule()
+
+    private lateinit var appContext: Context
+    private lateinit var container: DryToastAppContainer
+
+    private val guardedComponent = ComponentKey("com.example.social", "com.example.social.MainActivity", 0L)
+
+    @Before
+    fun setUp() {
+        appContext = ApplicationProvider.getApplicationContext()
+        container = DryToastAppContainer.from(appContext)
+        container.pendingOnboardingRoleRequest = false
+        container.defaultLauncherOverrideForTesting = true
+        container.deviceOwnerOverrideForTesting = null
+        runBlocking {
+            container.settingsRepository.setSettingsLocked(false)
+            container.settingsRepository.setHasCompletedOnboarding(true)
+            container.settingsRepository.setHasSeenFirstRunHint(true)
+            container.settingsRepository.updateGeneralSettings(
+                GeneralSettings(
+                    hasCompletedOnboarding = true,
+                    hasSeenFirstRunHint = true,
+                ),
+            )
+            container.settingsRepository.updateBaseProfile(
+                BaseProfileSettings(
+                    defaultFriction = FrictionChoice.TYPED_INTENTION,
+                    quickActions = listOf(InstalledApp(guardedComponent, "Social Feed")),
+                    appAssignments = mapOf(
+                        guardedComponent to AppAssignment.Guarded(FrictionChoice.TYPED_INTENTION),
+                    ),
+                ),
+            )
+        }
+    }
+
+    @After
+    fun tearDown() {
+        container.pendingOnboardingRoleRequest = false
+        container.defaultLauncherOverrideForTesting = null
+        container.deviceOwnerOverrideForTesting = null
+        runBlocking {
+            container.settingsRepository.setSettingsLocked(false)
+            container.settingsRepository.setHasCompletedOnboarding(true)
+        }
+    }
+
+    private fun homeIntent(): Intent = Intent(appContext, MainActivity::class.java).apply {
+        action = Intent.ACTION_MAIN
+        addCategory(Intent.CATEGORY_HOME)
+    }
+
+    private fun launcherIntent(): Intent = Intent(appContext, MainActivity::class.java).apply {
+        action = Intent.ACTION_MAIN
+        addCategory(Intent.CATEGORY_LAUNCHER)
+    }
+
+    @Test
+    fun legacyOnBackPressed_dispatchesAcrossHomeSearchFrictionAndNestedSettingsRoutes_withoutFinishingHome() {
+        Robolectric.buildActivity(MainActivity::class.java, homeIntent()).use { controller ->
+            // Pre-Frame-0 guard: before Compose mounts any BackHandler, legacy onBackPressed() must never finish Home
+            controller.create()
+            val activity = controller.get()
+            @Suppress("DEPRECATION")
+            activity.onBackPressed()
+            assertThat(activity.isFinishing).isFalse()
+
+            controller.start().postCreate(null).resume().visible()
+
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                composeRule.onAllNodesWithTag(HOME_CANVAS_TEST_TAG).fetchSemanticsNodes().isNotEmpty()
+            }
+
+            // 1. Ambient Home: legacy Activity.onBackPressed() (API 29–32 path) is consumed without finishing
+            @Suppress("DEPRECATION")
+            activity.onBackPressed()
+            composeRule.waitForIdle()
+            assertThat(activity.isFinishing).isFalse()
+
+            // 2. Active Search: legacy onBackPressed() clears query and exits search mode
+            composeRule.onNodeWithTag(SEARCH_PLACEHOLDER_TEST_TAG).performClick()
+            composeRule.waitForIdle()
+            composeRule.onNode(hasSetTextAction()).performTextInput(":set")
+            composeRule.waitForIdle()
+            assertThat(activity.searchViewModel.uiState.value.isSearching).isTrue()
+
+            @Suppress("DEPRECATION")
+            activity.onBackPressed()
+            composeRule.waitForIdle()
+            assertThat(activity.searchViewModel.uiState.value.isSearching).isFalse()
+            assertThat(activity.searchViewModel.uiState.value.query).isEmpty()
+            assertThat(activity.isFinishing).isFalse()
+
+            // 3. Active Friction checkpoint: legacy onBackPressed() dismisses friction back to Home
+            composeRule.onNodeWithText("Social Feed", substring = true).performClick()
+            composeRule.waitForIdle()
+            assertThat(activity.searchViewModel.uiState.value.activeFriction).isNotNull()
+
+            @Suppress("DEPRECATION")
+            activity.onBackPressed()
+            composeRule.waitForIdle()
+            assertThat(activity.searchViewModel.uiState.value.activeFriction).isNull()
+            assertThat(activity.isFinishing).isFalse()
+
+            // 4. Nested Navigation 3 routes (Home -> Settings -> Profiles -> Settings -> Home)
+            composeRule.onNodeWithTag(SEARCH_PLACEHOLDER_TEST_TAG).performClick()
+            composeRule.onNode(hasSetTextAction()).performTextInput(":settings")
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                composeRule.onAllNodesWithText("Dry Toast Settings").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("Dry Toast Settings").performClick()
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                composeRule.onAllNodesWithTag(SettingsTestTags.SETTINGS_LIST).fetchSemanticsNodes().isNotEmpty()
+            }
+
+            composeRule.onNodeWithTag(SettingsTestTags.NAV_PROFILES).performClick()
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                composeRule.onAllNodesWithTag(ProfilesTestTags.TAB_PROFILES).fetchSemanticsNodes().isNotEmpty()
+            }
+
+            // First Back pops Profiles -> Settings
+            @Suppress("DEPRECATION")
+            activity.onBackPressed()
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                composeRule.onAllNodesWithTag(SettingsTestTags.SETTINGS_LIST).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertThat(activity.isFinishing).isFalse()
+
+            // Second Back pops Settings -> Home
+            @Suppress("DEPRECATION")
+            activity.onBackPressed()
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                composeRule.onAllNodesWithTag(HOME_CANVAS_TEST_TAG).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertThat(activity.isFinishing).isFalse()
+        }
+    }
+
+    @Test
+    fun legacyOnBackPressed_onOnboardingWizard_stepsBackBetweenPages() {
+        container.defaultLauncherOverrideForTesting = false
+        runBlocking {
+            container.settingsRepository.setHasCompletedOnboarding(false)
+        }
+
+        Robolectric.buildActivity(MainActivity::class.java, launcherIntent()).use { controller ->
+            controller.setup()
+            val activity = controller.get()
+
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                composeRule.onAllNodesWithTag(OnboardingTestTags.NEXT_BUTTON).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("01 / 06").assertIsDisplayed()
+
+            composeRule.onNodeWithTag(OnboardingTestTags.NEXT_BUTTON).performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("02 / 06").assertIsDisplayed()
+
+            @Suppress("DEPRECATION")
+            activity.onBackPressed()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("01 / 06").assertIsDisplayed()
+            assertThat(activity.isFinishing).isFalse()
+        }
+    }
+
+    @Test
+    fun categoryLauncherTask_promotedViaHomeOnNewIntent_updatesIntentAndNeverFinishesOnStop() {
+        container.defaultLauncherOverrideForTesting = false
+        runBlocking {
+            container.settingsRepository.setHasCompletedOnboarding(false)
+        }
+
+        Robolectric.buildActivity(MainActivity::class.java, launcherIntent()).use { controller ->
+            controller.setup()
+            val activity = controller.get()
+            assertThat(activity.isLaunchedAsStandardAppTask()).isTrue()
+
+            // User grants ROLE_HOME and presses Home -> singleTask delivers CATEGORY_HOME to onNewIntent
+            container.defaultLauncherOverrideForTesting = true
+            activity.handleDefaultLauncherRoleResult()
+            controller.newIntent(homeIntent())
+            composeRule.waitForIdle()
+
+            assertThat(activity.intent.hasCategory(Intent.CATEGORY_HOME)).isTrue()
+            assertThat(activity.isLaunchedAsStandardAppTask()).isFalse()
+
+            // Even if a subsequent CATEGORY_LAUNCHER intent arrives on the promoted Home instance,
+            // it must remain recognized as the Home task and never finish on stop
+            controller.newIntent(launcherIntent())
+            assertThat(activity.isLaunchedAsStandardAppTask()).isFalse()
+
+            // Simulate user launching another app -> onPause / onStop must NOT finishAndRemoveTask()!
+            val savedState = Bundle()
+            controller.saveInstanceState(savedState).pause().stop()
+            assertThat(activity.isFinishing).isFalse()
+            controller.destroy()
+
+            // Simulate foldable/config recreation where AMS re-delivers the original CATEGORY_LAUNCHER
+            // ActivityRecord.intent alongside savedInstanceState: promoted Home status must survive!
+            Robolectric.buildActivity(MainActivity::class.java, launcherIntent()).use { recreated ->
+                recreated.setup(savedState)
+                val recreatedActivity = recreated.get()
+                assertThat(recreatedActivity.isLaunchedAsStandardAppTask()).isFalse()
+                recreated.pause().stop()
+                assertThat(recreatedActivity.isFinishing).isFalse()
+            }
+        }
+    }
+
+    @Test
+    fun deepLinkLaunch_dismissedThenRestoredWithFreshUnmutatedAmsIntent_doesNotReopenChallengeScreen() {
+        container.deviceOwnerOverrideForTesting = true
+
+        fun freshDisableDeepLinkIntent(): Intent =
+            Intent(Intent.ACTION_VIEW, Uri.parse(HardenedModeDeepLink.FULL_DISABLE_URI)).apply {
+                setClass(appContext, MainActivity::class.java)
+            }
+
+        fun freshSettingsLockDeepLinkIntent(): Intent =
+            Intent(Intent.ACTION_VIEW, Uri.parse(HardenedModeDeepLink.FULL_SETTINGS_LOCK_URI)).apply {
+                setClass(appContext, MainActivity::class.java)
+            }
+
+        val savedState = Bundle()
+
+        // 1. Cold-start via SettingsLock QR deep link -> opens SettingsLockScreen
+        Robolectric.buildActivity(MainActivity::class.java, freshSettingsLockDeepLinkIntent()).use { controller ->
+            controller.setup()
+            val activity = controller.get()
+
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                composeRule.onAllNodesWithTag(HardenedModeTestTags.SETTINGS_LOCK_SCREEN_ROOT)
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+
+            // 2. Dismiss SettingsLockScreen via Back, then navigate to Settings
+            @Suppress("DEPRECATION")
+            activity.onBackPressed()
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                composeRule.onAllNodesWithTag(HOME_CANVAS_TEST_TAG).fetchSemanticsNodes().isNotEmpty()
+            }
+
+            composeRule.onNodeWithTag(SEARCH_PLACEHOLDER_TEST_TAG).performClick()
+            composeRule.onNode(hasSetTextAction()).performTextInput(":settings")
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                composeRule.onAllNodesWithText("Dry Toast Settings").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("Dry Toast Settings").performClick()
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                composeRule.onAllNodesWithTag(SettingsTestTags.SETTINGS_LIST).fetchSemanticsNodes().isNotEmpty()
+            }
+
+            // Save instance state and destroy (simulating foldable density recreation / process death)
+            controller.saveInstanceState(savedState).pause().stop().destroy()
+        }
+
+        // 3. AMS restores MainActivity with a FRESH unmutated clone of the original launch Intent
+        // (without EXTRA_CONSUMED) plus the saved instance state Bundle:
+        // Must preserve Settings route and NOT re-trigger SettingsLockScreen!
+        Robolectric.buildActivity(MainActivity::class.java, freshSettingsLockDeepLinkIntent()).use { restored ->
+            restored.setup(savedState)
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithTag(SettingsTestTags.SETTINGS_LIST).assertIsDisplayed()
+            assertThat(
+                composeRule.onAllNodesWithTag(HardenedModeTestTags.SETTINGS_LOCK_SCREEN_ROOT).fetchSemanticsNodes(),
+            ).isEmpty()
+
+            // 4. Explicitly scanning a NEW DisableHardenedMode QR code via onNewIntent MUST still open it!
+            restored.newIntent(freshDisableDeepLinkIntent())
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                composeRule.onAllNodesWithTag(HardenedModeTestTags.DISABLE_SCREEN_ROOT)
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+        }
+    }
+}
