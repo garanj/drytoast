@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.UserManager
 import com.garan.drytoast.MainActivity
 import com.garan.drytoast.core.model.ComponentKey
@@ -60,7 +61,9 @@ internal class AndroidDpcPolicyBridge(private val context: Context) : DpcPolicyB
     }
 
     override fun setUserControlDisabledPackages(admin: ComponentName, packages: List<String>) {
-        runCatching { dpm?.setUserControlDisabledPackages(admin, packages) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching { dpm?.setUserControlDisabledPackages(admin, packages) }
+        }
     }
 
     override fun addUserRestriction(admin: ComponentName, key: String) {

@@ -87,20 +87,22 @@ echo "    SUCCESS: Dry Toast MainActivity is active and focused."
 
 # 6. Memory Ceiling Check on Phone Viewport (< 35 MB Total PSS in headless CI with SwiftShader)
 echo "==> Step 6: Asserting Phone TOTAL PSS memory budget (< ${CEILING_KB} KB)..."
-APP_PID=$(adb shell pidof "$PACKAGE_NAME" 2>/dev/null | tr -d '\r' || true)
-if [ -n "$APP_PID" ]; then
-    # Trigger ART garbage collection to reclaim transient startup allocations
-    adb shell kill -10 "$APP_PID" 2>/dev/null || true
-    sleep 2
+APP_PID=$(adb shell pidof "$PACKAGE_NAME" 2>/dev/null | tr -d '\r' | awk '{print $1}' || true)
+if ! [[ "$APP_PID" =~ ^[0-9]+$ ]]; then
+    echo "ERROR: $PACKAGE_NAME process is not running (PID='${APP_PID}')!" >&2
+    exit 1
 fi
+# Trigger ART garbage collection to reclaim transient startup allocations
+adb shell kill -10 "$APP_PID" 2>/dev/null || true
+sleep 2
 
 MEMINFO_OUTPUT=$(adb shell dumpsys meminfo "$PACKAGE_NAME" 2>/dev/null || true)
 echo "$MEMINFO_OUTPUT"
 
-PHONE_PSS=$(echo "$MEMINFO_OUTPUT" | (grep "TOTAL PSS:" || true) | awk '{print $3}' || echo "0")
-echo "    Observed Phone TOTAL PSS: ${PHONE_PSS} KB (Budget: ${CEILING_KB} KB)"
+PHONE_PSS=$(printf '%s\n' "$MEMINFO_OUTPUT" | awk '/TOTAL PSS:/ { gsub(/,/, "", $3); print $3; exit }')
+echo "    Observed Phone TOTAL PSS: ${PHONE_PSS:-<empty>} KB (Budget: ${CEILING_KB} KB)"
 
-if ! [[ "$PHONE_PSS" =~ ^[0-9]+$ ]] || [ "$PHONE_PSS" -le 0 ]; then
+if [ -z "$PHONE_PSS" ] || ! [[ "$PHONE_PSS" =~ ^[0-9]+$ ]] || [ "$PHONE_PSS" -le 0 ]; then
     echo "ERROR: Failed to capture valid Phone TOTAL PSS ('${PHONE_PSS}')!" >&2
     exit 1
 fi
@@ -149,21 +151,24 @@ if [[ "$TABLET_FOCUS" != *"$PACKAGE_NAME"* ]]; then
     exit 1
 fi
 
-APP_PID=$(adb shell pidof "$PACKAGE_NAME" 2>/dev/null | tr -d '\r' || true)
-if [ -n "$APP_PID" ]; then
-    adb shell kill -10 "$APP_PID" 2>/dev/null || true
-    sleep 2
+APP_PID=$(adb shell pidof "$PACKAGE_NAME" 2>/dev/null | tr -d '\r' | awk '{print $1}' || true)
+if ! [[ "$APP_PID" =~ ^[0-9]+$ ]]; then
+    cleanup_display
+    echo "ERROR: $PACKAGE_NAME process is not running on 2560x1600 tablet viewport (PID='${APP_PID}')!" >&2
+    exit 1
 fi
+adb shell kill -10 "$APP_PID" 2>/dev/null || true
+sleep 2
 
 TABLET_MEMINFO_OUTPUT=$(adb shell dumpsys meminfo "$PACKAGE_NAME" 2>/dev/null || true)
 echo "$TABLET_MEMINFO_OUTPUT"
 
-TABLET_PSS=$(echo "$TABLET_MEMINFO_OUTPUT" | (grep "TOTAL PSS:" || true) | awk '{print $3}' || echo "0")
-echo "    Observed Tablet (2560x1600) TOTAL PSS: ${TABLET_PSS} KB (Budget: ${CEILING_KB} KB)"
+TABLET_PSS=$(printf '%s\n' "$TABLET_MEMINFO_OUTPUT" | awk '/TOTAL PSS:/ { gsub(/,/, "", $3); print $3; exit }')
+echo "    Observed Tablet (2560x1600) TOTAL PSS: ${TABLET_PSS:-<empty>} KB (Budget: ${CEILING_KB} KB)"
 
 cleanup_display
 
-if ! [[ "$TABLET_PSS" =~ ^[0-9]+$ ]] || [ "$TABLET_PSS" -le 0 ]; then
+if [ -z "$TABLET_PSS" ] || ! [[ "$TABLET_PSS" =~ ^[0-9]+$ ]] || [ "$TABLET_PSS" -le 0 ]; then
     echo "ERROR: Failed to capture valid Tablet TOTAL PSS ('${TABLET_PSS}')!" >&2
     exit 1
 fi

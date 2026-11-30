@@ -56,7 +56,14 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            val requireReleaseSigning = System.getenv("REQUIRE_RELEASE_SIGNING") == "true"
+            val releaseSigningConfig = signingConfigs.findByName("release")
+            if (requireReleaseSigning && releaseSigningConfig == null) {
+                throw GradleException(
+                    "REQUIRE_RELEASE_SIGNING=true but release signing credentials are missing or incomplete.",
+                )
+            }
+            signingConfig = releaseSigningConfig ?: signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

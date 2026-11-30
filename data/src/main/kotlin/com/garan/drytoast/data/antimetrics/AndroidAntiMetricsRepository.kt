@@ -135,7 +135,7 @@ class AndroidAntiMetricsRepository(
             else -> _metrics.value.restDurationMs
         }
 
-        val todayDate = LocalDate.ofInstant(Instant.ofEpochMilli(timestampMs), zoneIdProvider()).toString()
+        val todayDate = Instant.ofEpochMilli(timestampMs).atZone(zoneIdProvider()).toLocalDate().toString()
         val storedDate = prefs.getString(KEY_LAST_UNLOCK_DATE, null)
         val currentCount = prefs.getInt(KEY_UNLOCK_COUNT, 0)
 
@@ -164,7 +164,7 @@ class AndroidAntiMetricsRepository(
     }
 
     override fun refreshForCurrentDate(timestampMs: Long) {
-        val todayDate = LocalDate.ofInstant(Instant.ofEpochMilli(timestampMs), zoneIdProvider()).toString()
+        val todayDate = Instant.ofEpochMilli(timestampMs).atZone(zoneIdProvider()).toLocalDate().toString()
         val storedDate = prefs.getString(KEY_LAST_UNLOCK_DATE, null)
         if (storedDate != null && storedDate != todayDate) {
             prefs.edit()

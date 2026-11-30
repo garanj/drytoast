@@ -7,6 +7,10 @@ import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
+import com.garan.drytoast.benchmark.BaselineProfileGenerator.Companion.HOME_CANVAS_TAG
+import com.garan.drytoast.benchmark.BaselineProfileGenerator.Companion.SEARCH_INPUT_TAG
+import com.garan.drytoast.benchmark.BaselineProfileGenerator.Companion.SEARCH_PLACEHOLDER_TAG
+import com.garan.drytoast.benchmark.BaselineProfileGenerator.Companion.ensureDefaultHomeRoleGranted
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,10 +33,12 @@ class StartupAndFrameTimingBenchmark {
             iterations = 5,
             startupMode = StartupMode.COLD,
             setupBlock = {
+                ensureDefaultHomeRoleGranted()
                 pressHome()
             },
         ) {
             startActivityAndWait()
+            device.wait(Until.hasObject(By.res(HOME_CANVAS_TAG)), 5_000L)
         }
     }
 
@@ -44,10 +50,12 @@ class StartupAndFrameTimingBenchmark {
             iterations = 5,
             startupMode = StartupMode.WARM,
             setupBlock = {
+                ensureDefaultHomeRoleGranted()
                 pressHome()
             },
         ) {
             startActivityAndWait()
+            device.wait(Until.hasObject(By.res(HOME_CANVAS_TAG)), 5_000L)
         }
     }
 
@@ -58,11 +66,17 @@ class StartupAndFrameTimingBenchmark {
             metrics = listOf(FrameTimingMetric()),
             iterations = 5,
             startupMode = StartupMode.WARM,
+            setupBlock = {
+                ensureDefaultHomeRoleGranted()
+            },
         ) {
             startActivityAndWait()
-            val searchPrompt = device.wait(Until.findObject(By.res("search_prompt_bar")), 2_000L)
+            val searchPrompt = device.wait(Until.findObject(By.res(SEARCH_PLACEHOLDER_TAG)), 5_000L)
             if (searchPrompt != null) {
                 searchPrompt.click()
+                device.waitForIdle()
+                val searchInput = device.wait(Until.findObject(By.res(SEARCH_INPUT_TAG)), 2_000L)
+                searchInput?.text = "ca"
                 device.waitForIdle()
                 device.pressBack()
                 device.waitForIdle()

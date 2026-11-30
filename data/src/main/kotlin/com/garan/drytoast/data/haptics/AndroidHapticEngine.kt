@@ -1,11 +1,13 @@
 package com.garan.drytoast.data.haptics
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import androidx.annotation.RequiresApi
 import com.garan.drytoast.core.port.HapticEngine
 
 /**
@@ -43,10 +45,10 @@ class AndroidHapticEngine(
 
     internal val rotaryDetentEffect: VibrationEffect? by lazy(LazyThreadSafetyMode.PUBLICATION) {
         val v = vibrator ?: return@lazy null
-        if (supportsPrimitives(v, Build.VERSION_CODES.R, VibrationEffect.Composition.PRIMITIVE_TICK)) {
-            VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.7f)
-                .compose()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            supportsPrimitives(v, Build.VERSION_CODES.R, VibrationEffect.Composition.PRIMITIVE_TICK)
+        ) {
+            composeSinglePrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.7f)
         } else {
             VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
         }
@@ -54,10 +56,10 @@ class AndroidHapticEngine(
 
     internal val targetSnapEffect: VibrationEffect? by lazy(LazyThreadSafetyMode.PUBLICATION) {
         val v = vibrator ?: return@lazy null
-        if (supportsPrimitives(v, Build.VERSION_CODES.R, VibrationEffect.Composition.PRIMITIVE_CLICK)) {
-            VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f)
-                .compose()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            supportsPrimitives(v, Build.VERSION_CODES.R, VibrationEffect.Composition.PRIMITIVE_CLICK)
+        ) {
+            composeSinglePrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f)
         } else {
             VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
         }
@@ -65,16 +67,21 @@ class AndroidHapticEngine(
 
     internal val resistanceDetentEffect: VibrationEffect? by lazy(LazyThreadSafetyMode.PUBLICATION) {
         val v = vibrator ?: return@lazy null
-        if (supportsPrimitives(v, Build.VERSION_CODES.S, VibrationEffect.Composition.PRIMITIVE_THUD)) {
-            VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1.0f)
-                .compose()
-        } else if (supportsPrimitives(v, Build.VERSION_CODES.R, VibrationEffect.Composition.PRIMITIVE_CLICK)) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            supportsPrimitives(v, Build.VERSION_CODES.S, VibrationEffect.Composition.PRIMITIVE_THUD)
+        ) {
+            composeSinglePrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1.0f)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            supportsPrimitives(v, Build.VERSION_CODES.R, VibrationEffect.Composition.PRIMITIVE_CLICK)
+        ) {
             // Double-notch lock-tumbler resistance so it feels tactilely distinct from single-click targetSnap
-            VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.8f, 25)
-                .compose()
+            composeDualPrimitives(
+                firstPrimitiveId = VibrationEffect.Composition.PRIMITIVE_CLICK,
+                firstScale = 1.0f,
+                secondPrimitiveId = VibrationEffect.Composition.PRIMITIVE_CLICK,
+                secondScale = 0.8f,
+                secondDelayMs = 25,
+            )
         } else {
             VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK)
         }
@@ -82,28 +89,36 @@ class AndroidHapticEngine(
 
     internal val relaySnapEffect: VibrationEffect? by lazy(LazyThreadSafetyMode.PUBLICATION) {
         val v = vibrator ?: return@lazy null
-        if (supportsPrimitives(
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            supportsPrimitives(
                 v,
                 Build.VERSION_CODES.S,
                 VibrationEffect.Composition.PRIMITIVE_THUD,
                 VibrationEffect.Composition.PRIMITIVE_TICK,
             )
         ) {
-            VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1.0f)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.6f, 30)
-                .compose()
-        } else if (supportsPrimitives(
+            composeDualPrimitives(
+                firstPrimitiveId = VibrationEffect.Composition.PRIMITIVE_THUD,
+                firstScale = 1.0f,
+                secondPrimitiveId = VibrationEffect.Composition.PRIMITIVE_TICK,
+                secondScale = 0.6f,
+                secondDelayMs = 30,
+            )
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            supportsPrimitives(
                 v,
                 Build.VERSION_CODES.R,
                 VibrationEffect.Composition.PRIMITIVE_CLICK,
                 VibrationEffect.Composition.PRIMITIVE_TICK,
             )
         ) {
-            VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f)
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.6f, 30)
-                .compose()
+            composeDualPrimitives(
+                firstPrimitiveId = VibrationEffect.Composition.PRIMITIVE_CLICK,
+                firstScale = 1.0f,
+                secondPrimitiveId = VibrationEffect.Composition.PRIMITIVE_TICK,
+                secondScale = 0.6f,
+                secondDelayMs = 30,
+            )
         } else {
             // Dual-impulse fallback waveform: 20ms click, 30ms silence, 10ms tick
             val timings = longArrayOf(0L, 20L, 30L, 10L)
@@ -114,14 +129,14 @@ class AndroidHapticEngine(
 
     internal val clockworkTickEffect: VibrationEffect? by lazy(LazyThreadSafetyMode.PUBLICATION) {
         val v = vibrator ?: return@lazy null
-        if (supportsPrimitives(v, Build.VERSION_CODES.S, VibrationEffect.Composition.PRIMITIVE_LOW_TICK)) {
-            VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.35f)
-                .compose()
-        } else if (supportsPrimitives(v, Build.VERSION_CODES.R, VibrationEffect.Composition.PRIMITIVE_TICK)) {
-            VibrationEffect.startComposition()
-                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.3f)
-                .compose()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            supportsPrimitives(v, Build.VERSION_CODES.S, VibrationEffect.Composition.PRIMITIVE_LOW_TICK)
+        ) {
+            composeSinglePrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.35f)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            supportsPrimitives(v, Build.VERSION_CODES.R, VibrationEffect.Composition.PRIMITIVE_TICK)
+        ) {
+            composeSinglePrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.3f)
         } else {
             VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
         }
@@ -152,8 +167,28 @@ class AndroidHapticEngine(
         clockworkTickEffect?.let(::vibrate)
     }
 
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun composeSinglePrimitive(primitiveId: Int, scale: Float): VibrationEffect =
+        VibrationEffect.startComposition()
+            .addPrimitive(primitiveId, scale)
+            .compose()
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun composeDualPrimitives(
+        firstPrimitiveId: Int,
+        firstScale: Float,
+        secondPrimitiveId: Int,
+        secondScale: Float,
+        secondDelayMs: Int,
+    ): VibrationEffect = VibrationEffect.startComposition()
+        .addPrimitive(firstPrimitiveId, firstScale)
+        .addPrimitive(secondPrimitiveId, secondScale, secondDelayMs)
+        .compose()
+
+    @SuppressLint("WrongConstant")
     private fun supportsPrimitives(vibrator: Vibrator, minSdk: Int, vararg primitives: Int): Boolean =
-        Build.VERSION.SDK_INT >= minSdk &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            Build.VERSION.SDK_INT >= minSdk &&
             runCatching { vibrator.areAllPrimitivesSupported(*primitives) }.getOrDefault(false)
 
     private fun vibrate(effect: VibrationEffect) {
