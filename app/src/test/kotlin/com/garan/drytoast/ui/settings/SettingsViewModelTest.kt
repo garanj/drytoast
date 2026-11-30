@@ -298,4 +298,82 @@ class SettingsViewModelTest {
             assertThat(afterBoot.general.showRest).isFalse()
             assertThat(fakeRepository.getSettings().general.showRest).isFalse()
         }
+
+    @Test
+    fun concurrentMutations_withDelayedWrites_preserveAllGeneralAndBaseProfileChangesWithoutClobber() =
+        runTest(testDispatcher) {
+            val slowWriteRepo = object : com.garan.drytoast.core.port.SettingsRepository by fakeRepository {
+                override suspend fun updateGeneralSettings(general: com.garan.drytoast.core.model.GeneralSettings) {
+                    kotlinx.coroutines.delay(25L)
+                    fakeRepository.updateGeneralSettings(general)
+                }
+
+                override suspend fun updateBaseProfile(
+                    baseProfile: com.garan.drytoast.core.model.BaseProfileSettings,
+                ) {
+                    kotlinx.coroutines.delay(25L)
+                    fakeRepository.updateBaseProfile(baseProfile)
+                }
+
+                override suspend fun transformGeneralSettings(
+                    transform: (
+                        com.garan.drytoast.core.model.GeneralSettings,
+                    ) -> com.garan.drytoast.core.model.GeneralSettings,
+                ) {
+                    kotlinx.coroutines.delay(25L)
+                    fakeRepository.transformGeneralSettings(transform)
+                }
+
+                override suspend fun transformBaseProfile(
+                    transform: (
+                        com.garan.drytoast.core.model.BaseProfileSettings,
+                    ) -> com.garan.drytoast.core.model.BaseProfileSettings,
+                ) {
+                    kotlinx.coroutines.delay(25L)
+                    fakeRepository.transformBaseProfile(transform)
+                }
+
+                override suspend fun updateBaseAppAssignment(component: ComponentKey, assignment: AppAssignment?) {
+                    kotlinx.coroutines.delay(25L)
+                    fakeRepository.updateBaseAppAssignment(component, assignment)
+                }
+            }
+            val concurrentVm = SettingsViewModel(
+                packageIndexSource = fakePackageIndexSource,
+                settingsRepository = slowWriteRepo,
+                dialerPackageResolver = { "com.android.dialer" },
+                ioDispatcher = testDispatcher,
+            )
+            advanceUntilIdle()
+
+            // Fire rapid consecutive mutations before any individual write finishes on disk
+            concurrentVm.updateShowUnlocks(false)
+            concurrentVm.updateShowRest(false)
+            concurrentVm.updateShowDialerIcon(false)
+            concurrentVm.updateShowHelpIcon(false)
+            concurrentVm.updateRequireFullTyping(true)
+            concurrentVm.updateGuardedSessionGraceMinutes(20)
+            concurrentVm.updateDefaultFriction(FrictionChoice.RANDOM)
+            concurrentVm.addQuickAction(chromeApp)
+            concurrentVm.addQuickAction(clockApp)
+            concurrentVm.updateAppAssignment(chromeComponent, AppAssignment.Blocked)
+            concurrentVm.updateAppAssignment(socialComponent, AppAssignment.Guarded(FrictionChoice.DRAG_SORT))
+            advanceUntilIdle()
+
+            val persisted = fakeRepository.getSettings()
+            assertThat(persisted.general.showUnlocks).isFalse()
+            assertThat(persisted.general.showRest).isFalse()
+            assertThat(persisted.general.showDialerIcon).isFalse()
+            assertThat(persisted.general.showHelpIcon).isFalse()
+            assertThat(persisted.general.requireFullTypingOfGuardedApps).isTrue()
+            assertThat(persisted.general.guardedSessionGraceMinutes).isEqualTo(20)
+            assertThat(persisted.baseProfile.defaultFriction).isEqualTo(FrictionChoice.RANDOM)
+            assertThat(persisted.baseProfile.quickActions).containsExactly(chromeApp, clockApp).inOrder()
+            assertThat(persisted.baseProfile.appAssignments).containsExactly(
+                chromeComponent,
+                AppAssignment.Blocked,
+                socialComponent,
+                AppAssignment.Guarded(FrictionChoice.DRAG_SORT),
+            )
+        }
 }

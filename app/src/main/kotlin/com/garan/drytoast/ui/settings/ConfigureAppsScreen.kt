@@ -47,9 +47,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -101,6 +101,7 @@ fun ConfigureAppsScreen(
     customProfileName: String? = null,
     profileDefaultRule: ProfileDefaultRule = ProfileDefaultRule.FALLTHROUGH,
     onUpdateProfileDefaultRule: (ProfileDefaultRule) -> Unit = {},
+    onUpdateAppAssignment: ((ComponentKey, AppAssignment?) -> Unit)? = null,
 ) {
     val hideBackArrow = LocalHideSettingsDetailBackArrow.current
     val isDefaultSettingsDetail = LocalIsDefaultSettingsDetail.current
@@ -108,35 +109,41 @@ fun ConfigureAppsScreen(
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
-    // Reactive working map that persists immediately via onSave whenever mutated
-    val assignments = remember(initialAssignments) {
-        mutableStateMapOf<ComponentKey, AppAssignment>().apply {
-            putAll(initialAssignments)
-        }
-    }
+    val currentAssignments by rememberUpdatedState(initialAssignments)
+    val currentAvailableApps by rememberUpdatedState(availableApps)
 
-    fun commitAssignments() {
-        onSave(assignments.toMap())
+    fun dispatchAssignmentDelta(component: ComponentKey, assignment: AppAssignment?) {
+        val perAppCallback = onUpdateAppAssignment
+        if (perAppCallback != null) {
+            perAppCallback(component, assignment)
+        } else {
+            val updated = if (assignment == null) {
+                currentAssignments - component
+            } else {
+                currentAssignments + (component to assignment)
+            }
+            onSave(updated)
+        }
     }
 
     var selectedFilter by rememberSaveable { mutableStateOf(AppListFilter.ALL) }
     var expandedAppId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // Efficient derived counts for filter chip bar
+    // Efficient derived counts for filter chip bar driven directly from hoisted assignments
     val blockedCount by remember {
         derivedStateOf {
-            availableApps.count { assignments[it.component] is AppAssignment.Blocked }
+            currentAvailableApps.count { currentAssignments[it.component] is AppAssignment.Blocked }
         }
     }
     val guardedCount by remember {
         derivedStateOf {
-            availableApps.count { assignments[it.component] is AppAssignment.Guarded }
+            currentAvailableApps.count { currentAssignments[it.component] is AppAssignment.Guarded }
         }
     }
-    val allowCount by remember {
+    val allowCount by remember(isCustomProfile) {
         derivedStateOf {
-            availableApps.count {
-                val current = assignments[it.component]
+            currentAvailableApps.count {
+                val current = currentAssignments[it.component]
                 if (isCustomProfile) {
                     current is AppAssignment.Standard
                 } else {
@@ -145,25 +152,25 @@ fun ConfigureAppsScreen(
             }
         }
     }
-    val defaultCount by remember {
+    val defaultCount by remember(isCustomProfile) {
         derivedStateOf {
             if (isCustomProfile) {
-                availableApps.count { assignments[it.component] == null }
+                currentAvailableApps.count { currentAssignments[it.component] == null }
             } else {
                 null
             }
         }
     }
     val allCount by remember {
-        derivedStateOf { availableApps.size }
+        derivedStateOf { currentAvailableApps.size }
     }
 
     // Filtered unified alphabetical list
-    val filteredApps by remember(availableApps) {
+    val filteredApps by remember(isCustomProfile) {
         derivedStateOf {
-            availableApps
+            currentAvailableApps
                 .filter { app ->
-                    val assignment = assignments[app.component]
+                    val assignment = currentAssignments[app.component]
                     when (selectedFilter) {
                         AppListFilter.ALL -> true
                         AppListFilter.BLOCKED -> assignment is AppAssignment.Blocked
@@ -296,7 +303,7 @@ fun ConfigureAppsScreen(
                     }
                 } else {
                     items(filteredApps, key = { it.component.id }) { app ->
-                        val assignment = assignments[app.component]
+                        val assignment = initialAssignments[app.component]
                         val isExpanded = expandedAppId == app.component.id
 
                         UnifiedAppRow(
@@ -310,46 +317,43 @@ fun ConfigureAppsScreen(
                             onSelectToggle = { toggleState ->
                                 when (toggleState) {
                                     BaseToggleState.ALLOW -> {
-                                        assignments.remove(app.component)
+                                        dispatchAssignmentDelta(app.component, null)
                                         if (isExpanded) expandedAppId = null
                                     }
                                     BaseToggleState.GUARD -> {
-                                        val existing = assignments[app.component] as? AppAssignment.Guarded
-                                        assignments[app.component] = existing ?: AppAssignment.Guarded(null)
+                                        val existing = assignment as? AppAssignment.Guarded
+                                        dispatchAssignmentDelta(app.component, existing ?: AppAssignment.Guarded(null))
                                         expandedAppId = app.component.id
                                     }
                                     BaseToggleState.BLOCK -> {
-                                        assignments[app.component] = AppAssignment.Blocked
+                                        dispatchAssignmentDelta(app.component, AppAssignment.Blocked)
                                         if (isExpanded) expandedAppId = null
                                     }
                                 }
-                                commitAssignments()
                             },
                             onSelectOverrideToggle = { override ->
                                 when (override) {
                                     null -> {
-                                        assignments.remove(app.component)
+                                        dispatchAssignmentDelta(app.component, null)
                                         if (isExpanded) expandedAppId = null
                                     }
                                     BaseToggleState.ALLOW -> {
-                                        assignments[app.component] = AppAssignment.Standard
+                                        dispatchAssignmentDelta(app.component, AppAssignment.Standard)
                                         if (isExpanded) expandedAppId = null
                                     }
                                     BaseToggleState.GUARD -> {
-                                        val existing = assignments[app.component] as? AppAssignment.Guarded
-                                        assignments[app.component] = existing ?: AppAssignment.Guarded(null)
+                                        val existing = assignment as? AppAssignment.Guarded
+                                        dispatchAssignmentDelta(app.component, existing ?: AppAssignment.Guarded(null))
                                         expandedAppId = app.component.id
                                     }
                                     BaseToggleState.BLOCK -> {
-                                        assignments[app.component] = AppAssignment.Blocked
+                                        dispatchAssignmentDelta(app.component, AppAssignment.Blocked)
                                         if (isExpanded) expandedAppId = null
                                     }
                                 }
-                                commitAssignments()
                             },
                             onUpdateGuardedAssignment = { updated ->
-                                assignments[app.component] = updated
-                                commitAssignments()
+                                dispatchAssignmentDelta(app.component, updated)
                             },
                             hapticEngine = hapticEngine,
                             isCustomProfile = isCustomProfile,

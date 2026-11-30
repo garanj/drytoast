@@ -167,90 +167,79 @@ class SettingsViewModel(
 
     fun updateShowUnlocks(show: Boolean) {
         viewModelScope.launch(ioDispatcher) {
-            val current = settingsRepository.getSettings().editableSnapshot.general
-            settingsRepository.updateGeneralSettings(current.copy(showUnlocks = show))
+            settingsRepository.transformGeneralSettings { it.copy(showUnlocks = show) }
         }
     }
 
     fun updateShowRest(show: Boolean) {
         viewModelScope.launch(ioDispatcher) {
-            val current = settingsRepository.getSettings().editableSnapshot.general
-            settingsRepository.updateGeneralSettings(current.copy(showRest = show))
+            settingsRepository.transformGeneralSettings { it.copy(showRest = show) }
         }
     }
 
     fun updateShowDialerIcon(show: Boolean) {
         viewModelScope.launch(ioDispatcher) {
-            val current = settingsRepository.getSettings().editableSnapshot.general
-            settingsRepository.updateGeneralSettings(current.copy(showDialerIcon = show))
+            settingsRepository.transformGeneralSettings { it.copy(showDialerIcon = show) }
         }
     }
 
     fun updateShowHelpIcon(show: Boolean) {
         viewModelScope.launch(ioDispatcher) {
-            val current = settingsRepository.getSettings().editableSnapshot.general
-            settingsRepository.updateGeneralSettings(current.copy(showHelpIcon = show))
+            settingsRepository.transformGeneralSettings { it.copy(showHelpIcon = show) }
         }
     }
 
     fun updateRequireFullTyping(requireFull: Boolean) {
         viewModelScope.launch(ioDispatcher) {
-            val current = settingsRepository.getSettings().editableSnapshot.general
-            settingsRepository.updateGeneralSettings(current.copy(requireFullTypingOfGuardedApps = requireFull))
+            settingsRepository.transformGeneralSettings { it.copy(requireFullTypingOfGuardedApps = requireFull) }
         }
     }
 
     fun updateRequireRebootForSettingsChange(requireReboot: Boolean) {
         viewModelScope.launch(ioDispatcher) {
-            val current = settingsRepository.getSettings().editableSnapshot.general
-            settingsRepository.updateGeneralSettings(current.copy(requireRebootForSettingsChange = requireReboot))
+            settingsRepository.transformGeneralSettings { it.copy(requireRebootForSettingsChange = requireReboot) }
         }
     }
 
     fun updateGuardedSessionGraceMinutes(minutes: Int) {
         viewModelScope.launch(ioDispatcher) {
-            val current = settingsRepository.getSettings().editableSnapshot.general
-            settingsRepository.updateGeneralSettings(current.copy(guardedSessionGraceMinutes = minutes))
+            settingsRepository.transformGeneralSettings { it.copy(guardedSessionGraceMinutes = minutes) }
         }
     }
 
     fun updateBlockNewAppInstalls(block: Boolean) {
         viewModelScope.launch(ioDispatcher) {
-            val current = settingsRepository.getSettings().editableSnapshot.general
-            settingsRepository.updateGeneralSettings(current.copy(blockNewAppInstalls = block))
+            settingsRepository.transformGeneralSettings { it.copy(blockNewAppInstalls = block) }
             appAccessController.enforceHardenedSelfProtection()
         }
     }
 
     fun updateHardenedLockScreenText(ownerName: String, lockScreenInfo: String) {
         viewModelScope.launch(ioDispatcher) {
-            val current = settingsRepository.getSettings().editableSnapshot.general
-            settingsRepository.updateGeneralSettings(
+            settingsRepository.transformGeneralSettings { current ->
                 current.copy(
                     hardenedOwnerName = ownerName.trim().ifEmpty {
                         com.garan.drytoast.core.model.GeneralSettings.DEFAULT_HARDENED_OWNER_NAME
                     },
                     hardenedLockScreenInfo = lockScreenInfo.trim(),
-                ),
-            )
+                )
+            }
             appAccessController.enforceHardenedSelfProtection()
         }
     }
 
     fun updateBreakGlassTagUid(uid: String?) {
+        val normalized = uid?.let(com.garan.drytoast.core.model.NfcTagEntry::normalizeUid)?.takeIf {
+            it.isNotBlank()
+        }
         viewModelScope.launch(ioDispatcher) {
-            val current = settingsRepository.getSettings().editableSnapshot.general
-            val normalized = uid?.let(com.garan.drytoast.core.model.NfcTagEntry::normalizeUid)?.takeIf {
-                it.isNotBlank()
-            }
-            settingsRepository.updateGeneralSettings(current.copy(breakGlassTagUid = normalized))
+            settingsRepository.transformGeneralSettings { it.copy(breakGlassTagUid = normalized) }
         }
     }
 
     fun updateBreakGlassDurationMinutes(minutes: Int) {
         viewModelScope.launch(ioDispatcher) {
-            val current = settingsRepository.getSettings().editableSnapshot.general
-            settingsRepository.updateGeneralSettings(current.copy(breakGlassDurationMinutes = minutes))
+            settingsRepository.transformGeneralSettings { it.copy(breakGlassDurationMinutes = minutes) }
         }
     }
 
@@ -266,10 +255,9 @@ class SettingsViewModel(
         defaultRule: com.garan.drytoast.core.model.ProfileDefaultRule,
     ) {
         viewModelScope.launch(ioDispatcher) {
-            val editable = settingsRepository.getSettings().editableSnapshot
-            val existing = editable.customProfiles.firstOrNull { it.id == profileId } ?: return@launch
-            if (existing.defaultRule == defaultRule) return@launch
-            settingsRepository.saveCustomProfile(existing.copy(defaultRule = defaultRule))
+            settingsRepository.transformCustomProfile(profileId) { existing ->
+                if (existing.defaultRule == defaultRule) existing else existing.copy(defaultRule = defaultRule)
+            }
         }
     }
 
@@ -325,46 +313,53 @@ class SettingsViewModel(
 
     fun updateDefaultFriction(friction: FrictionChoice) {
         viewModelScope.launch(ioDispatcher) {
-            val current = settingsRepository.getSettings().editableSnapshot.baseProfile
-            settingsRepository.updateBaseProfile(current.copy(defaultFriction = friction))
+            settingsRepository.transformBaseProfile { it.copy(defaultFriction = friction) }
         }
     }
 
     fun addQuickAction(app: InstalledApp) {
         viewModelScope.launch(ioDispatcher) {
-            val current = settingsRepository.getSettings().editableSnapshot.baseProfile
-            if (current.quickActions.size < BaseProfileSettings.MAX_QUICK_ACTIONS &&
-                current.quickActions.none { it.component == app.component }
-            ) {
-                settingsRepository.updateBaseProfile(
-                    current.copy(quickActions = current.quickActions + app),
-                )
+            settingsRepository.transformBaseProfile { current ->
+                if (current.quickActions.size < BaseProfileSettings.MAX_QUICK_ACTIONS &&
+                    current.quickActions.none { it.component == app.component }
+                ) {
+                    current.copy(quickActions = current.quickActions + app)
+                } else {
+                    current
+                }
             }
         }
     }
 
     fun removeQuickAction(component: ComponentKey) {
         viewModelScope.launch(ioDispatcher) {
-            val current = settingsRepository.getSettings().editableSnapshot.baseProfile
-            settingsRepository.updateBaseProfile(
-                current.copy(quickActions = current.quickActions.filterNot { it.component == component }),
-            )
+            settingsRepository.transformBaseProfile { current ->
+                current.copy(quickActions = current.quickActions.filterNot { it.component == component })
+            }
         }
     }
 
     fun reorderQuickActions(reordered: List<InstalledApp>) {
         viewModelScope.launch(ioDispatcher) {
-            val current = settingsRepository.getSettings().editableSnapshot.baseProfile
-            if (reordered.size <= BaseProfileSettings.MAX_QUICK_ACTIONS) {
-                settingsRepository.updateBaseProfile(current.copy(quickActions = reordered))
+            settingsRepository.transformBaseProfile { current ->
+                if (reordered.size <= BaseProfileSettings.MAX_QUICK_ACTIONS) {
+                    current.copy(quickActions = reordered)
+                } else {
+                    current
+                }
             }
         }
     }
 
     fun saveAppAssignments(assignments: Map<ComponentKey, AppAssignment>) {
         viewModelScope.launch(ioDispatcher) {
-            val current = settingsRepository.getSettings().editableSnapshot.baseProfile
-            settingsRepository.updateBaseProfile(current.copy(appAssignments = assignments))
+            settingsRepository.transformBaseProfile { it.copy(appAssignments = assignments) }
+        }
+    }
+
+    fun updateAppAssignment(component: ComponentKey, assignment: AppAssignment?) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.updateBaseAppAssignment(component, assignment)
         }
     }
 
@@ -391,10 +386,15 @@ class SettingsViewModel(
 
     fun saveCustomProfileAppAssignments(profileId: String, assignments: Map<ComponentKey, AppAssignment>) {
         viewModelScope.launch(ioDispatcher) {
-            val current = settingsRepository.getSettings().editableSnapshot.customProfiles
-            val target = current.firstOrNull { it.id == profileId } ?: return@launch
-            val updated = target.copy(appAssignments = assignments)
-            settingsRepository.saveCustomProfile(updated)
+            settingsRepository.transformCustomProfile(profileId) { target ->
+                target.copy(appAssignments = assignments)
+            }
+        }
+    }
+
+    fun updateCustomProfileAppAssignment(profileId: String, component: ComponentKey, assignment: AppAssignment?) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.updateCustomProfileAppAssignment(profileId, component, assignment)
         }
     }
 

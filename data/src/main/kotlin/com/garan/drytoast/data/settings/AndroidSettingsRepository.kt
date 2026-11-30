@@ -132,14 +132,19 @@ class AndroidSettingsRepository(
     }
 
     override suspend fun updateGeneralSettings(general: GeneralSettings) {
+        transformGeneralSettings { general }
+    }
+
+    override suspend fun transformGeneralSettings(transform: (GeneralSettings) -> GeneralSettings) {
         withContext(ioDispatcher) {
             dataStore.edit { prefs ->
                 if (prefs[Keys.SETTINGS_LOCKED] == true) return@edit
-                prefs[Keys.HAS_SEEN_FIRST_RUN_HINT] = general.hasSeenFirstRunHint
-                prefs[Keys.HAS_COMPLETED_ONBOARDING] = general.hasCompletedOnboarding
                 mutateConfiguration(prefs) { snapshot ->
+                    val updated = transform(snapshot.general)
+                    prefs[Keys.HAS_SEEN_FIRST_RUN_HINT] = updated.hasSeenFirstRunHint
+                    prefs[Keys.HAS_COMPLETED_ONBOARDING] = updated.hasCompletedOnboarding
                     snapshot.copy(
-                        general = general.copy(
+                        general = updated.copy(
                             hasSeenFirstRunHint = snapshot.general.hasSeenFirstRunHint,
                             hasCompletedOnboarding = snapshot.general.hasCompletedOnboarding,
                         ),
@@ -150,10 +155,14 @@ class AndroidSettingsRepository(
     }
 
     override suspend fun updateBaseProfile(baseProfile: BaseProfileSettings) {
+        transformBaseProfile { baseProfile }
+    }
+
+    override suspend fun transformBaseProfile(transform: (BaseProfileSettings) -> BaseProfileSettings) {
         withContext(ioDispatcher) {
             dataStore.edit { prefs ->
                 mutateConfiguration(prefs) { snapshot ->
-                    snapshot.copy(baseProfile = baseProfile)
+                    snapshot.copy(baseProfile = transform(snapshot.baseProfile))
                 }
             }
         }
@@ -199,6 +208,29 @@ class AndroidSettingsRepository(
                         current + profile
                     }
                     snapshot.copy(customProfiles = updated)
+                }
+            }
+        }
+    }
+
+    override suspend fun transformCustomProfile(profileId: String, transform: (CustomProfile) -> CustomProfile) {
+        withContext(ioDispatcher) {
+            dataStore.edit { prefs ->
+                mutateConfiguration(prefs) { snapshot ->
+                    val current = snapshot.customProfiles
+                    val existingIndex = current.indexOfFirst { it.id == profileId }
+                    if (existingIndex < 0) {
+                        snapshot
+                    } else {
+                        val existing = current[existingIndex]
+                        val transformed = transform(existing)
+                        if (transformed == existing) {
+                            snapshot
+                        } else {
+                            val updated = current.toMutableList().apply { set(existingIndex, transformed) }
+                            snapshot.copy(customProfiles = updated)
+                        }
+                    }
                 }
             }
         }
@@ -818,19 +850,19 @@ class AndroidSettingsRepository(
 
     private fun deserializeQuickActions(raw: String): List<InstalledApp> {
         if (raw.isBlank()) return emptyList()
-        return runCatching {
-            val jsonArray = JSONArray(raw)
-            val list = mutableListOf<InstalledApp>()
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.optJSONObject(i) ?: continue
+        val jsonArray = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
+        val list = mutableListOf<InstalledApp>()
+        for (i in 0 until jsonArray.length()) {
+            runCatching {
+                val obj = jsonArray.optJSONObject(i) ?: return@runCatching
                 val compStr = obj.optString("component", "")
                 val label = obj.optString("label", "")
-                if (compStr.isBlank() || label.isBlank()) continue
-                val component = runCatching { ComponentKey.fromFlatString(compStr) }.getOrNull() ?: continue
+                if (compStr.isBlank() || label.isBlank()) return@runCatching
+                val component = ComponentKey.fromFlatString(compStr)
                 list.add(InstalledApp(component = component, label = label))
             }
-            list
-        }.getOrDefault(emptyList())
+        }
+        return list
     }
 
     private fun serializeAppAssignments(assignments: Map<ComponentKey, AppAssignment>): String =
@@ -915,13 +947,13 @@ class AndroidSettingsRepository(
 
     private fun deserializeNfcLatches(raw: String): Map<String, NfcLatchState> {
         if (raw.isBlank()) return emptyMap()
-        return runCatching {
-            val jsonArray = JSONArray(raw)
-            val map = LinkedHashMap<String, NfcLatchState>()
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.optJSONObject(i) ?: continue
+        val jsonArray = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyMap()
+        val map = LinkedHashMap<String, NfcLatchState>()
+        for (i in 0 until jsonArray.length()) {
+            runCatching {
+                val obj = jsonArray.optJSONObject(i) ?: return@runCatching
                 val triggerId = obj.optString("triggerId", "")
-                if (triggerId.isBlank()) continue
+                if (triggerId.isBlank()) return@runCatching
                 val latchedAt = obj.optLong("latchedAtEpochMillis", 0L)
                 val expiresAt = if (obj.has("expiresAtEpochMillis") && !obj.isNull("expiresAtEpochMillis")) {
                     obj.getLong("expiresAtEpochMillis")
@@ -940,8 +972,8 @@ class AndroidSettingsRepository(
                     latchedByTagUid = latchedByTagUid,
                 )
             }
-            map
-        }.getOrDefault(emptyMap())
+        }
+        return map
     }
 
     private fun serializeNfcDailyUsage(dailyUsage: Map<String, NfcDailyUsage>): String {
@@ -960,11 +992,11 @@ class AndroidSettingsRepository(
 
     private fun deserializeNfcDailyUsage(raw: String): Map<String, NfcDailyUsage> {
         if (raw.isBlank()) return emptyMap()
-        return runCatching {
-            val jsonArray = JSONArray(raw)
-            val map = LinkedHashMap<String, NfcDailyUsage>()
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.optJSONObject(i) ?: continue
+        val jsonArray = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyMap()
+        val map = LinkedHashMap<String, NfcDailyUsage>()
+        for (i in 0 until jsonArray.length()) {
+            runCatching {
+                val obj = jsonArray.optJSONObject(i) ?: return@runCatching
                 val triggerId = obj.optString("triggerId", "")
                 val localDate = obj.optString("localDate", "")
                 val tapCount = obj.optInt("tapCount", 0)
@@ -975,25 +1007,29 @@ class AndroidSettingsRepository(
                     )
                 }
             }
-            map
-        }.getOrDefault(emptyMap())
+        }
+        return map
     }
 
     private fun deserializeSavedTriggers(raw: String): List<SavedTrigger> {
         if (raw.isBlank()) return emptyList()
-        return runCatching {
-            val jsonArray = JSONArray(raw)
-            val list = mutableListOf<SavedTrigger>()
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
-                val id = obj.getString("id")
-                val name = obj.getString("name")
-                val trigger = deserializeProfileTrigger(obj.optJSONObject("trigger"))
-                    ?: ProfileTrigger.Schedule()
+        val jsonArray = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
+        val list = mutableListOf<SavedTrigger>()
+        for (i in 0 until jsonArray.length()) {
+            runCatching {
+                val obj = jsonArray.optJSONObject(i) ?: return@runCatching
+                val id = obj.optString("id", "").trim()
+                val name = obj.optString("name", "").trim()
+                if (id.isEmpty() || name.isEmpty()) return@runCatching
+                val trigger = if (obj.has("trigger") && !obj.isNull("trigger")) {
+                    deserializeProfileTrigger(obj.optJSONObject("trigger")) ?: return@runCatching
+                } else {
+                    ProfileTrigger.Schedule()
+                }
                 list.add(SavedTrigger(id = id, name = name, trigger = trigger))
             }
-            list
-        }.getOrDefault(emptyList())
+        }
+        return list
     }
 
     private fun serializeProfileTrigger(trigger: ProfileTrigger): JSONObject {
@@ -1193,13 +1229,14 @@ class AndroidSettingsRepository(
 
     private fun deserializeCustomProfiles(raw: String): List<CustomProfile> {
         if (raw.isBlank()) return emptyList()
-        return runCatching {
-            val jsonArray = JSONArray(raw)
-            val list = mutableListOf<CustomProfile>()
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
-                val id = obj.getString("id")
-                val name = obj.getString("name")
+        val jsonArray = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
+        val list = mutableListOf<CustomProfile>()
+        for (i in 0 until jsonArray.length()) {
+            runCatching {
+                val obj = jsonArray.optJSONObject(i) ?: return@runCatching
+                val id = obj.optString("id", "").trim()
+                val name = obj.optString("name", "").trim()
+                if (id.isEmpty() || name.isEmpty()) return@runCatching
                 val enabled = obj.optBoolean("enabled", true)
                 val priority = obj.optInt("priority", i)
                 val colorIndex = obj.optInt("colorIndex", i % CustomProfile.PALETTE_SIZE)
@@ -1235,7 +1272,7 @@ class AndroidSettingsRepository(
                     }
                 }
 
-                val trigger = deserializeProfileTrigger(obj.optJSONObject("trigger"))
+                val trigger = runCatching { deserializeProfileTrigger(obj.optJSONObject("trigger")) }.getOrNull()
 
                 val appAssignmentsRaw = obj.optString("appAssignments", "")
                 val appAssignments = deserializeAppAssignments(appAssignmentsRaw)
@@ -1255,7 +1292,7 @@ class AndroidSettingsRepository(
                     ),
                 )
             }
-            list.sortedBy { it.priority }
-        }.getOrDefault(emptyList())
+        }
+        return list.sortedBy { it.priority }
     }
 }

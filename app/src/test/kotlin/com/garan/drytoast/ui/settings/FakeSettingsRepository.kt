@@ -75,26 +75,39 @@ class FakeSettingsRepository(initialSettings: DryToastSettings = DryToastSetting
     }
 
     override suspend fun updateGeneralSettings(general: GeneralSettings) {
+        transformGeneralSettings { general }
+    }
+
+    override suspend fun transformGeneralSettings(transform: (GeneralSettings) -> GeneralSettings) {
+        var nextHint: Boolean? = null
+        var nextOnboarding: Boolean? = null
+        mutateConfiguration { snapshot ->
+            val updated = transform(snapshot.general)
+            nextHint = updated.hasSeenFirstRunHint
+            nextOnboarding = updated.hasCompletedOnboarding
+            snapshot.copy(general = updated)
+        }
         _settings.update { current ->
             if (current.isSettingsLocked) {
                 current
             } else {
                 current.copy(
                     general = current.general.copy(
-                        hasSeenFirstRunHint = general.hasSeenFirstRunHint,
-                        hasCompletedOnboarding = general.hasCompletedOnboarding,
+                        hasSeenFirstRunHint = nextHint ?: current.general.hasSeenFirstRunHint,
+                        hasCompletedOnboarding = nextOnboarding ?: current.general.hasCompletedOnboarding,
                     ),
                 )
             }
         }
-        mutateConfiguration { snapshot ->
-            snapshot.copy(general = general)
-        }
     }
 
     override suspend fun updateBaseProfile(baseProfile: BaseProfileSettings) {
+        transformBaseProfile { baseProfile }
+    }
+
+    override suspend fun transformBaseProfile(transform: (BaseProfileSettings) -> BaseProfileSettings) {
         mutateConfiguration { snapshot ->
-            snapshot.copy(baseProfile = baseProfile)
+            snapshot.copy(baseProfile = transform(snapshot.baseProfile))
         }
     }
 
@@ -181,6 +194,27 @@ class FakeSettingsRepository(initialSettings: DryToastSettings = DryToastSetting
                 current.customProfiles + profile
             }
             current.copy(customProfiles = updated)
+        }
+    }
+
+    override suspend fun transformCustomProfile(
+        profileId: String,
+        transform: (com.garan.drytoast.core.model.CustomProfile) -> com.garan.drytoast.core.model.CustomProfile,
+    ) {
+        mutateConfiguration { current ->
+            val existingIndex = current.customProfiles.indexOfFirst { it.id == profileId }
+            if (existingIndex < 0) {
+                current
+            } else {
+                val existing = current.customProfiles[existingIndex]
+                val transformed = transform(existing)
+                if (transformed == existing) {
+                    current
+                } else {
+                    val updated = current.customProfiles.toMutableList().apply { set(existingIndex, transformed) }
+                    current.copy(customProfiles = updated)
+                }
+            }
         }
     }
 

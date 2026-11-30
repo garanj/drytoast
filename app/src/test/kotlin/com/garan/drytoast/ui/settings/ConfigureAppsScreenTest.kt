@@ -236,4 +236,55 @@ class ConfigureAppsScreenTest {
         composeTestRule.onNodeWithText("Override friction").assertIsDisplayed()
         composeTestRule.onNodeWithText("Instagram").assertDoesNotExist()
     }
+
+    @Test
+    fun rapidSequentialTapsWithLaggedAsyncStateEmission_doNotClobberInFlightSelections() {
+        var displayedAssignments by mutableStateOf<Map<ComponentKey, AppAssignment>>(emptyMap())
+        val backendAssignments = LinkedHashMap<ComponentKey, AppAssignment>()
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                ConfigureAppsScreen(
+                    availableApps = apps,
+                    initialAssignments = displayedAssignments,
+                    defaultFriction = FrictionChoice.TYPED_INTENTION,
+                    onSave = { fullMap ->
+                        backendAssignments.clear()
+                        backendAssignments.putAll(fullMap)
+                    },
+                    onBack = {},
+                    onUpdateAppAssignment = { component, assignment ->
+                        if (assignment == null) {
+                            backendAssignments.remove(component)
+                        } else {
+                            backendAssignments[component] = assignment
+                        }
+                    },
+                )
+            }
+        }
+
+        // 1. User taps BLOCK on Chrome (row 0), then immediately taps BLOCK on Clock (row 1) before async DataStore emits
+        composeTestRule.onAllNodesWithText("BLOCK")[0].performClick()
+        val snapshotAfterFirstTap = mapOf(chromeKey to AppAssignment.Blocked)
+        composeTestRule.onAllNodesWithText("BLOCK")[1].performClick()
+
+        // 2. First async DataStore emission arrives (containing only Chrome -> Blocked while Clock write is still in flight)
+        displayedAssignments = snapshotAfterFirstTap
+        composeTestRule.waitForIdle()
+
+        // 3. User immediately taps BLOCK on Instagram (row 2) — must NOT wipe Clock from backendAssignments!
+        composeTestRule.onAllNodesWithText("BLOCK")[2].performClick()
+        displayedAssignments = backendAssignments.toMap()
+        composeTestRule.waitForIdle()
+
+        assertThat(backendAssignments).containsExactly(
+            chromeKey,
+            AppAssignment.Blocked,
+            clockKey,
+            AppAssignment.Blocked,
+            socialKey,
+            AppAssignment.Blocked,
+        )
+    }
 }
