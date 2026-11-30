@@ -1,13 +1,12 @@
 # Current Task
 
-- **Issue:** [#253](https://github.com/garanj/drytoast/issues/253) — `test(data,app): add shared SettingsRepositoryContractTest, fix vacuous callback test, and cover DPC/NFC receivers`
-- **Branch:** `fix/253-settings-contract-and-receiver-tests`
+- **Issue:** [#267](https://github.com/garanj/drytoast/issues/267) — `docs(agent,ci): codify post-v0.3.0 audit guardrails and automated architecture checks`
+- **Branch:** `refactor/267-audit-guardrails-and-ci-checks`
 - **Status:** PR Open / Awaiting Review
 
 ## Checklist
-- [x] **TDD Red:**
-  - Create shared `SettingsRepositoryContractTest` executed against both `AndroidSettingsRepository` and `FakeSettingsRepository` covering legacy inline-trigger migration, profile priority sorting, single-emission atomic `updateGeneralSettings`, string/UID normalization, `bootCount` shadow promotion, and `NfcDailyUsage` validation & pruning.
-  - Strengthen `AndroidPackageIndexSourceTest` (`observePackageChanges unregisters callback upon flow cancellation`) with real callback unregistration and post-cancellation suppression assertions.
-  - Add `DryToastDeviceAdminReceiverTest` covering `DryToastDeviceAdminReceiver` (`onEnabled`, `onProfileProvisioningComplete`, `onDisabled`) and headless `NfcTagDispatchActivity` / `DryToastAppContainer.processBackgroundNfcTagScan` when no foreground `SearchViewModel` is active.
-- [x] **TDD Green:** Align `FakeSettingsRepository` with `AndroidSettingsRepository` across all 6 parity invariants and harden `DryToastDeviceAdminReceiver` async receiver completion.
-- [x] **Refactor & Quality Gates:** Verify `./gradlew spotlessCheck lintRelease test :app:assembleRelease :app:compileDebugAndroidTestKotlin :benchmark:assemble`, push branch, and open PR (`Closes #253`) assigned to `garanj`.
+- [x] Update `AGENTS.md` with Prime Invariant #7 (Atomic RMW Persistence & Headless Receiver Completeness), semantic token & i18n/BiDi/`fontScale` rules, shared `*ContractTest` & Robolectric lifecycle rules, ~600 LOC modularity ceiling, and `verifyArchitectureGuardrails` gate.
+- [x] Update `.agent/STANDARDS.md` with Concurrency, Persistence & Receiver Hardening (§5), Contract Testing, Robolectric Lifecycle & Modularity (§6), and i18n/BiDi/Foldable standards.
+- [x] Update `.agent/skills/compose-m3-ui/SKILL.md` with `Color.Black`/`Color.White` token rules and i18n/BiDi/`fontScale`/foldable audit checks.
+- [x] Add `./gradlew verifyArchitectureGuardrails` in root `build.gradle.kts` and wire it into `.github/workflows/ci.yml`.
+- [x] Verify `./gradlew spotlessCheck verifyArchitectureGuardrails` locally, push branch, and open PR (`Closes #267`) assigned to `garanj`.

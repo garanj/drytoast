@@ -35,15 +35,20 @@ Every line of code committed to Dry Toast must adhere to these non-negotiable bo
    - Typographic mode maintains memory under 25 MB. The hard ceiling in CI is 35,000 KB PSS (accommodating SwiftShader software rendering overhead).
    - **Never capture an `Activity` in a `ViewModel` or `ViewModelProvider.Factory`:** Because `ViewModel`s outlive `Activity` recreation (e.g., on `fontScale`, `density`, or `locale` changes), no `ViewModel` constructor argument, lambda, or repository may reference `this@MainActivity` or per-Activity fields. All Activity-independent services (`PackageIndexSource`, `SettingsRepository`, `LocationSource`, `HapticEngine`, `ScheduleAlarmScheduler`, `ProfileCapabilityChecker`, and test overrides) must live in the process-scoped `DryToastAppContainer` (`DryToastApplication`) initialized with `applicationContext`.
 
+7. **Headless Process Completeness & Atomic Persistence:**
+   - **Atomic Read-Modify-Write (RMW) Only:** Never read a shared store via `.first()`, mutate a snapshot in a caller, and write it back when background receivers share that store. All partial updates on DataStore / SharedPreferences MUST execute inside an atomic `transform* { current -> ... }` transaction (`DataStore.edit` or synchronized lock).
+   - **Headless Receiver Parity:** Every OS-driven state transition (schedule boundary, staged-shadow unlock, boot, time/timezone shift, package install/removal, DPC admin callback, cold NFC tap) MUST reconcile end-to-end inside `DryToastAppContainer` / broadcast receivers **with zero `Activity` or `ViewModel` alive** — including recomputing DPC suspended packages (while protecting system-critical packages) and scheduling the next alarm.
+
 ---
 
 ## 2. Sensory & UI Contract: Material 3, Navigation 3, Micro-Haptics & Motion
 
 - **Material 3 & Navigation 3 UI Standard (Mandatory `compose-m3-ui` Skill):**
   - Before designing, building, modifying, or reviewing any UI in `:app`, you **MUST** read [`.agent/skills/compose-m3-ui/SKILL.md`](.agent/skills/compose-m3-ui/SKILL.md).
-  - Use Jetpack Navigation 3 (`NavDisplay`, `@Serializable` `NavKey` routes, `rememberNavBackStack`) for all screen navigation.
+  - Use Jetpack Navigation 3 (`NavDisplay`, `@Serializable` `NavKey` routes, `rememberNavBackStack`) for all screen navigation, preserving sub-screen state across foldable single-pane <-> master-detail posture transitions.
   - Use canonical Material 3 components (`Scaffold` + `TopAppBar`, `ListItem`, `FilterChip`, `SingleChoiceSegmentedButtonRow`, `ModalBottomSheet`, `TimeInput`/`TimePicker`) and semantic `MaterialTheme.colorScheme` roles.
-  - **Zero "AI-Slop" UI:** No inline `Color(0x...)` literals outside `Color.kt`, no ASCII characters (`"▲"`, `"▼"`, `"→"`) used as icons, no nested bordered box-in-a-box containers, no pinned `"Save"` footer buttons on settings screens, and no `Dialog`s for pickers, lists, or multi-field forms.
+  - **Zero "AI-Slop" UI & Strict Color Tokens:** No `Color(0x...)`, `Color.Black`, or `Color.White` literals outside `Color.kt` (except `SolidColor(Color.White)` vector masks in `DryToastIcons.kt`), no ASCII characters (`"▲"`, `"▼"`, `"→"`) used as icons, no nested bordered box-in-a-box containers, no pinned `"Save"` footer buttons on settings screens, and no `Dialog`s for pickers, lists, or multi-field forms.
+  - **Localization, BiDi & Accessibility (`fontScale`):** Use `stringResource(...)` for all user-visible strings (and refresh dynamic command labels on warm-process `locale` changes), respect OS 12/24-hour date-time skeletons, use BiDi-safe `TextDirection` (`ContentOrLtr` / `Content`) with layout-direction-aware caret alignment, and never cap `fontScale` on accessibility text.
   - **Deterministic UI Automation (`testTag` & `testTagsAsResourceId`):** Expose `Modifier.semantics { testTagsAsResourceId = true }` at the root composable and attach structured `Modifier.testTag(...)` identifiers (keyed by entity ID or rule index for repeating/nested items) to all primary interactive controls, tabs, sheets, and repeating list actions so both Compose tests (`onNodeWithTag`) and UiAutomator (`By.res`) can target elements without fragile text or index heuristics.
 - **Micro-Haptics (`VibrationEffect.Composition`):**
   - Use `PRIMITIVE_CLICK` / `PRIMITIVE_TICK` for rotary index detents.
@@ -73,17 +78,20 @@ We operate strictly via **Issue-Driven Development (IDD)**:
      - `feat(core): implement 4-tier conflict resolution engine (#12)`
      - `test(core): add edge-case unit tests for intra-tier schedule overlaps (#12)`
      - `fix(search): prevent memory allocation in fuzzy search loop (#15)`
-4. **Test-Driven Development (TDD) Mandatory:**
-   - **Red:** Write unit tests against the `:core` interface or fake.
+4. **Test-Driven Development (TDD), Contract Parity & Modularity Mandatory:**
+   - **Red:** Write unit tests against the `:core` interface or fake. Every test MUST assert observable postconditions (zero vacuous tests).
    - **Green:** Implement the minimum code to pass.
-   - **Refactor:** Clean up, verify memory allocations and linting.
+   - **Refactor & File-Size Discipline (~600 LOC Target):** Clean up, verify memory allocations and linting, and proactively split state reducers, persistence mappers, and Compose sub-screens before single files exceed ~600 lines.
+   - **Shared `*ContractTest` Parity:** Whenever a `:core` port/repository has both an Android implementation (`:data`/`:app`) and an in-memory test `Fake*`, execute a shared abstract `*ContractTest` (e.g., `SettingsRepositoryContractTest`) against both so fakes never silently drift from production normalization, migrations, or atomicity.
+   - **Robolectric Lifecycle Hygiene:** Any unit test instantiating a `ViewModel` directly MUST host it inside a `ViewModelStore` cleared in `finally` (`vmStore.clear()`) so `viewModelScope` unsubscribes from singleton event buses across tests.
 5. **PR Review & Merge Invariant (Human Gatekeeper):**
    - **Every PR MUST be reviewed by `garanj` before merge.**
    - The agent MUST assign every created PR to `garanj` (`assignees: ["garanj"]`) and output the direct GitHub review URL to the user.
    - **The agent must NEVER self-merge or bypass review.** Only `garanj` has authority to approve and merge pull requests.
 6. **PR Acceptance Gates:**
+   - Static architecture & formatting gates (`./gradlew spotlessCheck verifyArchitectureGuardrails lintRelease`) pass.
    - All host JVM tests (`./gradlew test`) pass.
-   - Zero `android.*` imports in `:core`.
+   - Zero `android.*` imports in `:core` and zero raw `Color(...)` / `Color.Black` / `Color.White` literals outside `Color.kt` (enforced automatically by `verifyArchitectureGuardrails`).
    - Host JVM Compose screenshot tests match goldens.
    - PSS memory footprint verified within budget (< 35 MB in CI).
 7. **PR Review Feedback & Threaded Reply Protocol:**
