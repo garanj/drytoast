@@ -90,9 +90,9 @@ jobs:
         if: needs.detect-changes.outputs.android == 'true'
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Run Spotless Code Formatting Check
+      - name: Run Spotless Code Formatting & Architecture Guardrails
         if: needs.detect-changes.outputs.android == 'true'
-        run: ./gradlew spotlessCheck
+        run: ./gradlew spotlessCheck verifyArchitectureGuardrails
 
       - name: Run Android Lint (Release)
         if: needs.detect-changes.outputs.android == 'true'

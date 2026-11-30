@@ -32,10 +32,10 @@ AI-generated UIs share recognizable anti-patterns. **Strictly avoid all of the f
    - Always use crisp vector `Icon`s (`DryToastIcons` / Material Symbols) inside proper M3 icon slots (`leadingContent`, `trailingContent`, `IconButton`).
 4. **No Pinned Full-Width "Save" Footer Buttons on Settings Screens:**
    - Settings, toggles, and app assignment changes should either **persist reactively** on toggle/selection (Single Source of Truth in DataStore/Room via ViewModel) or use a top-bar action in an explicit creation flow—never a giant 52dp white rectangle pinned to the bottom of a browse/list screen.
-5. **No File-Private Hardcoded Hex Colors or Ad-Hoc Font Sizes:**
-   - **NEVER** declare `private val CardBackground = Color(0xFF121212)` or inline `Color(0xFF888888)` / `fontSize = 11.sp` in screen files.
-   - Every color must come from `MaterialTheme.colorScheme` semantic roles (`background`, `surface`, `surfaceContainerLow`, `surfaceContainer`, `surfaceContainerHigh`, `onSurface`, `onSurfaceVariant`, `outline`, `outlineVariant`).
-   - Every text style must come from `MaterialTheme.typography`.
+5. **No Hardcoded Colors (`Color(0x...)`, `Color.Black`, `Color.White`) or Ad-Hoc Font Sizes:**
+   - **NEVER** declare `private val CardBackground = Color(0xFF121212)`, `Color.Black`, `Color.White`, or inline `Color(0xFF888888)` / `fontSize = 11.sp` in screen files (enforced automatically by `./gradlew verifyArchitectureGuardrails`).
+   - Every color must come from `MaterialTheme.colorScheme` semantic roles (`background`, `surface`, `surfaceContainerLow`, `surfaceContainer`, `surfaceContainerHigh`, `onSurface`, `onSurfaceVariant`, `outline`, `outlineVariant`, `error`, `onError`, `errorContainer`, `onErrorContainer`).
+   - Every text style must come from `MaterialTheme.typography`, and user `fontScale` must NEVER be clamped or suppressed.
 
 ---
 
@@ -102,7 +102,7 @@ Read [references/edge-to-edge-and-insets.md](references/edge-to-edge-and-insets.
      - `XyzRoute(viewModel, onNavigate...)`: Collects `uiState` via `collectAsStateWithLifecycle()`.
      - `XyzScreen(uiState, onEvent..., modifier)`: Pure, stateless `@Composable` that takes immutable state and lambdas.
 2. **Previews & Roborazzi Goldens:**
-   - Every stateless `Screen` composable must be testable in [`DryToastScreenshotTest.kt`](file:///home/garan/drytoast/app/src/test/kotlin/com/garan/drytoast/DryToastScreenshotTest.kt).
+   - Every stateless `Screen` composable must be testable in [`DryToastScreenshotTest.kt`](../../../app/src/test/kotlin/com/garan/drytoast/DryToastScreenshotTest.kt).
    - After modifying any UI, run `./gradlew testDebugUnitTest` (and `./gradlew recordRoborazziDebug` when intentionally updating visual goldens) and inspect the generated PNGs in `app/src/test/snapshots/` using `read_file` to visually verify layout, alignment, contrast, and spacing.
 3. **Deterministic UI Automation (`Modifier.testTag` & `testTagsAsResourceId`):**
    - Keep `Modifier.semantics { testTagsAsResourceId = true }` enabled at the root composable so `testTag`s work in both Compose tests (`onNodeWithTag`) and UiAutomator (`By.res`).
@@ -113,13 +113,15 @@ Read [references/edge-to-edge-and-insets.md](references/edge-to-edge-and-insets.
 
 ## 6. Step-by-Step UI Audit Checklist
 
-When asked to review or audit an existing or new screen, evaluate it against these 8 criteria and report findings by severity (**P0 Structural/UX Flow**, **P1 Component & Token Misuse**, **P2 Layout/Polish/Accessibility**):
+When asked to review or audit an existing or new screen, evaluate it against these 10 criteria and report findings by severity (**P0 Structural/UX Flow**, **P1 Component & Token Misuse**, **P2 Layout/Polish/Accessibility**):
 
-1. **Navigation & Flow (`Nav3`):** Is the screen a proper `NavKey` destination in `NavDisplay`? Are sub-flows using proper destinations or `ModalBottomSheet`s instead of chained `Dialog`s?
+1. **Navigation & Foldable Continuity (`Nav3`):** Is the screen a proper `NavKey` destination in `NavDisplay`? Are sub-flows using proper destinations or `ModalBottomSheet`s instead of chained `Dialog`s, and does sub-screen state survive compact <-> master-detail fold/unfold transitions?
 2. **Dialog Discipline:** Are there any `Dialog` / `AlertDialog` composables being used for forms, pickers, or complex editors instead of binary confirmations?
 3. **M3 Component Fidelity:** Does the screen use `Scaffold`, `TopAppBar`, `ListItem`, `FilterChip`, `SegmentedButton`, and `TimePicker` rather than hand-rolled `Row`/`Box` approximations?
 4. **Zero ASCII Icons:** Are there any text glyphs (`"▲"`, `"▼"`, `"→"`, `"☾"`) masquerading as icons?
-5. **Color & Typography Tokens:** Are there any hardcoded `Color(0x...)` values or inline `fontSize = ...sp` overrides in the screen file?
+5. **Color & Typography Tokens:** Are there any hardcoded `Color(0x...)`, `Color.Black`, `Color.White`, or inline `fontSize = ...sp` overrides in the screen file?
 6. **Box-in-a-Box / Visual Clutter:** Are there unnecessary nested bordered boxes, redundant dividers, or "dashboard KPI cards" that should be collapsed into clean M3 `ListItem`s?
 7. **Edge-to-Edge & Insets:** Does `Scaffold` pass `innerPadding` into `LazyColumn(contentPadding = innerPadding)` without clipping the screen via root `safeDrawingPadding`?
-8. **Touch Targets, Accessibility & Automation `testTag`s:** Is every interactive element at least `48.dp × 48.dp` with proper `contentDescription` / semantics (`Role.Switch`, `Role.Tab`, `Role.Checkbox`) and deterministic `Modifier.testTag(...)` coverage on sheets, tabs, and repeating controls?
+8. **Touch Targets, Uncapped `fontScale` & `testTag`s:** Is every interactive element at least `48.dp × 48.dp` with uncapped `fontScale`, proper semantics (`Role.Switch`, `Role.Tab`, `Role.Checkbox`), and deterministic `Modifier.testTag(...)` coverage on sheets, tabs, and repeating controls?
+9. **Localization & BiDi / RTL:** Are all user-visible strings backed by `stringResource(...)`? Do clocks use OS `is24HourFormat` + `getBestDateTimePattern`, and do inputs/carets use BiDi-safe `TextDirection` (`ContentOrLtr` / `Content`) and `LocalLayoutDirection`?
+10. **Security & Recomposition Hygiene:** Do lock/challenge screens apply `FLAG_SECURE`, and are continuous animations (`graphicsLayer`) and foldable `onGloballyPositioned` callbacks scoped so idle frames allocate and recompose zero times?
