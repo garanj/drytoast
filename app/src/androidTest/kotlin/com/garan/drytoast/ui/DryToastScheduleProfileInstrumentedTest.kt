@@ -56,6 +56,8 @@ class DryToastScheduleProfileInstrumentedTest {
 
     @After
     fun tearDown() {
+        val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
+        com.garan.drytoast.DryToastAppContainer.from(targetContext).clockOverrideForTesting = null
         scenario?.onActivity { activity ->
             activity.setExactAlarmPermissionForTesting(null)
             activity.setNfcCapabilityForTesting(null)
@@ -72,6 +74,17 @@ class DryToastScheduleProfileInstrumentedTest {
             InstrumentationRegistry.getInstrumentation().uiAutomation.dropShellPermissionIdentity()
         } catch (_: Exception) {}
         device.pressHome()
+        device.waitForIdle()
+    }
+
+    private fun waitForActivityWindowFocus(): Boolean = pollFresh(5_000L) {
+        var focused = false
+        runCatching {
+            scenario?.onActivity { activity ->
+                focused = activity.hasWindowFocus()
+            }
+        }
+        focused
     }
 
     @Test
@@ -135,7 +148,9 @@ class DryToastScheduleProfileInstrumentedTest {
             ),
         )
 
-        // 1. Set clock to Monday 18:30 (before schedule starts) and apply profile
+        // 1. Set clock to Monday 18:30 (before schedule starts), wait for Home window focus to settle
+        // after any prior test's pressHome() teardown, and then activate search.
+        assertThat(waitForActivityWindowFocus()).isTrue()
         scenario?.onActivity { activity ->
             activity.setClockAndTriggerAlarmForTesting(DayOfWeek.MONDAY, TimeOfDay(18, 30))
             runBlocking {
@@ -144,6 +159,9 @@ class DryToastScheduleProfileInstrumentedTest {
                     customProfiles = listOf(deepWorkProfile),
                 )
             }
+        }
+        device.waitForIdle()
+        scenario?.onActivity { activity ->
             activity.searchViewModel.activateSearch()
             activity.searchViewModel.onQueryChanged(searchPrefix)
         }
