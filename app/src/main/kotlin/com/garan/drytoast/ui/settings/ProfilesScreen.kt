@@ -1,24 +1,15 @@
 package com.garan.drytoast.ui.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,27 +17,18 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,19 +42,15 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.LocationFix
 import com.garan.drytoast.core.model.NfcTagRegistrationResult
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
-import com.garan.drytoast.core.model.TriggerRule
 import com.garan.drytoast.core.port.HapticEngine
 import com.garan.drytoast.core.port.LocationTelemetry
 import com.garan.drytoast.core.port.NoOpHapticEngine
-import java.util.UUID
 import androidx.compose.foundation.lazy.staggeredgrid.items as gridItems
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed as gridItemsIndexed
 
@@ -206,6 +184,16 @@ fun ProfilesScreen(
         onSaveProfile(profile.copy(enabled = enabled))
         if (enabled) {
             checkPermissionsForTriggers(profile.resolvedTriggers(savedTriggersById))
+        }
+    }
+
+    // Precompute referencing profiles map once per profiles/triggers change instead of O(N*M) per card
+    val referencingProfilesByTriggerId = remember(profiles, effectiveSavedTriggers) {
+        effectiveSavedTriggers.associate { savedTrigger ->
+            savedTrigger.id to profiles.filter { profile ->
+                savedTrigger.id in profile.referencedTriggerIds ||
+                    (profile.activationRules.isEmpty() && "trigger-${profile.id}" == savedTrigger.id)
+            }
         }
     }
 
@@ -480,16 +468,9 @@ fun ProfilesScreen(
                                     items = effectiveSavedTriggers,
                                     key = { it.id },
                                 ) { savedTrigger ->
-                                    val referencingProfiles = profiles.filter { profile ->
-                                        savedTrigger.id in profile.referencedTriggerIds ||
-                                            (
-                                                profile.activationRules.isEmpty() &&
-                                                    "trigger-${profile.id}" == savedTrigger.id
-                                                )
-                                    }
                                     TriggerCard(
                                         savedTrigger = savedTrigger,
-                                        referencingProfiles = referencingProfiles,
+                                        referencingProfiles = referencingProfilesByTriggerId[savedTrigger.id].orEmpty(),
                                         currentLocation = currentLocation,
                                         onEdit = { editingTriggerId = savedTrigger.id },
                                         onDelete = {
@@ -530,16 +511,9 @@ fun ProfilesScreen(
                                     items = effectiveSavedTriggers,
                                     key = { it.id },
                                 ) { savedTrigger ->
-                                    val referencingProfiles = profiles.filter { profile ->
-                                        savedTrigger.id in profile.referencedTriggerIds ||
-                                            (
-                                                profile.activationRules.isEmpty() &&
-                                                    "trigger-${profile.id}" == savedTrigger.id
-                                                )
-                                    }
                                     TriggerCard(
                                         savedTrigger = savedTrigger,
-                                        referencingProfiles = referencingProfiles,
+                                        referencingProfiles = referencingProfilesByTriggerId[savedTrigger.id].orEmpty(),
                                         currentLocation = currentLocation,
                                         onEdit = { editingTriggerId = savedTrigger.id },
                                         onDelete = {
@@ -567,355 +541,34 @@ fun ProfilesScreen(
         }
     }
 
-    // Edit Existing Profile (Name + AND/OR Trigger Rules)
-    editingProfile?.let { profile ->
-        val seedRules = if (profile.activationRules.isNotEmpty()) {
-            profile.activationRules
-        } else if (profile.trigger != null) {
-            listOf(TriggerRule(listOf("trigger-${profile.id}")))
-        } else {
-            emptyList()
-        }
-        ProfileRulesEditorSheet(
-            initialName = profile.name,
-            initialRules = seedRules,
-            isNewProfile = false,
-            savedTriggers = effectiveSavedTriggers,
-            currentLocation = currentLocation,
-            hapticEngine = hapticEngine,
-            onUseCurrentLocation = onUseCurrentLocation,
-            onOpenMapApp = onOpenMapApp,
-            onRegisterNfcScanListener = onRegisterNfcScanListener,
-            onRegisterNfcRegistrationListener = onRegisterNfcRegistrationListener,
-            onSaveTrigger = { trigger ->
-                persistTrigger(trigger)
-                checkPermissionsForTriggers(listOf(trigger.trigger))
-            },
-            onSaveProfileRules = { updatedName, updatedRules ->
-                val updatedProfile = profile.copy(
-                    name = updatedName,
-                    activationRules = updatedRules,
-                    trigger = null,
-                    enabled = if (updatedRules.isEmpty()) false else profile.enabled,
-                )
-                onSaveProfile(updatedProfile)
-                if (updatedProfile.enabled) {
-                    val currentMap = effectiveSavedTriggers.associateBy { it.id }
-                    checkPermissionsForTriggers(updatedProfile.resolvedTriggers(currentMap))
-                }
-                editingProfileId = null
-            },
-            onDismiss = { editingProfileId = null },
-        )
-    }
-
-    // Create New Profile (Name + AND/OR Trigger Rules)
-    if (isCreatingNewProfile) {
-        ProfileRulesEditorSheet(
-            initialName = "",
-            initialRules = emptyList(),
-            isNewProfile = true,
-            savedTriggers = effectiveSavedTriggers,
-            currentLocation = currentLocation,
-            hapticEngine = hapticEngine,
-            onUseCurrentLocation = onUseCurrentLocation,
-            onOpenMapApp = onOpenMapApp,
-            onRegisterNfcScanListener = onRegisterNfcScanListener,
-            onRegisterNfcRegistrationListener = onRegisterNfcRegistrationListener,
-            onSaveTrigger = { trigger ->
-                persistTrigger(trigger)
-                checkPermissionsForTriggers(listOf(trigger.trigger))
-            },
-            onSaveProfileRules = { name, rules ->
-                val newProfile = CustomProfile(
-                    id = UUID.randomUUID().toString(),
-                    name = name,
-                    priority = profiles.size,
-                    enabled = rules.isNotEmpty(),
-                    activationRules = rules,
-                    trigger = null,
-                    colorIndex = CustomProfile.nextColorIndex(profiles),
-                )
-                onSaveProfile(newProfile)
-                if (newProfile.enabled) {
-                    val currentMap = effectiveSavedTriggers.associateBy { it.id }
-                    checkPermissionsForTriggers(newProfile.resolvedTriggers(currentMap))
-                }
-                isCreatingNewProfile = false
-            },
-            onDismiss = { isCreatingNewProfile = false },
-        )
-    }
-
-    // Edit Standalone Trigger Sheet
-    editingTrigger?.let { target ->
-        TriggerEditorSheet(
-            initialName = target.name,
-            initialTrigger = target.trigger,
-            isNewTrigger = false,
-            currentLocation = currentLocation,
-            onUseCurrentLocation = onUseCurrentLocation,
-            onOpenMapApp = onOpenMapApp,
-            onRegisterNfcScanListener = onRegisterNfcScanListener,
-            onRegisterNfcRegistrationListener = onRegisterNfcRegistrationListener,
-            hapticEngine = hapticEngine,
-            onSaveTrigger = { updatedName, updatedTrigger ->
-                persistTrigger(
-                    target.copy(
-                        name = updatedName,
-                        trigger = updatedTrigger,
-                    ),
-                )
-                checkPermissionsForTriggers(listOf(updatedTrigger))
-                editingTriggerId = null
-            },
-            onDismiss = { editingTriggerId = null },
-        )
-    }
-
-    // Create New Standalone Trigger Sheet
-    if (isCreatingNewStandaloneTrigger) {
-        TriggerEditorSheet(
-            initialName = "",
-            isNewTrigger = true,
-            currentLocation = currentLocation,
-            onUseCurrentLocation = onUseCurrentLocation,
-            onOpenMapApp = onOpenMapApp,
-            onRegisterNfcScanListener = onRegisterNfcScanListener,
-            onRegisterNfcRegistrationListener = onRegisterNfcRegistrationListener,
-            hapticEngine = hapticEngine,
-            onSaveTrigger = { name, trigger ->
-                val created = SavedTrigger(
-                    id = UUID.randomUUID().toString(),
-                    name = name,
-                    trigger = trigger,
-                )
-                persistTrigger(created)
-                checkPermissionsForTriggers(listOf(trigger))
-                isCreatingNewStandaloneTrigger = false
-            },
-            onDismiss = { isCreatingNewStandaloneTrigger = false },
-        )
-    }
-
-    if (showExactAlarmPermissionSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showExactAlarmPermissionSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-            modifier = Modifier.semantics { testTagsAsResourceId = true },
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 24.dp),
-            ) {
-                Text(
-                    text = "Allow exact schedule alarms",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "To activate and end scheduled profiles at the exact time you set, " +
-                        "grant Dry Toast the Alarms & reminders permission in system settings.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(20.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = { showExactAlarmPermissionSheet = false }) {
-                        Text("Not now")
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(
-                        onClick = {
-                            showExactAlarmPermissionSheet = false
-                            onRequestExactAlarmPermission()
-                        },
-                        shape = RoundedCornerShape(4.dp),
-                    ) {
-                        Text("Open Settings", fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-        }
-    }
-
-    profilePendingDeletion?.let { targetProfile ->
-        AlertDialog(
-            onDismissRequest = { profilePendingDeletionId = null },
-            modifier = Modifier.semantics { testTagsAsResourceId = true },
-            title = {
-                Text(
-                    text = "Delete profile?",
-                    style = MaterialTheme.typography.titleLarge,
-                )
-            },
-            text = {
-                Text(
-                    text = "“${targetProfile.name}” and its app rules will be permanently removed.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        hapticEngine.rotaryDetent()
-                        onDeleteProfile(targetProfile.id)
-                        profilePendingDeletionId = null
-                    },
-                    modifier = Modifier.testTag(ProfilesTestTags.DELETE_CONFIRM_BUTTON),
-                ) {
-                    Text(
-                        text = "Delete",
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { profilePendingDeletionId = null },
-                    modifier = Modifier.testTag(ProfilesTestTags.DELETE_CANCEL_BUTTON),
-                ) {
-                    Text("Cancel")
-                }
-            },
-        )
-    }
-
-    triggerPendingDeletion?.let { targetTrigger ->
-        val referencingProfiles = profiles.filter { profile ->
-            targetTrigger.id in profile.referencedTriggerIds ||
-                (profile.activationRules.isEmpty() && "trigger-${profile.id}" == targetTrigger.id)
-        }
-        val warningText = if (referencingProfiles.isEmpty()) {
-            "“${targetTrigger.name}” will be permanently removed."
-        } else {
-            val names = referencingProfiles.joinToString(", ") { "“${it.name}”" }
-            "“${targetTrigger.name}” is used by $names. Deleting it will remove it from those profiles " +
-                "and disable any profile left with no triggers."
-        }
-        AlertDialog(
-            onDismissRequest = { triggerPendingDeletionId = null },
-            modifier = Modifier.semantics { testTagsAsResourceId = true },
-            title = {
-                Text(
-                    text = "Delete trigger?",
-                    style = MaterialTheme.typography.titleLarge,
-                )
-            },
-            text = {
-                Text(
-                    text = warningText,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        hapticEngine.rotaryDetent()
-                        removeTrigger(targetTrigger.id)
-                        triggerPendingDeletionId = null
-                    },
-                    modifier = Modifier.testTag(ProfilesTestTags.DELETE_CONFIRM_BUTTON),
-                ) {
-                    Text(
-                        text = "Delete",
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { triggerPendingDeletionId = null },
-                    modifier = Modifier.testTag(ProfilesTestTags.DELETE_CANCEL_BUTTON),
-                ) {
-                    Text("Cancel")
-                }
-            },
-        )
-    }
-}
-
-@Composable
-private fun EmptyProfilesNotice() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 48.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = "No custom profiles yet.\nAdd one to schedule focused app restrictions.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun EmptyTriggersNotice() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 48.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = "No triggers yet.\nCreate reusable schedule or location triggers for your profiles.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun AddEntityOutlinedButton(label: String, testTag: String, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .testTag(testTag),
-        shape = RoundedCornerShape(4.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Icon(
-            imageVector = DryToastIcons.Add,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-}
-
-@Composable
-private fun LocationTelemetryFooterText(locationTelemetry: LocationTelemetry) {
-    Text(
-        text = formatLocationTelemetryFooter(locationTelemetry),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 4.dp),
+    ProfilesDialogsAndSheets(
+        profiles = profiles,
+        effectiveSavedTriggers = effectiveSavedTriggers,
+        editingProfile = editingProfile,
+        onDismissEditProfile = { editingProfileId = null },
+        isCreatingNewProfile = isCreatingNewProfile,
+        onDismissCreateProfile = { isCreatingNewProfile = false },
+        editingTrigger = editingTrigger,
+        onDismissEditTrigger = { editingTriggerId = null },
+        isCreatingNewStandaloneTrigger = isCreatingNewStandaloneTrigger,
+        onDismissCreateStandaloneTrigger = { isCreatingNewStandaloneTrigger = false },
+        showExactAlarmPermissionSheet = showExactAlarmPermissionSheet,
+        onDismissExactAlarmPermissionSheet = { showExactAlarmPermissionSheet = false },
+        onRequestExactAlarmPermission = onRequestExactAlarmPermission,
+        profilePendingDeletion = profilePendingDeletion,
+        onDismissDeleteProfile = { profilePendingDeletionId = null },
+        onConfirmDeleteProfile = onDeleteProfile,
+        triggerPendingDeletion = triggerPendingDeletion,
+        onDismissDeleteTrigger = { triggerPendingDeletionId = null },
+        onConfirmDeleteTrigger = ::removeTrigger,
+        onSaveProfile = onSaveProfile,
+        onPersistTrigger = ::persistTrigger,
+        onCheckPermissionsForTriggers = ::checkPermissionsForTriggers,
+        currentLocation = currentLocation,
+        hapticEngine = hapticEngine,
+        onUseCurrentLocation = onUseCurrentLocation,
+        onOpenMapApp = onOpenMapApp,
+        onRegisterNfcScanListener = onRegisterNfcScanListener,
+        onRegisterNfcRegistrationListener = onRegisterNfcRegistrationListener,
     )
 }

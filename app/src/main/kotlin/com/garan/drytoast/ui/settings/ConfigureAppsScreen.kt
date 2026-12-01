@@ -1,33 +1,21 @@
 package com.garan.drytoast.ui.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -35,16 +23,13 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,10 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
@@ -68,12 +51,12 @@ import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
 import com.garan.drytoast.core.model.AppAssignment
 import com.garan.drytoast.core.model.ComponentKey
+import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.FrictionChoice
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.ProfileDefaultRule
 import com.garan.drytoast.core.port.HapticEngine
 import com.garan.drytoast.core.port.NoOpHapticEngine
-import com.garan.drytoast.ui.motion.DryToastMotion
 import kotlinx.collections.immutable.ImmutableList
 
 /**
@@ -85,6 +68,75 @@ enum class AppListFilter {
     GUARDED,
     ALLOW,
     DEFAULT,
+}
+
+/**
+ * Shared route entry point used by both the `SettingsTwoPaneSceneStrategy` default detail pane
+ * (`profileId == null`) and `entry<DryToastRoute.ConfigureApps>`, eliminating duplicated state wiring.
+ */
+@Composable
+internal fun ConfigureAppsRoute(
+    profileId: String?,
+    settingsUiState: SettingsUiState,
+    settingsViewModel: SettingsViewModel,
+    hapticEngine: HapticEngine,
+    baseConfigureAppsFilter: AppListFilter,
+    onBaseConfigureAppsFilterChange: (AppListFilter) -> Unit,
+    baseConfigureAppsExpandedAppId: String?,
+    onBaseConfigureAppsExpandedAppIdChange: (String?) -> Unit,
+    onBack: () -> Unit,
+    ensureLoadedOnMount: Boolean = true,
+) {
+    if (ensureLoadedOnMount) {
+        LaunchedEffect(Unit) {
+            settingsViewModel.ensureLoaded()
+        }
+    }
+    val targetProfile: CustomProfile? = if (profileId != null) {
+        settingsUiState.customProfiles.firstOrNull { it.id == profileId }
+    } else {
+        null
+    }
+    val initialAssignments = targetProfile?.appAssignments ?: settingsUiState.baseProfile.appAssignments
+    val isCustomProfile = targetProfile != null
+
+    ConfigureAppsScreen(
+        availableApps = settingsUiState.availableApps,
+        initialAssignments = initialAssignments,
+        defaultFriction = settingsUiState.baseProfile.defaultFriction,
+        onSave = { savedAssignments ->
+            if (targetProfile != null) {
+                settingsViewModel.saveCustomProfileAppAssignments(targetProfile.id, savedAssignments)
+            } else {
+                settingsViewModel.saveAppAssignments(savedAssignments)
+            }
+        },
+        onBack = onBack,
+        hapticEngine = hapticEngine,
+        isCustomProfile = isCustomProfile,
+        customProfileName = targetProfile?.name,
+        profileDefaultRule = targetProfile?.defaultRule ?: ProfileDefaultRule.FALLTHROUGH,
+        onUpdateProfileDefaultRule = { rule ->
+            targetProfile?.let { profile ->
+                settingsViewModel.updateCustomProfileDefaultRule(profile.id, rule)
+            }
+        },
+        onUpdateAppAssignment = { component, assignment ->
+            if (targetProfile != null) {
+                settingsViewModel.updateCustomProfileAppAssignment(
+                    profileId = targetProfile.id,
+                    component = component,
+                    assignment = assignment,
+                )
+            } else {
+                settingsViewModel.updateAppAssignment(component, assignment)
+            }
+        },
+        selectedFilterOverride = if (isCustomProfile) null else baseConfigureAppsFilter,
+        onSelectedFilterChange = if (isCustomProfile) null else onBaseConfigureAppsFilterChange,
+        expandedAppIdOverride = if (isCustomProfile) null else baseConfigureAppsExpandedAppId,
+        onExpandedAppIdChange = if (isCustomProfile) null else onBaseConfigureAppsExpandedAppIdChange,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
@@ -515,338 +567,4 @@ private fun FilterCounterHeaderBar(
             )
         }
     }
-}
-
-@Composable
-internal fun frictionChoiceLabel(choice: FrictionChoice): String = when (choice) {
-    FrictionChoice.TYPED_INTENTION -> stringResource(R.string.friction_typed_intention)
-    FrictionChoice.DRAG_SORT -> stringResource(R.string.friction_drag_sort)
-    FrictionChoice.CARET_TRACING -> stringResource(R.string.friction_caret_tracing)
-    FrictionChoice.RANDOM -> stringResource(R.string.friction_random)
-}
-
-/**
- * Single app row in the unified alphabetical list.
- *
- * In Base Profile mode (`isCustomProfile == false`), renders a single-row layout with the app name on the
- * start and the 3-state [DryToastMultiStateToggle] on the end.
- *
- * In Custom Profile mode (`isCustomProfile == true`), stacks the full-width app name above the 4-state
- * [DryToastProfileOverrideToggle] so app names are never crushed or truncated on narrow displays.
- */
-@Composable
-private fun UnifiedAppRow(
-    app: InstalledApp,
-    assignment: AppAssignment?,
-    defaultFriction: FrictionChoice,
-    isExpanded: Boolean,
-    onToggleExpand: () -> Unit,
-    onSelectToggle: (BaseToggleState) -> Unit,
-    onUpdateGuardedAssignment: (AppAssignment.Guarded) -> Unit,
-    hapticEngine: HapticEngine,
-    modifier: Modifier = Modifier,
-    isCustomProfile: Boolean = false,
-    onSelectOverrideToggle: (BaseToggleState?) -> Unit = {},
-) {
-    val currentToggleState = when (assignment) {
-        is AppAssignment.Blocked -> BaseToggleState.BLOCK
-        is AppAssignment.Guarded -> BaseToggleState.GUARD
-        else -> BaseToggleState.ALLOW
-    }
-
-    val guardedSubtitle = if (assignment is AppAssignment.Guarded) {
-        val effectiveFriction = assignment.frictionOverride ?: defaultFriction
-        val frictionLabel = frictionChoiceLabel(effectiveFriction)
-        if (assignment.frictionOverride != null) {
-            stringResource(R.string.guarded_subtitle_override_format, frictionLabel)
-        } else {
-            stringResource(R.string.guarded_subtitle_default_format, frictionLabel)
-        }
-    } else {
-        null
-    }
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("configure_app_row_${app.component.id}")
-            .clickable(
-                enabled = assignment is AppAssignment.Guarded,
-                onClick = onToggleExpand,
-            ),
-    ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val density = LocalDensity.current
-            val stackCompactAccessibilityRow =
-                !isCustomProfile &&
-                    maxWidth < 520.dp &&
-                    density.fontScale >= 1.3f
-            val inlineToggleWidth = maxOf(
-                168.dp,
-                with(density) { (MaterialTheme.typography.labelSmall.fontSize.toDp() * 15.2f) },
-            ).coerceAtMost(maxWidth * 0.52f)
-
-            if (isCustomProfile) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = app.label,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (currentToggleState == BaseToggleState.BLOCK) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-
-                        if (guardedSubtitle != null) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = guardedSubtitle,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    DryToastProfileOverrideToggle(
-                        overrideState = when (assignment) {
-                            is AppAssignment.Standard -> BaseToggleState.ALLOW
-                            is AppAssignment.Guarded -> BaseToggleState.GUARD
-                            is AppAssignment.Blocked -> BaseToggleState.BLOCK
-                            null -> null
-                        },
-                        onOverrideChange = onSelectOverrideToggle,
-                        modifier = Modifier.fillMaxWidth(),
-                        hapticEngine = hapticEngine,
-                    )
-                }
-            } else if (stackCompactAccessibilityRow) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                ) {
-                    Text(
-                        text = app.label,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (currentToggleState == BaseToggleState.BLOCK) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (guardedSubtitle != null) {
-                        Text(
-                            text = guardedSubtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    DryToastMultiStateToggle(
-                        options = BaseToggleState.entries,
-                        selected = currentToggleState,
-                        onSelect = onSelectToggle,
-                        label = { stringResource(it.labelRes) },
-                        modifier = Modifier.fillMaxWidth(),
-                        hapticEngine = hapticEngine,
-                        isResistanceState = { it == BaseToggleState.BLOCK },
-                    )
-                }
-            } else {
-                ListItem(
-                    headlineContent = {
-                        Text(
-                            text = app.label,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (currentToggleState == BaseToggleState.BLOCK) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    supportingContent = guardedSubtitle?.let { subtitle ->
-                        {
-                            Text(
-                                text = subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                    trailingContent = {
-                        DryToastMultiStateToggle(
-                            options = BaseToggleState.entries,
-                            selected = currentToggleState,
-                            onSelect = onSelectToggle,
-                            label = { stringResource(it.labelRes) },
-                            modifier = Modifier.width(inlineToggleWidth),
-                            hapticEngine = hapticEngine,
-                            isResistanceState = { it == BaseToggleState.BLOCK },
-                        )
-                    },
-                )
-            }
-        }
-
-        // Expandable Friction Override Section for Guarded Apps
-        AnimatedVisibility(
-            visible = isExpanded && assignment is AppAssignment.Guarded,
-            enter = expandVertically(
-                animationSpec = DryToastMotion.opticalTween(DryToastMotion.SHUTTER_OPEN_DURATION_MS),
-            ) + fadeIn(),
-            exit = shrinkVertically(
-                animationSpec = DryToastMotion.opticalTween(DryToastMotion.SHUTTER_CLOSE_DURATION_MS),
-            ) + fadeOut(),
-        ) {
-            if (assignment is AppAssignment.Guarded) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                        .padding(vertical = 4.dp),
-                ) {
-                    val hasOverride = assignment.frictionOverride != null
-                    ListItem(
-                        headlineContent = {
-                            Text(
-                                text = stringResource(R.string.setting_override_friction),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = hasOverride,
-                                onCheckedChange = null,
-                            )
-                        },
-                        colors = ListItemDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .toggleable(
-                                value = hasOverride,
-                                role = Role.Switch,
-                                onValueChange = { checked ->
-                                    if (checked) {
-                                        onUpdateGuardedAssignment(assignment.copy(frictionOverride = defaultFriction))
-                                    } else {
-                                        onUpdateGuardedAssignment(assignment.copy(frictionOverride = null))
-                                    }
-                                },
-                            ),
-                    )
-
-                    if (hasOverride) {
-                        val activeChoice = assignment.frictionOverride ?: defaultFriction
-                        Column(modifier = Modifier.selectableGroup()) {
-                            FrictionRadioOption(
-                                title = stringResource(R.string.friction_typed_intention),
-                                selected = activeChoice == FrictionChoice.TYPED_INTENTION,
-                                onSelect = {
-                                    onUpdateGuardedAssignment(
-                                        assignment.copy(frictionOverride = FrictionChoice.TYPED_INTENTION),
-                                    )
-                                },
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            )
-                            FrictionRadioOption(
-                                title = stringResource(R.string.friction_drag_sort),
-                                selected = activeChoice == FrictionChoice.DRAG_SORT,
-                                onSelect = {
-                                    onUpdateGuardedAssignment(
-                                        assignment.copy(frictionOverride = FrictionChoice.DRAG_SORT),
-                                    )
-                                },
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            )
-                            FrictionRadioOption(
-                                title = stringResource(R.string.friction_caret_tracing),
-                                selected = activeChoice == FrictionChoice.CARET_TRACING,
-                                onSelect = {
-                                    onUpdateGuardedAssignment(
-                                        assignment.copy(frictionOverride = FrictionChoice.CARET_TRACING),
-                                    )
-                                },
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            )
-                            FrictionRadioOption(
-                                title = stringResource(R.string.friction_random),
-                                selected = activeChoice == FrictionChoice.RANDOM,
-                                onSelect = {
-                                    onUpdateGuardedAssignment(
-                                        assignment.copy(frictionOverride = FrictionChoice.RANDOM),
-                                    )
-                                },
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant,
-            thickness = 0.5.dp,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-    }
-}
-
-@Composable
-internal fun FrictionRadioOption(
-    title: String,
-    selected: Boolean,
-    onSelect: () -> Unit,
-    modifier: Modifier = Modifier,
-    containerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surface,
-) {
-    ListItem(
-        leadingContent = {
-            RadioButton(
-                selected = selected,
-                onClick = null,
-            )
-        },
-        headlineContent = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-        },
-        colors = ListItemDefaults.colors(containerColor = containerColor),
-        modifier = modifier
-            .fillMaxWidth()
-            .selectable(
-                selected = selected,
-                role = Role.RadioButton,
-                onClick = onSelect,
-            ),
-    )
 }

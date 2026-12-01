@@ -16,8 +16,10 @@ Lcom/garan/drytoast/ui/theme/ThemeKt;
 HSPLcom/garan/drytoast/ui/theme/ThemeKt**;->**(**)**
 Lcom/garan/drytoast/ui/motion/DryToastMotion;
 HSPLcom/garan/drytoast/ui/motion/DryToastMotion**;->**(**)**
+HSPLcom/garan/drytoast/ui/navigation/DryToastNavHostKt**;->**(**)**
 HSPLcom/garan/drytoast/ui/home/DryToastHomeScreenKt**;->**(**)**
 HSPLcom/garan/drytoast/ui/home/DryToastHomeCanvasKt**;->**(**)**
+HSPLcom/garan/drytoast/ui/home/HomeHeadersAndBadgesKt**;->**(**)**
 HSPLcom/garan/drytoast/ui/search/DryToastSearchSurfaceKt**;->**(**)**
 Lcom/garan/drytoast/ui/search/SearchViewModel;
 HSPLcom/garan/drytoast/ui/search/SearchViewModel**;->**(**)**

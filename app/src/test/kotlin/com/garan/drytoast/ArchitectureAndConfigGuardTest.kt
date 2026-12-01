@@ -118,8 +118,12 @@ class ArchitectureAndConfigGuardTest {
         assertThat(asciiIconViolations).isEmpty()
 
         val mainActivityContent = File(appSourceDir, "com/garan/drytoast/MainActivity.kt").readText()
-        assertThat(mainActivityContent).contains("NavDisplay")
-        assertThat(mainActivityContent).contains("rememberNavBackStack")
+        assertThat(mainActivityContent).contains("DryToastNavHost(")
+        assertThat(mainActivityContent).doesNotContain("NavDisplay(")
+
+        val navHostContent = File(appSourceDir, "com/garan/drytoast/ui/navigation/DryToastNavHost.kt").readText()
+        assertThat(navHostContent).contains("NavDisplay")
+        assertThat(navHostContent).contains("rememberNavBackStack")
 
         val onboardingFile = File(appSourceDir, "com/garan/drytoast/ui/onboarding/OnboardingScreen.kt")
         assertThat(onboardingFile.exists()).isTrue()
@@ -158,7 +162,9 @@ class ArchitectureAndConfigGuardTest {
         val baselineProf = baselineProfFile.readText()
         assertThat(baselineProf).contains("com/garan/drytoast/MainActivity")
         assertThat(baselineProf).contains("com/garan/drytoast/ui/theme/ThemeKt")
+        assertThat(baselineProf).contains("com/garan/drytoast/ui/navigation/DryToastNavHostKt")
         assertThat(baselineProf).contains("com/garan/drytoast/ui/home/DryToastHomeCanvasKt")
+        assertThat(baselineProf).contains("com/garan/drytoast/ui/home/HomeHeadersAndBadgesKt")
         assertThat(baselineProf).contains("com/garan/drytoast/core/search/SearchEngine")
         assertThat(baselineProf).contains("com/garan/drytoast/core/cascading/CascadingResolutionEngine")
         assertThat(baselineProf).doesNotContain("DryToastThemeKt")
@@ -329,5 +335,53 @@ class ArchitectureAndConfigGuardTest {
             }
         }
         assertThat(violations).isEmpty()
+    }
+
+    @Test
+    fun uiDecomposedModules_existStayUnderLineBudgetAndScopeLocationToProfiles() {
+        val maxLinesBudget = 625
+        val decomposedUiFiles = listOf(
+            "app/src/main/kotlin/com/garan/drytoast/MainActivity.kt",
+            "app/src/main/kotlin/com/garan/drytoast/DryToastRoute.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/navigation/DryToastNavHost.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/SettingsRoute.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/HardenedModeScreen.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/SecurityChallengeScreens.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/ChallengeVerificationSection.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/friction/CaretTracingSurface.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/friction/ToasterIsometricScene.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/friction/ToasterLoafGeometry.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/DryToastSettingsScreen.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/SettingsDialogsAndSheets.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/SettingsComponents.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/ProfilesScreen.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/ProfilesDialogsAndSheets.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/home/DryToastHomeCanvas.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/home/HomeHeadersAndBadges.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/ConfigureAppsScreen.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/ConfigureAppsRow.kt",
+        )
+
+        val budgetViolations = mutableListOf<String>()
+        for (relPath in decomposedUiFiles) {
+            val file = File(rootDir, relPath)
+            assertThat(file.exists()).isTrue()
+            val lineCount = file.useLines { it.count() }
+            if (lineCount > maxLinesBudget) {
+                budgetViolations += "$relPath ($lineCount lines > $maxLinesBudget budget)"
+            }
+        }
+        assertThat(budgetViolations).isEmpty()
+
+        // Ensure DryToastNavHost never holds a MainActivity parameter and scopes location collection to Profiles
+        val navHostContent = File(rootDir, "app/src/main/kotlin/com/garan/drytoast/ui/navigation/DryToastNavHost.kt")
+            .readText()
+        assertThat(navHostContent).doesNotContain("import com.garan.drytoast.MainActivity")
+        val navDisplayIndex = navHostContent.indexOf("NavDisplay(")
+        val profilesEntryIndex = navHostContent.indexOf("entry<DryToastRoute.Profiles>")
+        val locationCollectIndex = navHostContent.indexOf("locationSource.currentLocation.collectAsStateWithLifecycle")
+        assertThat(navDisplayIndex).isGreaterThan(0)
+        assertThat(profilesEntryIndex).isGreaterThan(navDisplayIndex)
+        assertThat(locationCollectIndex).isGreaterThan(profilesEntryIndex)
     }
 }
