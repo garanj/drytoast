@@ -393,4 +393,57 @@ class DryToastHomeCanvasTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Monday, 2 November").assertIsDisplayed()
     }
+
+    @Test
+    fun extractedHeadersBadgesAndFooter_renderIndependentlyAndDispatchCallbacks() {
+        var faultClicked = false
+        var dialerClicked = false
+        var helpClicked = false
+        val workProfile = CustomProfile(id = "work", name = "Work", colorIndex = 2)
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                androidx.compose.foundation.layout.Column {
+                    StandardHomeHeader(
+                        displayTime = "09:41",
+                        displayDate = "Tuesday, December 1",
+                        upperStatusText = "DRY TOAST",
+                        statusTextStyle = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                        activeProfiles = persistentListOf(workProfile),
+                        hasCapabilityIssues = true,
+                        onCapabilityFaultClick = { faultClicked = true },
+                    )
+                    CompactHomeHeader(
+                        displayTime = "09:42",
+                        displayDate = "Tue, Dec 1",
+                        upperStatusText = "WORK",
+                        statusTextStyle = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                        activeProfiles = persistentListOf(),
+                        hasCapabilityIssues = false,
+                        onCapabilityFaultClick = {},
+                        isUltraCompact = true,
+                    )
+                    HomeCanvasFooterBar(
+                        showDialerIcon = true,
+                        onDialerClick = { dialerClicked = true },
+                        showHelpIcon = true,
+                        onHelpClick = { helpClicked = true },
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(HOME_HEADER_COMPACT_TEST_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithText("W").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag(HOME_CAPABILITY_FAULT_BADGE_TEST_TAG).performClick()
+        assertThat(faultClicked).isTrue()
+
+        composeTestRule.onNodeWithTag(HOME_DIALER_BUTTON_TEST_TAG).performClick()
+        assertThat(dialerClicked).isTrue()
+
+        composeTestRule.onNodeWithTag(HOME_HELP_BUTTON_TEST_TAG).performClick()
+        assertThat(helpClicked).isTrue()
+    }
 }

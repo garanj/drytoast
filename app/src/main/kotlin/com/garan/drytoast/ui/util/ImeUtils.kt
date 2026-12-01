@@ -28,13 +28,10 @@ object ImeUtils {
         }
     }
 
-    fun Context.findActivity(): Activity? {
-        var currentContext = this
-        while (currentContext is ContextWrapper) {
-            if (currentContext is Activity) return currentContext
-            currentContext = currentContext.baseContext
-        }
-        return null
+    tailrec fun Context.findActivity(): Activity? = when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> null
     }
 
     fun Context.launchActivityDismissingIme(intent: Intent, options: Bundle? = null) {

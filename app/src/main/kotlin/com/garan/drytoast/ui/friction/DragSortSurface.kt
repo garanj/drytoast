@@ -1,8 +1,5 @@
 package com.garan.drytoast.ui.friction
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -88,6 +85,7 @@ import com.garan.drytoast.core.friction.Vector2D
 import com.garan.drytoast.core.port.HapticEngine
 import com.garan.drytoast.core.port.NoOpHapticEngine
 import com.garan.drytoast.ui.motion.DryToastMotion
+import com.garan.drytoast.ui.util.ImeUtils.findActivity
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -617,12 +615,6 @@ private fun computeHingeSafePlacement(
             else -> HingeSafePlacement()
         }
     }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }
 
 @Composable
