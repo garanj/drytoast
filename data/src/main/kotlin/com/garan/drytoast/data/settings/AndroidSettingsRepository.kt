@@ -76,6 +76,7 @@ class AndroidSettingsRepository(
         val SHOW_REST = booleanPreferencesKey("show_rest")
         val SHOW_DIALER_ICON = booleanPreferencesKey("show_dialer_icon")
         val SHOW_HELP_ICON = booleanPreferencesKey("show_help_icon")
+        val SHOW_APP_SHORTCUTS_IN_SEARCH = booleanPreferencesKey("show_app_shortcuts_in_search")
         val REQUIRE_FULL_TYPING = booleanPreferencesKey("require_full_typing")
         val REQUIRE_REBOOT = booleanPreferencesKey("require_reboot_for_settings_change")
         val HAS_SEEN_FIRST_RUN_HINT = booleanPreferencesKey("has_seen_first_run_hint")
@@ -411,6 +412,7 @@ class AndroidSettingsRepository(
         prefs[Keys.SHOW_REST] = updated.general.showRest
         prefs[Keys.SHOW_DIALER_ICON] = updated.general.showDialerIcon
         prefs[Keys.SHOW_HELP_ICON] = updated.general.showHelpIcon
+        prefs[Keys.SHOW_APP_SHORTCUTS_IN_SEARCH] = updated.general.showAppShortcutsInSearch
         prefs[Keys.REQUIRE_FULL_TYPING] = updated.general.requireFullTypingOfGuardedApps
         prefs[Keys.REQUIRE_REBOOT] = updated.general.requireRebootForSettingsChange
         prefs[Keys.GUARDED_SESSION_GRACE_MINUTES] = updated.general.guardedSessionGraceMinutes
@@ -590,6 +592,7 @@ class AndroidSettingsRepository(
         val showRest = prefs[Keys.SHOW_REST] ?: true
         val showDialerIcon = prefs[Keys.SHOW_DIALER_ICON] ?: true
         val showHelpIcon = prefs[Keys.SHOW_HELP_ICON] ?: true
+        val showAppShortcutsInSearch = prefs[Keys.SHOW_APP_SHORTCUTS_IN_SEARCH] ?: true
         val requireFullTyping = prefs[Keys.REQUIRE_FULL_TYPING] ?: false
         val requireReboot = prefs[Keys.REQUIRE_REBOOT] ?: false
         val hasSeenHint = prefs[Keys.HAS_SEEN_FIRST_RUN_HINT] ?: false
@@ -717,6 +720,7 @@ class AndroidSettingsRepository(
                 showRest = showRest,
                 showDialerIcon = showDialerIcon,
                 showHelpIcon = showHelpIcon,
+                showAppShortcutsInSearch = showAppShortcutsInSearch,
                 requireFullTypingOfGuardedApps = requireFullTyping,
                 requireRebootForSettingsChange = requireReboot,
                 hasSeenFirstRunHint = hasSeenHint,
@@ -749,6 +753,7 @@ class AndroidSettingsRepository(
         obj.put("showRest", snapshot.general.showRest)
         obj.put("showDialerIcon", snapshot.general.showDialerIcon)
         obj.put("showHelpIcon", snapshot.general.showHelpIcon)
+        obj.put("showAppShortcutsInSearch", snapshot.general.showAppShortcutsInSearch)
         obj.put("requireFullTyping", snapshot.general.requireFullTypingOfGuardedApps)
         obj.put("requireReboot", snapshot.general.requireRebootForSettingsChange)
         obj.put("guardedSessionGraceMinutes", snapshot.general.guardedSessionGraceMinutes)
@@ -780,6 +785,7 @@ class AndroidSettingsRepository(
             val showRest = obj.optBoolean("showRest", true)
             val showDialerIcon = obj.optBoolean("showDialerIcon", true)
             val showHelpIcon = obj.optBoolean("showHelpIcon", true)
+            val showAppShortcutsInSearch = obj.optBoolean("showAppShortcutsInSearch", true)
             val requireFullTyping = obj.optBoolean("requireFullTyping", false)
             val requireReboot = obj.optBoolean("requireReboot", false)
             val guardedSessionGraceMinutes = obj.optInt(
@@ -814,6 +820,7 @@ class AndroidSettingsRepository(
                     showRest = showRest,
                     showDialerIcon = showDialerIcon,
                     showHelpIcon = showHelpIcon,
+                    showAppShortcutsInSearch = showAppShortcutsInSearch,
                     requireFullTypingOfGuardedApps = requireFullTyping,
                     requireRebootForSettingsChange = requireReboot,
                     hasSeenFirstRunHint = liveHasSeenFirstRunHint,
@@ -843,6 +850,10 @@ class AndroidSettingsRepository(
             val obj = JSONObject()
             obj.put("component", app.component.flattenToString())
             obj.put("label", app.label)
+            if (app.shortcutId != null) {
+                obj.put("shortcutId", app.shortcutId)
+                obj.put("parentAppLabel", app.parentAppLabel)
+            }
             jsonArray.put(obj)
         }
         return jsonArray.toString()
@@ -859,7 +870,20 @@ class AndroidSettingsRepository(
                 val label = obj.optString("label", "")
                 if (compStr.isBlank() || label.isBlank()) return@runCatching
                 val component = ComponentKey.fromFlatString(compStr)
-                list.add(InstalledApp(component = component, label = label))
+                val shortcutId = obj.optString("shortcutId", "").trim().ifEmpty { null }
+                val parentAppLabel = if (shortcutId != null) {
+                    obj.optString("parentAppLabel", "").trim().ifEmpty { null } ?: return@runCatching
+                } else {
+                    null
+                }
+                list.add(
+                    InstalledApp(
+                        component = component,
+                        label = label,
+                        shortcutId = shortcutId,
+                        parentAppLabel = parentAppLabel,
+                    ),
+                )
             }
         }
         return list

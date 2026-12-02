@@ -1,6 +1,10 @@
 package com.garan.drytoast.ui.launcher
 
 import android.content.Context
+import android.content.pm.LauncherApps
+import android.os.Process
+import android.os.UserHandle
+import android.os.UserManager
 import androidx.test.core.app.ApplicationProvider
 import com.garan.drytoast.core.model.ComponentKey
 import com.google.common.truth.Truth.assertThat
@@ -81,5 +85,55 @@ class AndroidAppLauncherTest {
 
         val result = launcher.launchDialer()
         assertThat(result).isTrue()
+    }
+
+    @Test
+    fun launchShortcut_dispatchesShortcutGracefullyForResolvedUserAndCatchesPlatformErrors() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+        val userManager = context.getSystemService(Context.USER_SERVICE) as UserManager
+        val started = mutableListOf<Triple<String, String, UserHandle>>()
+
+        val launcher = AndroidAppLauncher(
+            context = context,
+            launcherApps = launcherApps,
+            userManager = userManager,
+            shortcutStarter = { pkg, id, _, user ->
+                if (id == "security_error") throw SecurityException("No host permission")
+                started.add(Triple(pkg, id, user))
+            },
+        )
+        val parent = ComponentKey(
+            packageName = "com.example.calendar",
+            activityName = "com.example.calendar.MainActivity",
+            userSerial = 0L,
+        )
+
+        assertThat(launcher.launchShortcut(parent, "new_event")).isTrue()
+        assertThat(started).containsExactly(Triple("com.example.calendar", "new_event", Process.myUserHandle()))
+        assertThat(launcher.launchShortcut(parent, "security_error")).isFalse()
+        assertThat(launcher.launchShortcut(parent, "   ")).isFalse()
+    }
+
+    @Test
+    fun launchShortcut_unresolvedWorkProfileSerial_returnsFalseWithoutLaunchingPersonalShortcut() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+        val userManager = context.getSystemService(Context.USER_SERVICE) as UserManager
+        var invoked = false
+        val launcher = AndroidAppLauncher(
+            context = context,
+            launcherApps = launcherApps,
+            userManager = userManager,
+            shortcutStarter = { _, _, _, _ -> invoked = true },
+        )
+        val workParent = ComponentKey(
+            packageName = "com.example.workcalendar",
+            activityName = "com.example.workcalendar.MainActivity",
+            userSerial = 99L,
+        )
+
+        assertThat(launcher.launchShortcut(workParent, "new_event")).isFalse()
+        assertThat(invoked).isFalse()
     }
 }

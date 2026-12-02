@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
 import android.os.UserManager
+import com.garan.drytoast.core.model.AppShortcut
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.port.PackageChangeEvent
@@ -24,17 +25,48 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
+internal interface ShortcutHostBridge {
+    fun hasShortcutHostPermission(): Boolean
+    fun queryShortcuts(queryFlags: Int, user: UserHandle): List<ShortcutInfo>?
+}
+
+private class PlatformShortcutHostBridge(private val launcherApps: LauncherApps) : ShortcutHostBridge {
+    override fun hasShortcutHostPermission(): Boolean =
+        runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)
+
+    override fun queryShortcuts(queryFlags: Int, user: UserHandle): List<ShortcutInfo>? = runCatching {
+        val query = LauncherApps.ShortcutQuery().setQueryFlags(queryFlags)
+        launcherApps.getShortcuts(query, user)
+    }.getOrNull()
+}
+
 /**
  * Android implementation of [PackageIndexSource] querying [LauncherApps] and observing lifecycle callbacks.
  * Supports multi-user and Android Work profiles by mapping [UserHandle] to long serial numbers via [UserManager].
  */
-class AndroidPackageIndexSource(
+class AndroidPackageIndexSource internal constructor(
     private val launcherApps: LauncherApps,
     private val userManager: UserManager,
     private val mainHandler: Handler = Handler(Looper.getMainLooper()),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val selfPackageName: String = "com.garan.drytoast",
+    private val shortcutHostBridge: ShortcutHostBridge = PlatformShortcutHostBridge(launcherApps),
 ) : PackageIndexSource {
+
+    constructor(
+        launcherApps: LauncherApps,
+        userManager: UserManager,
+        mainHandler: Handler = Handler(Looper.getMainLooper()),
+        ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+        selfPackageName: String = "com.garan.drytoast",
+    ) : this(
+        launcherApps = launcherApps,
+        userManager = userManager,
+        mainHandler = mainHandler,
+        ioDispatcher = ioDispatcher,
+        selfPackageName = selfPackageName,
+        shortcutHostBridge = PlatformShortcutHostBridge(launcherApps),
+    )
 
     constructor(context: Context, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : this(
         launcherApps = (context.applicationContext ?: context)
@@ -122,7 +154,86 @@ class AndroidPackageIndexSource(
                 }
             }
         }
-        null
+        return@withContext null
+    }
+
+    override suspend fun getStaticShortcuts(): List<AppShortcut> = withContext(ioDispatcher) {
+        if (!shortcutHostBridge.hasShortcutHostPermission()) {
+            return@withContext emptyList()
+        }
+
+        val profiles = launcherApps.profiles
+        val indexedShortcuts = mutableListOf<Pair<Int, AppShortcut>>()
+        val seenKeys = hashSetOf<String>()
+
+        for (user in profiles) {
+            val serial = userManager.getSerialNumberForUser(user)
+            val activities = runCatching { launcherApps.getActivityList(null, user) }.getOrNull().orEmpty()
+            if (activities.isEmpty()) continue
+
+            val appsByExactComponent = HashMap<Pair<String, String>, InstalledApp>(activities.size)
+            val primaryAppByPackage = HashMap<String, InstalledApp>(activities.size)
+            for (info in activities) {
+                val pkg = info.componentName.packageName
+                if (pkg == selfPackageName) continue
+                val component = ComponentKey(
+                    packageName = pkg,
+                    activityName = info.componentName.className,
+                    userSerial = serial,
+                )
+                val label = info.label?.toString()?.ifBlank { null } ?: pkg
+                val installedApp = InstalledApp(component = component, label = label)
+                knownComponents[component] = label
+                appsByExactComponent[pkg to info.componentName.className] = installedApp
+                primaryAppByPackage.putIfAbsent(pkg, installedApp)
+            }
+
+            val rawShortcuts = shortcutHostBridge.queryShortcuts(
+                LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST,
+                user,
+            ).orEmpty()
+
+            for (shortcutInfo in rawShortcuts) {
+                val pkg = shortcutInfo.`package`
+                if (pkg.isBlank() || pkg == selfPackageName) continue
+                if (!shortcutInfo.isEnabled) continue
+
+                val shortcutId = shortcutInfo.id.trim()
+                if (shortcutId.isEmpty()) continue
+
+                val label = shortcutInfo.shortLabel?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: shortcutInfo.longLabel?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: continue
+
+                val targetActivityName = shortcutInfo.activity?.className
+                val parentApp = (
+                    if (targetActivityName != null) {
+                        appsByExactComponent[pkg to targetActivityName]
+                    } else {
+                        null
+                    }
+                    ) ?: primaryAppByPackage[pkg] ?: continue
+
+                val shortcut = AppShortcut(
+                    parentComponent = parentApp.component,
+                    shortcutId = shortcutId,
+                    label = label,
+                    parentAppLabel = parentApp.label,
+                )
+                if (seenKeys.add(shortcut.key)) {
+                    indexedShortcuts.add(shortcutInfo.rank to shortcut)
+                }
+            }
+        }
+
+        indexedShortcuts
+            .sortedWith(
+                compareBy<Pair<Int, AppShortcut>> { it.second.parentAppLabel.lowercase() }
+                    .thenBy { it.first }
+                    .thenBy { it.second.label.lowercase() }
+                    .thenBy { it.second.shortcutId },
+            )
+            .map { it.second }
     }
 
     override fun observePackageChanges(): Flow<PackageChangeEvent> = callbackFlow {

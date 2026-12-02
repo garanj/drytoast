@@ -13,7 +13,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.core.model.AppAccessState
+import com.garan.drytoast.core.model.AppShortcut
 import com.garan.drytoast.core.model.ComponentKey
+import com.garan.drytoast.core.model.FrictionPolicy
 import com.garan.drytoast.core.search.MatchType
 import com.garan.drytoast.core.search.SearchItem
 import com.garan.drytoast.core.search.SearchResult
@@ -102,5 +104,82 @@ class DryToastSearchActionRowTest {
         assertThat(labelBounds.right).isAtMost(320.dp)
         assertThat(badgeBounds.right).isAtMost(320.dp)
         assertThat(badgeBounds.top).isAtLeast(labelBounds.bottom)
+    }
+
+    @Test
+    fun searchSurface_rendersStaticShortcutsWithReturnGlyphAndParentProvenance() {
+        val calendarKey = ComponentKey("com.example.calendar", "MainActivity", 0L)
+        val socialKey = ComponentKey("com.example.social", "MainActivity", 0L)
+        val newEvent = AppShortcut(calendarKey, "new_event", "New event", "Calendar")
+        val newPost = AppShortcut(socialKey, "new_post", "New post", "Social Feed")
+        val results = persistentListOf(
+            SearchResult(
+                item = SearchItem.Shortcut(newEvent, AppAccessState.Direct),
+                score = 800_000,
+                matchType = MatchType.PREFIX,
+            ),
+            SearchResult(
+                item = SearchItem.Shortcut(newPost, AppAccessState.Guarded(FrictionPolicy.TypedIntention)),
+                score = 800_000,
+                matchType = MatchType.PREFIX,
+            ),
+        )
+
+        composeRule.setContent {
+            DryToastTheme {
+                DryToastSearchSurface(
+                    query = "new",
+                    onQueryChange = {},
+                    results = results,
+                    onItemClick = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("search_shortcut_icon_com.example.calendar_new_event", useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("CALENDAR", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("SOCIAL FEED · GUARDED", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun quickActionRow_rendersPinnedStaticShortcutsWithReturnGlyphAndParentProvenance() {
+        val calendarKey = ComponentKey("com.example.calendar", "MainActivity", 0L)
+        val socialKey = ComponentKey("com.example.social", "MainActivity", 0L)
+        val quickActions = persistentListOf(
+            QuickActionUiItem(
+                slotNumber = 1,
+                component = calendarKey,
+                label = "New event",
+                accessState = AppAccessState.Direct,
+                shortcutId = "new_event",
+                parentAppLabel = "Calendar",
+            ),
+            QuickActionUiItem(
+                slotNumber = 2,
+                component = socialKey,
+                label = "New post",
+                accessState = AppAccessState.Guarded(FrictionPolicy.TypedIntention),
+                shortcutId = "new_post",
+                parentAppLabel = "Social Feed",
+            ),
+        )
+
+        composeRule.setContent {
+            DryToastTheme {
+                DryToastSearchSurface(
+                    query = "",
+                    isSearchActive = true,
+                    onQueryChange = {},
+                    results = persistentListOf(),
+                    quickActions = quickActions,
+                    onItemClick = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("quick_action_shortcut_icon_1", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("CALENDAR", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("SOCIAL FEED · GUARDED", useUnmergedTree = true).assertIsDisplayed()
     }
 }

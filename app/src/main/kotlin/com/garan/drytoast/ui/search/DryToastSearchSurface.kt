@@ -5,34 +5,26 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -61,7 +52,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,11 +64,9 @@ import com.garan.drytoast.core.search.SearchItem
 import com.garan.drytoast.core.search.SearchResult
 import com.garan.drytoast.ui.home.LocalHomeCanvasCompact
 import com.garan.drytoast.ui.motion.DryToastMotion
-import com.garan.drytoast.ui.settings.DryToastIcons
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import java.util.Locale
 
 const val SEARCH_PLACEHOLDER_TEST_TAG = "search_input_placeholder"
 const val SEARCH_INPUT_TEST_TAG = "search_input_field"
@@ -224,10 +212,11 @@ fun DryToastSearchSurface(
                                 val topResult = results.firstOrNull()
                                 if (topResult != null) {
                                     val item = topResult.item
-                                    // Reverse Search Drag: Guarded apps require full exact match on IME Go
-                                    val canQuickLaunch = item !is SearchItem.App ||
-                                        item.accessState !is AppAccessState.Guarded ||
-                                        topResult.matchType == MatchType.EXACT
+                                    // Reverse Search Drag: Guarded apps & shortcuts require full exact match on IME Go
+                                    val isGuarded =
+                                        (item is SearchItem.App && item.accessState is AppAccessState.Guarded) ||
+                                            (item is SearchItem.Shortcut && item.accessState is AppAccessState.Guarded)
+                                    val canQuickLaunch = !isGuarded || topResult.matchType == MatchType.EXACT
                                     if (canQuickLaunch) {
                                         onItemClick(item)
                                     } else {
@@ -372,211 +361,6 @@ fun DryToastSearchSurface(
                     }
                 }
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun SearchResultRow(
-    result: SearchResult,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false,
-) {
-    val baseLabelSmall = MaterialTheme.typography.labelSmall
-    val badgeTextStyle = remember(baseLabelSmall) {
-        baseLabelSmall.copy(
-            letterSpacing = 1.2.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-
-    val rowModifier = if (compact) {
-        modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 48.dp)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-            )
-            .padding(vertical = 8.dp)
-    } else {
-        modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 48.dp)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-            )
-            .padding(vertical = 12.dp)
-    }
-
-    val baseTitleMedium = MaterialTheme.typography.titleMedium
-    val labelTextStyle = remember(baseTitleMedium) {
-        baseTitleMedium.copy(textDirection = TextDirection.Content)
-    }
-
-    val colorScheme = MaterialTheme.colorScheme
-    val item = result.item
-    val isGuardedApp = item is SearchItem.App && item.accessState is AppAccessState.Guarded
-    val hasTrailingBadge = isGuardedApp || item is SearchItem.Action
-    val useStackedLargeFontLayout = LocalDensity.current.fontScale >= 1.35f && hasTrailingBadge
-
-    @Composable
-    fun LeadingAndTitle(labelModifier: Modifier) {
-        Row(
-            modifier = labelModifier,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (item is SearchItem.Action) {
-                Icon(
-                    imageVector = DryToastIcons.CommandPrompt,
-                    contentDescription = null,
-                    tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .size(16.dp)
-                        .testTag("search_action_icon_${item.id}"),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-            }
-            Text(
-                text = item.label,
-                style = labelTextStyle,
-                color = colorScheme.onSurface,
-            )
-        }
-    }
-
-    @Composable
-    fun TrailingBadge() {
-        when (item) {
-            is SearchItem.App -> {
-                if (item.accessState is AppAccessState.Guarded) {
-                    Text(
-                        text = stringResource(R.string.badge_guarded),
-                        style = badgeTextStyle,
-                        color = colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            is SearchItem.Action -> {
-                Box(
-                    modifier = Modifier
-                        .border(
-                            width = 1.dp,
-                            color = colorScheme.outlineVariant,
-                            shape = RoundedCornerShape(4.dp),
-                        )
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                        .testTag("search_action_badge_${item.id}"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.badge_action),
-                        style = badgeTextStyle,
-                        color = colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-    }
-
-    if (useStackedLargeFontLayout) {
-        Column(
-            modifier = rowModifier,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            LeadingAndTitle(labelModifier = Modifier.fillMaxWidth())
-            TrailingBadge()
-        }
-    } else {
-        Row(
-            modifier = rowModifier,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LeadingAndTitle(labelModifier = Modifier.weight(1f))
-            if (hasTrailingBadge) {
-                Spacer(modifier = Modifier.width(12.dp))
-                TrailingBadge()
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun QuickActionRow(
-    item: QuickActionUiItem,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false,
-) {
-    val layoutDirection = LocalLayoutDirection.current
-    val labelTextAlign = if (layoutDirection == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
-    val baseHeadlineMedium = MaterialTheme.typography.headlineMedium
-    val slotTextStyle = remember(baseHeadlineMedium) {
-        baseHeadlineMedium.copy(textDirection = TextDirection.Ltr)
-    }
-    val labelTextStyle = remember(baseHeadlineMedium, labelTextAlign) {
-        baseHeadlineMedium.copy(
-            textDirection = TextDirection.Content,
-            textAlign = labelTextAlign,
-        )
-    }
-    val baseLabelMedium = MaterialTheme.typography.labelMedium
-    val badgeTextStyle = remember(baseLabelMedium) {
-        baseLabelMedium.copy(
-            letterSpacing = 1.2.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-
-    val isBlocked = item.accessState is AppAccessState.Blocked
-    val isGuarded = item.accessState is AppAccessState.Guarded
-    val textColor = if (isBlocked) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface
-    val slotFormatted = String.format(Locale.ROOT, "%02d", item.slotNumber)
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 48.dp)
-            .testTag("quick_action_slot_${item.slotNumber}")
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-            )
-            .padding(vertical = if (compact) 10.dp else 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = slotFormatted,
-            style = slotTextStyle,
-            color = textColor,
-            maxLines = 1,
-        )
-
-        Spacer(modifier = Modifier.width(18.dp))
-
-        Text(
-            text = item.label,
-            style = labelTextStyle,
-            color = textColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-
-        if (isGuarded) {
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = stringResource(R.string.badge_guarded),
-                style = badgeTextStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

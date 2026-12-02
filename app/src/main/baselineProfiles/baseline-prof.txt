@@ -21,6 +21,7 @@ HSPLcom/garan/drytoast/ui/home/DryToastHomeScreenKt**;->**(**)**
 HSPLcom/garan/drytoast/ui/home/DryToastHomeCanvasKt**;->**(**)**
 HSPLcom/garan/drytoast/ui/home/HomeHeadersAndBadgesKt**;->**(**)**
 HSPLcom/garan/drytoast/ui/search/DryToastSearchSurfaceKt**;->**(**)**
+HSPLcom/garan/drytoast/ui/search/SearchRowsKt**;->**(**)**
 Lcom/garan/drytoast/ui/search/SearchViewModel;
 HSPLcom/garan/drytoast/ui/search/SearchViewModel**;->**(**)**
 Lcom/garan/drytoast/ui/settings/SettingsViewModel;

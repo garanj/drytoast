@@ -90,6 +90,7 @@ class ConfigBackupCodecTest {
                 showRest = true,
                 showDialerIcon = false,
                 showHelpIcon = false,
+                showAppShortcutsInSearch = false,
                 requireFullTypingOfGuardedApps = true,
                 requireRebootForSettingsChange = true,
                 guardedSessionGraceMinutes = 15,
@@ -110,6 +111,12 @@ class ConfigBackupCodecTest {
                 quickActions = listOf(
                     InstalledApp(camera, "Camera"),
                     InstalledApp(gmail, "Gmail"),
+                    InstalledApp(
+                        component = gmail,
+                        label = "Compose",
+                        shortcutId = "compose_email",
+                        parentAppLabel = "Gmail",
+                    ),
                 ),
             ),
             customProfiles = listOf(

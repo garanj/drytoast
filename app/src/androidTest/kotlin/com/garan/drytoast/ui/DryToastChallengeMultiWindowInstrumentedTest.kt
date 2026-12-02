@@ -43,6 +43,7 @@ class DryToastChallengeMultiWindowInstrumentedTest {
     fun tearDown() {
         scenario?.close()
         device.pressHome()
+        device.waitForIdle()
     }
 
     @Test

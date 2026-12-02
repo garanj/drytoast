@@ -2,8 +2,12 @@ package com.garan.drytoast.ui.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -20,6 +24,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -31,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
 import com.garan.drytoast.core.model.BaseProfileSettings
-import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.FrictionChoice
 import com.garan.drytoast.core.model.InstalledApp
 
@@ -240,7 +244,7 @@ internal fun formatGuardedGraceOptionLabel(minutes: Int): String = when (minutes
 
 internal fun LazyListScope.settingsQuickActionsSection(
     quickActions: List<InstalledApp>,
-    onRemoveQuickAction: (ComponentKey) -> Unit,
+    onRemoveQuickActionItem: (InstalledApp) -> Unit,
     onShowAddQuickActionSheet: () -> Unit,
 ) {
     item(key = "header_quick_actions") {
@@ -260,8 +264,7 @@ internal fun LazyListScope.settingsQuickActionsSection(
         }
     } else {
         quickActions.forEachIndexed { index, quickApp ->
-            val comp = quickApp.component
-            item(key = "quick_action_${comp.id}") {
+            item(key = "quick_action_${quickApp.quickActionKey}") {
                 val slotFormatted = String.format(java.util.Locale.ROOT, "%02d", index + 1)
 
                 ListItem(
@@ -273,13 +276,34 @@ internal fun LazyListScope.settingsQuickActionsSection(
                         )
                     },
                     headlineContent = {
-                        Text(
-                            text = quickApp.label,
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (quickApp.isShortcut) {
+                                Icon(
+                                    imageVector = DryToastIcons.ShortcutArrow,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                            }
+                            Text(
+                                text = quickApp.label,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                    },
+                    supportingContent = if (quickApp.isShortcut) {
+                        {
+                            Text(
+                                text = quickApp.parentAppLabel.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    } else {
+                        null
                     },
                     trailingContent = {
-                        IconButton(onClick = { onRemoveQuickAction(comp) }) {
+                        IconButton(onClick = { onRemoveQuickActionItem(quickApp) }) {
                             Icon(
                                 imageVector = DryToastIcons.Delete,
                                 contentDescription = stringResource(R.string.cd_delete),

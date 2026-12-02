@@ -187,9 +187,15 @@ fun DryToastHomeScreen(
         }
     }
 
-    fun confirmGuardedOpen(component: com.garan.drytoast.core.model.ComponentKey) {
+    fun confirmGuardedOpen(gate: com.garan.drytoast.ui.search.ActiveFrictionGate) {
+        val component = gate.app.component
+        val shortcutId = gate.shortcutId
         viewModel.confirmFrictionAndLaunch(component) {
-            val launched = appLauncher.launchApp(component)
+            val launched = if (shortcutId != null) {
+                appLauncher.launchShortcut(component, shortcutId)
+            } else {
+                appLauncher.launchApp(component)
+            }
             if (launched) {
                 resetSearchAndHideIme()
             }
@@ -251,7 +257,7 @@ fun DryToastHomeScreen(
                 DragSortSurface(
                     pairCount = policy.pairCount,
                     onConfirmOpen = {
-                        confirmGuardedOpen(activeFriction.app.component)
+                        confirmGuardedOpen(activeFriction)
                     },
                     onDismiss = {
                         viewModel.dismissFriction()
@@ -263,7 +269,7 @@ fun DryToastHomeScreen(
                 CaretTracingSurface(
                     totalDurationMs = policy.seconds * 1000L,
                     onConfirmOpen = {
-                        confirmGuardedOpen(activeFriction.app.component)
+                        confirmGuardedOpen(activeFriction)
                     },
                     onDismiss = {
                         viewModel.dismissFriction()
@@ -275,7 +281,7 @@ fun DryToastHomeScreen(
                 TypedIntentionSurface(
                     appLabel = activeFriction.app.label,
                     onConfirmOpen = {
-                        confirmGuardedOpen(activeFriction.app.component)
+                        confirmGuardedOpen(activeFriction)
                     },
                     onDismiss = {
                         viewModel.dismissFriction()
@@ -370,7 +376,11 @@ fun DryToastHomeScreen(
                     onQuickActionClick = { quickItem ->
                         diagnosticTapTracker.reset()
                         viewModel.launchQuickAction(quickItem) {
-                            val launched = appLauncher.launchApp(quickItem.component)
+                            val launched = if (quickItem.shortcutId != null) {
+                                appLauncher.launchShortcut(quickItem.component, quickItem.shortcutId)
+                            } else {
+                                appLauncher.launchApp(quickItem.component)
+                            }
                             if (launched) {
                                 resetSearchAndHideIme()
                             }
@@ -416,12 +426,42 @@ fun DryToastHomeScreen(
                                     }
                                 }
                             }
+                            is SearchItem.Shortcut -> {
+                                when (val result = viewModel.evaluateLaunch(item)) {
+                                    is LaunchResult.Launched -> {
+                                        val launched = appLauncher.launchShortcut(
+                                            item.shortcut.parentComponent,
+                                            item.shortcut.shortcutId,
+                                        )
+                                        if (launched) {
+                                            resetSearchAndHideIme()
+                                        }
+                                    }
+                                    is LaunchResult.FrictionRequired -> {
+                                        hapticEngine.resistanceDetent()
+                                        val requiresKeyboard = result.policy is FrictionPolicy.TypedIntention ||
+                                            result.policy is FrictionPolicy.SessionBudget
+                                        if (!requiresKeyboard) {
+                                            hideImeAndClearFocus()
+                                        }
+                                        viewModel.openShortcutFriction(item, result.policy)
+                                    }
+                                    is LaunchResult.Blocked -> {
+                                        hapticEngine.resistanceDetent()
+                                    }
+                                }
+                            }
                         }
                     },
                     onItemLongClick = { item ->
-                        if (item is SearchItem.App) {
+                        val targetComponent = when (item) {
+                            is SearchItem.App -> item.component
+                            is SearchItem.Shortcut -> item.shortcut.parentComponent
+                            is SearchItem.Action -> null
+                        }
+                        if (targetComponent != null) {
                             hapticEngine.resistanceDetent()
-                            val opened = appLauncher.openAppInfo(item.component)
+                            val opened = appLauncher.openAppInfo(targetComponent)
                             if (opened) {
                                 resetSearchAndHideIme()
                             }

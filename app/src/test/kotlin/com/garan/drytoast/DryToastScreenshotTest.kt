@@ -202,6 +202,66 @@ class DryToastScreenshotTest {
     }
 
     @Test
+    fun snapshotSearchSurfaceWithShortcuts() {
+        val calendarKey = ComponentKey("com.google.android.calendar", "AllInOneActivity", 0L)
+        val socialKey = ComponentKey("com.example.social", "MainActivity", 0L)
+        val newEvent = com.garan.drytoast.core.model.AppShortcut(
+            parentComponent = calendarKey,
+            shortcutId = "new_event",
+            label = "New event",
+            parentAppLabel = "Calendar",
+        )
+        val newPost = com.garan.drytoast.core.model.AppShortcut(
+            parentComponent = socialKey,
+            shortcutId = "new_post",
+            label = "New post",
+            parentAppLabel = "Social Feed",
+        )
+
+        val results = persistentListOf(
+            SearchResult(
+                item = SearchItem.App(calendarKey, "Newstand", AppAccessState.Direct),
+                score = 799_995,
+                matchType = MatchType.PREFIX,
+            ),
+            SearchResult(
+                item = SearchItem.Shortcut(newEvent, AppAccessState.Direct),
+                score = 799_994,
+                matchType = MatchType.PREFIX,
+            ),
+            SearchResult(
+                item = SearchItem.Shortcut(
+                    newPost,
+                    AppAccessState.Guarded(FrictionPolicy.TypedIntention),
+                ),
+                score = 799_995,
+                matchType = MatchType.PREFIX,
+            ),
+        )
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                DryToastHomeCanvas(
+                    timeText = "10:09",
+                    dateText = "Monday, November 2",
+                    statusText = "Focus · Deep Work",
+                    showDialerIcon = false,
+                    showHelpIcon = false,
+                ) {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    DryToastSearchSurface(
+                        query = "new",
+                        onQueryChange = {},
+                        results = results,
+                        onItemClick = {},
+                    )
+                }
+            }
+        }
+        verifyAndArchiveSnapshot("search_with_shortcuts.png")
+    }
+
+    @Test
     fun snapshotSearchSurfaceGuardedFriction() {
         val socialKey = ComponentKey("com.example.social", "com.example.social.MainActivity", 0L)
 

@@ -2,6 +2,7 @@ package com.garan.drytoast.core.search
 
 import com.garan.drytoast.core.gatekeeper.IntentGatekeeper
 import com.garan.drytoast.core.model.AppAccessState
+import com.garan.drytoast.core.model.AppShortcut
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.FrictionPolicy
 import com.garan.drytoast.core.model.Profile
@@ -365,5 +366,130 @@ class SearchEngineTest {
 
         assertThat(results).hasSize(1)
         assertThat(results.first().item).isSameInstanceAs(candidate.directItem)
+    }
+
+    @Test
+    fun `static shortcuts inherit parent app gatekeeper rules and require query length at least 2`() {
+        val calendarKey = ComponentKey("com.google.android.calendar", "AllInOneActivity")
+        val shortcuts = listOf(
+            ShortcutSearchCandidate(AppShortcut(calendarKey, "new_event", "New event", "Calendar")),
+            ShortcutSearchCandidate(AppShortcut(slackKey, "new_dm", "New message", "Slack")),
+            ShortcutSearchCandidate(AppShortcut(youtubeKey, "new_short", "New video", "YouTube")),
+            ShortcutSearchCandidate(AppShortcut(dialerKey, "new_call", "New call", "Phone")),
+        )
+        val profile = Profile(
+            id = "focus",
+            name = "Focus",
+            appRules = mapOf(
+                calendarKey to AppAccessState.Direct,
+                slackKey to AppAccessState.Guarded(FrictionPolicy.TypedIntention),
+                youtubeKey to AppAccessState.Blocked,
+                dialerKey to AppAccessState.Blocked,
+            ),
+        )
+
+        // 1-char query "n" suppresses shortcuts completely so single-letter searches stay uncluttered
+        val oneCharResults = engine.search(
+            query = "n",
+            candidates = installedApps,
+            actions = launcherActions,
+            profile = profile,
+            defaultDialerPackage = defaultDialerPackage,
+            shortcuts = shortcuts,
+        )
+        assertThat(oneCharResults.filter { it.item is SearchItem.Shortcut }).isEmpty()
+
+        // "new" surfaces Allowed (Calendar), Guarded (Slack with Guarded state), and Default Dialer
+        // (Phone permanently Direct), while strictly hiding Blocked YouTube's shortcut!
+        val results = engine.search(
+            query = "new",
+            candidates = installedApps,
+            actions = launcherActions,
+            profile = profile,
+            defaultDialerPackage = defaultDialerPackage,
+            shortcuts = shortcuts,
+        )
+        val shortcutItems = results.mapNotNull { it.item as? SearchItem.Shortcut }
+        assertThat(shortcutItems.map { it.shortcut.shortcutId })
+            .containsExactly("new_call", "new_event", "new_dm")
+            .inOrder()
+
+        val slackShortcut = shortcutItems.first { it.shortcut.shortcutId == "new_dm" }
+        assertThat(slackShortcut.accessState).isEqualTo(AppAccessState.Guarded(FrictionPolicy.TypedIntention))
+
+        val dialerShortcut = shortcutItems.first { it.shortcut.shortcutId == "new_call" }
+        assertThat(dialerShortcut.accessState).isEqualTo(AppAccessState.Direct)
+    }
+
+    @Test
+    fun `static shortcuts rank below apps and actions support app-plus-verb queries and never auto-launch`() {
+        val ambientProfile = Profile(id = "ambient", name = "Ambient")
+        val calendarKey = ComponentKey("com.google.android.calendar", "AllInOneActivity")
+        val notesKey = ComponentKey("com.example.notes", "MainActivity")
+        val settingsAppKey = ComponentKey("com.android.settings", "Settings")
+        val candidates = installedApps + listOf(
+            AppSearchCandidate(calendarKey, "Calendar"),
+            AppSearchCandidate(notesKey, "Notes"),
+            AppSearchCandidate(settingsAppKey, "Settings"),
+        )
+        val shortcuts = listOf(
+            ShortcutSearchCandidate(AppShortcut(calendarKey, "new_event", "New event", "Calendar")),
+            ShortcutSearchCandidate(AppShortcut(notesKey, "new_note", "New note", "Notes")),
+            ShortcutSearchCandidate(AppShortcut(notesKey, "settings_note", "Settings sync", "Notes")),
+        )
+
+        // 1. Equal PREFIX tier on "set": App ("Settings") > Action ("Dry Toast Settings", "Set Pure Black Wallpaper") > Shortcut ("Settings sync")
+        val setResults = engine.search(
+            query = "set",
+            candidates = candidates,
+            actions = launcherActions,
+            profile = ambientProfile,
+            defaultDialerPackage = defaultDialerPackage,
+            shortcuts = shortcuts,
+        )
+        assertThat(setResults.map { it.item.label }).containsExactly(
+            "Settings",
+            "Dry Toast Settings",
+            "Set Pure Black Wallpaper",
+            "Settings sync",
+        ).inOrder()
+
+        // 2. Typing "cal" matches ONLY the Calendar app (without dumping Calendar's shortcuts) and auto-launches Calendar!
+        val calResponse = engine.searchWithAutoLaunch(
+            query = "cal",
+            candidates = candidates,
+            actions = launcherActions,
+            profile = ambientProfile,
+            defaultDialerPackage = defaultDialerPackage,
+            shortcuts = shortcuts,
+        )
+        assertThat(calResponse.results).hasSize(1)
+        assertThat((calResponse.autoLaunchCandidate as? SearchItem.App)?.component).isEqualTo(calendarKey)
+
+        // 3. Multi-word "cal new" narrows specifically to Calendar's "New event" shortcut (excluding Notes's "New note")
+        val calNewResponse = engine.searchWithAutoLaunch(
+            query = "cal new",
+            candidates = candidates,
+            actions = launcherActions,
+            profile = ambientProfile,
+            defaultDialerPackage = defaultDialerPackage,
+            shortcuts = shortcuts,
+        )
+        assertThat(calNewResponse.results).hasSize(1)
+        assertThat((calNewResponse.results.single().item as SearchItem.Shortcut).shortcut.shortcutId)
+            .isEqualTo("new_event")
+        assertThat(calNewResponse.autoLaunchCandidate).isNull()
+
+        // 4. Even an exact unique shortcut match ("New event") never auto-launches without explicit tap / IME Go
+        val exactShortcutResponse = engine.searchWithAutoLaunch(
+            query = "New event",
+            candidates = candidates,
+            actions = launcherActions,
+            profile = ambientProfile,
+            defaultDialerPackage = defaultDialerPackage,
+            shortcuts = shortcuts,
+        )
+        assertThat(exactShortcutResponse.results).hasSize(1)
+        assertThat(exactShortcutResponse.autoLaunchCandidate).isNull()
     }
 }

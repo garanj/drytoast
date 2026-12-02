@@ -58,6 +58,7 @@ object SettingsTestTags {
     const val DISCARD_PENDING_CHANGES_BUTTON = "settings_discard_pending_changes"
     const val TOGGLE_SHOW_DIALER_ICON = "settings_toggle_show_dialer_icon"
     const val TOGGLE_SHOW_HELP_ICON = "settings_toggle_show_help_icon"
+    const val TOGGLE_SHOW_APP_SHORTCUTS = "settings_toggle_show_app_shortcuts"
     const val TOGGLE_REQUIRE_REBOOT = "settings_toggle_require_reboot"
     const val NAV_HARDENED_MODE = "settings_nav_hardened_mode"
     const val NAV_BREAK_GLASS = "settings_nav_break_glass"
@@ -107,6 +108,8 @@ fun DryToastSettingsScreen(
     onNavigateToBreakGlass: () -> Unit = {},
     onUpdateShowDialerIcon: (Boolean) -> Unit = {},
     onUpdateShowHelpIcon: (Boolean) -> Unit = {},
+    onUpdateShowAppShortcuts: (Boolean) -> Unit = {},
+    onRemoveQuickActionItem: ((InstalledApp) -> Unit)? = null,
     onUpdateRequireReboot: (Boolean) -> Unit = {},
     onUpdateGuardedSessionGraceMinutes: (Int) -> Unit = {},
     onDiscardPendingChanges: () -> Unit = {},
@@ -237,7 +240,7 @@ fun DryToastSettingsScreen(
 
                 settingsQuickActionsSection(
                     quickActions = uiState.baseProfile.quickActions,
-                    onRemoveQuickAction = onRemoveQuickAction,
+                    onRemoveQuickActionItem = onRemoveQuickActionItem ?: { onRemoveQuickAction(it.component) },
                     onShowAddQuickActionSheet = { showAddQuickActionSheet = true },
                 )
 
@@ -319,6 +322,15 @@ fun DryToastSettingsScreen(
                         checked = uiState.general.showHelpIcon,
                         onCheckedChange = onUpdateShowHelpIcon,
                         modifier = Modifier.testTag(SettingsTestTags.TOGGLE_SHOW_HELP_ICON),
+                    )
+                }
+
+                item(key = "toggle_show_app_shortcuts") {
+                    SettingsToggleItem(
+                        label = stringResource(R.string.setting_show_app_shortcuts),
+                        checked = uiState.general.showAppShortcutsInSearch,
+                        onCheckedChange = onUpdateShowAppShortcuts,
+                        modifier = Modifier.testTag(SettingsTestTags.TOGGLE_SHOW_APP_SHORTCUTS),
                     )
                 }
 
@@ -433,6 +445,7 @@ fun DryToastSettingsScreen(
     if (showAddQuickActionSheet) {
         AddQuickActionBottomSheet(
             availableApps = uiState.availableApps,
+            availableShortcuts = uiState.availableShortcuts,
             quickActions = uiState.baseProfile.quickActions,
             onAddQuickAction = onAddQuickAction,
             onDismiss = { showAddQuickActionSheet = false },

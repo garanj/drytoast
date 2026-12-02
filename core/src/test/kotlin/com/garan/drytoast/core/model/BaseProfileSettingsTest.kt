@@ -28,6 +28,21 @@ class BaseProfileSettingsTest {
     }
 
     @Test
+    fun `quick actions allow app and distinct shortcuts from same parent while rejecting duplicates`() {
+        val calendarKey = ComponentKey("com.google.android.calendar", "AllInOneActivity")
+        val calendarApp = InstalledApp(calendarKey, "Calendar")
+        val newEvent = AppShortcut(calendarKey, "new_event", "New event", "Calendar").toQuickActionApp()
+        val newReminder = AppShortcut(calendarKey, "new_reminder", "New reminder", "Calendar").toQuickActionApp()
+
+        val valid = BaseProfileSettings(quickActions = listOf(calendarApp, newEvent, newReminder))
+        assertThat(valid.quickActions).hasSize(3)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            BaseProfileSettings(quickActions = listOf(newEvent, newEvent))
+        }
+    }
+
+    @Test
     fun `universal dialer invariant always resolves to Direct access`() {
         val settings = BaseProfileSettings(
             appAssignments = mapOf(

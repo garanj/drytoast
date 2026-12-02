@@ -58,6 +58,7 @@ class DryToastMasterDetailInstrumentedTest {
             InstrumentationRegistry.getInstrumentation().uiAutomation.dropShellPermissionIdentity()
         }
         device.pressHome()
+        device.waitForIdle()
     }
 
     @Test
@@ -85,7 +86,7 @@ class DryToastMasterDetailInstrumentedTest {
                 activity.setShowWhenLocked(true)
                 activity.setTurnScreenOn(true)
                 activity.searchViewModel.activateSearch()
-                activity.searchViewModel.onQueryChanged("settings")
+                activity.searchViewModel.onQueryChanged("dry toast settings")
             }
             assertThat(waitForActivityWindowFocus()).isTrue()
 

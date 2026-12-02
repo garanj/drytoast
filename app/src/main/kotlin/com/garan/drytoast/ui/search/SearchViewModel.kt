@@ -36,6 +36,7 @@ import com.garan.drytoast.core.search.FuzzyMatcher
 import com.garan.drytoast.core.search.SearchEngine
 import com.garan.drytoast.core.search.SearchItem
 import com.garan.drytoast.core.search.SearchResult
+import com.garan.drytoast.core.search.ShortcutSearchCandidate
 import com.garan.drytoast.schedule.ScheduleTransitionNotifier
 import com.garan.drytoast.ui.launcher.DialerPackageResolver
 import kotlinx.collections.immutable.ImmutableList
@@ -55,13 +56,15 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.random.Random
 
-data class ActiveFrictionGate(val app: SearchItem.App, val policy: FrictionPolicy)
+data class ActiveFrictionGate(val app: SearchItem.App, val policy: FrictionPolicy, val shortcutId: String? = null)
 
 data class QuickActionUiItem(
     val slotNumber: Int,
     val component: ComponentKey,
     val label: String,
     val accessState: AppAccessState,
+    val shortcutId: String? = null,
+    val parentAppLabel: String? = null,
 )
 
 data class SearchUiState(
@@ -127,6 +130,13 @@ class SearchViewModel(
 
     @Volatile
     private var candidates: List<AppSearchCandidate> = emptyList()
+
+    @Volatile
+    private var shortcutCandidates: List<ShortcutSearchCandidate> = emptyList()
+
+    private fun activeShortcutCandidates(
+        settings: GeneralSettings = _uiState.value.generalSettings,
+    ): List<ShortcutSearchCandidate> = if (settings.showAppShortcutsInSearch) shortcutCandidates else emptyList()
 
     @Volatile
     private var currentActions: List<ActionCandidate> = actions
@@ -217,8 +227,10 @@ class SearchViewModel(
 
         viewModelScope.launch(ioDispatcher) {
             val apps = packageIndexSource.getInstalledApps()
+            val shortcuts = packageIndexSource.getStaticShortcuts()
             candidatesMutex.withLock {
                 candidates = apps.map { AppSearchCandidate(it.component, it.label) }
+                shortcutCandidates = shortcuts.map { ShortcutSearchCandidate(it) }
                 val currentQuery = _uiState.value.query
                 if (currentQuery.isNotBlank()) {
                     performSearch(currentQuery)
@@ -228,6 +240,12 @@ class SearchViewModel(
             packageIndexSource.observePackageChanges().collect { event ->
                 if (event is PackageChangeEvent.Removed) {
                     settingsRepository?.removeApps(setOf(event.component))
+                }
+                val refreshedShortcuts = when (event) {
+                    is PackageChangeEvent.Added, is PackageChangeEvent.Changed -> {
+                        packageIndexSource.getStaticShortcuts()
+                    }
+                    is PackageChangeEvent.Removed -> null
                 }
                 candidatesMutex.withLock {
                     candidates = when (event) {
@@ -241,6 +259,18 @@ class SearchViewModel(
                         is PackageChangeEvent.Changed -> {
                             candidates.filterNot { it.component == event.component } +
                                 AppSearchCandidate(event.app.component, event.app.label)
+                        }
+                    }
+                    shortcutCandidates = if (refreshedShortcuts != null) {
+                        refreshedShortcuts.map { ShortcutSearchCandidate(it) }
+                    } else {
+                        val remainingPkgUsers = candidates.mapTo(hashSetOf()) {
+                            it.component.packageName to it.component.userSerial
+                        }
+                        shortcutCandidates.filter { candidate ->
+                            val parent = candidate.shortcut.parentComponent
+                            parent != (event as PackageChangeEvent.Removed).component &&
+                                (parent.packageName to parent.userSerial) in remainingPkgUsers
                         }
                     }
                 }
@@ -319,6 +349,36 @@ class SearchViewModel(
         _uiState.update { it.copy(activeFriction = ActiveFrictionGate(app, policy)) }
     }
 
+    fun openShortcutFriction(shortcutItem: SearchItem.Shortcut, policy: FrictionPolicy) {
+        if (_uiState.value.generalSettings.requireFullTypingOfGuardedApps &&
+            !matchesFullShortcutTyping(_uiState.value.query, shortcutItem)
+        ) {
+            hapticEngine.resistanceDetent()
+            return
+        }
+        val shortcut = shortcutItem.shortcut
+        _uiState.update {
+            it.copy(
+                activeFriction = ActiveFrictionGate(
+                    app = SearchItem.App(
+                        component = shortcut.parentComponent,
+                        label = shortcut.parentAppLabel,
+                        accessState = AppAccessState.Guarded(policy),
+                    ),
+                    policy = policy,
+                    shortcutId = shortcut.shortcutId,
+                ),
+            )
+        }
+    }
+
+    private fun matchesFullShortcutTyping(rawQuery: String, item: SearchItem.Shortcut): Boolean {
+        val query = rawQuery.trim()
+        val label = item.shortcut.label.trim()
+        val composite = "${item.shortcut.parentAppLabel.trim()} $label"
+        return query.equals(label, ignoreCase = true) || query.equals(composite, ignoreCase = true)
+    }
+
     fun dismissFriction() {
         _uiState.update { it.copy(activeFriction = null) }
     }
@@ -372,8 +432,13 @@ class SearchViewModel(
                 _uiState.update {
                     it.copy(
                         activeFriction = ActiveFrictionGate(
-                            SearchItem.App(item.component, item.label, access),
-                            access.policy,
+                            app = SearchItem.App(
+                                component = item.component,
+                                label = item.parentAppLabel ?: item.label,
+                                accessState = access,
+                            ),
+                            policy = access.policy,
+                            shortcutId = item.shortcutId,
                         ),
                     )
                 }
@@ -423,6 +488,8 @@ class SearchViewModel(
                 component = comp,
                 label = quickApp.label,
                 accessState = access,
+                shortcutId = quickApp.shortcutId,
+                parentAppLabel = quickApp.parentAppLabel,
             )
         }.toImmutableList()
 
@@ -431,6 +498,7 @@ class SearchViewModel(
             .toImmutableList()
 
         val snapshotCandidates = candidates
+        val snapshotShortcuts = activeShortcutCandidates(effectiveSettings.general)
         _uiState.update { current ->
             val currentQuery = current.query
             if (currentQuery.isNotBlank()) {
@@ -440,6 +508,7 @@ class SearchViewModel(
                     actions = currentActions,
                     profile = workingSet.effectiveProfile,
                     defaultDialerPackage = dialerPkg,
+                    shortcuts = snapshotShortcuts,
                 )
                 current.copy(
                     generalSettings = effectiveSettings.general,
@@ -514,6 +583,28 @@ class SearchViewModel(
             }
         }
         is SearchItem.Action -> LaunchResult.Launched
+        is SearchItem.Shortcut -> {
+            val parentComp = item.shortcut.parentComponent
+            val dialerPkg = refreshDialerPackage()
+            val isDefaultDialer = parentComp.packageName.equals(dialerPkg, ignoreCase = true)
+            val effectiveAccess = coordinator.resolveAppAccess(parentComp, isDefaultDialer)
+                ?: gatekeeper.resolveAccess(parentComp, activeProfile, dialerPkg)
+
+            val result = when (effectiveAccess) {
+                is AppAccessState.Direct -> LaunchResult.Launched
+                is AppAccessState.Guarded -> LaunchResult.FrictionRequired(effectiveAccess.policy)
+                is AppAccessState.Blocked -> LaunchResult.Blocked
+            }
+            if (result is LaunchResult.FrictionRequired &&
+                _uiState.value.generalSettings.requireFullTypingOfGuardedApps &&
+                !matchesFullShortcutTyping(_uiState.value.query, item)
+            ) {
+                hapticEngine.resistanceDetent()
+                LaunchResult.Blocked
+            } else {
+                result
+            }
+        }
     }
 
     private fun performSearch(query: String) {
@@ -529,12 +620,14 @@ class SearchViewModel(
         }
 
         val snapshotCandidates = candidates
+        val snapshotShortcuts = activeShortcutCandidates()
         val response = searchEngine.searchWithAutoLaunch(
             query = query,
             candidates = snapshotCandidates,
             actions = currentActions,
             profile = activeProfile,
             defaultDialerPackage = currentDialerPackage,
+            shortcuts = snapshotShortcuts,
         )
 
         val trimmed = query.trim()

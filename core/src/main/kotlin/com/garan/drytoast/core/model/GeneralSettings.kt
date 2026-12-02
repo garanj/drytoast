@@ -32,6 +32,7 @@ data class GeneralSettings(
     val showRest: Boolean = true,
     val showDialerIcon: Boolean = true,
     val showHelpIcon: Boolean = true,
+    val showAppShortcutsInSearch: Boolean = true,
     val requireFullTypingOfGuardedApps: Boolean = false,
     val hasSeenFirstRunHint: Boolean = false,
     val requireRebootForSettingsChange: Boolean = false,
@@ -63,6 +64,7 @@ data class GeneralSettings(
         showRest == other.showRest &&
         showDialerIcon == other.showDialerIcon &&
         showHelpIcon == other.showHelpIcon &&
+        showAppShortcutsInSearch == other.showAppShortcutsInSearch &&
         requireFullTypingOfGuardedApps == other.requireFullTypingOfGuardedApps &&
         requireRebootForSettingsChange == other.requireRebootForSettingsChange &&
         guardedSessionGraceMinutes == other.guardedSessionGraceMinutes &&
