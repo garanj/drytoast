@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,17 +19,20 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -69,6 +74,7 @@ import com.garan.drytoast.core.search.SearchItem
 import com.garan.drytoast.core.search.SearchResult
 import com.garan.drytoast.ui.home.LocalHomeCanvasCompact
 import com.garan.drytoast.ui.motion.DryToastMotion
+import com.garan.drytoast.ui.settings.DryToastIcons
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -413,18 +419,39 @@ fun SearchResultRow(
     }
 
     val colorScheme = MaterialTheme.colorScheme
-    Row(
-        modifier = rowModifier,
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = result.item.label,
-            style = labelTextStyle,
-            color = colorScheme.onSurface,
-        )
+    val item = result.item
+    val isGuardedApp = item is SearchItem.App && item.accessState is AppAccessState.Guarded
+    val hasTrailingBadge = isGuardedApp || item is SearchItem.Action
+    val useStackedLargeFontLayout = LocalDensity.current.fontScale >= 1.35f && hasTrailingBadge
 
-        when (val item = result.item) {
+    @Composable
+    fun LeadingAndTitle(labelModifier: Modifier) {
+        Row(
+            modifier = labelModifier,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (item is SearchItem.Action) {
+                Icon(
+                    imageVector = DryToastIcons.CommandPrompt,
+                    contentDescription = null,
+                    tint = colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .size(16.dp)
+                        .testTag("search_action_icon_${item.id}"),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            Text(
+                text = item.label,
+                style = labelTextStyle,
+                color = colorScheme.onSurface,
+            )
+        }
+    }
+
+    @Composable
+    fun TrailingBadge() {
+        when (item) {
             is SearchItem.App -> {
                 if (item.accessState is AppAccessState.Guarded) {
                     Text(
@@ -435,11 +462,45 @@ fun SearchResultRow(
                 }
             }
             is SearchItem.Action -> {
-                Text(
-                    text = stringResource(R.string.badge_action),
-                    style = badgeTextStyle,
-                    color = colorScheme.onSurfaceVariant,
-                )
+                Box(
+                    modifier = Modifier
+                        .border(
+                            width = 1.dp,
+                            color = colorScheme.outlineVariant,
+                            shape = RoundedCornerShape(4.dp),
+                        )
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .testTag("search_action_badge_${item.id}"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.badge_action),
+                        style = badgeTextStyle,
+                        color = colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+
+    if (useStackedLargeFontLayout) {
+        Column(
+            modifier = rowModifier,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            LeadingAndTitle(labelModifier = Modifier.fillMaxWidth())
+            TrailingBadge()
+        }
+    } else {
+        Row(
+            modifier = rowModifier,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LeadingAndTitle(labelModifier = Modifier.weight(1f))
+            if (hasTrailingBadge) {
+                Spacer(modifier = Modifier.width(12.dp))
+                TrailingBadge()
             }
         }
     }

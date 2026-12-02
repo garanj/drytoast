@@ -27,8 +27,9 @@ class SearchEngineTest {
     )
 
     private val launcherActions = listOf(
-        ActionCandidate("settings", "Launcher Settings", shortcutKeyword = "settings"),
-        ActionCandidate("profiles", "Edit Profiles", shortcutKeyword = "profiles"),
+        ActionCandidate("settings", "Dry Toast Settings", shortcutKeyword = "settings"),
+        ActionCandidate("wallpaper", "Set Pure Black Wallpaper", shortcutKeyword = "wallpaper"),
+        ActionCandidate("feedback", "Send Feedback", shortcutKeyword = "feedback"),
     )
 
     private val defaultDialerPackage = "com.google.android.dialer"
@@ -77,30 +78,189 @@ class SearchEngineTest {
     }
 
     @Test
-    fun `colon or comma prefix restricts search to launcher actions`() {
+    fun `unified search matches launcher actions directly without prefix`() {
         val ambientProfile = Profile(id = "ambient", name = "Ambient")
 
-        val colonResults = engine.search(
-            query = ":set",
+        val settingsResults = engine.search(
+            query = "set",
             candidates = installedApps,
             actions = launcherActions,
             profile = ambientProfile,
             defaultDialerPackage = defaultDialerPackage,
         )
 
-        assertThat(colonResults).hasSize(1)
-        assertThat((colonResults.first().item as SearchItem.Action).id).isEqualTo("settings")
+        val actionIds = settingsResults.mapNotNull { (it.item as? SearchItem.Action)?.id }
+        assertThat(actionIds).contains("settings")
+        assertThat(actionIds).contains("wallpaper")
 
-        val commaResults = engine.search(
-            query = ",prof",
+        val feedbackResults = engine.search(
+            query = "feed",
             candidates = installedApps,
             actions = launcherActions,
             profile = ambientProfile,
             defaultDialerPackage = defaultDialerPackage,
         )
+        assertThat(feedbackResults).hasSize(1)
+        assertThat((feedbackResults.single().item as SearchItem.Action).id).isEqualTo("feedback")
+    }
 
-        assertThat(commaResults).hasSize(1)
-        assertThat((commaResults.first().item as SearchItem.Action).id).isEqualTo("profiles")
+    @Test
+    fun `colon and comma prefixes are not treated as special action filter syntax`() {
+        val ambientProfile = Profile(id = "ambient", name = "Ambient")
+
+        assertThat(
+            engine.search(
+                query = ":",
+                candidates = installedApps,
+                actions = launcherActions,
+                profile = ambientProfile,
+                defaultDialerPackage = defaultDialerPackage,
+            ),
+        ).isEmpty()
+
+        assertThat(
+            engine.search(
+                query = ",",
+                candidates = installedApps,
+                actions = launcherActions,
+                profile = ambientProfile,
+                defaultDialerPackage = defaultDialerPackage,
+            ),
+        ).isEmpty()
+
+        assertThat(
+            engine.search(
+                query = ":settings",
+                candidates = installedApps,
+                actions = launcherActions,
+                profile = ambientProfile,
+                defaultDialerPackage = defaultDialerPackage,
+            ),
+        ).isEmpty()
+
+        assertThat(
+            engine.search(
+                query = ",wallpaper",
+                candidates = installedApps,
+                actions = launcherActions,
+                profile = ambientProfile,
+                defaultDialerPackage = defaultDialerPackage,
+            ),
+        ).isEmpty()
+    }
+
+    @Test
+    fun `apps rank ahead of actions at equal match tiers while exact action keywords beat partial app matches`() {
+        val ambientProfile = Profile(id = "ambient", name = "Ambient")
+        val systemSettingsKey = ComponentKey("com.android.settings", "Settings")
+        val settingsHelperKey = ComponentKey("com.example.settingshelper", "MainActivity")
+        val wallpapersAppKey = ComponentKey("com.google.android.apps.wallpaper", "PickerActivity")
+        val candidates = installedApps + listOf(
+            AppSearchCandidate(systemSettingsKey, "Settings"),
+            AppSearchCandidate(settingsHelperKey, "Settings Suggestions"),
+            AppSearchCandidate(wallpapersAppKey, "Wallpapers"),
+        )
+
+        // 1. Partial prefix "set": both System Settings and Settings Suggestions (PREFIX apps)
+        // rank ahead of Dry Toast Settings & Set Pure Black Wallpaper (PREFIX actions).
+        val prefixResults = engine.search(
+            query = "set",
+            candidates = candidates,
+            actions = launcherActions,
+            profile = ambientProfile,
+            defaultDialerPackage = defaultDialerPackage,
+        )
+        assertThat(prefixResults.map { it.item.label }).containsExactly(
+            "Settings",
+            "Settings Suggestions",
+            "Dry Toast Settings",
+            "Set Pure Black Wallpaper",
+        ).inOrder()
+
+        // 2. Full keyword "settings": System Settings (EXACT app) is #1, Dry Toast Settings
+        // (EXACT action keyword) beats Settings Suggestions (PREFIX app) for #2!
+        val exactSettingsResults = engine.search(
+            query = "settings",
+            candidates = candidates,
+            actions = launcherActions,
+            profile = ambientProfile,
+            defaultDialerPackage = defaultDialerPackage,
+        )
+        assertThat(exactSettingsResults.map { it.item.label }).containsExactly(
+            "Settings",
+            "Dry Toast Settings",
+            "Settings Suggestions",
+        ).inOrder()
+
+        // 3. Full keyword "wallpaper": Set Pure Black Wallpaper (EXACT action keyword)
+        // ranks #1 above Wallpapers (PREFIX app)!
+        val wallpaperResults = engine.search(
+            query = "wallpaper",
+            candidates = candidates,
+            actions = launcherActions,
+            profile = ambientProfile,
+            defaultDialerPackage = defaultDialerPackage,
+        )
+        assertThat(wallpaperResults.map { it.item.label }).containsExactly(
+            "Set Pure Black Wallpaper",
+            "Wallpapers",
+        ).inOrder()
+    }
+
+    @Test
+    fun `cross-word subsequence noise on action labels does not pollute app search or block direct auto-launch`() {
+        val ambientProfile = Profile(id = "ambient", name = "Ambient")
+        val calendarKey = ComponentKey("com.google.android.calendar", "AllInOneActivity")
+        val candidates = installedApps + AppSearchCandidate(calendarKey, "Calendar")
+
+        // "sla" would match s-et pure b-la-ck wallpaper as a subsequence if unfiltered;
+        // Slack must be the sole result and auto-launch cleanly.
+        val slackResponse = engine.searchWithAutoLaunch(
+            query = "sla",
+            candidates = candidates,
+            actions = launcherActions,
+            profile = ambientProfile,
+            defaultDialerPackage = defaultDialerPackage,
+        )
+        assertThat(slackResponse.results).hasSize(1)
+        assertThat((slackResponse.autoLaunchCandidate as? SearchItem.App)?.component).isEqualTo(slackKey)
+
+        // "cale" would match set pure bl-ac-k w-al-lpap-e-r as a subsequence if unfiltered;
+        // Calendar must be the sole result and auto-launch cleanly.
+        val calendarResponse = engine.searchWithAutoLaunch(
+            query = "cale",
+            candidates = candidates,
+            actions = launcherActions,
+            profile = ambientProfile,
+            defaultDialerPackage = defaultDialerPackage,
+        )
+        assertThat(calendarResponse.results).hasSize(1)
+        assertThat((calendarResponse.autoLaunchCandidate as? SearchItem.App)?.component).isEqualTo(calendarKey)
+    }
+
+    @Test
+    fun `action auto-launches only on unique exact match and never on partial prefix`() {
+        val ambientProfile = Profile(id = "ambient", name = "Ambient")
+
+        val partialResponse = engine.searchWithAutoLaunch(
+            query = "wall",
+            candidates = installedApps,
+            actions = launcherActions,
+            profile = ambientProfile,
+            defaultDialerPackage = defaultDialerPackage,
+        )
+        assertThat(partialResponse.results).hasSize(1)
+        assertThat(partialResponse.autoLaunchCandidate).isNull()
+
+        val exactResponse = engine.searchWithAutoLaunch(
+            query = "wallpaper",
+            candidates = installedApps,
+            actions = launcherActions,
+            profile = ambientProfile,
+            defaultDialerPackage = defaultDialerPackage,
+        )
+        assertThat(exactResponse.results).hasSize(1)
+        assertThat((exactResponse.autoLaunchCandidate as? SearchItem.Action)?.id).isEqualTo("wallpaper")
     }
 
     @Test

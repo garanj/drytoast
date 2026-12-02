@@ -158,6 +158,50 @@ class DryToastScreenshotTest {
     }
 
     @Test
+    fun snapshotSearchSurfaceUnifiedActions() {
+        val settingsKey = ComponentKey("com.android.settings", "com.android.settings.Settings", 0L)
+
+        val results = persistentListOf(
+            SearchResult(
+                item = SearchItem.App(settingsKey, "Settings", AppAccessState.Direct),
+                score = 799_995,
+                matchType = MatchType.PREFIX,
+            ),
+            SearchResult(
+                item = SearchItem.Action("settings", "Dry Toast Settings"),
+                score = 799_995,
+                matchType = MatchType.PREFIX,
+            ),
+            SearchResult(
+                item = SearchItem.Action("wallpaper", "Set Pure Black Wallpaper"),
+                score = 799_979,
+                matchType = MatchType.PREFIX,
+            ),
+        )
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                DryToastHomeCanvas(
+                    timeText = "10:09",
+                    dateText = "Monday, November 2",
+                    statusText = "Dry Toast",
+                    showDialerIcon = false,
+                    showHelpIcon = false,
+                ) {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    DryToastSearchSurface(
+                        query = "set",
+                        onQueryChange = {},
+                        results = results,
+                        onItemClick = {},
+                    )
+                }
+            }
+        }
+        verifyAndArchiveSnapshot("search_unified_actions.png")
+    }
+
+    @Test
     fun snapshotSearchSurfaceGuardedFriction() {
         val socialKey = ComponentKey("com.example.social", "com.example.social.MainActivity", 0L)
 

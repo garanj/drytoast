@@ -143,7 +143,7 @@ class SettingsLockReceiverTest {
             .performClick()
         composeRule.waitForIdle()
         composeRule.onNode(hasSetTextAction())
-            .performTextInput(":settings")
+            .performTextInput("settings")
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.activity.searchViewModel.uiState.value.results.isNotEmpty()
         }

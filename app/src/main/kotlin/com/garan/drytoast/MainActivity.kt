@@ -602,16 +602,16 @@ internal fun buildLauncherActions(context: Context): List<ActionCandidate> = lis
     ActionCandidate(
         id = "settings",
         label = context.getString(R.string.action_dry_toast_settings),
-        shortcutKeyword = ":settings",
+        shortcutKeyword = "settings",
     ),
     ActionCandidate(
         id = "wallpaper",
         label = context.getString(R.string.action_set_black_wallpaper_command),
-        shortcutKeyword = ":wallpaper",
+        shortcutKeyword = "wallpaper",
     ),
     ActionCandidate(
         id = "feedback",
         label = context.getString(R.string.action_send_feedback),
-        shortcutKeyword = ":feedback",
+        shortcutKeyword = "feedback",
     ),
 )

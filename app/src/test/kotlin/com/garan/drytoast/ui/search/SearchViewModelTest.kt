@@ -76,7 +76,7 @@ class SearchViewModelTest {
             searchEngine = searchEngine,
             defaultDialerPackage = "com.android.dialer",
             actions = listOf(
-                ActionCandidate("settings", "Dry Toast Settings", ":settings"),
+                ActionCandidate("settings", "Dry Toast Settings", "settings"),
             ),
             initialProfile = profile,
             ioDispatcher = testDispatcher,
@@ -135,15 +135,20 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun onQueryChanged_commandPrefix_returnsActionCandidates() = runTest(testDispatcher) {
+    fun onQueryChanged_plainKeyword_returnsActionCandidatesWithoutColonPrefix() = runTest(testDispatcher) {
         advanceUntilIdle()
-        viewModel.onQueryChanged(":")
+        viewModel.onQueryChanged("settings")
         advanceUntilIdle()
 
         val results = viewModel.uiState.value.results
         assertThat(results).hasSize(1)
         val action = results[0].item as SearchItem.Action
         assertThat(action.label).isEqualTo("Dry Toast Settings")
+
+        // Bare colon no longer acts as a special command filter
+        viewModel.onQueryChanged(":")
+        advanceUntilIdle()
+        assertThat(viewModel.uiState.value.results).isEmpty()
     }
 
     @Test
@@ -1800,12 +1805,12 @@ class SearchViewModelTest {
             com.garan.drytoast.core.search.ActionCandidate(
                 id = "settings",
                 label = "Dry Toast Settings",
-                shortcutKeyword = ":settings",
+                shortcutKeyword = "settings",
             ),
             com.garan.drytoast.core.search.ActionCandidate(
                 id = "wallpaper",
                 label = "Set Pure Black Wallpaper",
-                shortcutKeyword = ":wallpaper",
+                shortcutKeyword = "wallpaper",
             ),
         )
         val vm = SearchViewModel(
@@ -1815,7 +1820,7 @@ class SearchViewModelTest {
         )
 
         vm.activateSearch()
-        vm.onQueryChanged(":settings")
+        vm.onQueryChanged("settings")
         advanceUntilIdle()
 
         assertThat(vm.uiState.value.results).hasSize(1)
@@ -1825,12 +1830,12 @@ class SearchViewModelTest {
             com.garan.drytoast.core.search.ActionCandidate(
                 id = "settings",
                 label = "Dry Toast-Einstellungen",
-                shortcutKeyword = ":settings",
+                shortcutKeyword = "settings",
             ),
             com.garan.drytoast.core.search.ActionCandidate(
                 id = "wallpaper",
                 label = "Tiefschwarzes Hintergrundbild festlegen",
-                shortcutKeyword = ":wallpaper",
+                shortcutKeyword = "wallpaper",
             ),
         )
         vm.updateActions(germanActions)

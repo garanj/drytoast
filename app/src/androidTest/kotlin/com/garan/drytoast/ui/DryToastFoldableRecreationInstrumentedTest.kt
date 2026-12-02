@@ -85,14 +85,14 @@ class DryToastFoldableRecreationInstrumentedTest {
                 activity.setTurnScreenOn(true)
                 initialActivityIdentity = System.identityHashCode(activity)
                 activity.searchViewModel.activateSearch()
-                activity.searchViewModel.onQueryChanged(":settings")
+                activity.searchViewModel.onQueryChanged("settings")
             }
             assertThat(waitForActivityWindowFocus()).isTrue()
 
-            // 2. Navigate Home (:settings) -> Settings -> Profiles -> Triggers -> Add Trigger
+            // 2. Navigate Home (settings action) -> Settings -> Profiles -> Triggers -> Add Trigger
             checkNotNull(
                 device.waitForFresh(By.text("Dry Toast Settings"), 10_000L),
-            ) { "Expected ':settings' action row on Home" }.click()
+            ) { "Expected 'Dry Toast Settings' action row on Home" }.click()
             device.waitForIdle()
 
             checkNotNull(
