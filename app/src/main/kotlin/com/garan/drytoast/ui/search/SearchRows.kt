@@ -36,6 +36,7 @@ import com.garan.drytoast.R
 import com.garan.drytoast.core.model.AppAccessState
 import com.garan.drytoast.core.search.SearchItem
 import com.garan.drytoast.core.search.SearchResult
+import com.garan.drytoast.ui.home.LocalHomeLandscapeSplitPane
 import com.garan.drytoast.ui.settings.DryToastIcons
 import java.util.Locale
 import androidx.compose.ui.text.intl.Locale as ComposeLocale
@@ -213,14 +214,19 @@ fun QuickActionRow(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
+    val isLandscapeSplit = LocalHomeLandscapeSplitPane.current
     val layoutDirection = LocalLayoutDirection.current
     val labelTextAlign = if (layoutDirection == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
-    val baseHeadlineMedium = MaterialTheme.typography.headlineMedium
-    val slotTextStyle = remember(baseHeadlineMedium) {
-        baseHeadlineMedium.copy(textDirection = TextDirection.Ltr)
+    val baseQuickActionStyle = if (isLandscapeSplit) {
+        MaterialTheme.typography.titleLarge
+    } else {
+        MaterialTheme.typography.headlineMedium
     }
-    val labelTextStyle = remember(baseHeadlineMedium, labelTextAlign) {
-        baseHeadlineMedium.copy(
+    val slotTextStyle = remember(baseQuickActionStyle) {
+        baseQuickActionStyle.copy(textDirection = TextDirection.Ltr)
+    }
+    val labelTextStyle = remember(baseQuickActionStyle, labelTextAlign) {
+        baseQuickActionStyle.copy(
             textDirection = TextDirection.Content,
             textAlign = labelTextAlign,
         )
@@ -239,6 +245,11 @@ fun QuickActionRow(
     val isShortcut = item.shortcutId != null
     val textColor = if (isBlocked) colorScheme.outline else colorScheme.onSurface
     val slotFormatted = String.format(Locale.ROOT, "%02d", item.slotNumber)
+    val verticalPadding = when {
+        isLandscapeSplit -> 8.dp
+        compact -> 10.dp
+        else -> 14.dp
+    }
 
     Row(
         modifier = modifier
@@ -249,7 +260,7 @@ fun QuickActionRow(
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
-            .padding(vertical = if (compact) 10.dp else 14.dp),
+            .padding(vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -259,7 +270,7 @@ fun QuickActionRow(
             maxLines = 1,
         )
 
-        Spacer(modifier = Modifier.width(18.dp))
+        Spacer(modifier = Modifier.width(if (isLandscapeSplit) 14.dp else 18.dp))
 
         if (isShortcut) {
             Icon(
@@ -267,7 +278,7 @@ fun QuickActionRow(
                 contentDescription = null,
                 tint = if (isBlocked) colorScheme.outline else colorScheme.onSurfaceVariant,
                 modifier = Modifier
-                    .size(18.dp)
+                    .size(if (isLandscapeSplit) 16.dp else 18.dp)
                     .testTag("quick_action_shortcut_icon_${item.slotNumber}"),
             )
             Spacer(modifier = Modifier.width(8.dp))

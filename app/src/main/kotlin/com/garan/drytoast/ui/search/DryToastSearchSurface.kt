@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -44,6 +45,10 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.ScrollAxisRange
+import androidx.compose.ui.semantics.scrollBy
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.verticalScrollAxisRange
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -63,8 +68,10 @@ import com.garan.drytoast.core.search.MatchType
 import com.garan.drytoast.core.search.SearchItem
 import com.garan.drytoast.core.search.SearchResult
 import com.garan.drytoast.ui.home.LocalHomeCanvasCompact
+import com.garan.drytoast.ui.home.LocalHomeLandscapeSplitPane
 import com.garan.drytoast.ui.motion.DryToastMotion
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 
@@ -98,8 +105,49 @@ fun DryToastSearchSurface(
     onItemLongClick: ((SearchItem) -> Unit)? = null,
     hapticEngine: HapticEngine = NoOpHapticEngine,
     listState: LazyListState = rememberLazyListState(),
-    quickActions: ImmutableList<QuickActionUiItem> = kotlinx.collections.immutable.persistentListOf(),
+    quickActions: ImmutableList<QuickActionUiItem> = persistentListOf(),
     onQuickActionClick: (QuickActionUiItem) -> Unit = {},
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        DryToastSearchInputBar(
+            query = query,
+            onQueryChange = onQueryChange,
+            results = results,
+            onItemClick = onItemClick,
+            placeholderText = placeholderText,
+            isSearchActive = isSearchActive,
+            onActivateSearch = onActivateSearch,
+            hapticEngine = hapticEngine,
+        )
+
+        DryToastSearchListPane(
+            query = query,
+            results = results,
+            onItemClick = onItemClick,
+            onItemLongClick = onItemLongClick,
+            hapticEngine = hapticEngine,
+            listState = listState,
+            quickActions = quickActions,
+            onQuickActionClick = onQuickActionClick,
+        )
+    }
+}
+
+@Composable
+internal fun DryToastSearchInputBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    results: ImmutableList<SearchResult>,
+    onItemClick: (SearchItem) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholderText: String = stringResource(R.string.search_placeholder),
+    isSearchActive: Boolean = query.isNotEmpty(),
+    onActivateSearch: () -> Unit = {},
+    hapticEngine: HapticEngine = NoOpHapticEngine,
 ) {
     val isCompact = LocalHomeCanvasCompact.current
     val colorScheme = MaterialTheme.colorScheme
@@ -119,19 +167,8 @@ fun DryToastSearchSurface(
             textAlign = inputTextAlign,
         )
     }
-    val baseLabelSmall = MaterialTheme.typography.labelSmall
-    val emptyStateTextStyle = remember(baseLabelSmall) {
-        baseLabelSmall.copy(
-            letterSpacing = 1.5.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(colorScheme.background),
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
         // Search Input Box with Optical Transition (>= 48dp touch bounds in both states)
         Box(
             modifier = Modifier.fillMaxWidth(),
@@ -255,7 +292,33 @@ fun DryToastSearchSurface(
             thickness = 1.dp,
             color = colorScheme.outlineVariant,
         )
+    }
+}
 
+@Composable
+internal fun DryToastSearchListPane(
+    query: String,
+    results: ImmutableList<SearchResult>,
+    onItemClick: (SearchItem) -> Unit,
+    modifier: Modifier = Modifier,
+    onItemLongClick: ((SearchItem) -> Unit)? = null,
+    hapticEngine: HapticEngine = NoOpHapticEngine,
+    listState: LazyListState = rememberLazyListState(),
+    quickActions: ImmutableList<QuickActionUiItem> = persistentListOf(),
+    onQuickActionClick: (QuickActionUiItem) -> Unit = {},
+) {
+    val isCompact = LocalHomeCanvasCompact.current
+    val isLandscapeSplit = LocalHomeLandscapeSplitPane.current
+    val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val baseLabelSmall = MaterialTheme.typography.labelSmall
+    val emptyStateTextStyle = remember(baseLabelSmall) {
+        baseLabelSmall.copy(
+            letterSpacing = 1.5.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
         // Quick Actions (visible strictly when search query is blank)
         AnimatedVisibility(
             visible = query.isBlank() && quickActions.isNotEmpty(),
@@ -272,9 +335,30 @@ fun DryToastSearchSurface(
                         state = quickActionsScrollState,
                         enabled = canScrollQuickActions,
                     )
-                    .padding(top = if (isCompact) 6.dp else 12.dp)
+                    .then(
+                        if (!canScrollQuickActions) {
+                            Modifier.semantics {
+                                verticalScrollAxisRange = ScrollAxisRange(
+                                    value = { 0f },
+                                    maxValue = { 0f },
+                                )
+                                scrollBy { _, _ -> false }
+                            }
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .padding(
+                        top = if (isLandscapeSplit) {
+                            0.dp
+                        } else if (isCompact) {
+                            6.dp
+                        } else {
+                            12.dp
+                        },
+                    )
                     .testTag(QUICK_ACTIONS_LIST_TEST_TAG),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isLandscapeSplit) 0.dp else 4.dp),
             ) {
                 quickActions.forEach { item ->
                     QuickActionRow(
@@ -297,8 +381,25 @@ fun DryToastSearchSurface(
             enter = DryToastMotion.ResultRevealEnter,
             exit = DryToastMotion.ResultRevealExit,
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Spacer(modifier = Modifier.height(if (isCompact) 2.dp else 12.dp))
+            Column(
+                modifier = if (isLandscapeSplit) {
+                    Modifier.fillMaxSize()
+                } else {
+                    Modifier.fillMaxWidth()
+                },
+                verticalArrangement = Arrangement.Top,
+            ) {
+                Spacer(
+                    modifier = Modifier.height(
+                        if (isLandscapeSplit) {
+                            4.dp
+                        } else if (isCompact) {
+                            2.dp
+                        } else {
+                            12.dp
+                        },
+                    ),
+                )
 
                 if (results.isEmpty()) {
                     Text(

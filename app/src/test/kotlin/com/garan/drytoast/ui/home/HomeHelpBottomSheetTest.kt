@@ -202,6 +202,7 @@ class HomeHelpBottomSheetTest {
     }
 
     @Test
+    @Config(sdk = [34], qualifiers = "w891dp-h390dp-land-mdpi")
     fun homeScreen_helpSheetInCompactLandscape_scrollsToDocumentationActionCleanly() {
         val viewModel = SearchViewModel(packageIndexSource = fakePackageIndexSource)
         val launcher = FakeAppLauncher()

@@ -446,4 +446,101 @@ class DryToastHomeCanvasTest {
         composeTestRule.onNodeWithTag(HOME_HELP_BUTTON_TEST_TAG).performClick()
         assertThat(helpClicked).isTrue()
     }
+
+    @Test
+    fun shouldUseLandscapeSplitHomeLayout_activatesOnlyOnCompactHeightWideViewports() {
+        // 1. Standard phone portrait (411x891dp, IME closed or open) -> false
+        assertThat(
+            shouldUseLandscapeSplitHomeLayout(
+                availableSafeWidth = 411.dp,
+                availableSafeHeight = 843.dp,
+                extraImeHeight = 0.dp,
+                hasHorizontalTabletopFold = false,
+            ),
+        ).isFalse()
+        assertThat(
+            shouldUseLandscapeSplitHomeLayout(
+                availableSafeWidth = 411.dp,
+                availableSafeHeight = 490.dp,
+                extraImeHeight = 353.dp,
+                hasHorizontalTabletopFold = false,
+            ),
+        ).isFalse()
+
+        // 2. Standard phone landscape (891x390dp, safe area ~843x350dp, IME closed) -> true
+        assertThat(
+            shouldUseLandscapeSplitHomeLayout(
+                availableSafeWidth = 843.dp,
+                availableSafeHeight = 350.dp,
+                extraImeHeight = 0.dp,
+                hasHorizontalTabletopFold = false,
+            ),
+        ).isTrue()
+
+        // 3. Standard phone landscape with IME open (safe height 146dp + extraImeHeight 204dp = 350dp < 480dp) -> true
+        assertThat(
+            shouldUseLandscapeSplitHomeLayout(
+                availableSafeWidth = 843.dp,
+                availableSafeHeight = 146.dp,
+                extraImeHeight = 204.dp,
+                hasHorizontalTabletopFold = false,
+            ),
+        ).isTrue()
+
+        // 4. Compact 640x360dp phone landscape after 36dp cutout + 48dp 3-button nav bar (556dp >= 520dp) -> true
+        assertThat(
+            shouldUseLandscapeSplitHomeLayout(
+                availableSafeWidth = 556.dp,
+                availableSafeHeight = 336.dp,
+                extraImeHeight = 0.dp,
+                hasHorizontalTabletopFold = false,
+            ),
+        ).isTrue()
+
+        // 5. Narrow side-by-side split-screen window (440x380dp, width < 520dp) -> false
+        assertThat(
+            shouldUseLandscapeSplitHomeLayout(
+                availableSafeWidth = 440.dp,
+                availableSafeHeight = 356.dp,
+                extraImeHeight = 0.dp,
+                hasHorizontalTabletopFold = false,
+            ),
+        ).isFalse()
+
+        // 6. Half-opened foldable horizontal Tabletop posture -> false (uses physical hinge crease split)
+        assertThat(
+            shouldUseLandscapeSplitHomeLayout(
+                availableSafeWidth = 680.dp,
+                availableSafeHeight = 360.dp,
+                extraImeHeight = 0.dp,
+                hasHorizontalTabletopFold = true,
+            ),
+        ).isFalse()
+
+        // 7. Unfolded inner foldable (673x841dp or 841x673dp) & 7"/10" tablets (960x600dp, 1280x800dp) -> false
+        assertThat(
+            shouldUseLandscapeSplitHomeLayout(
+                availableSafeWidth = 841.dp,
+                availableSafeHeight = 625.dp,
+                extraImeHeight = 0.dp,
+                hasHorizontalTabletopFold = false,
+            ),
+        ).isFalse()
+        assertThat(
+            shouldUseLandscapeSplitHomeLayout(
+                availableSafeWidth = 960.dp,
+                availableSafeHeight = 552.dp,
+                extraImeHeight = 0.dp,
+                hasHorizontalTabletopFold = false,
+            ),
+        ).isFalse()
+        assertThat(
+            shouldUseLandscapeSplitHomeLayout(
+                availableSafeWidth = 1280.dp,
+                availableSafeHeight = 426.dp,
+                extraImeHeight = 326.dp,
+                hasHorizontalTabletopFold = false,
+            ),
+        ).isFalse()
+    }
 }

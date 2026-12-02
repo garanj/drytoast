@@ -26,6 +26,8 @@ import com.garan.drytoast.core.search.SearchResult
 import com.garan.drytoast.ui.friction.TypedIntentionSurface
 import com.garan.drytoast.ui.home.DryToastHomeCanvas
 import com.garan.drytoast.ui.onboarding.OnboardingScreen
+import com.garan.drytoast.ui.search.DryToastSearchInputBar
+import com.garan.drytoast.ui.search.DryToastSearchListPane
 import com.garan.drytoast.ui.search.DryToastSearchSurface
 import com.garan.drytoast.ui.theme.DryToastTheme
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -925,8 +927,34 @@ class DryToastScreenshotTest {
             ),
             com.garan.drytoast.ui.search.QuickActionUiItem(
                 slotNumber = 3,
+                component = ComponentKey("com.google.android.calendar", "AllInOneActivity"),
+                label = "New event",
+                accessState = AppAccessState.Direct,
+                shortcutId = "new_event",
+                parentAppLabel = "Calendar",
+            ),
+            com.garan.drytoast.ui.search.QuickActionUiItem(
+                slotNumber = 4,
                 component = ComponentKey("com.google.android.apps.maps", "MapsActivity"),
                 label = "Maps",
+                accessState = AppAccessState.Direct,
+            ),
+            com.garan.drytoast.ui.search.QuickActionUiItem(
+                slotNumber = 5,
+                component = ComponentKey("com.example.notes", "NotesActivity"),
+                label = "Notes",
+                accessState = AppAccessState.Direct,
+            ),
+            com.garan.drytoast.ui.search.QuickActionUiItem(
+                slotNumber = 6,
+                component = ComponentKey("com.android.calculator", "CalcActivity"),
+                label = "Calculator",
+                accessState = AppAccessState.Direct,
+            ),
+            com.garan.drytoast.ui.search.QuickActionUiItem(
+                slotNumber = 7,
+                component = ComponentKey("com.example.music", "MusicActivity"),
+                label = "Music",
                 accessState = AppAccessState.Direct,
             ),
         )
@@ -939,18 +967,100 @@ class DryToastScreenshotTest {
                     statusText = "REST 48M  ·  2 UNLOCKS",
                     activeProfiles = activeProfiles,
                     contentTopSpacing = 24.dp,
+                    secondaryPaneContent = {
+                        DryToastSearchListPane(
+                            query = "",
+                            results = persistentListOf(),
+                            onItemClick = {},
+                            quickActions = quickActions,
+                        )
+                    },
                 ) {
-                    DryToastSearchSurface(
+                    DryToastSearchInputBar(
                         query = "",
                         onQueryChange = {},
                         results = persistentListOf(),
                         onItemClick = {},
-                        quickActions = quickActions,
                     )
                 }
             }
         }
         verifyAndArchiveSnapshot("home_canvas_phone_landscape.png")
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w891dp-h390dp-land-mdpi")
+    fun snapshotHomeSearchPhoneLandscapeIme() {
+        val cameraKey = ComponentKey("com.android.camera", "CameraActivity", 0L)
+        val calcKey = ComponentKey("com.android.calculator", "CalcActivity", 0L)
+        val calendarKey = ComponentKey("com.google.android.calendar", "AllInOneActivity", 0L)
+        val activeProfiles = persistentListOf(
+            com.garan.drytoast.core.model.CustomProfile(
+                id = "deep-work",
+                name = "Deep Work",
+                priority = 0,
+                colorIndex = 0,
+            ),
+        )
+        val results = persistentListOf(
+            SearchResult(
+                item = SearchItem.App(cameraKey, "Camera", AppAccessState.Direct),
+                score = 100,
+                matchType = MatchType.PREFIX,
+            ),
+            SearchResult(
+                item = SearchItem.App(calcKey, "Calculator", AppAccessState.Direct),
+                score = 90,
+                matchType = MatchType.PREFIX,
+            ),
+            SearchResult(
+                item = SearchItem.Shortcut(
+                    shortcut = com.garan.drytoast.core.model.AppShortcut(
+                        parentComponent = calendarKey,
+                        shortcutId = "new_event",
+                        label = "Calendar event",
+                        parentAppLabel = "Calendar",
+                    ),
+                    accessState = AppAccessState.Direct,
+                ),
+                score = 80,
+                matchType = MatchType.PREFIX,
+            ),
+        )
+
+        composeTestRule.setContent {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(891.dp, 210.dp)),
+            ) {
+                DryToastTheme {
+                    DryToastHomeCanvas(
+                        timeText = "10:09",
+                        dateText = "Monday, November 2",
+                        statusText = "REST 48M  ·  2 UNLOCKS",
+                        activeProfiles = activeProfiles,
+                        showDialerIcon = false,
+                        showHelpIcon = false,
+                        contentTopSpacing = 24.dp,
+                        secondaryPaneContent = {
+                            DryToastSearchListPane(
+                                query = "ca",
+                                results = results,
+                                onItemClick = {},
+                            )
+                        },
+                    ) {
+                        DryToastSearchInputBar(
+                            query = "ca",
+                            onQueryChange = {},
+                            results = results,
+                            onItemClick = {},
+                            isSearchActive = true,
+                        )
+                    }
+                }
+            }
+        }
+        verifyAndArchiveSnapshot("home_search_phone_landscape_ime.png")
     }
 
     @Test

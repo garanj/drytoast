@@ -316,6 +316,7 @@ class ArchitectureAndConfigGuardTest {
             "app/src/main/kotlin/com/garan/drytoast/ui/search/DryToastSearchSurface.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/search/SearchRows.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/home/DryToastHomeScreen.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/home/HomeLandscapeSplitLayout.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/friction/DragSortSurface.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/friction/TypedIntentionSurface.kt",
         )
@@ -359,6 +360,7 @@ class ArchitectureAndConfigGuardTest {
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/ProfilesDialogsAndSheets.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/home/DryToastHomeCanvas.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/home/HomeHeadersAndBadges.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/home/HomeLandscapeSplitLayout.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/ConfigureAppsScreen.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/ConfigureAppsRow.kt",
         )
