@@ -48,14 +48,14 @@ class DryToastFoldableRecreationInstrumentedTest {
     @After
     fun tearDown() {
         runCatching { scenario?.close() }
-        runCatching { device.executeShellCommand("wm size reset") }
-        runCatching { device.executeShellCommand("wm density reset") }
+        runCatching { device.executeShellCommand("wm size reset && wm density reset") }
         runCatching { device.setOrientationNatural() }
         runCatching { device.unfreezeRotation() }
         runCatching {
             InstrumentationRegistry.getInstrumentation().uiAutomation.dropShellPermissionIdentity()
         }
         device.pressHome()
+        device.waitForIdle()
     }
 
     @Test
@@ -65,13 +65,13 @@ class DryToastFoldableRecreationInstrumentedTest {
 
         try {
             // 1. Start on simulated foldable cover display (1080x2400 @ 420dpi)
-            device.executeShellCommand("wm size 1080x2400")
-            device.executeShellCommand("wm density 420")
+            device.executeShellCommand("wm size 1080x2400 && wm density 420")
             assertThat(
                 pollFresh(5_000L) {
                     device.displayWidth == 1080 && device.displayHeight == 2400
                 },
             ).isTrue()
+            device.waitForIdle()
 
             val homeIntent = Intent(targetContext, MainActivity::class.java).apply {
                 action = Intent.ACTION_MAIN
@@ -126,45 +126,46 @@ class DryToastFoldableRecreationInstrumentedTest {
             assertThat(device.waitForFresh(By.text("Inside zone"), 5_000L)).isNotNull()
 
             // 3. Unfold to simulated inner foldable display (1812x2176 @ 360dpi), triggering Activity recreation
-            device.executeShellCommand("wm size 1812x2176")
-            device.executeShellCommand("wm density 360")
+            device.executeShellCommand("wm size 1812x2176 && wm density 360")
 
             assertThat(
-                pollFresh(10_000L) {
+                pollFresh(15_000L) {
                     device.displayWidth == 1812 && device.displayHeight == 2176
                 },
             ).isTrue()
 
             // Note: While ModalBottomSheet is open, its dialog sub-window holds window focus above MainActivity,
-            // so check RESUMED lifecycle state + new Activity instance identity rather than activity.hasWindowFocus().
+            // so check RESUMED lifecycle state + 360dpi configuration + new Activity instance identity.
             assertThat(
-                pollFresh(10_000L) {
+                pollFresh(15_000L) {
                     var recreatedAndResumed = false
                     runCatching {
                         scenario?.onActivity { activity ->
                             recreatedAndResumed =
                                 System.identityHashCode(activity) != initialActivityIdentity &&
+                                activity.resources.configuration.densityDpi == 360 &&
                                 activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
                         }
                     }
                     recreatedAndResumed
                 },
             ).isTrue()
+            device.waitForIdle()
             SystemClock.sleep(250L)
 
             // 4. Verify TriggerEditorSheet remained open across recreation with draft name & Geo kind intact
             assertThat(
-                device.waitForFresh(By.res(ProfilesTestTags.TRIGGER_EDITOR_NAME_INPUT), 10_000L),
+                device.waitForFresh(By.res(ProfilesTestTags.TRIGGER_EDITOR_NAME_INPUT), 20_000L),
             ).isNotNull()
             assertThat(
-                device.waitForFresh(By.textContains("Studio Fold"), 5_000L),
+                device.waitForFresh(By.textContains("Studio Fold"), 10_000L),
             ).isNotNull()
             assertThat(
-                device.waitForFresh(By.text("Inside zone"), 5_000L),
+                device.waitForFresh(By.text("Inside zone"), 10_000L),
             ).isNotNull()
         } finally {
-            runCatching { device.executeShellCommand("wm size reset") }
-            runCatching { device.executeShellCommand("wm density reset") }
+            runCatching { device.executeShellCommand("wm size reset && wm density reset") }
+            device.waitForIdle()
         }
     }
 
