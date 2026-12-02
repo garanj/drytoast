@@ -7,6 +7,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import com.garan.drytoast.DryToastAppContainer
 import com.garan.drytoast.MainActivity
@@ -24,9 +25,17 @@ class DryToastFoldableRecreationInstrumentedTest {
 
     private lateinit var device: UiDevice
     private var scenario: ActivityScenario<MainActivity>? = null
+    private var previousWaitForIdleTimeout: Long = 10_000L
 
     @Before
     fun setUp() {
+        val configurator = Configurator.getInstance()
+        previousWaitForIdleTimeout = configurator.waitForIdleTimeout
+        // OutlinedTextField's 500ms cursor blink + multi-stage sw805dp SystemUI Taskbar / Gboard
+        // unfold transitions prevent UiAutomator's 500ms quiet-window heuristic from settling,
+        // which otherwise stalls each findObject() poll for the full 10s default timeout.
+        configurator.waitForIdleTimeout = 500L
+
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         device = UiDevice.getInstance(instrumentation)
         instrumentation.uiAutomation.adoptShellPermissionIdentity("android.permission.QUERY_ALL_PACKAGES")
@@ -47,6 +56,7 @@ class DryToastFoldableRecreationInstrumentedTest {
 
     @After
     fun tearDown() {
+        runCatching { Configurator.getInstance().waitForIdleTimeout = previousWaitForIdleTimeout }
         runCatching { scenario?.close() }
         runCatching { device.executeShellCommand("wm size reset") }
         runCatching { device.executeShellCommand("wm density reset") }
@@ -153,13 +163,23 @@ class DryToastFoldableRecreationInstrumentedTest {
                     recreatedAndResumed
                 },
             ).isTrue()
-            device.waitForIdle()
             SystemClock.sleep(250L)
 
             // 4. Verify TriggerEditorSheet remained open across recreation with draft name & Geo kind intact
-            assertThat(
-                device.waitForFresh(By.res(ProfilesTestTags.TRIGGER_EDITOR_NAME_INPUT), 20_000L),
-            ).isNotNull()
+            val postFoldInput = device.waitForFresh(By.res(ProfilesTestTags.TRIGGER_EDITOR_NAME_INPUT), 25_000L)
+            if (postFoldInput == null) {
+                val windowDump = java.io.ByteArrayOutputStream().also { out ->
+                    runCatching { device.dumpWindowHierarchy(out) }
+                }.toString(Charsets.UTF_8.name()).take(3_000)
+                val focusDump = runCatching {
+                    device.executeShellCommand("dumpsys window windows")
+                        .lineSequence()
+                        .filter { "mCurrentFocus" in it || "mFocusedApp" in it || "Window #" in it }
+                        .joinToString("\n")
+                }.getOrDefault("<no dumpsys>")
+                error("Missing TRIGGER_EDITOR_NAME_INPUT after unfold!\nFOCUS:\n$focusDump\nHIERARCHY:\n$windowDump")
+            }
+            assertThat(postFoldInput).isNotNull()
             assertThat(
                 device.waitForFresh(By.textContains("Studio Fold"), 10_000L),
             ).isNotNull()
