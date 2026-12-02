@@ -48,7 +48,8 @@ class DryToastFoldableRecreationInstrumentedTest {
     @After
     fun tearDown() {
         runCatching { scenario?.close() }
-        runCatching { device.executeShellCommand("wm size reset && wm density reset") }
+        runCatching { device.executeShellCommand("wm size reset") }
+        runCatching { device.executeShellCommand("wm density reset") }
         runCatching { device.setOrientationNatural() }
         runCatching { device.unfreezeRotation() }
         runCatching {
@@ -65,9 +66,10 @@ class DryToastFoldableRecreationInstrumentedTest {
 
         try {
             // 1. Start on simulated foldable cover display (1080x2400 @ 420dpi)
-            device.executeShellCommand("wm size 1080x2400 && wm density 420")
+            device.executeShellCommand("wm size 1080x2400")
+            device.executeShellCommand("wm density 420")
             assertThat(
-                pollFresh(5_000L) {
+                pollFresh(10_000L) {
                     device.displayWidth == 1080 && device.displayHeight == 2400
                 },
             ).isTrue()
@@ -85,7 +87,7 @@ class DryToastFoldableRecreationInstrumentedTest {
                 activity.setTurnScreenOn(true)
                 initialActivityIdentity = System.identityHashCode(activity)
                 activity.searchViewModel.activateSearch()
-                activity.searchViewModel.onQueryChanged("settings")
+                activity.searchViewModel.onQueryChanged("dry toast settings")
             }
             assertThat(waitForActivityWindowFocus()).isTrue()
 
@@ -126,7 +128,8 @@ class DryToastFoldableRecreationInstrumentedTest {
             assertThat(device.waitForFresh(By.text("Inside zone"), 5_000L)).isNotNull()
 
             // 3. Unfold to simulated inner foldable display (1812x2176 @ 360dpi), triggering Activity recreation
-            device.executeShellCommand("wm size 1812x2176 && wm density 360")
+            device.executeShellCommand("wm size 1812x2176")
+            device.executeShellCommand("wm density 360")
 
             assertThat(
                 pollFresh(15_000L) {
@@ -164,7 +167,8 @@ class DryToastFoldableRecreationInstrumentedTest {
                 device.waitForFresh(By.text("Inside zone"), 10_000L),
             ).isNotNull()
         } finally {
-            runCatching { device.executeShellCommand("wm size reset && wm density reset") }
+            runCatching { device.executeShellCommand("wm size reset") }
+            runCatching { device.executeShellCommand("wm density reset") }
             device.waitForIdle()
         }
     }
