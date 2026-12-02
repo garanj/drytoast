@@ -31,32 +31,19 @@ class SearchEngine(private val gatekeeper: IntentGatekeeper, private val matcher
     ): List<SearchResult> {
         if (trimmed.isEmpty()) return emptyList()
 
-        val firstChar = trimmed[0]
-        val isActionFilter = firstChar == ':' || firstChar == ','
-        val cleanQuery = if (isActionFilter) trimmed.substring(1).trim() else trimmed
-        if (cleanQuery.isEmpty() && isActionFilter) {
-            // Return all actions when bare prefix ':' or ',' is entered
-            return actions.map { action ->
-                SearchResult(
-                    item = action.item,
-                    score = FuzzyMatcher.SCORE_PREFIX_BASE,
-                    matchType = MatchType.PREFIX,
-                )
-            }
-        }
-
         // Normalize query string ONCE per keystroke (zero allocations for lowercase ASCII)
-        val normQuery = FuzzyMatcher.normalize(cleanQuery)
+        val normQuery = FuzzyMatcher.normalize(trimmed)
+        if (normQuery.isEmpty()) return emptyList()
         var results: ArrayList<SearchResult>? = null
 
-        // 1. Actions
+        // 1. Actions (require contiguous/word-boundary/acronym match; suppress scattered cross-word subsequences)
         for (i in actions.indices) {
             val action = actions[i]
             val keywordScore = matcher.matchNormalized(normQuery, action.normalizedKeyword)
             val labelScore = matcher.matchNormalized(normQuery, action.normalizedLabel)
             val score = maxOf(keywordScore, labelScore)
 
-            if (score != FuzzyMatcher.NO_MATCH) {
+            if (score > FuzzyMatcher.SCORE_SUBSEQUENCE) {
                 val matchType = matcher.getMatchType(score) ?: continue
                 val list = results ?: ArrayList<SearchResult>(8).also { results = it }
                 list.add(
@@ -69,54 +56,52 @@ class SearchEngine(private val gatekeeper: IntentGatekeeper, private val matcher
             }
         }
 
-        // 2. Apps (strictly excluded when query uses ':' or ',' action prefix)
-        if (!isActionFilter) {
-            if (profile.defaultAccess == AppAccessState.Blocked) {
-                // Lockout / Bedtime fast-path: almost all apps are Blocked, so reject via Gatekeeper O(1) first
-                for (i in candidates.indices) {
-                    val candidate = candidates[i]
+        // 2. Apps
+        if (profile.defaultAccess == AppAccessState.Blocked) {
+            // Lockout / Bedtime fast-path: almost all apps are Blocked, so reject via Gatekeeper O(1) first
+            for (i in candidates.indices) {
+                val candidate = candidates[i]
+                val access = gatekeeper.resolveAccess(
+                    component = candidate.component,
+                    profile = profile,
+                    defaultDialerPackage = defaultDialerPackage,
+                )
+                if (access != AppAccessState.Blocked) {
+                    val score = matcher.matchNormalized(normQuery, candidate.normalizedLabel)
+                    if (score != FuzzyMatcher.NO_MATCH) {
+                        val matchType = matcher.getMatchType(score) ?: continue
+                        val list = results ?: ArrayList<SearchResult>(8).also { results = it }
+                        list.add(
+                            SearchResult(
+                                item = candidate.itemFor(access),
+                                score = score,
+                                matchType = matchType,
+                            ),
+                        )
+                    }
+                }
+            }
+        } else {
+            // Standard / Focus fast-path: fuzzy-match first, only lookup profile rules on matched candidates
+            for (i in candidates.indices) {
+                val candidate = candidates[i]
+                val score = matcher.matchNormalized(normQuery, candidate.normalizedLabel)
+                if (score != FuzzyMatcher.NO_MATCH) {
                     val access = gatekeeper.resolveAccess(
                         component = candidate.component,
                         profile = profile,
                         defaultDialerPackage = defaultDialerPackage,
                     )
                     if (access != AppAccessState.Blocked) {
-                        val score = matcher.matchNormalized(normQuery, candidate.normalizedLabel)
-                        if (score != FuzzyMatcher.NO_MATCH) {
-                            val matchType = matcher.getMatchType(score) ?: continue
-                            val list = results ?: ArrayList<SearchResult>(8).also { results = it }
-                            list.add(
-                                SearchResult(
-                                    item = candidate.itemFor(access),
-                                    score = score,
-                                    matchType = matchType,
-                                ),
-                            )
-                        }
-                    }
-                }
-            } else {
-                // Standard / Focus fast-path: fuzzy-match first, only lookup profile rules on matched candidates
-                for (i in candidates.indices) {
-                    val candidate = candidates[i]
-                    val score = matcher.matchNormalized(normQuery, candidate.normalizedLabel)
-                    if (score != FuzzyMatcher.NO_MATCH) {
-                        val access = gatekeeper.resolveAccess(
-                            component = candidate.component,
-                            profile = profile,
-                            defaultDialerPackage = defaultDialerPackage,
+                        val matchType = matcher.getMatchType(score) ?: continue
+                        val list = results ?: ArrayList<SearchResult>(8).also { results = it }
+                        list.add(
+                            SearchResult(
+                                item = candidate.itemFor(access),
+                                score = score,
+                                matchType = matchType,
+                            ),
                         )
-                        if (access != AppAccessState.Blocked) {
-                            val matchType = matcher.getMatchType(score) ?: continue
-                            val list = results ?: ArrayList<SearchResult>(8).also { results = it }
-                            list.add(
-                                SearchResult(
-                                    item = candidate.itemFor(access),
-                                    score = score,
-                                    matchType = matchType,
-                                ),
-                            )
-                        }
                     }
                 }
             }
@@ -181,6 +166,14 @@ class SearchEngine(private val gatekeeper: IntentGatekeeper, private val matcher
 
     companion object {
         private val SCORE_COMPARATOR = Comparator<SearchResult> { a, b ->
+            val tierDiff = matchSubTier(b.score).compareTo(matchSubTier(a.score))
+            if (tierDiff != 0) {
+                return@Comparator tierDiff
+            }
+            val kindDiff = itemKindOrder(a.item).compareTo(itemKindOrder(b.item))
+            if (kindDiff != 0) {
+                return@Comparator kindDiff
+            }
             val scoreDiff = b.score.compareTo(a.score)
             if (scoreDiff != 0) {
                 scoreDiff
@@ -192,6 +185,21 @@ class SearchEngine(private val gatekeeper: IntentGatekeeper, private val matcher
                     a.item.key.compareTo(b.item.key)
                 }
             }
+        }
+
+        private fun matchSubTier(score: Int): Int = when {
+            score >= FuzzyMatcher.SCORE_EXACT -> 6
+            score >= FuzzyMatcher.SCORE_PREFIX_BASE - 10_000 -> 5
+            score > FuzzyMatcher.SCORE_WORD_BOUNDARY - 1_000 -> 4
+            score >= FuzzyMatcher.SCORE_WORD_BOUNDARY - 10_000 -> 3
+            score >= FuzzyMatcher.SCORE_SUBSTRING_BASE - 10_000 -> 2
+            score == FuzzyMatcher.SCORE_SUBSEQUENCE -> 1
+            else -> 0
+        }
+
+        private fun itemKindOrder(item: SearchItem): Int = when (item) {
+            is SearchItem.App -> 0
+            is SearchItem.Action -> 1
         }
     }
 }

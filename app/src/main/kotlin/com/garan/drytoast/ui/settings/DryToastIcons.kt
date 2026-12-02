@@ -710,4 +710,35 @@ object DryToastIcons {
             }
         }.build()
     }
+
+    /**
+     * Crisp geometric command-prompt glyph (`>_`) distinguishing Dry Toast internal actions in search.
+     */
+    val CommandPrompt: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "CommandPrompt",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+            autoMirror = true,
+        ).apply {
+            path(fill = SolidColor(Color.White)) {
+                // Leading chevron '>'
+                moveTo(4f, 6.59f)
+                lineTo(5.41f, 5.17f)
+                lineTo(12.24f, 12f)
+                lineTo(5.41f, 18.83f)
+                lineTo(4f, 17.41f)
+                lineTo(9.41f, 12f)
+                close()
+                // Trailing prompt bar '_'
+                moveTo(12f, 17f)
+                horizontalLineTo(20f)
+                verticalLineTo(19f)
+                horizontalLineTo(12f)
+                close()
+            }
+        }.build()
+    }
 }

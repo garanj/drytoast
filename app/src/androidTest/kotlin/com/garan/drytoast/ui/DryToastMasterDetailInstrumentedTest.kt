@@ -85,11 +85,11 @@ class DryToastMasterDetailInstrumentedTest {
                 activity.setShowWhenLocked(true)
                 activity.setTurnScreenOn(true)
                 activity.searchViewModel.activateSearch()
-                activity.searchViewModel.onQueryChanged(":settings")
+                activity.searchViewModel.onQueryChanged("settings")
             }
             assertThat(waitForActivityWindowFocus()).isTrue()
 
-            // 2. Open Settings via ':settings' command (retrying click if IME animation shifted bounds mid-tap)
+            // 2. Open Settings via 'Dry Toast Settings' action (retrying click if IME animation shifted bounds mid-tap)
             assertThat(
                 pollFresh(10_000L) {
                     if (device.findObject(By.res(AdaptiveSettingsTestTags.TWO_PANE_ROOT)) != null) {

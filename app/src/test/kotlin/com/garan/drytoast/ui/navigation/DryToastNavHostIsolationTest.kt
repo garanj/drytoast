@@ -199,19 +199,19 @@ class DryToastNavHostIsolationTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag(HOME_CANVAS_CONTENT_TEST_TAG).assertIsDisplayed()
 
-        // 4. Open Settings via `:settings` action -> navigate to Profiles -> telemetry collector attaches (1)
+        // 4. Open Settings via `settings` action -> navigate to Profiles -> telemetry collector attaches (1)
         composeTestRule.runOnIdle {
             searchViewModel.updateActions(
                 listOf(
                     com.garan.drytoast.core.search.ActionCandidate(
                         id = "settings",
                         label = "Dry Toast Settings",
-                        shortcutKeyword = ":settings",
+                        shortcutKeyword = "settings",
                     ),
                 ),
             )
             searchViewModel.activateSearch()
-            searchViewModel.onQueryChanged(":settings")
+            searchViewModel.onQueryChanged("settings")
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Dry Toast Settings").performClick()

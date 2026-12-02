@@ -42,8 +42,8 @@
     <string name="onboarding_p2_item1_desc">Type a few letters of any allowed app to launch with zero delay.</string>
     <string name="onboarding_p2_item2_label">UP TO 7 QUICK ACTIONS</string>
     <string name="onboarding_p2_item2_desc">Pin your most-used tools directly below search for immediate one-tap access.</string>
-    <string name="onboarding_p2_item3_label">COLON COMMANDS</string>
-    <string name="onboarding_p2_item3_desc">Type :settings to open configuration or :wallpaper to apply a solid black wallpaper.</string>
+    <string name="onboarding_p2_item3_label">BUILT-IN ACTIONS</string>
+    <string name="onboarding_p2_item3_desc">Search settings to open configuration or wallpaper to apply a solid black wallpaper.</string>
 
     <!-- Onboarding Page 03: Intentional Friction -->
     <string name="onboarding_p3_eyebrow">03 // GATEKEEPING</string>
@@ -83,7 +83,7 @@
     <string name="onboarding_p5_subtitle">Press and hold to configure.</string>
     <string name="onboarding_p5_body">Dry Toast keeps settings out of sight during daily use and provides optional self-binding commitment locks when you want to prevent impulse edits:</string>
     <string name="onboarding_p5_item1_label">3-SECOND PRESS &amp; HOLD</string>
-    <string name="onboarding_p5_item1_desc">Press and hold on the home canvas for 3 seconds (or type :settings in search) to open Settings.</string>
+    <string name="onboarding_p5_item1_desc">Press and hold on the home canvas for 3 seconds (or search Dry Toast Settings) to open Settings.</string>
     <string name="onboarding_p5_item2_label">REBOOT-STAGED CHANGES</string>
     <string name="onboarding_p5_item2_desc">When enabled in Settings, any future edits to rules or profiles are staged and only take effect after a full device restart.</string>
     <string name="onboarding_p5_item3_label">ADB SETTINGS LOCK</string>
@@ -260,9 +260,9 @@
     <string name="home_help_item_search_title">Launch &amp; Search</string>
     <string name="home_help_item_search_body">Tap \"Type to launch...\" or swipe up anywhere on the home canvas.</string>
     <string name="home_help_item_settings_title">Open Settings</string>
-    <string name="home_help_item_settings_body">Press and hold anywhere on the home canvas for 3 seconds (or type :settings). Tap bare canvas 10 times for build &amp; Hardened Mode status.</string>
-    <string name="home_help_item_commands_title">Colon Commands</string>
-    <string name="home_help_item_commands_body">:settings opens Settings · :wallpaper sets pure AMOLED black · :feedback drafts a feedback email.</string>
+    <string name="home_help_item_settings_body">Press and hold anywhere on the home canvas for 3 seconds (or search settings). Tap bare canvas 10 times for build &amp; Hardened Mode status.</string>
+    <string name="home_help_item_commands_title">Built-In Actions</string>
+    <string name="home_help_item_commands_body">Search settings to open Settings · wallpaper to set pure AMOLED black · feedback to draft a feedback email.</string>
     <string name="home_help_item_badges_title">Status &amp; Badges</string>
     <string name="home_help_item_badges_body">Colored initial squares indicate active Contextual Profiles; [!] marks a missing profile permission (tap to resolve).</string>
     <string name="home_help_open_docs">Full Configuration Guide</string>

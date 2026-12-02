@@ -25,7 +25,7 @@
    - **Edge-to-Edge Insets:** On `Scaffold` screens, pass `innerPadding` to `LazyColumn(contentPadding = innerPadding)` and `Modifier.consumeWindowInsets(innerPadding)`. Never apply `.windowInsetsPadding(WindowInsets.safeDrawing)` on the root container of a `Scaffold` screen.
    - **48dp Minimum Touch Targets & Uncapped `fontScale`:** Every interactive control must meet the `48.dp × 48.dp` accessibility touch target minimum. Never clamp or suppress user `fontScale` on text controls (allow clean multi-line or adaptive wrapping at `200%` font scale).
    - **Localization (`stringResource`), BiDi & OS Time Skeletons:**
-     - Never hardcode English user-visible strings in Kotlin/Compose; declare resources in `values/strings.xml` across supported locales and refresh cached dynamic labels (such as `:settings` / `:wallpaper` / `:feedback` launcher commands) when `LocalConfiguration.current` changes in a warm process.
+     - Never hardcode English user-visible strings in Kotlin/Compose; declare resources in `values/strings.xml` across supported locales and refresh cached dynamic labels (such as `settings` / `wallpaper` / `feedback` launcher actions) when `LocalConfiguration.current` changes in a warm process.
      - Format clocks and dates with `DateFormat.is24HourFormat(context)` and `DateFormat.getBestDateTimePattern(locale, skeleton)` — never hardcode `"HH:mm"` or `"EEEE, MMMM d"`.
      - For search inputs and custom carets, use `TextDirection.ContentOrLtr` on input text (`TextDirection.Content` on placeholders) and layout-direction-aware start alignment (`LocalLayoutDirection`) rather than left-assuming `AbsoluteOffset` math.
    - **Adaptive & Foldable Continuity:**
