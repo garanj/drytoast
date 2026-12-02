@@ -6,6 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.net.Uri
+import android.os.Bundle
+import android.os.Process
+import android.os.UserHandle
 import android.os.UserManager
 import android.provider.Settings
 import com.garan.drytoast.core.model.ComponentKey
@@ -14,15 +17,28 @@ import com.garan.drytoast.ui.util.ImeUtils.findActivity
 
 interface AppLauncher {
     fun launchApp(component: ComponentKey): Boolean
+    fun launchShortcut(parentComponent: ComponentKey, shortcutId: String): Boolean = false
     fun openAppInfo(component: ComponentKey): Boolean
     fun launchDialer(): Boolean = false
 }
 
-class AndroidAppLauncher(
+class AndroidAppLauncher internal constructor(
     private val context: Context,
-    private val launcherApps: LauncherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps,
-    private val userManager: UserManager = context.getSystemService(Context.USER_SERVICE) as UserManager,
+    private val launcherApps: LauncherApps,
+    private val userManager: UserManager,
+    private val shortcutStarter: (String, String, Bundle?, UserHandle) -> Unit,
 ) : AppLauncher {
+
+    constructor(
+        context: Context,
+        launcherApps: LauncherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps,
+        userManager: UserManager = context.getSystemService(Context.USER_SERVICE) as UserManager,
+    ) : this(
+        context = context,
+        launcherApps = launcherApps,
+        userManager = userManager,
+        shortcutStarter = { pkg, id, opts, user -> launcherApps.startShortcut(pkg, id, null, opts, user) },
+    )
 
     override fun launchDialer(): Boolean {
         context.findActivity()?.let { ImeUtils.dismissIme(it) }
@@ -79,6 +95,21 @@ class AndroidAppLauncher(
                 // UserHandle (userSerial > 0L) is unavailable or removed.
                 false
             }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    override fun launchShortcut(parentComponent: ComponentKey, shortcutId: String): Boolean {
+        if (shortcutId.isBlank()) return false
+        context.findActivity()?.let { ImeUtils.dismissIme(it) }
+
+        val userHandle = userManager.getUserForSerialNumber(parentComponent.userSerial)
+            ?: if (parentComponent.userSerial == 0L) Process.myUserHandle() else return false
+        return try {
+            val options = ActivityOptions.makeBasic().toBundle()
+            shortcutStarter(parentComponent.packageName, shortcutId, options, userHandle)
+            true
         } catch (_: Exception) {
             false
         }

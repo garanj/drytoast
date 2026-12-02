@@ -103,6 +103,7 @@
     <string name="setting_show_rest">Show rest</string>
     <string name="setting_show_dialer_icon">Show dialer icon on launcher</string>
     <string name="setting_show_help_icon">Show help icon on launcher</string>
+    <string name="setting_show_app_shortcuts">Show app shortcuts in search</string>
     <string name="setting_require_full_typing">Require full typing of guarded apps</string>
     <string name="setting_require_reboot">Require reboot for settings changes</string>
     <string name="setting_require_reboot_summary">Changes to settings, apps, profiles, and triggers take effect after device restart</string>

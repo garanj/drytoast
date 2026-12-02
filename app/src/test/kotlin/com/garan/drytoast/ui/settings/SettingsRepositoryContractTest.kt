@@ -2,12 +2,14 @@ package com.garan.drytoast.ui.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.garan.drytoast.core.model.AppAssignment
+import com.garan.drytoast.core.model.AppShortcut
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.DayOfWeek
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.GeoTrigger
 import com.garan.drytoast.core.model.GeoTriggerMode
+import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
 import com.garan.drytoast.core.model.NfcTagEntry
@@ -266,6 +268,34 @@ abstract class SettingsRepositoryContractTest {
         assertThat(repository.getSettings().nfcDailyUsage.keys)
             .containsExactly("t-keep")
     }
+
+    @Test
+    fun showAppShortcutsInSearch_andPinnedShortcutQuickActions_roundTripStageAndPruneOnUninstall() =
+        runTest(testDispatcher) {
+            assertThat(repository.getSettings().general.showAppShortcutsInSearch).isTrue()
+
+            val calendarComp = ComponentKey("com.example.calendar", "MainActivity", 0L)
+            val slackComp = ComponentKey("com.slack", "MainActivity", 0L)
+            val calendarApp = InstalledApp(calendarComp, "Calendar")
+            val newEventShortcut = AppShortcut(calendarComp, "new_event", "New event", "Calendar").toQuickActionApp()
+            val newDmShortcut = AppShortcut(slackComp, "new_dm", "New message", "Slack").toQuickActionApp()
+
+            repository.transformGeneralSettings { it.copy(showAppShortcutsInSearch = false) }
+            repository.transformBaseProfile {
+                it.copy(quickActions = listOf(calendarApp, newEventShortcut, newDmShortcut))
+            }
+
+            val updated = repository.getSettings()
+            assertThat(updated.general.showAppShortcutsInSearch).isFalse()
+            assertThat(updated.baseProfile.quickActions)
+                .containsExactly(calendarApp, newEventShortcut, newDmShortcut)
+                .inOrder()
+
+            // Removing Calendar package prunes BOTH Calendar app and Calendar's pinned shortcut
+            repository.removeApps(setOf(calendarComp))
+            assertThat(repository.getSettings().baseProfile.quickActions)
+                .containsExactly(newDmShortcut)
+        }
 }
 
 class FakeSettingsRepositoryContractTest : SettingsRepositoryContractTest() {

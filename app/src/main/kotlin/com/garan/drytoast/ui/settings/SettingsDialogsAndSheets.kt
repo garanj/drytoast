@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +48,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
+import com.garan.drytoast.core.model.AppShortcut
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.ui.search.SearchKeyboardOptions
@@ -57,15 +60,30 @@ internal fun AddQuickActionBottomSheet(
     quickActions: List<InstalledApp>,
     onAddQuickAction: (InstalledApp) -> Unit,
     onDismiss: () -> Unit,
+    availableShortcuts: List<AppShortcut> = emptyList(),
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    val availableToAdd = remember(availableApps, quickActions, searchQuery) {
-        val pinnedComponents = quickActions.mapTo(hashSetOf()) { it.component }
-        availableApps
-            .filter { it.component !in pinnedComponents }
-            .filter { searchQuery.isBlank() || it.label.contains(searchQuery, ignoreCase = true) }
-            .sortedBy { it.label.lowercase() }
+    val availableToAdd = remember(availableApps, availableShortcuts, quickActions, searchQuery) {
+        val pinnedKeys = quickActions.mapTo(hashSetOf()) { it.quickActionKey }
+        val candidates = buildList(availableApps.size + availableShortcuts.size) {
+            addAll(availableApps)
+            for (shortcut in availableShortcuts) {
+                add(shortcut.toQuickActionApp())
+            }
+        }
+        candidates
+            .filter { it.quickActionKey !in pinnedKeys }
+            .filter { candidate ->
+                searchQuery.isBlank() ||
+                    candidate.label.contains(searchQuery, ignoreCase = true) ||
+                    (candidate.parentAppLabel?.contains(searchQuery, ignoreCase = true) == true)
+            }
+            .sortedWith(
+                compareBy<InstalledApp> { (it.parentAppLabel ?: it.label).lowercase() }
+                    .thenBy { it.isShortcut }
+                    .thenBy { it.label.lowercase() },
+            )
     }
 
     ModalBottomSheet(
@@ -103,14 +121,32 @@ internal fun AddQuickActionBottomSheet(
             )
 
             LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                items(availableToAdd, key = { it.component.id }) { app ->
+                items(availableToAdd, key = { it.quickActionKey }) { app ->
                     ListItem(
+                        leadingContent = if (app.isShortcut) {
+                            {
+                                Icon(
+                                    imageVector = DryToastIcons.ShortcutArrow,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        } else {
+                            null
+                        },
                         headlineContent = { Text(app.label) },
+                        supportingContent = if (app.isShortcut) {
+                            { Text(app.parentAppLabel.orEmpty()) }
+                        } else {
+                            null
+                        },
                         colors = ListItemDefaults.colors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainer,
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .testTag("add_quick_action_item_${app.quickActionKey}")
                             .clickable {
                                 onAddQuickAction(app)
                                 onDismiss()

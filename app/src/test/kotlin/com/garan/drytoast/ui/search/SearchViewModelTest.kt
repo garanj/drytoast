@@ -1845,18 +1845,128 @@ class SearchViewModelTest {
         assertThat(vm.uiState.value.results.single().item.label).isEqualTo("Dry Toast-Einstellungen")
     }
 
-    private class FakePackageIndexSource(initialApps: List<InstalledApp> = emptyList()) : PackageIndexSource {
+    @Test
+    fun staticShortcuts_respectShowAppShortcutsToggle_inheritParentGatekeeperAndSupportQuickActionFriction() =
+        runTest(testDispatcher) {
+            val calendarComp = ComponentKey("com.example.calendar", "MainActivity", 0L)
+            val socialComp = ComponentKey("com.example.social", "MainActivity", 0L)
+            val blockedComp = ComponentKey("com.example.blocked", "MainActivity", 0L)
+            val calendarShortcut = com.garan.drytoast.core.model.AppShortcut(
+                parentComponent = calendarComp,
+                shortcutId = "new_event",
+                label = "New event",
+                parentAppLabel = "Calendar",
+            )
+            val socialShortcut = com.garan.drytoast.core.model.AppShortcut(
+                parentComponent = socialComp,
+                shortcutId = "new_post",
+                label = "New post",
+                parentAppLabel = "Social Feed",
+            )
+            val blockedShortcut = com.garan.drytoast.core.model.AppShortcut(
+                parentComponent = blockedComp,
+                shortcutId = "new_reel",
+                label = "New reel",
+                parentAppLabel = "Blocked Video",
+            )
+
+            val source = FakePackageIndexSource(
+                initialApps = listOf(
+                    InstalledApp(calendarComp, "Calendar"),
+                    InstalledApp(socialComp, "Social Feed"),
+                    InstalledApp(blockedComp, "Blocked Video"),
+                ),
+                initialShortcuts = listOf(calendarShortcut, socialShortcut, blockedShortcut),
+            )
+            val settingsRepo = com.garan.drytoast.ui.settings.FakeSettingsRepository(
+                com.garan.drytoast.core.model.DryToastSettings(
+                    general = com.garan.drytoast.core.model.GeneralSettings(showAppShortcutsInSearch = true),
+                    baseProfile = com.garan.drytoast.core.model.BaseProfileSettings(
+                        defaultFriction = com.garan.drytoast.core.model.FrictionChoice.TYPED_INTENTION,
+                        appAssignments = mapOf(
+                            socialComp to com.garan.drytoast.core.model.AppAssignment.Guarded(),
+                            blockedComp to com.garan.drytoast.core.model.AppAssignment.Blocked,
+                        ),
+                        quickActions = listOf(socialShortcut.toQuickActionApp()),
+                    ),
+                ),
+            )
+            val vm = SearchViewModel(
+                packageIndexSource = source,
+                settingsRepository = settingsRepo,
+                ioDispatcher = testDispatcher,
+            )
+
+            vm.activateSearch()
+            vm.onQueryChanged("new")
+            advanceUntilIdle()
+
+            // Allowed & Guarded shortcuts appear (shorter prefix "New post" scores ahead of "New event");
+            // Blocked parent's shortcut is strictly hidden.
+            val shortcutItems = vm.uiState.value.results.mapNotNull { it.item as? SearchItem.Shortcut }
+            assertThat(shortcutItems.map { it.shortcut.shortcutId })
+                .containsExactly("new_post", "new_event")
+                .inOrder()
+
+            // Guarded shortcut requires friction and populates ActiveFrictionGate with parent app label + shortcutId
+            val guardedItem = shortcutItems.first { it.shortcut.shortcutId == "new_post" }
+            val eval = vm.evaluateLaunch(guardedItem)
+            assertThat(eval).isInstanceOf(LaunchResult.FrictionRequired::class.java)
+            vm.openShortcutFriction(guardedItem, (eval as LaunchResult.FrictionRequired).policy)
+            val gate = vm.uiState.value.activeFriction
+            assertThat(gate).isNotNull()
+            assertThat(gate!!.app.component).isEqualTo(socialComp)
+            assertThat(gate.app.label).isEqualTo("Social Feed")
+            assertThat(gate.shortcutId).isEqualTo("new_post")
+            vm.dismissFriction()
+
+            // Toggling showAppShortcutsInSearch OFF immediately hides shortcuts from search while keeping Quick Actions
+            settingsRepo.transformGeneralSettings { it.copy(showAppShortcutsInSearch = false) }
+            advanceUntilIdle()
+            assertThat(vm.uiState.value.results.filter { it.item is SearchItem.Shortcut }).isEmpty()
+            assertThat(vm.uiState.value.quickActions).hasSize(1)
+
+            // Launching Guarded pinned shortcut Quick Action opens friction with shortcutId preserved
+            val quickItem = vm.uiState.value.quickActions.single()
+            var directCalled = false
+            vm.launchQuickAction(quickItem) { directCalled = true }
+            assertThat(directCalled).isFalse()
+            assertThat(vm.uiState.value.activeFriction?.shortcutId).isEqualTo("new_post")
+            assertThat(vm.uiState.value.activeFriction?.app?.label).isEqualTo("Social Feed")
+
+            // Re-enabling showAppShortcutsInSearch & uninstalling Calendar removes Calendar's shortcut live
+            settingsRepo.transformGeneralSettings { it.copy(showAppShortcutsInSearch = true) }
+            advanceUntilIdle()
+            source.emitChange(PackageChangeEvent.Removed(calendarComp))
+            advanceUntilIdle()
+            assertThat(
+                vm.uiState.value.results
+                    .mapNotNull { it.item as? SearchItem.Shortcut }
+                    .map { it.shortcut.shortcutId },
+            ).containsExactly("new_post")
+        }
+
+    private class FakePackageIndexSource(
+        initialApps: List<InstalledApp> = emptyList(),
+        initialShortcuts: List<com.garan.drytoast.core.model.AppShortcut> = emptyList(),
+    ) : PackageIndexSource {
         private val apps = initialApps.toMutableList()
+        private val shortcuts = initialShortcuts.toMutableList()
         private val changesFlow = MutableSharedFlow<PackageChangeEvent>()
 
         override suspend fun getInstalledApps(): List<InstalledApp> = apps.toList()
+
+        override suspend fun getStaticShortcuts(): List<com.garan.drytoast.core.model.AppShortcut> = shortcuts.toList()
 
         override fun observePackageChanges(): Flow<PackageChangeEvent> = changesFlow
 
         suspend fun emitChange(event: PackageChangeEvent) {
             when (event) {
                 is PackageChangeEvent.Added -> apps.add(event.app)
-                is PackageChangeEvent.Removed -> apps.removeAll { it.component == event.component }
+                is PackageChangeEvent.Removed -> {
+                    apps.removeAll { it.component == event.component }
+                    shortcuts.removeAll { it.parentComponent == event.component }
+                }
                 is PackageChangeEvent.Changed -> {
                     apps.removeAll { it.component == event.component }
                     apps.add(event.app)

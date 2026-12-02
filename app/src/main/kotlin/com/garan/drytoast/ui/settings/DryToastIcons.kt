@@ -741,4 +741,34 @@ object DryToastIcons {
             }
         }.build()
     }
+
+    /**
+     * Crisp geometric corner-return arrow (`↳`) distinguishing static manifest app shortcuts.
+     */
+    val ShortcutArrow: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ShortcutArrow",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+            autoMirror = true,
+        ).apply {
+            path(fill = SolidColor(Color.White)) {
+                moveTo(19f, 15f)
+                lineTo(13f, 21f)
+                lineTo(11.58f, 19.58f)
+                lineTo(15.17f, 16f)
+                horizontalLineTo(4f)
+                verticalLineTo(4f)
+                horizontalLineTo(6f)
+                verticalLineTo(14f)
+                horizontalLineTo(15.17f)
+                lineTo(11.58f, 10.42f)
+                lineTo(13f, 9f)
+                lineTo(19f, 15f)
+                close()
+            }
+        }.build()
+    }
 }

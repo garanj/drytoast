@@ -451,6 +451,7 @@ private data class GeneralSettingsDto(
     val showRest: Boolean = true,
     val showDialerIcon: Boolean = true,
     val showHelpIcon: Boolean = true,
+    val showAppShortcutsInSearch: Boolean = true,
     val requireFullTypingOfGuardedApps: Boolean = false,
     val requireRebootForSettingsChange: Boolean = false,
     val guardedSessionGraceMinutes: Int = GeneralSettings.DEFAULT_GUARDED_SESSION_GRACE_MINUTES,
@@ -469,7 +470,12 @@ private data class BaseProfileDto(
 )
 
 @Serializable
-private data class QuickActionDto(val component: String, val label: String)
+private data class QuickActionDto(
+    val component: String,
+    val label: String,
+    val shortcutId: String? = null,
+    val parentAppLabel: String? = null,
+)
 
 @Serializable
 private data class AppAssignmentDto(val type: String, val frictionOverride: String? = null)
@@ -518,6 +524,7 @@ private fun StagedSettingsSnapshot.toDto(): ConfigPayloadDto = ConfigPayloadDto(
         showRest = general.showRest,
         showDialerIcon = general.showDialerIcon,
         showHelpIcon = general.showHelpIcon,
+        showAppShortcutsInSearch = general.showAppShortcutsInSearch,
         requireFullTypingOfGuardedApps = general.requireFullTypingOfGuardedApps,
         requireRebootForSettingsChange = general.requireRebootForSettingsChange,
         guardedSessionGraceMinutes = general.guardedSessionGraceMinutes,
@@ -533,7 +540,12 @@ private fun StagedSettingsSnapshot.toDto(): ConfigPayloadDto = ConfigPayloadDto(
             key.flattenToString() to value.toDto()
         },
         quickActions = baseProfile.quickActions.map { app ->
-            QuickActionDto(component = app.component.flattenToString(), label = app.label)
+            QuickActionDto(
+                component = app.component.flattenToString(),
+                label = app.label,
+                shortcutId = app.shortcutId,
+                parentAppLabel = app.parentAppLabel,
+            )
         },
     ),
     customProfiles = customProfiles.map { profile ->
@@ -686,6 +698,7 @@ private fun GeneralSettingsDto.toDomain(): GeneralSettings {
         showRest = showRest,
         showDialerIcon = showDialerIcon,
         showHelpIcon = showHelpIcon,
+        showAppShortcutsInSearch = showAppShortcutsInSearch,
         requireFullTypingOfGuardedApps = requireFullTypingOfGuardedApps,
         requireRebootForSettingsChange = requireRebootForSettingsChange,
         guardedSessionGraceMinutes = guardedSessionGraceMinutes,
@@ -704,9 +717,25 @@ private fun BaseProfileDto.toDomain(): BaseProfileSettings {
         if (action.label.isBlank()) {
             throw ConfigValidationException("baseProfile.quickActions[$idx].label must not be blank.")
         }
+        if (action.shortcutId != null) {
+            if (action.shortcutId.isBlank()) {
+                throw ConfigValidationException("baseProfile.quickActions[$idx].shortcutId must not be blank.")
+            }
+            if (action.parentAppLabel.isNullOrBlank()) {
+                throw ConfigValidationException(
+                    "baseProfile.quickActions[$idx].parentAppLabel must not be blank when shortcutId is set.",
+                )
+            }
+        } else if (action.parentAppLabel != null) {
+            throw ConfigValidationException(
+                "baseProfile.quickActions[$idx].parentAppLabel must be null when shortcutId is omitted.",
+            )
+        }
         InstalledApp(
             component = ComponentKey.fromFlatString(action.component),
             label = action.label,
+            shortcutId = action.shortcutId,
+            parentAppLabel = action.parentAppLabel,
         )
     }
     return BaseProfileSettings(

@@ -72,9 +72,26 @@ class FakeSettingsRepository(
     )
 
     private fun normalizeBaseProfile(baseProfile: BaseProfileSettings): BaseProfileSettings = baseProfile.copy(
-        quickActions = baseProfile.quickActions.filter { app ->
-            app.label.isNotBlank() && app.component.packageName.isNotBlank() && app.component.activityName.isNotBlank()
-        }.map { InstalledApp(it.component, it.label) },
+        quickActions = baseProfile.quickActions.mapNotNull { app ->
+            if (app.label.isBlank() ||
+                app.component.packageName.isBlank() ||
+                app.component.activityName.isBlank()
+            ) {
+                return@mapNotNull null
+            }
+            val shortcutId = app.shortcutId?.trim()?.ifEmpty { null }
+            val parentLabel = if (shortcutId != null) {
+                app.parentAppLabel?.trim()?.ifEmpty { null } ?: return@mapNotNull null
+            } else {
+                null
+            }
+            InstalledApp(
+                component = app.component,
+                label = app.label,
+                shortcutId = shortcutId,
+                parentAppLabel = parentLabel,
+            )
+        },
     )
 
     private fun normalizeProfileTrigger(trigger: ProfileTrigger): ProfileTrigger = when (trigger) {

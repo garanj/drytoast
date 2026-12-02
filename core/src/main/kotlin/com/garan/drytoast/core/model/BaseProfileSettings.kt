@@ -18,7 +18,7 @@ data class BaseProfileSettings(
         require(quickActions.size <= MAX_QUICK_ACTIONS) {
             "Quick actions cannot exceed $MAX_QUICK_ACTIONS slots, had ${quickActions.size}"
         }
-        require(quickActions.map { it.component }.distinct().size == quickActions.size) {
+        require(quickActions.map { it.quickActionKey }.distinct().size == quickActions.size) {
             "Quick actions cannot contain duplicates: $quickActions"
         }
     }

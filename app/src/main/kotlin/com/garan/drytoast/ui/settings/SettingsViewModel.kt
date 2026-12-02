@@ -7,6 +7,7 @@ import com.garan.drytoast.core.backup.ConfigBackupCodec
 import com.garan.drytoast.core.backup.ConfigImportError
 import com.garan.drytoast.core.backup.ConfigImportResult
 import com.garan.drytoast.core.model.AppAssignment
+import com.garan.drytoast.core.model.AppShortcut
 import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.FrictionChoice
@@ -46,6 +47,7 @@ data class SettingsUiState(
     val customProfiles: ImmutableList<com.garan.drytoast.core.model.CustomProfile> = persistentListOf(),
     val savedTriggers: ImmutableList<SavedTrigger> = persistentListOf(),
     val availableApps: ImmutableList<InstalledApp> = persistentListOf(),
+    val availableShortcuts: ImmutableList<AppShortcut> = persistentListOf(),
     val isLoading: Boolean = true,
     val isSettingsLoaded: Boolean = false,
     val hasPendingRebootChanges: Boolean = false,
@@ -137,11 +139,14 @@ class SettingsViewModel(
             val apps = packageIndexSource.getInstalledApps()
                 .filterNot { it.component.packageName == dialerPkg }
                 .sortedBy { it.label.lowercase() }
+            val shortcuts = packageIndexSource.getStaticShortcuts()
+                .filterNot { it.parentComponent.packageName == dialerPkg }
 
             if (isIndexLoaded.get()) {
                 _uiState.update {
                     it.copy(
                         availableApps = apps.toImmutableList(),
+                        availableShortcuts = shortcuts.toImmutableList(),
                         isLoading = false,
                     )
                 }
@@ -160,6 +165,7 @@ class SettingsViewModel(
         _uiState.update {
             it.copy(
                 availableApps = persistentListOf(),
+                availableShortcuts = persistentListOf(),
                 isLoading = true,
             )
         }
@@ -186,6 +192,12 @@ class SettingsViewModel(
     fun updateShowHelpIcon(show: Boolean) {
         viewModelScope.launch(ioDispatcher) {
             settingsRepository.transformGeneralSettings { it.copy(showHelpIcon = show) }
+        }
+    }
+
+    fun updateShowAppShortcutsInSearch(show: Boolean) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.transformGeneralSettings { it.copy(showAppShortcutsInSearch = show) }
         }
     }
 
@@ -321,7 +333,7 @@ class SettingsViewModel(
         viewModelScope.launch(ioDispatcher) {
             settingsRepository.transformBaseProfile { current ->
                 if (current.quickActions.size < BaseProfileSettings.MAX_QUICK_ACTIONS &&
-                    current.quickActions.none { it.component == app.component }
+                    current.quickActions.none { it.quickActionKey == app.quickActionKey }
                 ) {
                     current.copy(quickActions = current.quickActions + app)
                 } else {
@@ -334,7 +346,25 @@ class SettingsViewModel(
     fun removeQuickAction(component: ComponentKey) {
         viewModelScope.launch(ioDispatcher) {
             settingsRepository.transformBaseProfile { current ->
-                current.copy(quickActions = current.quickActions.filterNot { it.component == component })
+                val withoutPlainApp = current.quickActions.filterNot {
+                    !it.isShortcut && it.component == component
+                }
+                val updated = if (withoutPlainApp.size != current.quickActions.size) {
+                    withoutPlainApp
+                } else {
+                    current.quickActions.filterNot { it.component == component }
+                }
+                current.copy(quickActions = updated)
+            }
+        }
+    }
+
+    fun removeQuickActionItem(item: InstalledApp) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.transformBaseProfile { current ->
+                current.copy(
+                    quickActions = current.quickActions.filterNot { it.quickActionKey == item.quickActionKey },
+                )
             }
         }
     }

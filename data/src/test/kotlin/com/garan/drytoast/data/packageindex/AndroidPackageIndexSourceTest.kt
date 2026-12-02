@@ -7,10 +7,12 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 import androidx.test.core.app.ApplicationProvider
+import com.garan.drytoast.core.model.AppShortcut
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.port.PackageChangeEvent
@@ -477,5 +479,171 @@ class AndroidPackageIndexSourceTest {
             assertThat(collected).hasSize(1)
 
             job.cancel()
+        }
+
+    private fun buildTestShortcut(
+        pkg: String,
+        id: String,
+        shortLabel: String?,
+        activity: ComponentName? = null,
+        rank: Int = 0,
+        enabled: Boolean = true,
+    ): ShortcutInfo {
+        val info = Shadow.newInstanceOf(ShortcutInfo::class.java)
+        ReflectionHelpers.setField(info, "mPackageName", pkg)
+        ReflectionHelpers.setField(info, "mId", id)
+        ReflectionHelpers.setField(info, "mTitle", shortLabel)
+        ReflectionHelpers.setField(info, "mActivity", activity)
+        ReflectionHelpers.setField(info, "mRank", rank)
+        val flags = if (enabled) {
+            ShortcutInfo::class.java.getDeclaredField("FLAG_MANIFEST").apply { isAccessible = true }.getInt(null)
+        } else {
+            ShortcutInfo::class.java.getDeclaredField("FLAG_DISABLED").apply { isAccessible = true }.getInt(null)
+        }
+        ReflectionHelpers.setField(info, "mFlags", flags)
+        return info
+    }
+
+    @Test
+    fun `getStaticShortcuts returns empty list when launcher lacks shortcut host permission`() =
+        runTest(testDispatcher) {
+            val sourceWithoutPerm = AndroidPackageIndexSource(
+                launcherApps = launcherApps,
+                userManager = userManager,
+                ioDispatcher = testDispatcher,
+                shortcutHostBridge = object : ShortcutHostBridge {
+                    override fun hasShortcutHostPermission(): Boolean = false
+                    override fun queryShortcuts(queryFlags: Int, user: UserHandle): List<ShortcutInfo> {
+                        error("queryShortcuts must not be invoked without shortcut host permission")
+                    }
+                },
+            )
+
+            assertThat(sourceWithoutPerm.getStaticShortcuts()).isEmpty()
+        }
+
+    @Test
+    fun `getStaticShortcuts queries FLAG_MATCH_MANIFEST filters invalid entries and tolerates locked profile`() =
+        runTest(testDispatcher) {
+            val personalUser = Process.myUserHandle()
+            val workUser = UserHandle.getUserHandleForUid(100000)
+            val lockedWorkUser = UserHandle.getUserHandleForUid(200000)
+            registerUserProfile(personalUser, 0L)
+            registerUserProfile(workUser, 10L)
+            registerUserProfile(lockedWorkUser, 20L)
+
+            val calendarActivity = ComponentName("com.example.calendar", "com.example.calendar.MainActivity")
+            val slackWorkActivity = ComponentName("com.slack", "com.slack.SlackActivity")
+            val lockedActivity = ComponentName("com.corp.mail", "com.corp.mail.MainActivity")
+            shadowLauncherApps.addActivity(
+                personalUser,
+                createLauncherActivityInfo(calendarActivity, "Calendar", personalUser),
+            )
+            shadowLauncherApps.addActivity(
+                workUser,
+                createLauncherActivityInfo(slackWorkActivity, "Slack (Work)", workUser),
+            )
+            shadowLauncherApps.addActivity(
+                lockedWorkUser,
+                createLauncherActivityInfo(lockedActivity, "Corp Mail", lockedWorkUser),
+            )
+
+            val observedFlags = mutableListOf<Int>()
+            val source = AndroidPackageIndexSource(
+                launcherApps = launcherApps,
+                userManager = userManager,
+                ioDispatcher = testDispatcher,
+                shortcutHostBridge = object : ShortcutHostBridge {
+                    override fun hasShortcutHostPermission(): Boolean = true
+                    override fun queryShortcuts(queryFlags: Int, user: UserHandle): List<ShortcutInfo>? {
+                        observedFlags.add(queryFlags)
+                        return when (user) {
+                            personalUser -> listOf(
+                                buildTestShortcut(
+                                    pkg = "com.example.calendar",
+                                    id = "new_reminder",
+                                    shortLabel = "New reminder",
+                                    activity = calendarActivity,
+                                    rank = 2,
+                                ),
+                                buildTestShortcut(
+                                    pkg = "com.example.calendar",
+                                    id = "new_event",
+                                    shortLabel = "New event",
+                                    activity = calendarActivity,
+                                    rank = 1,
+                                ),
+                                buildTestShortcut(
+                                    pkg = "com.example.calendar",
+                                    id = "disabled_shortcut",
+                                    shortLabel = "Disabled",
+                                    enabled = false,
+                                ),
+                                buildTestShortcut(
+                                    pkg = "com.orphan.headless",
+                                    id = "orphan_action",
+                                    shortLabel = "Orphan",
+                                ),
+                                buildTestShortcut(
+                                    pkg = "com.garan.drytoast",
+                                    id = "self_shortcut",
+                                    shortLabel = "Self",
+                                ),
+                            )
+                            workUser -> listOf(
+                                buildTestShortcut(
+                                    pkg = "com.slack",
+                                    id = "new_dm",
+                                    shortLabel = "New message",
+                                    rank = 0,
+                                ),
+                            )
+                            lockedWorkUser -> null // Simulates quiet-mode / SecurityException caught in bridge
+                            else -> emptyList()
+                        }
+                    }
+                },
+            )
+
+            val shortcuts = source.getStaticShortcuts()
+
+            // Strictly FLAG_MATCH_MANIFEST (never FLAG_MATCH_DYNAMIC or FLAG_MATCH_PINNED)
+            assertThat(observedFlags).isNotEmpty()
+            observedFlags.forEach { flags ->
+                assertThat(flags).isEqualTo(LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST)
+            }
+
+            assertThat(shortcuts).containsExactly(
+                AppShortcut(
+                    parentComponent = ComponentKey(
+                        "com.example.calendar",
+                        "com.example.calendar.MainActivity",
+                        userSerial = 0L,
+                    ),
+                    shortcutId = "new_event",
+                    label = "New event",
+                    parentAppLabel = "Calendar",
+                ),
+                AppShortcut(
+                    parentComponent = ComponentKey(
+                        "com.example.calendar",
+                        "com.example.calendar.MainActivity",
+                        userSerial = 0L,
+                    ),
+                    shortcutId = "new_reminder",
+                    label = "New reminder",
+                    parentAppLabel = "Calendar",
+                ),
+                AppShortcut(
+                    parentComponent = ComponentKey(
+                        "com.slack",
+                        "com.slack.SlackActivity",
+                        userSerial = 10L,
+                    ),
+                    shortcutId = "new_dm",
+                    label = "New message",
+                    parentAppLabel = "Slack (Work)",
+                ),
+            ).inOrder()
         }
 }

@@ -20,12 +20,14 @@ class SearchEngine(private val gatekeeper: IntentGatekeeper, private val matcher
         actions: List<ActionCandidate>,
         profile: Profile,
         defaultDialerPackage: String,
-    ): List<SearchResult> = searchTrimmed(query.trim(), candidates, actions, profile, defaultDialerPackage)
+        shortcuts: List<ShortcutSearchCandidate> = emptyList(),
+    ): List<SearchResult> = searchTrimmed(query.trim(), candidates, actions, shortcuts, profile, defaultDialerPackage)
 
     private fun searchTrimmed(
         trimmed: String,
         candidates: List<AppSearchCandidate>,
         actions: List<ActionCandidate>,
+        shortcuts: List<ShortcutSearchCandidate>,
         profile: Profile,
         defaultDialerPackage: String,
     ): List<SearchResult> {
@@ -107,11 +109,98 @@ class SearchEngine(private val gatekeeper: IntentGatekeeper, private val matcher
             }
         }
 
+        // 3. Static App Shortcuts (require query length >= 2; inherit parent app's Gatekeeper access)
+        if (shortcuts.isNotEmpty() && normQuery.length >= 2) {
+            val firstSpace = normQuery.indexOf(' ')
+            var appQueryPart: CharSequence? = null
+            var verbQueryPart: CharSequence? = null
+            if (firstSpace > 0) {
+                var verbStart = firstSpace + 1
+                while (verbStart < normQuery.length && normQuery[verbStart] == ' ') {
+                    verbStart++
+                }
+                if (verbStart < normQuery.length) {
+                    appQueryPart = normQuery.subSequence(0, firstSpace)
+                    verbQueryPart = normQuery.subSequence(verbStart, normQuery.length)
+                }
+            }
+
+            if (profile.defaultAccess == AppAccessState.Blocked) {
+                for (i in shortcuts.indices) {
+                    val candidate = shortcuts[i]
+                    val access = gatekeeper.resolveAccess(
+                        component = candidate.shortcut.parentComponent,
+                        profile = profile,
+                        defaultDialerPackage = defaultDialerPackage,
+                    )
+                    if (access != AppAccessState.Blocked) {
+                        val score = matchShortcutScore(normQuery, appQueryPart, verbQueryPart, candidate)
+                        if (score > FuzzyMatcher.SCORE_SUBSEQUENCE) {
+                            val matchType = matcher.getMatchType(score) ?: continue
+                            val list = results ?: ArrayList<SearchResult>(8).also { results = it }
+                            list.add(
+                                SearchResult(
+                                    item = candidate.itemFor(access),
+                                    score = score,
+                                    matchType = matchType,
+                                ),
+                            )
+                        }
+                    }
+                }
+            } else {
+                for (i in shortcuts.indices) {
+                    val candidate = shortcuts[i]
+                    val score = matchShortcutScore(normQuery, appQueryPart, verbQueryPart, candidate)
+                    if (score > FuzzyMatcher.SCORE_SUBSEQUENCE) {
+                        val access = gatekeeper.resolveAccess(
+                            component = candidate.shortcut.parentComponent,
+                            profile = profile,
+                            defaultDialerPackage = defaultDialerPackage,
+                        )
+                        if (access != AppAccessState.Blocked) {
+                            val matchType = matcher.getMatchType(score) ?: continue
+                            val list = results ?: ArrayList<SearchResult>(8).also { results = it }
+                            list.add(
+                                SearchResult(
+                                    item = candidate.itemFor(access),
+                                    score = score,
+                                    matchType = matchType,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         val finalResults = results ?: return emptyList()
         if (finalResults.size > 1) {
             finalResults.sortWith(SCORE_COMPARATOR)
         }
         return finalResults
+    }
+
+    private fun matchShortcutScore(
+        normQuery: String,
+        appQueryPart: CharSequence?,
+        verbQueryPart: CharSequence?,
+        candidate: ShortcutSearchCandidate,
+    ): Int {
+        val directScore = matcher.matchNormalized(normQuery, candidate.normalizedLabel)
+        if (directScore > FuzzyMatcher.SCORE_SUBSEQUENCE) {
+            return directScore
+        }
+        if (appQueryPart != null && verbQueryPart != null) {
+            val parentScore = matcher.matchNormalized(appQueryPart, candidate.normalizedParentLabel)
+            if (parentScore > FuzzyMatcher.SCORE_SUBSEQUENCE) {
+                val verbScore = matcher.matchNormalized(verbQueryPart, candidate.normalizedLabel)
+                if (verbScore > FuzzyMatcher.SCORE_SUBSEQUENCE) {
+                    return verbScore
+                }
+            }
+        }
+        return FuzzyMatcher.NO_MATCH
     }
 
     /**
@@ -124,9 +213,10 @@ class SearchEngine(private val gatekeeper: IntentGatekeeper, private val matcher
         actions: List<ActionCandidate>,
         profile: Profile,
         defaultDialerPackage: String,
+        shortcuts: List<ShortcutSearchCandidate> = emptyList(),
     ): SearchResponse {
         val trimmed = query.trim()
-        val results = searchTrimmed(trimmed, candidates, actions, profile, defaultDialerPackage)
+        val results = searchTrimmed(trimmed, candidates, actions, shortcuts, profile, defaultDialerPackage)
         var autoLaunch: SearchItem? = null
 
         if (results.size == 1) {
@@ -157,6 +247,9 @@ class SearchEngine(private val gatekeeper: IntentGatekeeper, private val matcher
                     if (single.matchType == MatchType.EXACT) {
                         autoLaunch = item
                     }
+                }
+                is SearchItem.Shortcut -> {
+                    autoLaunch = null
                 }
             }
         }
@@ -200,6 +293,7 @@ class SearchEngine(private val gatekeeper: IntentGatekeeper, private val matcher
         private fun itemKindOrder(item: SearchItem): Int = when (item) {
             is SearchItem.App -> 0
             is SearchItem.Action -> 1
+            is SearchItem.Shortcut -> 2
         }
     }
 }

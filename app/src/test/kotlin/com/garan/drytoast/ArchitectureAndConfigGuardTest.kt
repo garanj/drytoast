@@ -314,6 +314,7 @@ class ArchitectureAndConfigGuardTest {
         val semanticTokenFiles = listOf(
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/DryToastMultiStateToggle.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/search/DryToastSearchSurface.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/search/SearchRows.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/home/DryToastHomeScreen.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/friction/DragSortSurface.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/friction/TypedIntentionSurface.kt",

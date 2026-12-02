@@ -1,5 +1,6 @@
 package com.garan.drytoast.core.port
 
+import com.garan.drytoast.core.model.AppShortcut
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.InstalledApp
 import kotlinx.coroutines.flow.Flow
@@ -42,6 +43,12 @@ interface PackageIndexSource {
         it.component ==
             component
     }
+
+    /**
+     * Retrieves all enabled static manifest shortcuts (`ShortcutQuery.FLAG_MATCH_MANIFEST`)
+     * across available user profiles, linked to their launchable parent application.
+     */
+    suspend fun getStaticShortcuts(): List<AppShortcut> = emptyList()
 
     /**
      * Observes real-time package install, uninstall, and update events.
