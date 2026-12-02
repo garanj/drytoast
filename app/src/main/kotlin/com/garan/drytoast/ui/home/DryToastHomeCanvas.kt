@@ -140,6 +140,7 @@ fun DryToastHomeCanvas(
     contentTopSpacing: Dp = 0.dp,
     clockProvider: () -> ZonedDateTime = { ZonedDateTime.now() },
     onTimeTick: () -> Unit = {},
+    secondaryPaneContent: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -389,6 +390,7 @@ fun DryToastHomeCanvas(
                     ) {
                         CompositionLocalProvider(LocalHomeCanvasCompact provides compactBottomPane) {
                             content()
+                            secondaryPaneContent?.invoke()
                         }
                     }
 
@@ -408,80 +410,107 @@ fun DryToastHomeCanvas(
                 WindowInsets.systemBars.union(WindowInsets.displayCutout).getBottom(this).toDp()
             }
             val extraImeHeight = (imeBottomDp - systemBottomDp).coerceAtLeast(0.dp)
-            val isCompactHeader = shouldUseCompactHomeHeader(
-                availableSafeHeight = maxHeight,
+            val useLandscapeSplit = shouldUseLandscapeSplitHomeLayout(
                 availableSafeWidth = maxWidth,
+                availableSafeHeight = maxHeight,
                 extraImeHeight = extraImeHeight,
                 hasHorizontalTabletopFold = horizontalTabletopFold != null,
             )
-            val isUltraCompact = shouldUseUltraCompactHomeHeader(
-                availableSafeHeight = maxHeight,
-                availableSafeWidth = maxWidth,
-                extraImeHeight = extraImeHeight,
-            )
-            val outerVerticalPadding = when {
-                isUltraCompact -> 4.dp
-                isCompactHeader -> 8.dp
-                else -> 16.dp
-            }
 
-            Column(
-                modifier = Modifier
-                    .widthIn(max = CEREMONIAL_CANVAS_MAX_WIDTH)
-                    .fillMaxSize()
-                    .testTag(HOME_CANVAS_CONTENT_TEST_TAG)
-                    .padding(horizontal = 24.dp, vertical = outerVerticalPadding),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    verticalArrangement = Arrangement.Top,
-                ) {
-                    if (isCompactHeader) {
-                        CompactHomeHeader(
-                            displayTime = displayTime,
-                            displayDate = displayDate,
-                            upperStatusText = upperStatusText,
-                            statusTextStyle = statusTextStyle,
-                            activeProfiles = activeProfiles,
-                            hasCapabilityIssues = hasCapabilityIssues,
-                            onCapabilityFaultClick = onCapabilityFaultClick,
-                            isUltraCompact = isUltraCompact,
-                        )
-                    } else {
-                        StandardHomeHeader(
-                            displayTime = displayTime,
-                            displayDate = displayDate,
-                            upperStatusText = upperStatusText,
-                            statusTextStyle = statusTextStyle,
-                            activeProfiles = activeProfiles,
-                            hasCapabilityIssues = hasCapabilityIssues,
-                            onCapabilityFaultClick = onCapabilityFaultClick,
-                        )
-                    }
-
-                    if (contentTopSpacing > 0.dp) {
-                        val effectiveTopSpacing = when {
-                            isUltraCompact -> 4.dp.coerceAtMost(contentTopSpacing)
-                            isCompactHeader -> 6.dp.coerceAtMost(contentTopSpacing)
-                            else -> contentTopSpacing
-                        }
-                        Spacer(modifier = Modifier.height(effectiveTopSpacing))
-                    }
-
-                    CompositionLocalProvider(LocalHomeCanvasCompact provides isCompactHeader) {
-                        content()
-                    }
+            if (useLandscapeSplit) {
+                HomeLandscapeSplitLayout(
+                    availableSafeHeight = maxHeight,
+                    displayTime = displayTime,
+                    displayDate = displayDate,
+                    upperStatusText = upperStatusText,
+                    statusTextStyle = statusTextStyle,
+                    activeProfiles = activeProfiles,
+                    hasCapabilityIssues = hasCapabilityIssues,
+                    onCapabilityFaultClick = onCapabilityFaultClick,
+                    showDialerIcon = showDialerIcon,
+                    onDialerClick = onDialerClick,
+                    showHelpIcon = showHelpIcon,
+                    onHelpClick = onHelpClick,
+                    primaryPaneContent = content,
+                    secondaryPaneContent = secondaryPaneContent,
+                )
+            } else {
+                val isCompactHeader = shouldUseCompactHomeHeader(
+                    availableSafeHeight = maxHeight,
+                    availableSafeWidth = maxWidth,
+                    extraImeHeight = extraImeHeight,
+                    hasHorizontalTabletopFold = horizontalTabletopFold != null,
+                )
+                val isUltraCompact = shouldUseUltraCompactHomeHeader(
+                    availableSafeHeight = maxHeight,
+                    availableSafeWidth = maxWidth,
+                    extraImeHeight = extraImeHeight,
+                )
+                val outerVerticalPadding = when {
+                    isUltraCompact -> 4.dp
+                    isCompactHeader -> 8.dp
+                    else -> 16.dp
                 }
 
-                if (showDialerIcon || showHelpIcon) {
-                    HomeCanvasFooterBar(
-                        showDialerIcon = showDialerIcon,
-                        onDialerClick = onDialerClick,
-                        showHelpIcon = showHelpIcon,
-                        onHelpClick = onHelpClick,
-                    )
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = CEREMONIAL_CANVAS_MAX_WIDTH)
+                        .fillMaxSize()
+                        .testTag(HOME_CANVAS_CONTENT_TEST_TAG)
+                        .padding(horizontal = 24.dp, vertical = outerVerticalPadding),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        verticalArrangement = Arrangement.Top,
+                    ) {
+                        if (isCompactHeader) {
+                            CompactHomeHeader(
+                                displayTime = displayTime,
+                                displayDate = displayDate,
+                                upperStatusText = upperStatusText,
+                                statusTextStyle = statusTextStyle,
+                                activeProfiles = activeProfiles,
+                                hasCapabilityIssues = hasCapabilityIssues,
+                                onCapabilityFaultClick = onCapabilityFaultClick,
+                                isUltraCompact = isUltraCompact,
+                            )
+                        } else {
+                            StandardHomeHeader(
+                                displayTime = displayTime,
+                                displayDate = displayDate,
+                                upperStatusText = upperStatusText,
+                                statusTextStyle = statusTextStyle,
+                                activeProfiles = activeProfiles,
+                                hasCapabilityIssues = hasCapabilityIssues,
+                                onCapabilityFaultClick = onCapabilityFaultClick,
+                            )
+                        }
+
+                        if (contentTopSpacing > 0.dp) {
+                            val effectiveTopSpacing = when {
+                                isUltraCompact -> 4.dp.coerceAtMost(contentTopSpacing)
+                                isCompactHeader -> 6.dp.coerceAtMost(contentTopSpacing)
+                                else -> contentTopSpacing
+                            }
+                            Spacer(modifier = Modifier.height(effectiveTopSpacing))
+                        }
+
+                        CompositionLocalProvider(LocalHomeCanvasCompact provides isCompactHeader) {
+                            content()
+                            secondaryPaneContent?.invoke()
+                        }
+                    }
+
+                    if (showDialerIcon || showHelpIcon) {
+                        HomeCanvasFooterBar(
+                            showDialerIcon = showDialerIcon,
+                            onDialerClick = onDialerClick,
+                            showHelpIcon = showHelpIcon,
+                            onHelpClick = onHelpClick,
+                        )
+                    }
                 }
             }
         }

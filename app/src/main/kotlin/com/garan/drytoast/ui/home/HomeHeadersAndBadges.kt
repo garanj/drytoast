@@ -42,7 +42,7 @@ import com.garan.drytoast.ui.settings.DryToastIcons
 import com.garan.drytoast.ui.theme.profileBaseColor
 import kotlinx.collections.immutable.ImmutableList
 
-private val SizerReferenceProfile = CustomProfile(id = "__sizer__", name = "M", colorIndex = 0)
+internal val SizerReferenceProfile = CustomProfile(id = "__sizer__", name = "M", colorIndex = 0)
 
 @Composable
 internal fun StandardHomeHeader(
@@ -222,19 +222,28 @@ internal fun CompactHomeHeader(
                     sectionGapPx
                 ).coerceAtLeast(0)
 
-            val statusNaturalMax = (remainingAfterTimeAndBadges - timeGapPx).coerceAtLeast(0)
-            val statusCap = if (constraints.maxWidth < 520.dp.roundToPx()) {
+            val omitDateForNarrowColumn = constraints.maxWidth < 400.dp.roundToPx()
+            val statusNaturalMax = if (omitDateForNarrowColumn) {
+                remainingAfterTimeAndBadges
+            } else {
+                (remainingAfterTimeAndBadges - timeGapPx).coerceAtLeast(0)
+            }
+            val statusCap = if (!omitDateForNarrowColumn && constraints.maxWidth < 520.dp.roundToPx()) {
                 statusNaturalMax / 2
             } else {
                 statusNaturalMax
             }
             val statusPlaceable = measurables[2].measure(looseConstraints.copy(maxWidth = statusCap))
 
-            val dateMaxWidth = (
-                remainingAfterTimeAndBadges -
-                    statusPlaceable.width -
-                    timeGapPx
-                ).coerceAtLeast(0)
+            val dateMaxWidth = if (omitDateForNarrowColumn) {
+                0
+            } else {
+                (
+                    remainingAfterTimeAndBadges -
+                        statusPlaceable.width -
+                        timeGapPx
+                    ).coerceAtLeast(0)
+            }
             val datePlaceable = measurables[1].measure(looseConstraints.copy(maxWidth = dateMaxWidth))
 
             val rowHeight = maxOf(
@@ -308,12 +317,13 @@ internal fun HomeCanvasFooterBar(
     onDialerClick: () -> Unit,
     showHelpIcon: Boolean,
     onHelpClick: () -> Unit,
+    dialerAlignment: Alignment = Alignment.Center,
 ) {
     Box(modifier = Modifier.fillMaxWidth()) {
         if (showDialerIcon) {
             HomeDialerButton(
                 onClick = onDialerClick,
-                modifier = Modifier.align(Alignment.Center),
+                modifier = Modifier.align(dialerAlignment),
             )
         }
         if (showHelpIcon) {

@@ -10,11 +10,14 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import com.garan.drytoast.DryToastAppContainer
 import com.garan.drytoast.MainActivity
 import com.garan.drytoast.ui.home.HOME_DIALER_BUTTON_TEST_TAG
 import com.garan.drytoast.ui.home.HOME_HEADER_COMPACT_TEST_TAG
+import com.garan.drytoast.ui.home.HOME_LANDSCAPE_LEFT_PANE_TEST_TAG
+import com.garan.drytoast.ui.home.HOME_LANDSCAPE_RIGHT_PANE_TEST_TAG
 import com.garan.drytoast.ui.search.SEARCH_INPUT_TEST_TAG
 import com.garan.drytoast.ui.search.SEARCH_PLACEHOLDER_TEST_TAG
 import com.google.common.truth.Truth.assertThat
@@ -29,9 +32,13 @@ class DryToastSearchRotationInstrumentedTest {
 
     private lateinit var device: UiDevice
     private var scenario: ActivityScenario<MainActivity>? = null
+    private var previousWaitForIdleTimeout: Long = 10_000L
 
     @Before
     fun setUp() {
+        val configurator = Configurator.getInstance()
+        previousWaitForIdleTimeout = configurator.waitForIdleTimeout
+        configurator.waitForIdleTimeout = 500L
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         device = UiDevice.getInstance(instrumentation)
         instrumentation.uiAutomation.adoptShellPermissionIdentity("android.permission.QUERY_ALL_PACKAGES")
@@ -57,11 +64,11 @@ class DryToastSearchRotationInstrumentedTest {
     fun tearDown() {
         scenario?.close()
         runCatching { device.setOrientationNatural() }
-        runCatching { device.unfreezeRotation() }
         runCatching {
             InstrumentationRegistry.getInstrumentation().uiAutomation.dropShellPermissionIdentity()
         }
         device.pressHome()
+        Configurator.getInstance().waitForIdleTimeout = previousWaitForIdleTimeout
     }
 
     @Test
@@ -137,6 +144,9 @@ class DryToastSearchRotationInstrumentedTest {
         // and the top result row remains visible with non-zero height and clickable
         val compactHeader = device.waitForFresh(By.res(HOME_HEADER_COMPACT_TEST_TAG), 5_000L)
         assertThat(compactHeader).isNotNull()
+        val leftPane = checkNotNull(device.waitForFresh(By.res(HOME_LANDSCAPE_LEFT_PANE_TEST_TAG), 5_000L))
+        val rightPane = checkNotNull(device.waitForFresh(By.res(HOME_LANDSCAPE_RIGHT_PANE_TEST_TAG), 5_000L))
+        assertThat(leftPane.visibleBounds.right).isAtMost(rightPane.visibleBounds.left + 4)
         assertThat(device.findObject(By.res(HOME_DIALER_BUTTON_TEST_TAG))).isNull()
 
         var persistedQuery = ""
@@ -149,6 +159,7 @@ class DryToastSearchRotationInstrumentedTest {
             device.waitForFresh(By.text(expectedLabel), 5_000L),
         ) { "Expected top search result '$expectedLabel' to remain visible in landscape" }
         val resultBounds = rotatedTopResult.visibleBounds
+        assertThat(resultBounds.left).isAtLeast(rightPane.visibleBounds.left)
         assertThat(resultBounds.height()).isGreaterThan(0)
         assertThat(resultBounds.bottom).isAtMost(device.displayHeight)
         assertThat(rotatedTopResult.isClickable || rotatedTopResult.parent?.isClickable == true).isTrue()

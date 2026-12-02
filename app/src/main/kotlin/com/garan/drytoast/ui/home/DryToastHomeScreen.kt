@@ -75,7 +75,9 @@ import com.garan.drytoast.ui.friction.DragSortSurface
 import com.garan.drytoast.ui.friction.TypedIntentionSurface
 import com.garan.drytoast.ui.launcher.AppLauncher
 import com.garan.drytoast.ui.motion.DryToastMotion
-import com.garan.drytoast.ui.search.DryToastSearchSurface
+import com.garan.drytoast.ui.search.DryToastSearchInputBar
+import com.garan.drytoast.ui.search.DryToastSearchListPane
+import com.garan.drytoast.ui.search.QuickActionUiItem
 import com.garan.drytoast.ui.search.SearchViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.delay
@@ -300,6 +302,103 @@ fun DryToastHomeScreen(
             viewModel.activateSearch()
         }
 
+        val onSearchItemClick: (SearchItem) -> Unit = { item ->
+            when (item) {
+                is SearchItem.App -> {
+                    when (val result = viewModel.evaluateLaunch(item)) {
+                        is LaunchResult.Launched -> {
+                            val launched = appLauncher.launchApp(item.component)
+                            if (launched) {
+                                resetSearchAndHideIme()
+                            }
+                        }
+                        is LaunchResult.FrictionRequired -> {
+                            hapticEngine.resistanceDetent()
+                            val requiresKeyboard = result.policy is FrictionPolicy.TypedIntention ||
+                                result.policy is FrictionPolicy.SessionBudget
+                            if (!requiresKeyboard) {
+                                hideImeAndClearFocus()
+                            }
+                            viewModel.openFriction(item, result.policy)
+                        }
+                        is LaunchResult.Blocked -> {
+                            hapticEngine.resistanceDetent()
+                        }
+                    }
+                }
+                is SearchItem.Action -> {
+                    when (item.id) {
+                        "settings" -> {
+                            resetSearchAndHideIme()
+                            onOpenSettings()
+                        }
+                        "wallpaper" -> {
+                            resetSearchAndHideIme()
+                            showConfirmBlackWallpaperDialog = true
+                        }
+                        "feedback" -> {
+                            resetSearchAndHideIme()
+                            onSendFeedback()
+                        }
+                    }
+                }
+                is SearchItem.Shortcut -> {
+                    when (val result = viewModel.evaluateLaunch(item)) {
+                        is LaunchResult.Launched -> {
+                            val launched = appLauncher.launchShortcut(
+                                item.shortcut.parentComponent,
+                                item.shortcut.shortcutId,
+                            )
+                            if (launched) {
+                                resetSearchAndHideIme()
+                            }
+                        }
+                        is LaunchResult.FrictionRequired -> {
+                            hapticEngine.resistanceDetent()
+                            val requiresKeyboard = result.policy is FrictionPolicy.TypedIntention ||
+                                result.policy is FrictionPolicy.SessionBudget
+                            if (!requiresKeyboard) {
+                                hideImeAndClearFocus()
+                            }
+                            viewModel.openShortcutFriction(item, result.policy)
+                        }
+                        is LaunchResult.Blocked -> {
+                            hapticEngine.resistanceDetent()
+                        }
+                    }
+                }
+            }
+        }
+
+        val onSearchItemLongClick: (SearchItem) -> Unit = { item ->
+            val targetComponent = when (item) {
+                is SearchItem.App -> item.component
+                is SearchItem.Shortcut -> item.shortcut.parentComponent
+                is SearchItem.Action -> null
+            }
+            if (targetComponent != null) {
+                hapticEngine.resistanceDetent()
+                val opened = appLauncher.openAppInfo(targetComponent)
+                if (opened) {
+                    resetSearchAndHideIme()
+                }
+            }
+        }
+
+        val onQuickActionClick: (QuickActionUiItem) -> Unit = { quickItem ->
+            diagnosticTapTracker.reset()
+            viewModel.launchQuickAction(quickItem) {
+                val launched = if (quickItem.shortcutId != null) {
+                    appLauncher.launchShortcut(quickItem.component, quickItem.shortcutId)
+                } else {
+                    appLauncher.launchApp(quickItem.component)
+                }
+                if (launched) {
+                    resetSearchAndHideIme()
+                }
+            }
+        }
+
         @OptIn(ExperimentalComposeUiApi::class)
         Box(
             modifier = modifier
@@ -366,107 +465,24 @@ fun DryToastHomeScreen(
                     antiMetricsRepository?.refreshForCurrentDate()
                     viewModel.refreshScheduleEvaluation()
                 },
+                secondaryPaneContent = {
+                    DryToastSearchListPane(
+                        query = uiState.query,
+                        results = uiState.results,
+                        listState = searchListState,
+                        quickActions = uiState.quickActions,
+                        onQuickActionClick = onQuickActionClick,
+                        onItemClick = onSearchItemClick,
+                        onItemLongClick = onSearchItemLongClick,
+                        hapticEngine = hapticEngine,
+                    )
+                },
             ) {
-                DryToastSearchSurface(
+                DryToastSearchInputBar(
                     query = uiState.query,
                     onQueryChange = viewModel::onQueryChanged,
                     results = uiState.results,
-                    listState = searchListState,
-                    quickActions = uiState.quickActions,
-                    onQuickActionClick = { quickItem ->
-                        diagnosticTapTracker.reset()
-                        viewModel.launchQuickAction(quickItem) {
-                            val launched = if (quickItem.shortcutId != null) {
-                                appLauncher.launchShortcut(quickItem.component, quickItem.shortcutId)
-                            } else {
-                                appLauncher.launchApp(quickItem.component)
-                            }
-                            if (launched) {
-                                resetSearchAndHideIme()
-                            }
-                        }
-                    },
-                    onItemClick = { item ->
-                        when (item) {
-                            is SearchItem.App -> {
-                                when (val result = viewModel.evaluateLaunch(item)) {
-                                    is LaunchResult.Launched -> {
-                                        val launched = appLauncher.launchApp(item.component)
-                                        if (launched) {
-                                            resetSearchAndHideIme()
-                                        }
-                                    }
-                                    is LaunchResult.FrictionRequired -> {
-                                        hapticEngine.resistanceDetent()
-                                        val requiresKeyboard = result.policy is FrictionPolicy.TypedIntention ||
-                                            result.policy is FrictionPolicy.SessionBudget
-                                        if (!requiresKeyboard) {
-                                            hideImeAndClearFocus()
-                                        }
-                                        viewModel.openFriction(item, result.policy)
-                                    }
-                                    is LaunchResult.Blocked -> {
-                                        hapticEngine.resistanceDetent()
-                                    }
-                                }
-                            }
-                            is SearchItem.Action -> {
-                                when (item.id) {
-                                    "settings" -> {
-                                        resetSearchAndHideIme()
-                                        onOpenSettings()
-                                    }
-                                    "wallpaper" -> {
-                                        resetSearchAndHideIme()
-                                        showConfirmBlackWallpaperDialog = true
-                                    }
-                                    "feedback" -> {
-                                        resetSearchAndHideIme()
-                                        onSendFeedback()
-                                    }
-                                }
-                            }
-                            is SearchItem.Shortcut -> {
-                                when (val result = viewModel.evaluateLaunch(item)) {
-                                    is LaunchResult.Launched -> {
-                                        val launched = appLauncher.launchShortcut(
-                                            item.shortcut.parentComponent,
-                                            item.shortcut.shortcutId,
-                                        )
-                                        if (launched) {
-                                            resetSearchAndHideIme()
-                                        }
-                                    }
-                                    is LaunchResult.FrictionRequired -> {
-                                        hapticEngine.resistanceDetent()
-                                        val requiresKeyboard = result.policy is FrictionPolicy.TypedIntention ||
-                                            result.policy is FrictionPolicy.SessionBudget
-                                        if (!requiresKeyboard) {
-                                            hideImeAndClearFocus()
-                                        }
-                                        viewModel.openShortcutFriction(item, result.policy)
-                                    }
-                                    is LaunchResult.Blocked -> {
-                                        hapticEngine.resistanceDetent()
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    onItemLongClick = { item ->
-                        val targetComponent = when (item) {
-                            is SearchItem.App -> item.component
-                            is SearchItem.Shortcut -> item.shortcut.parentComponent
-                            is SearchItem.Action -> null
-                        }
-                        if (targetComponent != null) {
-                            hapticEngine.resistanceDetent()
-                            val opened = appLauncher.openAppInfo(targetComponent)
-                            if (opened) {
-                                resetSearchAndHideIme()
-                            }
-                        }
-                    },
+                    onItemClick = onSearchItemClick,
                     isSearchActive = inSearch,
                     onActivateSearch = viewModel::activateSearch,
                     hapticEngine = hapticEngine,

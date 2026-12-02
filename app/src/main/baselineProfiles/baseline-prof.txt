@@ -20,6 +20,7 @@ HSPLcom/garan/drytoast/ui/navigation/DryToastNavHostKt**;->**(**)**
 HSPLcom/garan/drytoast/ui/home/DryToastHomeScreenKt**;->**(**)**
 HSPLcom/garan/drytoast/ui/home/DryToastHomeCanvasKt**;->**(**)**
 HSPLcom/garan/drytoast/ui/home/HomeHeadersAndBadgesKt**;->**(**)**
+HSPLcom/garan/drytoast/ui/home/HomeLandscapeSplitLayoutKt**;->**(**)**
 HSPLcom/garan/drytoast/ui/search/DryToastSearchSurfaceKt**;->**(**)**
 HSPLcom/garan/drytoast/ui/search/SearchRowsKt**;->**(**)**
 Lcom/garan/drytoast/ui/search/SearchViewModel;

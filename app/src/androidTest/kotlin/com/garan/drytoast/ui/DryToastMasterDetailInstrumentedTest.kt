@@ -5,6 +5,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import com.garan.drytoast.DryToastAppContainer
@@ -26,9 +27,13 @@ class DryToastMasterDetailInstrumentedTest {
 
     private lateinit var device: UiDevice
     private var scenario: ActivityScenario<MainActivity>? = null
+    private var previousWaitForIdleTimeout: Long = 10_000L
 
     @Before
     fun setUp() {
+        val configurator = Configurator.getInstance()
+        previousWaitForIdleTimeout = configurator.waitForIdleTimeout
+        configurator.waitForIdleTimeout = 500L
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         device = UiDevice.getInstance(instrumentation)
         instrumentation.uiAutomation.adoptShellPermissionIdentity("android.permission.QUERY_ALL_PACKAGES")
@@ -59,6 +64,7 @@ class DryToastMasterDetailInstrumentedTest {
         }
         device.pressHome()
         device.waitForIdle()
+        Configurator.getInstance().waitForIdleTimeout = previousWaitForIdleTimeout
     }
 
     @Test
@@ -67,9 +73,13 @@ class DryToastMasterDetailInstrumentedTest {
         val targetContext = instrumentation.targetContext
 
         try {
-            // 1. Configure 2560x1600 @ 320dpi (1280x800dp EXPANDED tablet viewport)
+            // 1. Configure 2560x1600 @ 320dpi (1280x800dp EXPANDED tablet viewport) and freeze rotation
+            // synchronously so a prior test's unfreezeRotation() cannot rotate 2560x1600 into 800dp portrait.
+            device.setOrientationNatural()
+            device.freezeRotation()
             device.executeShellCommand("wm size 2560x1600")
             device.executeShellCommand("wm density 320")
+            device.freezeRotation()
             assertThat(
                 pollFresh(10_000L) {
                     device.displayWidth == 2560 && device.displayHeight == 1600
