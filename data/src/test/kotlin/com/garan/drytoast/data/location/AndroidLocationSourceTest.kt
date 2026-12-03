@@ -3,6 +3,8 @@ package com.garan.drytoast.data.location
 import android.Manifest
 import android.app.Application
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -39,6 +41,7 @@ class AndroidLocationSourceTest {
     @Before
     fun setUp() {
         ThrowingLocationManagerShadow.shouldThrow = false
+        ThrowingLocationManagerShadow.passiveOnlyProviders = false
         ThrowingLocationManagerShadow.lastRegisteredListener = null
         context.getSharedPreferences("dry_toast_location_telemetry", Context.MODE_PRIVATE)
             .edit()
@@ -57,6 +60,7 @@ class AndroidLocationSourceTest {
     @After
     fun tearDown() {
         ThrowingLocationManagerShadow.shouldThrow = false
+        ThrowingLocationManagerShadow.passiveOnlyProviders = false
         ThrowingLocationManagerShadow.lastRegisteredListener = null
     }
 
@@ -443,8 +447,52 @@ class AndroidLocationSourceTest {
         assertThat(restartedSource.telemetry.value.activeChecksLast24h).isEqualTo(2)
     }
 
+    @Test
+    @Config(sdk = [29, 30, 31, 34], shadows = [ThrowingLocationManagerShadow::class])
+    fun locationLessHardware_missingSystemFeaturesAndProvidersOrNullLocationManager_failsSafeWithoutCrashing() =
+        runTest {
+            val initialFix = buildLocation(LocationManager.GPS_PROVIDER, 51.5074, -0.1278)
+            setCachedFix(LocationManager.GPS_PROVIDER, initialFix)
+
+            val source = AndroidLocationSource(context)
+            assertThat(source.hasLocationHardware()).isTrue()
+            assertThat(source.refreshLocation()).isEqualTo(LocationFix(51.5074, -0.1278))
+
+            // 1. Device without FEATURE_LOCATION / GPS / NETWORK and no non-passive providers
+            shadowOf(context.packageManager).setSystemFeature(PackageManager.FEATURE_LOCATION, false)
+            shadowOf(context.packageManager).setSystemFeature(PackageManager.FEATURE_LOCATION_GPS, false)
+            shadowOf(context.packageManager).setSystemFeature(PackageManager.FEATURE_LOCATION_NETWORK, false)
+            ThrowingLocationManagerShadow.passiveOnlyProviders = true
+
+            assertThat(source.hasLocationHardware()).isFalse()
+            assertThat(source.isLocationServicesEnabled()).isFalse()
+            assertThat(source.refreshLocation()).isNull()
+            assertThat(source.currentLocation.value).isNull()
+
+            // 2. Device where Context.getSystemService(LOCATION_SERVICE) returns null
+            ThrowingLocationManagerShadow.passiveOnlyProviders = false
+            shadowOf(context.packageManager).setSystemFeature(PackageManager.FEATURE_LOCATION, true)
+            val nullServiceContext = object : ContextWrapper(context) {
+                override fun getApplicationContext(): Context = this
+                override fun getSystemService(name: String): Any? =
+                    if (name == Context.LOCATION_SERVICE) null else super.getSystemService(name)
+            }
+            val nullManagerSource = AndroidLocationSource(nullServiceContext)
+            assertThat(nullManagerSource.hasLocationHardware()).isFalse()
+            assertThat(nullManagerSource.isLocationServicesEnabled()).isFalse()
+            assertThat(nullManagerSource.refreshLocation()).isNull()
+            assertThat(nullManagerSource.currentLocation.value).isNull()
+        }
+
     @Implements(LocationManager::class)
     class ThrowingLocationManagerShadow : ShadowLocationManager() {
+        @Implementation
+        override fun getAllProviders(): MutableList<String> = if (passiveOnlyProviders) {
+            mutableListOf(LocationManager.PASSIVE_PROVIDER)
+        } else {
+            super.getAllProviders()
+        }
+
         @Implementation(minSdk = 31)
         override fun requestLocationUpdates(
             provider: String,
@@ -477,6 +525,9 @@ class AndroidLocationSourceTest {
         companion object {
             @Volatile
             var shouldThrow: Boolean = false
+
+            @Volatile
+            var passiveOnlyProviders: Boolean = false
 
             @Volatile
             var lastRegisteredListener: LocationListener? = null

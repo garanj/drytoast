@@ -47,7 +47,7 @@ jobs:
           while IFS= read -r file; do
             [[ -z "$file" ]] && continue
             case "$file" in
-              site/*|firebase.json|.firebaserc|.agent/*|*.md)
+              site/*|firebase.json|.firebaserc|.agent/*|*.md|LICENSE)
                 ;;
               *)
                 ANDROID_CHANGED="true"
@@ -105,6 +105,27 @@ jobs:
       - name: Validate Minified Release Build (R8 / ProGuard) & Benchmark APKs
         if: needs.detect-changes.outputs.android == 'true'
         run: ./gradlew :app:assembleRelease :benchmark:assemble
+
+      - name: Verify Release APK Badging (Optional Hardware & Zero Internet)
+        if: needs.detect-changes.outputs.android == 'true'
+        run: |
+          AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)
+          BADGING=$("$AAPT2" dump badging app/build/outputs/apk/release/app-release.apk)
+          echo "$BADGING" | grep -E "^uses-(permission|feature)"
+          for opt in android.hardware.nfc android.hardware.location android.hardware.location.gps android.hardware.location.network; do
+            if ! echo "$BADGING" | grep -Fq "uses-feature-not-required: name='$opt'"; then
+              echo "::error::Expected $opt to be uses-feature-not-required in release APK badging!"
+              exit 1
+            fi
+            if echo "$BADGING" | grep -Fq "uses-feature: name='$opt'"; then
+              echo "::error::Found required uses-feature '$opt' in release APK badging!"
+              exit 1
+            fi
+          done
+          if echo "$BADGING" | grep -Fq "android.permission.INTERNET"; then
+            echo "::error::Found forbidden android.permission.INTERNET in release APK!"
+            exit 1
+          fi
 
       - name: Upload Release APK Artifact
         if: needs.detect-changes.outputs.android == 'true'
