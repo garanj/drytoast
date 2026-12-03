@@ -45,10 +45,15 @@ import com.garan.drytoast.core.model.AppAssignment
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.FrictionChoice
 import com.garan.drytoast.core.model.InstalledApp
+import com.garan.drytoast.core.model.ThemeMode
 import kotlinx.coroutines.launch
 
 object SettingsTestTags {
     const val SETTINGS_LIST = "settings_list"
+    const val THEME_MODE_SELECTOR = "settings_theme_mode_selector"
+    const val THEME_MODE_DARK = "settings_theme_mode_dark"
+    const val THEME_MODE_LIGHT = "settings_theme_mode_light"
+    const val THEME_MODE_SYSTEM = "settings_theme_mode_system"
     const val NAV_PROFILES = "settings_nav_profiles"
     const val NAV_CONFIGURE_APPS = "settings_nav_configure_apps"
     const val ADD_QUICK_ACTION = "settings_add_quick_action"
@@ -106,6 +111,7 @@ fun DryToastSettingsScreen(
     onNavigateToProfiles: () -> Unit = {},
     onNavigateToHardenedMode: () -> Unit = {},
     onNavigateToBreakGlass: () -> Unit = {},
+    onUpdateThemeMode: (ThemeMode) -> Unit = {},
     onUpdateShowDialerIcon: (Boolean) -> Unit = {},
     onUpdateShowHelpIcon: (Boolean) -> Unit = {},
     onUpdateShowAppShortcuts: (Boolean) -> Unit = {},
@@ -289,6 +295,13 @@ fun DryToastSettingsScreen(
                 // SECTION 3: GENERAL
                 item(key = "header_general") {
                     SettingsSectionHeader(title = stringResource(R.string.section_general))
+                }
+
+                item(key = "selector_theme_mode") {
+                    SettingsThemeModeSelector(
+                        selectedMode = uiState.general.themeMode,
+                        onSelectMode = onUpdateThemeMode,
+                    )
                 }
 
                 item(key = "toggle_show_unlocks") {

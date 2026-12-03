@@ -14,6 +14,7 @@ import com.garan.drytoast.core.model.FrictionChoice
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.port.AppAccessController
 import com.garan.drytoast.core.port.NoOpAppAccessController
 import com.garan.drytoast.core.port.PackageIndexSource
@@ -174,6 +175,12 @@ class SettingsViewModel(
     fun updateShowUnlocks(show: Boolean) {
         viewModelScope.launch(ioDispatcher) {
             settingsRepository.transformGeneralSettings { it.copy(showUnlocks = show) }
+        }
+    }
+
+    fun updateThemeMode(themeMode: ThemeMode) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.setThemeMode(themeMode)
         }
     }
 

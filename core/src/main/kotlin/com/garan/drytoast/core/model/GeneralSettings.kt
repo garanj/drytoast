@@ -26,6 +26,8 @@ package com.garan.drytoast.core.model
  *   physical Break-Glass override card, or `null` if not configured.
  * @property breakGlassDurationMinutes Auto-relock duration in minutes (`15`, `30`, or `60`) for a
  *   Break-Glass NFC override session. Defaults to `30`.
+ * @property themeMode Visual polarity mode ([ThemeMode.DARK] default, [ThemeMode.LIGHT], or [ThemeMode.SYSTEM]).
+ *   Applies immediately on live settings without staging for reboot.
  */
 data class GeneralSettings(
     val showUnlocks: Boolean = true,
@@ -43,6 +45,7 @@ data class GeneralSettings(
     val hardenedLockScreenInfo: String = "",
     val breakGlassTagUid: String? = null,
     val breakGlassDurationMinutes: Int = DEFAULT_BREAK_GLASS_DURATION_MINUTES,
+    val themeMode: ThemeMode = ThemeMode.DARK,
 ) {
     /**
      * Returns the normalized Break-Glass NFC UID, or `null` if unset/blank.
@@ -57,8 +60,9 @@ data class GeneralSettings(
     fun effectiveHardenedOwnerName(): String = hardenedOwnerName.trim().ifEmpty { DEFAULT_HARDENED_OWNER_NAME }
 
     /**
-     * Returns `true` if the user-configurable general settings match [other], ignoring
-     * runtime-only flags such as [hasSeenFirstRunHint] and [hasCompletedOnboarding].
+     * Returns `true` if the reboot-governed general settings match [other], ignoring
+     * runtime-only and immediate visual flags ([hasSeenFirstRunHint], [hasCompletedOnboarding],
+     * and [themeMode]).
      */
     fun hasSameConfigurationAs(other: GeneralSettings): Boolean = showUnlocks == other.showUnlocks &&
         showRest == other.showRest &&

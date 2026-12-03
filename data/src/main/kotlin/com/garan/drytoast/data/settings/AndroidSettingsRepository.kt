@@ -1,6 +1,7 @@
 package com.garan.drytoast.data.settings
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.provider.Settings
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
@@ -33,6 +34,7 @@ import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.ScheduleTrigger
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
+import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.TimeWindow
 import com.garan.drytoast.core.model.TriggerRule
@@ -58,6 +60,7 @@ class AndroidSettingsRepository(
     private val dataStore: DataStore<Preferences>,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val bootCountProvider: () -> Int? = { null },
+    private val startupThemePrefs: SharedPreferences? = null,
 ) : SettingsRepository {
 
     constructor(context: Context, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : this(
@@ -69,7 +72,15 @@ class AndroidSettingsRepository(
                 Settings.Global.getInt(appContext.contentResolver, Settings.Global.BOOT_COUNT)
             }.getOrNull()
         },
+        startupThemePrefs = (context.applicationContext ?: context).getSharedPreferences(
+            STARTUP_THEME_PREFS_NAME,
+            Context.MODE_PRIVATE,
+        ),
     )
+
+    private fun writeStartupThemeMode(themeMode: ThemeMode) {
+        startupThemePrefs?.edit()?.putString(STARTUP_THEME_MODE_KEY, themeMode.name)?.apply()
+    }
 
     private object Keys {
         val SHOW_UNLOCKS = booleanPreferencesKey("show_unlocks")
@@ -87,6 +98,7 @@ class AndroidSettingsRepository(
         val HARDENED_LOCK_SCREEN_INFO = stringPreferencesKey("hardened_lock_screen_info")
         val BREAK_GLASS_TAG_UID = stringPreferencesKey("break_glass_tag_uid")
         val BREAK_GLASS_DURATION_MINUTES = intPreferencesKey("break_glass_duration_minutes")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
         val BREAK_GLASS_UNTIL_EPOCH_MILLIS = longPreferencesKey("break_glass_until_epoch_millis")
         val DEFAULT_FRICTION = stringPreferencesKey("default_friction")
         val QUICK_ACTIONS = stringPreferencesKey("quick_actions")
@@ -138,20 +150,25 @@ class AndroidSettingsRepository(
 
     override suspend fun transformGeneralSettings(transform: (GeneralSettings) -> GeneralSettings) {
         withContext(ioDispatcher) {
+            var appliedThemeMode: ThemeMode? = null
             dataStore.edit { prefs ->
                 if (prefs[Keys.SETTINGS_LOCKED] == true) return@edit
                 mutateConfiguration(prefs) { snapshot ->
                     val updated = transform(snapshot.general)
                     prefs[Keys.HAS_SEEN_FIRST_RUN_HINT] = updated.hasSeenFirstRunHint
                     prefs[Keys.HAS_COMPLETED_ONBOARDING] = updated.hasCompletedOnboarding
+                    prefs[Keys.THEME_MODE] = updated.themeMode.name
+                    appliedThemeMode = updated.themeMode
                     snapshot.copy(
                         general = updated.copy(
                             hasSeenFirstRunHint = snapshot.general.hasSeenFirstRunHint,
                             hasCompletedOnboarding = snapshot.general.hasCompletedOnboarding,
+                            themeMode = snapshot.general.themeMode,
                         ),
                     )
                 }
             }
+            appliedThemeMode?.let(::writeStartupThemeMode)
         }
     }
 
@@ -330,18 +347,23 @@ class AndroidSettingsRepository(
 
     override suspend fun importConfiguration(snapshot: StagedSettingsSnapshot): Boolean = withContext(ioDispatcher) {
         var applied = false
+        var appliedThemeMode: ThemeMode? = null
         dataStore.edit { prefs ->
             if (prefs[Keys.SETTINGS_LOCKED] == true) return@edit
+            prefs[Keys.THEME_MODE] = snapshot.general.themeMode.name
+            appliedThemeMode = snapshot.general.themeMode
             mutateConfiguration(prefs) { current ->
                 snapshot.copy(
                     general = snapshot.general.copy(
                         hasSeenFirstRunHint = current.general.hasSeenFirstRunHint,
                         hasCompletedOnboarding = current.general.hasCompletedOnboarding,
+                        themeMode = current.general.themeMode,
                     ),
                 )
             }
             applied = true
         }
+        appliedThemeMode?.let(::writeStartupThemeMode)
         applied
     }
 
@@ -353,6 +375,7 @@ class AndroidSettingsRepository(
             raw = rawShadow,
             liveHasSeenFirstRunHint = currentLive.general.hasSeenFirstRunHint,
             liveHasCompletedOnboarding = currentLive.general.hasCompletedOnboarding,
+            liveThemeMode = currentLive.general.themeMode,
         )
         if (shadowSnapshot != null) {
             writeLiveSnapshot(prefs, currentLive, shadowSnapshot)
@@ -554,6 +577,7 @@ class AndroidSettingsRepository(
                     raw = stagedShadowRaw,
                     liveHasSeenFirstRunHint = live.general.hasSeenFirstRunHint,
                     liveHasCompletedOnboarding = live.general.hasCompletedOnboarding,
+                    liveThemeMode = live.general.themeMode,
                 )
                 cachedStagedShadowRaw = stagedShadowRaw
                 cachedStagedShadow = parsed
@@ -565,6 +589,7 @@ class AndroidSettingsRepository(
             general = rawSnapshot.general.copy(
                 hasSeenFirstRunHint = live.general.hasSeenFirstRunHint,
                 hasCompletedOnboarding = live.general.hasCompletedOnboarding,
+                themeMode = live.general.themeMode,
             ),
         )
 
@@ -609,6 +634,9 @@ class AndroidSettingsRepository(
         }
         val breakGlassDurationMinutes = prefs[Keys.BREAK_GLASS_DURATION_MINUTES]
             ?: GeneralSettings.DEFAULT_BREAK_GLASS_DURATION_MINUTES
+        val themeMode = prefs[Keys.THEME_MODE]?.let { raw ->
+            runCatching { ThemeMode.valueOf(raw) }.getOrNull()
+        } ?: ThemeMode.DARK
         val breakGlassUntilEpochMillis = prefs[Keys.BREAK_GLASS_UNTIL_EPOCH_MILLIS]?.takeIf { it > 0L }
         val isSettingsLocked = prefs[Keys.SETTINGS_LOCKED] ?: false
         val dpcSuspendedPackagesRaw = prefs[Keys.DPC_SUSPENDED_PACKAGES].orEmpty()
@@ -731,6 +759,7 @@ class AndroidSettingsRepository(
                 hardenedLockScreenInfo = hardenedLockScreenInfo,
                 breakGlassTagUid = breakGlassTagUid,
                 breakGlassDurationMinutes = breakGlassDurationMinutes,
+                themeMode = themeMode,
             ),
             baseProfile = BaseProfileSettings(
                 defaultFriction = defaultFriction,
@@ -777,6 +806,7 @@ class AndroidSettingsRepository(
         raw: String,
         liveHasSeenFirstRunHint: Boolean,
         liveHasCompletedOnboarding: Boolean = false,
+        liveThemeMode: ThemeMode = ThemeMode.DARK,
     ): StagedSettingsSnapshot? {
         if (raw.isBlank()) return null
         return runCatching {
@@ -831,6 +861,7 @@ class AndroidSettingsRepository(
                     hardenedLockScreenInfo = hardenedLockScreenInfo,
                     breakGlassTagUid = breakGlassTagUid,
                     breakGlassDurationMinutes = breakGlassDurationMinutes,
+                    themeMode = liveThemeMode,
                 ),
                 baseProfile = BaseProfileSettings(
                     defaultFriction = defaultFriction,
@@ -1318,5 +1349,24 @@ class AndroidSettingsRepository(
             }
         }
         return list.sortedBy { it.priority }
+    }
+
+    companion object {
+        const val STARTUP_THEME_PREFS_NAME = "dry_toast_theme_startup"
+        private const val STARTUP_THEME_MODE_KEY = "theme_mode"
+
+        /**
+         * Synchronously reads the mirrored [ThemeMode] before `super.onCreate()` on cold start so
+         * Frame-0 `enableEdgeToEdge` and window background match the persisted polarity without
+         * blocking on DataStore or flashing the wrong color for a frame.
+         */
+        fun readStartupThemeMode(context: Context): ThemeMode {
+            val appContext = context.applicationContext ?: context
+            val raw = runCatching {
+                appContext.getSharedPreferences(STARTUP_THEME_PREFS_NAME, Context.MODE_PRIVATE)
+                    .getString(STARTUP_THEME_MODE_KEY, null)
+            }.getOrNull()
+            return raw?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.DARK
+        }
     }
 }

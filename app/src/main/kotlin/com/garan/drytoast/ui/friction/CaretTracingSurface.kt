@@ -70,6 +70,7 @@ import com.garan.drytoast.R
 import com.garan.drytoast.core.port.HapticEngine
 import com.garan.drytoast.core.port.NoOpHapticEngine
 import com.garan.drytoast.ui.motion.DryToastMotion
+import com.garan.drytoast.ui.theme.LocalToasterSceneColors
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -306,6 +307,7 @@ fun CaretTracingSurface(
     }
 
     val colorScheme = MaterialTheme.colorScheme
+    val toasterColors = LocalToasterSceneColors.current
     val rootModifier = if (embedded) {
         modifier
             .fillMaxSize()
@@ -430,6 +432,7 @@ fun CaretTracingSurface(
                                     leverFraction = leverProgress.value,
                                     isHolding = isHolding,
                                     sliceOffsetsZ = sliceOffsetsZ,
+                                    colors = toasterColors,
                                 )
                             }
                         },

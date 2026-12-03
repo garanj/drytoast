@@ -15,6 +15,7 @@ import com.garan.drytoast.core.model.ProfileDefaultRule
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
+import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.model.TriggerRule
 import com.garan.drytoast.core.port.SettingsRepository
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +46,7 @@ class FakeSettingsRepository(
             general = shadow.general.copy(
                 hasSeenFirstRunHint = raw.general.hasSeenFirstRunHint,
                 hasCompletedOnboarding = raw.general.hasCompletedOnboarding,
+                themeMode = raw.general.themeMode,
             ),
         )
         val recordedBoot = stagedAtBootCount
@@ -193,10 +195,12 @@ class FakeSettingsRepository(
         snapshot: StagedSettingsSnapshot,
         liveHint: Boolean,
         liveOnboarding: Boolean,
+        liveThemeMode: ThemeMode = ThemeMode.DARK,
     ): StagedSettingsSnapshot = StagedSettingsSnapshot(
         general = normalizeGeneral(snapshot.general).copy(
             hasSeenFirstRunHint = liveHint,
             hasCompletedOnboarding = liveOnboarding,
+            themeMode = liveThemeMode,
         ),
         baseProfile = normalizeBaseProfile(snapshot.baseProfile),
         customProfiles = normalizeProfilesOnly(snapshot.customProfiles),
@@ -238,6 +242,7 @@ class FakeSettingsRepository(
                 snapshot = shadow,
                 liveHint = normalizedGen.hasSeenFirstRunHint,
                 liveOnboarding = normalizedGen.hasCompletedOnboarding,
+                liveThemeMode = normalizedGen.themeMode,
             )
         }
         val base = raw.copy(
@@ -285,6 +290,7 @@ class FakeSettingsRepository(
             general = normalizeGeneral(updated.general).copy(
                 hasSeenFirstRunHint = current.general.hasSeenFirstRunHint,
                 hasCompletedOnboarding = current.general.hasCompletedOnboarding,
+                themeMode = current.general.themeMode,
             ),
             baseProfile = normalizeBaseProfile(updated.baseProfile),
             customProfiles = migratedProfiles,
@@ -320,6 +326,7 @@ class FakeSettingsRepository(
                 snapshot = transform(current.editableSnapshot),
                 liveHint = current.general.hasSeenFirstRunHint,
                 liveOnboarding = current.general.hasCompletedOnboarding,
+                liveThemeMode = current.general.themeMode,
             )
             if (current.hasSameConfigurationAs(updatedShadow)) {
                 stagedAtBootCount = null
@@ -348,26 +355,31 @@ class FakeSettingsRepository(
             if (rawCurrent.isSettingsLocked) return@update rawCurrent
             var nextHint = rawCurrent.general.hasSeenFirstRunHint
             var nextOnboarding = rawCurrent.general.hasCompletedOnboarding
+            var nextThemeMode = rawCurrent.general.themeMode
             val afterConfig = mutateConfigurationInPlace(rawCurrent) { snapshot ->
                 val updated = transform(snapshot.general)
                 nextHint = updated.hasSeenFirstRunHint
                 nextOnboarding = updated.hasCompletedOnboarding
+                nextThemeMode = updated.themeMode
                 snapshot.copy(
                     general = updated.copy(
                         hasSeenFirstRunHint = snapshot.general.hasSeenFirstRunHint,
                         hasCompletedOnboarding = snapshot.general.hasCompletedOnboarding,
+                        themeMode = snapshot.general.themeMode,
                     ),
                 )
             }
             val updatedLiveGen = afterConfig.general.copy(
                 hasSeenFirstRunHint = nextHint,
                 hasCompletedOnboarding = nextOnboarding,
+                themeMode = nextThemeMode,
             )
             val updatedShadow = afterConfig.stagedShadow?.let { shadow ->
                 shadow.copy(
                     general = shadow.general.copy(
                         hasSeenFirstRunHint = nextHint,
                         hasCompletedOnboarding = nextOnboarding,
+                        themeMode = nextThemeMode,
                     ),
                 )
             }
@@ -597,15 +609,27 @@ class FakeSettingsRepository(
     }
 
     override suspend fun importConfiguration(snapshot: StagedSettingsSnapshot): Boolean {
-        if (_settings.value.isSettingsLocked) return false
-        mutateConfiguration { current ->
-            snapshot.copy(
-                general = snapshot.general.copy(
-                    hasSeenFirstRunHint = current.general.hasSeenFirstRunHint,
-                    hasCompletedOnboarding = current.general.hasCompletedOnboarding,
-                ),
+        var applied = false
+        _settings.update { rawCurrent ->
+            if (rawCurrent.isSettingsLocked) return@update rawCurrent
+            applied = true
+            val afterConfig = mutateConfigurationInPlace(rawCurrent) { current ->
+                snapshot.copy(
+                    general = snapshot.general.copy(
+                        hasSeenFirstRunHint = current.general.hasSeenFirstRunHint,
+                        hasCompletedOnboarding = current.general.hasCompletedOnboarding,
+                        themeMode = current.general.themeMode,
+                    ),
+                )
+            }
+            val nextThemeMode = snapshot.general.themeMode
+            afterConfig.copy(
+                general = afterConfig.general.copy(themeMode = nextThemeMode),
+                stagedShadow = afterConfig.stagedShadow?.let { shadow ->
+                    shadow.copy(general = shadow.general.copy(themeMode = nextThemeMode))
+                },
             )
         }
-        return true
+        return applied
     }
 }

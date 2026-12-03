@@ -1417,4 +1417,171 @@ class DryToastScreenshotTest {
         }
         verifyAndArchiveSnapshot("settings_master_detail_tablet_expanded.png")
     }
+
+    @Test
+    fun snapshotHomeCanvasLightMode() {
+        val activeProfiles = persistentListOf(
+            com.garan.drytoast.core.model.CustomProfile(
+                id = "deep-work",
+                name = "Deep Work",
+                priority = 0,
+                colorIndex = 0,
+            ),
+            com.garan.drytoast.core.model.CustomProfile(
+                id = "evening",
+                name = "Evening",
+                priority = 1,
+                colorIndex = 2,
+            ),
+        )
+        val quickActions = persistentListOf(
+            com.garan.drytoast.ui.search.QuickActionUiItem(
+                slotNumber = 1,
+                component = ComponentKey("com.android.camera", "CameraActivity"),
+                label = "Camera",
+                accessState = AppAccessState.Direct,
+            ),
+            com.garan.drytoast.ui.search.QuickActionUiItem(
+                slotNumber = 2,
+                component = ComponentKey("com.google.android.gm", "ConversationListActivityGmail"),
+                label = "Gmail",
+                accessState = AppAccessState.Guarded(FrictionPolicy.TypedIntention),
+            ),
+            com.garan.drytoast.ui.search.QuickActionUiItem(
+                slotNumber = 3,
+                component = ComponentKey("com.example.games", "MainActivity"),
+                label = "Arcade Games",
+                accessState = AppAccessState.Blocked,
+            ),
+        )
+        composeTestRule.setContent {
+            DryToastTheme(darkTheme = false) {
+                DryToastHomeCanvas(
+                    timeText = "10:09",
+                    dateText = "Monday, November 2",
+                    statusText = "REST 48M  ·  2 UNLOCKS",
+                    activeProfiles = activeProfiles,
+                ) {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    DryToastSearchSurface(
+                        query = "",
+                        onQueryChange = {},
+                        results = persistentListOf(),
+                        onItemClick = {},
+                        quickActions = quickActions,
+                    )
+                }
+            }
+        }
+        verifyAndArchiveSnapshot("home_canvas_light.png")
+    }
+
+    @Test
+    fun snapshotSearchSurfaceLightMode() {
+        val calendarKey = ComponentKey("com.google.android.calendar", "AllInOneActivity", 0L)
+        val socialKey = ComponentKey("com.example.social", "MainActivity", 0L)
+        val newEvent = com.garan.drytoast.core.model.AppShortcut(
+            parentComponent = calendarKey,
+            shortcutId = "new_event",
+            label = "New event",
+            parentAppLabel = "Calendar",
+        )
+        val results = persistentListOf(
+            SearchResult(
+                item = SearchItem.App(calendarKey, "Calendar", AppAccessState.Direct),
+                score = 799_995,
+                matchType = MatchType.PREFIX,
+            ),
+            SearchResult(
+                item = SearchItem.Shortcut(newEvent, AppAccessState.Direct),
+                score = 799_990,
+                matchType = MatchType.PREFIX,
+            ),
+            SearchResult(
+                item = SearchItem.App(
+                    socialKey,
+                    "Social Feed",
+                    AppAccessState.Guarded(FrictionPolicy.TypedIntention),
+                ),
+                score = 799_980,
+                matchType = MatchType.SUBSTRING,
+            ),
+            SearchResult(
+                item = SearchItem.Action("settings", "Dry Toast Settings"),
+                score = 799_970,
+                matchType = MatchType.SUBSTRING,
+            ),
+        )
+        composeTestRule.setContent {
+            DryToastTheme(darkTheme = false) {
+                DryToastHomeCanvas(
+                    timeText = "10:09",
+                    dateText = "Monday, November 2",
+                    statusText = "Dry Toast",
+                    showDialerIcon = false,
+                    showHelpIcon = false,
+                ) {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    DryToastSearchSurface(
+                        query = "ca",
+                        onQueryChange = {},
+                        results = results,
+                        onItemClick = {},
+                    )
+                }
+            }
+        }
+        verifyAndArchiveSnapshot("search_results_light.png")
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h891dp-mdpi")
+    fun snapshotSettingsScreenLightMode() {
+        val chromeKey = ComponentKey("com.android.chrome", "Main")
+        val socialKey = ComponentKey("com.instagram.android", "MainActivity")
+        val uiState = com.garan.drytoast.ui.settings.SettingsUiState(
+            general = com.garan.drytoast.core.model.GeneralSettings(
+                showUnlocks = true,
+                showRest = true,
+                requireFullTypingOfGuardedApps = false,
+                themeMode = com.garan.drytoast.core.model.ThemeMode.LIGHT,
+            ),
+            baseProfile = com.garan.drytoast.core.model.BaseProfileSettings(
+                appAssignments = mapOf(
+                    chromeKey to com.garan.drytoast.core.model.AppAssignment.Guarded(),
+                    socialKey to com.garan.drytoast.core.model.AppAssignment.Blocked,
+                ),
+            ),
+            isLoading = false,
+        )
+        composeTestRule.setContent {
+            DryToastTheme(darkTheme = false) {
+                com.garan.drytoast.ui.settings.DryToastSettingsScreen(
+                    uiState = uiState,
+                    onBack = {},
+                    onNavigateToConfigureApps = {},
+                    onUpdateShowUnlocks = {},
+                    onUpdateShowRest = {},
+                    onUpdateRequireFullTyping = {},
+                    onUpdateDefaultFriction = {},
+                    onAddQuickAction = {},
+                    onRemoveQuickAction = {},
+                )
+            }
+        }
+        verifyAndArchiveSnapshot("settings_screen_light.png")
+    }
+
+    @Test
+    fun snapshotCaretTracingToasterLightMode() {
+        composeTestRule.setContent {
+            DryToastTheme(darkTheme = false) {
+                com.garan.drytoast.ui.friction.CaretTracingSurface(
+                    onConfirmOpen = {},
+                    onDismiss = {},
+                )
+            }
+        }
+        verifyAndArchiveSnapshot("caret_tracing_light.png")
+    }
 }

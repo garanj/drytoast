@@ -122,9 +122,15 @@ class DryToastFoldableRecreationInstrumentedTest {
             ) { "Expected Add Trigger button on Triggers tab" }.click()
             device.waitForIdle()
 
+            val imeSelector = By.pkg(java.util.regex.Pattern.compile(".*inputmethod.*"))
             val nameField = checkNotNull(
                 device.waitForFresh(By.res(ProfilesTestTags.TRIGGER_EDITOR_NAME_INPUT), 10_000L),
             ) { "Expected TriggerEditorSheet name input on cover display" }
+            nameField.click()
+            // Wait for cold-starting IME (Gboard) to finish binding on 2-core CI AVDs so switching
+            // trigger types below exercises dismissSheetIme() against an active InputConnection
+            // rather than racing a late Gboard window popup during unfold recreation.
+            device.waitForFresh(imeSelector, 5_000L)
             nameField.text = "Studio Fold"
             device.waitForIdle()
             assertThat(device.waitForFresh(By.textContains("Studio Fold"), 5_000L)).isNotNull()
@@ -133,6 +139,7 @@ class DryToastFoldableRecreationInstrumentedTest {
             checkNotNull(
                 device.waitForFresh(By.res(ProfilesTestTags.TRIGGER_EDITOR_TYPE_GEO), 5_000L),
             ) { "Expected Geo trigger type button" }.click()
+            assertThat(device.waitUntilGoneFresh(imeSelector, 5_000L)).isTrue()
             device.waitForIdle()
 
             assertThat(device.waitForFresh(By.text("Inside zone"), 5_000L)).isNotNull()
@@ -168,16 +175,23 @@ class DryToastFoldableRecreationInstrumentedTest {
             // 4. Verify TriggerEditorSheet remained open across recreation with draft name & Geo kind intact
             val postFoldInput = device.waitForFresh(By.res(ProfilesTestTags.TRIGGER_EDITOR_NAME_INPUT), 25_000L)
             if (postFoldInput == null) {
-                val windowDump = java.io.ByteArrayOutputStream().also { out ->
+                val rawDump = java.io.ByteArrayOutputStream().also { out ->
                     runCatching { device.dumpWindowHierarchy(out) }
-                }.toString(Charsets.UTF_8.name()).take(3_000)
+                }.toString(Charsets.UTF_8.name())
+                val appNodes = rawDump.lineSequence()
+                    .filter { "com.garan.drytoast" in it || "com.google.android.inputmethod" in it }
+                    .joinToString("\n")
+                    .take(6_000)
                 val focusDump = runCatching {
                     device.executeShellCommand("dumpsys window windows")
                         .lineSequence()
                         .filter { "mCurrentFocus" in it || "mFocusedApp" in it || "Window #" in it }
                         .joinToString("\n")
                 }.getOrDefault("<no dumpsys>")
-                error("Missing TRIGGER_EDITOR_NAME_INPUT after unfold!\nFOCUS:\n$focusDump\nHIERARCHY:\n$windowDump")
+                error(
+                    "Missing TRIGGER_EDITOR_NAME_INPUT after unfold!\nFOCUS:\n$focusDump\n" +
+                        "APP_NODES:\n${appNodes.ifEmpty { rawDump.take(4_000) }}",
+                )
             }
             assertThat(postFoldInput).isNotNull()
             assertThat(

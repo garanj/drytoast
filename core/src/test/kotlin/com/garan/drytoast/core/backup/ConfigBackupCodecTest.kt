@@ -18,6 +18,7 @@ import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.ScheduleTrigger
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
+import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.TimeWindow
 import com.garan.drytoast.core.model.TriggerRule
@@ -99,6 +100,7 @@ class ConfigBackupCodecTest {
                 hardenedLockScreenInfo = "Call +44 7700 900000 if found",
                 breakGlassTagUid = "AA:BB:CC:DD",
                 breakGlassDurationMinutes = 60,
+                themeMode = ThemeMode.LIGHT,
             ),
             baseProfile = BaseProfileSettings(
                 defaultFriction = FrictionChoice.CARET_TRACING,
@@ -784,6 +786,42 @@ class ConfigBackupCodecTest {
                 GeneralSettings(showHelpIcon = false),
             ),
         ).isFalse()
+    }
+
+    @Test
+    fun `legacy backup omitting themeMode defaults to DARK while SYSTEM decodes and invalid themeMode fails`() {
+        val legacyJson = wrapConfig(
+            """
+            "general": {
+              "showUnlocks": true
+            }
+            """.trimIndent(),
+        )
+        val legacyDecoded = fastCodec.decode(legacyJson)
+        assertThat(legacyDecoded).isInstanceOf(ConfigImportResult.Success::class.java)
+        assertThat((legacyDecoded as ConfigImportResult.Success).snapshot.general.themeMode)
+            .isEqualTo(ThemeMode.DARK)
+
+        val systemJson = wrapConfig(
+            """
+            "general": {
+              "themeMode": "system"
+            }
+            """.trimIndent(),
+        )
+        val systemDecoded = fastCodec.decode(systemJson)
+        assertThat(systemDecoded).isInstanceOf(ConfigImportResult.Success::class.java)
+        assertThat((systemDecoded as ConfigImportResult.Success).snapshot.general.themeMode)
+            .isEqualTo(ThemeMode.SYSTEM)
+
+        val invalidJson = wrapConfig(
+            """
+            "general": {
+              "themeMode": "NEON"
+            }
+            """.trimIndent(),
+        )
+        assertError(fastCodec.decode(invalidJson), ConfigImportError.INVALID_CONFIG_VALUES)
     }
 
     // -------------------------------------------------------------------------

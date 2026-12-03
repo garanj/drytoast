@@ -10,6 +10,7 @@ import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
+import com.garan.drytoast.core.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -89,6 +90,15 @@ interface SettingsRepository {
      * Sets whether the first-run onboarding wizard has been completed.
      */
     suspend fun setHasCompletedOnboarding(completed: Boolean) {}
+
+    /**
+     * Updates the visual [ThemeMode]. Takes effect immediately on live settings even when
+     * [GeneralSettings.requireRebootForSettingsChange] is active, while still respecting
+     * [DryToastSettings.isSettingsLocked].
+     */
+    suspend fun setThemeMode(themeMode: ThemeMode) {
+        transformGeneralSettings { it.copy(themeMode = themeMode) }
+    }
 
     /**
      * Removes specified app components from assignments and quick action slots (e.g. upon uninstallation).

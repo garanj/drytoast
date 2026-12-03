@@ -3,6 +3,7 @@ package com.garan.drytoast
 import android.app.Application
 import android.content.Context
 import com.garan.drytoast.core.cascading.CascadingResolutionEngine
+import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.port.ClockSource
 import com.garan.drytoast.core.port.PackageIndexSource
 import com.garan.drytoast.core.port.ScheduleAlarmScheduler
@@ -25,6 +26,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
@@ -54,6 +60,16 @@ class DryToastAppContainer(context: Context) {
         get() = packageIndexSourceOverrideForTesting ?: defaultPackageIndexSource
     val hapticEngine by lazy { AndroidHapticEngine(appContext) }
     val settingsRepository by lazy { AndroidSettingsRepository(appContext) }
+    val themeModeFlow: StateFlow<ThemeMode> by lazy {
+        settingsRepository.observeSettings()
+            .map { it.general.themeMode }
+            .distinctUntilChanged()
+            .stateIn(
+                scope = backgroundScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = AndroidSettingsRepository.readStartupThemeMode(appContext),
+            )
+    }
     val locationSource by lazy { AndroidLocationSource(appContext) }
     val antiMetricsRepository by lazy {
         AndroidAntiMetricsRepository(

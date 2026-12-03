@@ -10,30 +10,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import com.garan.drytoast.ui.theme.OutlineGray
-import com.garan.drytoast.ui.theme.PureWhite
-import com.garan.drytoast.ui.theme.SubtleGray
-import com.garan.drytoast.ui.theme.SurfaceContainerLow
-import com.garan.drytoast.ui.theme.ToasterBodyFront
-import com.garan.drytoast.ui.theme.ToasterBodySide
-import com.garan.drytoast.ui.theme.ToasterBodyTop
-import com.garan.drytoast.ui.theme.ToasterBreadIdleCrust
-import com.garan.drytoast.ui.theme.ToasterBreadIdleCrustFill
-import com.garan.drytoast.ui.theme.ToasterBreadIdleOutline
-import com.garan.drytoast.ui.theme.ToasterBreadLoweredCrust
-import com.garan.drytoast.ui.theme.ToasterBreadLoweredCrustFill
-import com.garan.drytoast.ui.theme.ToasterBreadNewestCrust
-import com.garan.drytoast.ui.theme.ToasterBreadNewestCrustFill
-import com.garan.drytoast.ui.theme.ToasterBreadNewestFace
-import com.garan.drytoast.ui.theme.ToasterBreadPoppedCrust
-import com.garan.drytoast.ui.theme.ToasterBreadPoppedCrustFill
-import com.garan.drytoast.ui.theme.ToasterBreadPoppedOutline
-import com.garan.drytoast.ui.theme.ToasterFloorShadow
-import com.garan.drytoast.ui.theme.ToasterNameplateBorder
-import com.garan.drytoast.ui.theme.ToasterNameplateRule
-import com.garan.drytoast.ui.theme.ToasterSlotBorder
-import com.garan.drytoast.ui.theme.ToasterSlotRecess
-import com.garan.drytoast.ui.theme.ToasterTrimGray
+import com.garan.drytoast.ui.theme.DarkToasterSceneColors
+import com.garan.drytoast.ui.theme.ToasterSceneColors
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -275,16 +253,17 @@ internal class CachedToasterScene(width: Float, height: Float) {
         leverFraction: Float,
         isHolding: Boolean,
         sliceOffsetsZ: Array<Animatable<Float, AnimationVector1D>>,
+        colors: ToasterSceneColors = DarkToasterSceneColors,
     ) {
         with(scope) {
             // Floor shadow
-            drawPath(floorShadowPath, color = ToasterFloorShadow)
+            drawPath(floorShadowPath, color = colors.floorShadow)
 
             // Rubber feet
             for (f in 0 until 3) {
                 val idx = f * 4
                 drawLine(
-                    color = SubtleGray,
+                    color = colors.feet,
                     start = Offset(feetCoords[idx], feetCoords[idx + 1]),
                     end = Offset(feetCoords[idx + 2], feetCoords[idx + 3]),
                     strokeWidth = feetStrokeWidth,
@@ -293,35 +272,35 @@ internal class CachedToasterScene(width: Float, height: Float) {
             }
 
             // 1. Top deck (z = H)
-            drawPath(topDeckPath, color = ToasterBodyTop)
-            drawPath(topDeckPath, color = PureWhite, style = bodyStroke)
+            drawPath(topDeckPath, color = colors.bodyTop)
+            drawPath(topDeckPath, color = colors.primaryStroke, style = bodyStroke)
 
             // 2. Front-left long face (y = W)
-            drawPath(frontFacePath, color = ToasterBodyFront)
-            drawPath(frontFacePath, color = PureWhite, style = bodyStroke)
+            drawPath(frontFacePath, color = colors.bodyFront)
+            drawPath(frontFacePath, color = colors.primaryStroke, style = bodyStroke)
 
             // 3. Front-right end cheek (x = L)
-            drawPath(sideCheekPath, color = ToasterBodySide)
-            drawPath(sideCheekPath, color = PureWhite, style = bodyStroke)
+            drawPath(sideCheekPath, color = colors.bodySide)
+            drawPath(sideCheekPath, color = colors.primaryStroke, style = bodyStroke)
 
             // Dualit lower trim band
             drawLine(
-                color = ToasterTrimGray,
+                color = colors.trim,
                 start = Offset(trimCoords[0], trimCoords[1]),
                 end = Offset(trimCoords[2], trimCoords[3]),
                 strokeWidth = trimStrokeWidth,
             )
             drawLine(
-                color = ToasterTrimGray,
+                color = colors.trim,
                 start = Offset(trimCoords[4], trimCoords[5]),
                 end = Offset(trimCoords[6], trimCoords[7]),
                 strokeWidth = trimStrokeWidth,
             )
 
             // Dualit nameplate badge
-            drawPath(nameplatePath, color = ToasterNameplateBorder, style = nameplateBorderStroke)
+            drawPath(nameplatePath, color = colors.nameplateBorder, style = nameplateBorderStroke)
             drawLine(
-                color = ToasterNameplateRule,
+                color = colors.nameplateRule,
                 start = Offset(nameplateBarCoords[0], nameplateBarCoords[1]),
                 end = Offset(nameplateBarCoords[2], nameplateBarCoords[3]),
                 strokeWidth = nameplateBarStrokeWidth,
@@ -332,7 +311,7 @@ internal class CachedToasterScene(width: Float, height: Float) {
                 val idx = t * 4
                 val lit = t < poppedCount
                 drawLine(
-                    color = if (lit) PureWhite else OutlineGray,
+                    color = if (lit) colors.primaryStroke else colors.dialDimTick,
                     start = Offset(dialTickCoords[idx], dialTickCoords[idx + 1]),
                     end = Offset(dialTickCoords[idx + 2], dialTickCoords[idx + 3]),
                     strokeWidth = if (lit) dialLitStrokeWidth else dialDimStrokeWidth,
@@ -341,28 +320,28 @@ internal class CachedToasterScene(width: Float, height: Float) {
             }
 
             // Rotary dial knob + sweeping needle
-            drawPath(dialKnobPath, color = SurfaceContainerLow)
-            drawPath(dialKnobPath, color = PureWhite, style = dialKnobStroke)
+            drawPath(dialKnobPath, color = colors.dialKnobFill)
+            drawPath(dialKnobPath, color = colors.primaryStroke, style = dialKnobStroke)
 
             val needleAngle = (-PI / 2.0 + dialFraction.toDouble() * PI * 2.0).toFloat()
             val needleWorldX = DIAL_CENTER_X_WORLD + cos(needleAngle) * DIAL_NEEDLE_RADIUS
             val needleWorldZ = DIAL_CENTER_Z_WORLD - sin(needleAngle) * DIAL_NEEDLE_RADIUS
             drawLine(
-                color = PureWhite,
+                color = colors.primaryStroke,
                 start = Offset(dialCenterX, dialCenterY),
                 end = Offset(isoX(needleWorldX, TOASTER_WIDTH), isoY(needleWorldX, TOASTER_WIDTH, needleWorldZ)),
                 strokeWidth = dialNeedleStrokeWidth,
                 cap = StrokeCap.Round,
             )
             drawCircle(
-                color = PureWhite,
+                color = colors.primaryStroke,
                 radius = dialHubRadius,
                 center = Offset(dialCenterX, dialCenterY),
             )
 
             // Carriage lever track + animated lever handle
             drawLine(
-                color = ToasterNameplateBorder,
+                color = colors.nameplateBorder,
                 start = Offset(leverTrackCoords[0], leverTrackCoords[1]),
                 end = Offset(leverTrackCoords[2], leverTrackCoords[3]),
                 strokeWidth = leverTrackStrokeWidth,
@@ -379,7 +358,7 @@ internal class CachedToasterScene(width: Float, height: Float) {
 
             if (!isHolding && poppedCount == 0) {
                 drawCircle(
-                    color = ToasterBreadIdleOutline,
+                    color = colors.breadIdleOutline,
                     radius = leverIdleRingRadius,
                     center = Offset(knobX, knobY),
                     style = leverIdleRingStroke,
@@ -389,21 +368,21 @@ internal class CachedToasterScene(width: Float, height: Float) {
                 val arrowBottomY = knobY + 25f * scale
                 val arrowWing = 3f * scale
                 drawLine(
-                    color = SubtleGray,
+                    color = colors.cueArrow,
                     start = Offset(knobX, arrowTopY),
                     end = Offset(knobX, arrowBottomY),
                     strokeWidth = leverCueArrowStrokeWidth,
                     cap = StrokeCap.Round,
                 )
                 drawLine(
-                    color = SubtleGray,
+                    color = colors.cueArrow,
                     start = Offset(knobX - arrowWing, arrowBottomY - arrowWing),
                     end = Offset(knobX, arrowBottomY),
                     strokeWidth = leverCueArrowStrokeWidth,
                     cap = StrokeCap.Round,
                 )
                 drawLine(
-                    color = SubtleGray,
+                    color = colors.cueArrow,
                     start = Offset(knobX + arrowWing, arrowBottomY - arrowWing),
                     end = Offset(knobX, arrowBottomY),
                     strokeWidth = leverCueArrowStrokeWidth,
@@ -412,22 +391,22 @@ internal class CachedToasterScene(width: Float, height: Float) {
             }
 
             drawLine(
-                color = PureWhite,
+                color = colors.primaryStroke,
                 start = Offset(leverBaseX, leverBaseY),
                 end = Offset(leverArmEndX, leverArmEndY),
                 strokeWidth = leverArmStrokeWidth,
                 cap = StrokeCap.Round,
             )
             drawCircle(
-                color = PureWhite,
+                color = colors.primaryStroke,
                 radius = leverKnobRadius,
                 center = Offset(knobX, knobY),
             )
 
             // 8 recessed slots & 3D thick-cut tin-loaf slices (back-to-front painter's order)
             for (i in 0 until SLICE_COUNT) {
-                drawPath(slotPaths[i], color = ToasterSlotRecess)
-                drawPath(slotPaths[i], color = ToasterSlotBorder, style = slotStroke)
+                drawPath(slotPaths[i], color = colors.slotRecess)
+                drawPath(slotPaths[i], color = colors.slotBorder, style = slotStroke)
 
                 val sliceX = SLICE_FIRST_X + i * SLICE_STEP_X
                 val zOffset = sliceOffsetsZ[i].value
@@ -438,12 +417,18 @@ internal class CachedToasterScene(width: Float, height: Float) {
                     }
                     else -> SliceVisualMode.LOWERED
                 }
-                drawThickToastSlice(scope, sliceX, zOffset, mode)
+                drawThickToastSlice(scope, sliceX, zOffset, mode, colors)
             }
         }
     }
 
-    private fun drawThickToastSlice(scope: DrawScope, sliceX: Float, zOffset: Float, mode: SliceVisualMode) {
+    private fun drawThickToastSlice(
+        scope: DrawScope,
+        sliceX: Float,
+        zOffset: Float,
+        mode: SliceVisualMode,
+        colors: ToasterSceneColors,
+    ) {
         val count = clipProfileAtDeck(zOffset)
         if (count < 2) return
 
@@ -459,31 +444,31 @@ internal class CachedToasterScene(width: Float, height: Float) {
 
         when (mode) {
             SliceVisualMode.POPPED_NEWEST -> {
-                frontStrokeColor = PureWhite
-                crustStrokeColor = ToasterBreadNewestCrust
-                crustFillColor = ToasterBreadNewestCrustFill
-                faceFillColor = ToasterBreadNewestFace
+                frontStrokeColor = colors.primaryStroke
+                crustStrokeColor = colors.breadNewestCrust
+                crustFillColor = colors.breadNewestCrustFill
+                faceFillColor = colors.breadNewestFace
                 frontStrokeStyle = breadNewestStroke
             }
             SliceVisualMode.POPPED -> {
-                frontStrokeColor = ToasterBreadPoppedOutline
-                crustStrokeColor = ToasterBreadPoppedCrust
-                crustFillColor = ToasterBreadPoppedCrustFill
-                faceFillColor = ToasterBodyFront
+                frontStrokeColor = colors.breadPoppedOutline
+                crustStrokeColor = colors.breadPoppedCrust
+                crustFillColor = colors.breadPoppedCrustFill
+                faceFillColor = colors.breadFace
                 frontStrokeStyle = breadPoppedStroke
             }
             SliceVisualMode.LOWERED -> {
-                frontStrokeColor = SubtleGray
-                crustStrokeColor = ToasterBreadLoweredCrust
-                crustFillColor = ToasterBreadLoweredCrustFill
-                faceFillColor = ToasterBodyFront
+                frontStrokeColor = colors.cueArrow
+                crustStrokeColor = colors.breadLoweredCrust
+                crustFillColor = colors.breadLoweredCrustFill
+                faceFillColor = colors.breadFace
                 frontStrokeStyle = breadLoweredStroke
             }
             SliceVisualMode.IDLE_UP -> {
-                frontStrokeColor = ToasterBreadIdleOutline
-                crustStrokeColor = ToasterBreadIdleCrust
-                crustFillColor = ToasterBreadIdleCrustFill
-                faceFillColor = ToasterBodyFront
+                frontStrokeColor = colors.breadIdleOutline
+                crustStrokeColor = colors.breadIdleCrust
+                crustFillColor = colors.breadIdleCrustFill
+                faceFillColor = colors.breadFace
                 frontStrokeStyle = breadIdleStroke
             }
         }
