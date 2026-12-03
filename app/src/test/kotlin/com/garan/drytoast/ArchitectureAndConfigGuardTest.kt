@@ -343,6 +343,7 @@ class ArchitectureAndConfigGuardTest {
             "app/src/main/kotlin/com/garan/drytoast/ui/home/HomeLandscapeSplitLayout.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/friction/DragSortSurface.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/friction/TypedIntentionSurface.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/friction/ToasterIsometricScene.kt",
         )
         val forbiddenColorImports = listOf(
             "import com.garan.drytoast.ui.theme.AmoledBlack",

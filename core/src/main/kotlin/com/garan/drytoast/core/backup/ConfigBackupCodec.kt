@@ -18,6 +18,7 @@ import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.ScheduleTrigger
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
+import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.TimeWindow
 import com.garan.drytoast.core.model.TriggerRule
@@ -460,6 +461,7 @@ private data class GeneralSettingsDto(
     val hardenedLockScreenInfo: String = "",
     val breakGlassTagUid: String? = null,
     val breakGlassDurationMinutes: Int = GeneralSettings.DEFAULT_BREAK_GLASS_DURATION_MINUTES,
+    val themeMode: String = ThemeMode.DARK.name,
 )
 
 @Serializable
@@ -533,6 +535,7 @@ private fun StagedSettingsSnapshot.toDto(): ConfigPayloadDto = ConfigPayloadDto(
         hardenedLockScreenInfo = general.hardenedLockScreenInfo.trim(),
         breakGlassTagUid = general.normalizedBreakGlassTagUid(),
         breakGlassDurationMinutes = general.breakGlassDurationMinutes,
+        themeMode = general.themeMode.name,
     ),
     baseProfile = BaseProfileDto(
         defaultFriction = baseProfile.defaultFriction.name,
@@ -693,6 +696,7 @@ private fun GeneralSettingsDto.toDomain(): GeneralSettings {
     val normalizedBreakGlass = breakGlassTagUid?.let { raw ->
         NfcTagEntry.normalizeUid(raw).takeIf { it.isNotBlank() }
     }
+    val parsedThemeMode = parseEnum<ThemeMode>(themeMode, "general.themeMode")
     return GeneralSettings(
         showUnlocks = showUnlocks,
         showRest = showRest,
@@ -707,6 +711,7 @@ private fun GeneralSettingsDto.toDomain(): GeneralSettings {
         hardenedLockScreenInfo = hardenedLockScreenInfo.trim(),
         breakGlassTagUid = normalizedBreakGlass,
         breakGlassDurationMinutes = breakGlassDurationMinutes,
+        themeMode = parsedThemeMode,
     )
 }
 

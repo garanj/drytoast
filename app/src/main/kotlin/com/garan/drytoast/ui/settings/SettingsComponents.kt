@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -13,6 +14,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,6 +23,9 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,11 +38,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
 import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.FrictionChoice
 import com.garan.drytoast.core.model.InstalledApp
+import com.garan.drytoast.core.model.ThemeMode
 
 @Composable
 internal fun SettingsSectionHeader(title: String, modifier: Modifier = Modifier) {
@@ -48,6 +55,61 @@ internal fun SettingsSectionHeader(title: String, modifier: Modifier = Modifier)
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SettingsThemeModeSelector(
+    selectedMode: ThemeMode,
+    onSelectMode: (ThemeMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val options = ThemeMode.entries
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .testTag(SettingsTestTags.THEME_MODE_SELECTOR),
+    ) {
+        Text(
+            text = stringResource(R.string.setting_theme),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(bottom = 10.dp),
+        )
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            options.forEachIndexed { index, mode ->
+                val labelRes = when (mode) {
+                    ThemeMode.DARK -> R.string.theme_mode_dark
+                    ThemeMode.LIGHT -> R.string.theme_mode_light
+                    ThemeMode.SYSTEM -> R.string.theme_mode_system
+                }
+                val tag = when (mode) {
+                    ThemeMode.DARK -> SettingsTestTags.THEME_MODE_DARK
+                    ThemeMode.LIGHT -> SettingsTestTags.THEME_MODE_LIGHT
+                    ThemeMode.SYSTEM -> SettingsTestTags.THEME_MODE_SYSTEM
+                }
+                SegmentedButton(
+                    selected = selectedMode == mode,
+                    onClick = {
+                        if (selectedMode != mode) {
+                            onSelectMode(mode)
+                        }
+                    },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag(tag),
+                ) {
+                    Text(
+                        text = stringResource(labelRes),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

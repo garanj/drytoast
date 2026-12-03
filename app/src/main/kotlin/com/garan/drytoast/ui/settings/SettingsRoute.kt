@@ -144,6 +144,7 @@ internal fun SettingsRoute(
         onNavigateToProfiles = onNavigateToProfiles,
         onNavigateToHardenedMode = onNavigateToHardenedMode,
         onNavigateToBreakGlass = onNavigateToBreakGlass,
+        onUpdateThemeMode = settingsViewModel::updateThemeMode,
         onUpdateShowUnlocks = settingsViewModel::updateShowUnlocks,
         onUpdateShowRest = settingsViewModel::updateShowRest,
         onUpdateShowDialerIcon = settingsViewModel::updateShowDialerIcon,

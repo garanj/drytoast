@@ -3,23 +3,22 @@ package com.garan.drytoast
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.CustomProfile
@@ -32,6 +31,7 @@ import com.garan.drytoast.core.port.LocalDayTime
 import com.garan.drytoast.core.search.ActionCandidate
 import com.garan.drytoast.data.antimetrics.AndroidAntiMetricsRepository
 import com.garan.drytoast.data.location.AndroidLocationSource
+import com.garan.drytoast.data.settings.AndroidSettingsRepository
 import com.garan.drytoast.schedule.ScheduleTransitionNotifier
 import com.garan.drytoast.ui.launcher.AndroidAppLauncher
 import com.garan.drytoast.ui.navigation.DryToastNavHost
@@ -41,6 +41,9 @@ import com.garan.drytoast.ui.settings.FeedbackEmailIntentFactory
 import com.garan.drytoast.ui.settings.HardenedModeDeepLink
 import com.garan.drytoast.ui.settings.SettingsViewModel
 import com.garan.drytoast.ui.theme.DryToastTheme
+import com.garan.drytoast.ui.theme.applySystemBarsAndWindowBackground
+import com.garan.drytoast.ui.theme.resolveUseDarkTheme
+import com.garan.drytoast.ui.theme.shouldUseDarkTheme
 import com.garan.drytoast.ui.util.ImeUtils
 import kotlinx.coroutines.launch
 
@@ -444,22 +447,18 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Call before super.onCreate() with explicit dark SystemBarStyle so light system bar icons
-        // render cleanly over Dry Toast's pure black AMOLED canvas on all Android 10+ light/dark modes.
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        val initialUseDark = resolveUseDarkTheme(
+            AndroidSettingsRepository.readStartupThemeMode(this),
+            resources.configuration,
         )
+        applySystemBarsAndWindowBackground(useDarkTheme = initialUseDark, applyDecorBackground = false)
         super.onCreate(savedInstanceState)
+        applySystemBarsAndWindowBackground(useDarkTheme = initialUseDark)
 
-        // Root Home launcher fallback at the bottom of the LIFO OnBackPressedDispatcher stack:
-        // Compose BackHandlers (Home, Onboarding, sheets) and Navigation 3 NavDisplay child routes
-        // sit above this callback and handle Back first, while guaranteeing MainActivity never falls
-        // through to finishAfterTransition() even on Frame 0 before Compose mounts.
+        // Root Home launcher fallback at the bottom of the LIFO OnBackPressedDispatcher stack so
+        // MainActivity never falls through to finishAfterTransition() even on Frame 0.
         val rootCallback = object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                // Consumed at root launcher boundary.
-            }
+            override fun handleOnBackPressed() = Unit
         }
         rootHomeBackCallback = rootCallback
         onBackPressedDispatcher.addCallback(rootCallback)
@@ -540,7 +539,13 @@ class MainActivity : ComponentActivity() {
         // Index loading must remain strictly lazy upon user search activation (activateSearch / onQueryChanged).
 
         setContent {
-            DryToastTheme {
+            val themeMode by container.themeModeFlow.collectAsStateWithLifecycle()
+            val useDarkTheme = shouldUseDarkTheme(themeMode)
+            DisposableEffect(useDarkTheme) {
+                applySystemBarsAndWindowBackground(useDarkTheme)
+                onDispose {}
+            }
+            DryToastTheme(darkTheme = useDarkTheme) {
                 val resetTrigger by homeIntentResetCounter
                 val pendingDeepLink by pendingDeepLinkTarget
                 val hostActions = remember(container) {

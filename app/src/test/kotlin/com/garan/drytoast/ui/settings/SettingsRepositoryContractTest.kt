@@ -18,6 +18,8 @@ import com.garan.drytoast.core.model.NfcTriggerMode
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.ScheduleTrigger
+import com.garan.drytoast.core.model.StagedSettingsSnapshot
+import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.TriggerRule
 import com.garan.drytoast.core.port.SettingsRepository
@@ -296,6 +298,97 @@ abstract class SettingsRepositoryContractTest {
             assertThat(repository.getSettings().baseProfile.quickActions)
                 .containsExactly(newDmShortcut)
         }
+
+    @Test
+    fun themeMode_appliesImmediatelyEvenWhenRequireRebootActive_andSurvivesPendingShadowPromotion() =
+        runTest(testDispatcher) {
+            repository.updateGeneralSettings(
+                GeneralSettings(
+                    showUnlocks = true,
+                    requireRebootForSettingsChange = true,
+                    themeMode = ThemeMode.DARK,
+                ),
+            )
+
+            // 1. Changing themeMode alone under requireReboot applies immediately with zero pending shadow
+            repository.setThemeMode(ThemeMode.LIGHT)
+            val afterLight = repository.getSettings()
+            assertThat(afterLight.general.themeMode).isEqualTo(ThemeMode.LIGHT)
+            assertThat(afterLight.editableSnapshot.general.themeMode).isEqualTo(ThemeMode.LIGHT)
+            assertThat(afterLight.stagedShadow).isNull()
+            assertThat(afterLight.hasPendingRebootChanges).isFalse()
+
+            // 2. Stage a real rule/preference change (showUnlocks = false)
+            repository.transformGeneralSettings { it.copy(showUnlocks = false) }
+            val withStaged = repository.getSettings()
+            assertThat(withStaged.general.showUnlocks).isTrue()
+            assertThat(withStaged.editableSnapshot.general.showUnlocks).isFalse()
+            assertThat(withStaged.hasPendingRebootChanges).isTrue()
+
+            // 3. Changing themeMode while stagedShadow exists updates BOTH live & editable immediately
+            //    without clobbering the staged showUnlocks edit
+            repository.transformGeneralSettings { it.copy(themeMode = ThemeMode.SYSTEM) }
+            val afterSystemWhileStaged = repository.getSettings()
+            assertThat(afterSystemWhileStaged.general.themeMode).isEqualTo(ThemeMode.SYSTEM)
+            assertThat(afterSystemWhileStaged.editableSnapshot.general.themeMode).isEqualTo(ThemeMode.SYSTEM)
+            assertThat(afterSystemWhileStaged.general.showUnlocks).isTrue()
+            assertThat(afterSystemWhileStaged.editableSnapshot.general.showUnlocks).isFalse()
+            assertThat(afterSystemWhileStaged.hasPendingRebootChanges).isTrue()
+
+            // 4. Promoting staged shadow on boot promotes showUnlocks = false while preserving live themeMode
+            val promoted = repository.promotePendingSettingsOnBoot()
+            assertThat(promoted).isTrue()
+            val afterPromote = repository.getSettings()
+            assertThat(afterPromote.general.showUnlocks).isFalse()
+            assertThat(afterPromote.general.themeMode).isEqualTo(ThemeMode.SYSTEM)
+            assertThat(afterPromote.hasPendingRebootChanges).isFalse()
+
+            // 5. Settings Lock still rejects themeMode mutations
+            repository.setSettingsLocked(true)
+            repository.setThemeMode(ThemeMode.DARK)
+            assertThat(repository.getSettings().general.themeMode).isEqualTo(ThemeMode.SYSTEM)
+        }
+
+    @Test
+    fun importConfiguration_appliesThemeModeImmediatelyEvenWhenRequireRebootActive() = runTest(testDispatcher) {
+        repository.updateGeneralSettings(
+            GeneralSettings(
+                showRest = true,
+                requireRebootForSettingsChange = true,
+                themeMode = ThemeMode.DARK,
+            ),
+        )
+
+        // Importing a snapshot that only changes themeMode applies immediately without staging
+        val themeOnlySnapshot = StagedSettingsSnapshot(
+            general = GeneralSettings(
+                showRest = true,
+                requireRebootForSettingsChange = true,
+                themeMode = ThemeMode.LIGHT,
+            ),
+        )
+        assertThat(repository.importConfiguration(themeOnlySnapshot)).isTrue()
+        val afterThemeOnlyImport = repository.getSettings()
+        assertThat(afterThemeOnlyImport.general.themeMode).isEqualTo(ThemeMode.LIGHT)
+        assertThat(afterThemeOnlyImport.hasPendingRebootChanges).isFalse()
+
+        // Importing a snapshot with both themeMode and another change applies themeMode immediately
+        // while staging the other change for reboot
+        val mixedSnapshot = StagedSettingsSnapshot(
+            general = GeneralSettings(
+                showRest = false,
+                requireRebootForSettingsChange = true,
+                themeMode = ThemeMode.SYSTEM,
+            ),
+        )
+        assertThat(repository.importConfiguration(mixedSnapshot)).isTrue()
+        val afterMixedImport = repository.getSettings()
+        assertThat(afterMixedImport.general.themeMode).isEqualTo(ThemeMode.SYSTEM)
+        assertThat(afterMixedImport.editableSnapshot.general.themeMode).isEqualTo(ThemeMode.SYSTEM)
+        assertThat(afterMixedImport.general.showRest).isTrue()
+        assertThat(afterMixedImport.editableSnapshot.general.showRest).isFalse()
+        assertThat(afterMixedImport.hasPendingRebootChanges).isTrue()
+    }
 }
 
 class FakeSettingsRepositoryContractTest : SettingsRepositoryContractTest() {
@@ -313,6 +406,7 @@ class AndroidSettingsRepositoryContractTest : SettingsRepositoryContractTest() {
     val tmpFolder = TemporaryFolder()
 
     override fun createRepository(): SettingsRepository {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val dataStore = PreferenceDataStoreFactory.create(
             scope = TestScope(testDispatcher),
             produceFile = { tmpFolder.newFile("contract_${System.nanoTime()}.preferences_pb") },
@@ -321,6 +415,41 @@ class AndroidSettingsRepositoryContractTest : SettingsRepositoryContractTest() {
             dataStore = dataStore,
             ioDispatcher = testDispatcher,
             bootCountProvider = { currentBootCount },
+            startupThemePrefs = context.getSharedPreferences(
+                "startup_theme_contract_${System.nanoTime()}",
+                android.content.Context.MODE_PRIVATE,
+            ),
         )
+    }
+
+    @Test
+    fun readStartupThemeMode_synchronouslyMirrorsPersistedThemeModeForColdBootFrameZero() = runTest(testDispatcher) {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        context.getSharedPreferences(
+            AndroidSettingsRepository.STARTUP_THEME_PREFS_NAME,
+            android.content.Context.MODE_PRIVATE,
+        ).edit().clear().commit()
+
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = TestScope(testDispatcher),
+            produceFile = { tmpFolder.newFile("startup_mirror_${System.nanoTime()}.preferences_pb") },
+        )
+        val appRepo = AndroidSettingsRepository(
+            dataStore = dataStore,
+            ioDispatcher = testDispatcher,
+            bootCountProvider = { currentBootCount },
+            startupThemePrefs = context.getSharedPreferences(
+                AndroidSettingsRepository.STARTUP_THEME_PREFS_NAME,
+                android.content.Context.MODE_PRIVATE,
+            ),
+        )
+
+        assertThat(AndroidSettingsRepository.readStartupThemeMode(context)).isEqualTo(ThemeMode.DARK)
+
+        appRepo.setThemeMode(ThemeMode.LIGHT)
+        assertThat(AndroidSettingsRepository.readStartupThemeMode(context)).isEqualTo(ThemeMode.LIGHT)
+
+        appRepo.transformGeneralSettings { it.copy(themeMode = ThemeMode.SYSTEM) }
+        assertThat(AndroidSettingsRepository.readStartupThemeMode(context)).isEqualTo(ThemeMode.SYSTEM)
     }
 }

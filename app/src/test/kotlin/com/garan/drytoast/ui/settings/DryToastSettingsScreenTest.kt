@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -19,6 +20,7 @@ import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.InstalledApp
+import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.ui.theme.DryToastTheme
 import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.persistentListOf
@@ -506,5 +508,54 @@ class DryToastSettingsScreenTest {
             .assertTextContains("Map")
         composeRule.onNodeWithText("Maps").assertIsDisplayed()
         composeRule.onNodeWithText("Camera").assertDoesNotExist()
+    }
+
+    @Test
+    fun themeSelector_displaysCurrentModeMeets48dpTouchTargetsAndInvokesCallback() {
+        val selectedModes = mutableListOf<ThemeMode>()
+
+        composeRule.setContent {
+            DryToastTheme {
+                DryToastSettingsScreen(
+                    uiState = SettingsUiState(
+                        general = GeneralSettings(themeMode = ThemeMode.LIGHT),
+                        isLoading = false,
+                    ),
+                    onBack = {},
+                    onNavigateToConfigureApps = {},
+                    onUpdateShowUnlocks = {},
+                    onUpdateShowRest = {},
+                    onUpdateRequireFullTyping = {},
+                    onUpdateDefaultFriction = {},
+                    onAddQuickAction = {},
+                    onRemoveQuickAction = {},
+                    onUpdateThemeMode = { selectedModes.add(it) },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(SettingsTestTags.SETTINGS_LIST)
+            .performScrollToNode(hasTestTag(SettingsTestTags.TOGGLE_SHOW_DIALER_ICON))
+
+        val darkNode = composeRule.onNodeWithTag(SettingsTestTags.THEME_MODE_DARK)
+        val lightNode = composeRule.onNodeWithTag(SettingsTestTags.THEME_MODE_LIGHT)
+        val systemNode = composeRule.onNodeWithTag(SettingsTestTags.THEME_MODE_SYSTEM)
+
+        darkNode.assertIsDisplayed()
+        lightNode.assertIsDisplayed()
+        lightNode.assertIsSelected()
+        systemNode.assertIsDisplayed()
+
+        // Enforce >= 48dp minimum touch target height on all three segmented options
+        with(composeRule.density) {
+            assertThat(darkNode.fetchSemanticsNode().boundsInRoot.height.toDp().value).isAtLeast(48f)
+            assertThat(lightNode.fetchSemanticsNode().boundsInRoot.height.toDp().value).isAtLeast(48f)
+            assertThat(systemNode.fetchSemanticsNode().boundsInRoot.height.toDp().value).isAtLeast(48f)
+        }
+
+        darkNode.performSemanticsAction(SemanticsActions.OnClick)
+        systemNode.performSemanticsAction(SemanticsActions.OnClick)
+
+        assertThat(selectedModes).containsExactly(ThemeMode.DARK, ThemeMode.SYSTEM).inOrder()
     }
 }
