@@ -332,31 +332,28 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestLocationOrRefresh(onLocationResolved: ((LocationFix) -> Unit)? = null) {
+        if (!locationSource.hasLocationHardware()) return
         if (locationSource.hasLocationPermission()) {
             lifecycleScope.launch {
-                val fix = locationSource.refreshLocation()
-                if (fix != null) {
-                    onLocationResolved?.invoke(fix)
-                }
+                locationSource.refreshLocation()?.let { onLocationResolved?.invoke(it) }
             }
         } else {
             pendingLocationResolvedCallback = onLocationResolved
-            locationPermissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION,
-                ),
+            val permissions = arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
             )
+            runCatching { locationPermissionLauncher.launch(permissions) }
+                .onFailure { pendingLocationResolvedCallback = null }
         }
     }
 
     private fun resolveBackgroundLocationCapability() {
+        if (!locationSource.hasLocationHardware()) return
         if (!locationSource.hasLocationPermission()) {
             requestLocationOrRefresh()
         } else if (!locationSource.isLocationServicesEnabled()) {
-            val intent = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
+            val intent = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { startActivity(intent) }
         }
     }

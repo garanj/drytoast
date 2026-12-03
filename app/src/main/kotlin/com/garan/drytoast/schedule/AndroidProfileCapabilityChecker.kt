@@ -43,6 +43,20 @@ class AndroidProfileCapabilityChecker(
                 overrideValue
             } else {
                 runCatching {
+                    val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+                        ?: return@runCatching false
+                    val pm = context.packageManager
+                    val hasDeclaredFeature = pm != null &&
+                        (
+                            pm.hasSystemFeature(PackageManager.FEATURE_LOCATION) ||
+                                pm.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS) ||
+                                pm.hasSystemFeature(PackageManager.FEATURE_LOCATION_NETWORK)
+                            )
+                    val hasUsableProvider = hasDeclaredFeature ||
+                        locationManager.allProviders.any { it != LocationManager.PASSIVE_PROVIDER }
+                    if (!hasUsableProvider) {
+                        return@runCatching false
+                    }
                     val fineGranted = ContextCompat.checkSelfPermission(
                         context,
                         Manifest.permission.ACCESS_FINE_LOCATION,
@@ -51,9 +65,7 @@ class AndroidProfileCapabilityChecker(
                         context,
                         Manifest.permission.ACCESS_COARSE_LOCATION,
                     ) == PackageManager.PERMISSION_GRANTED
-                    val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-                    val servicesEnabled = locationManager != null &&
-                        LocationManagerCompat.isLocationEnabled(locationManager)
+                    val servicesEnabled = LocationManagerCompat.isLocationEnabled(locationManager)
                     (fineGranted || coarseGranted) && servicesEnabled
                 }.getOrDefault(false)
             }

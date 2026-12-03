@@ -75,6 +75,30 @@ class ArchitectureAndConfigGuardTest {
         assertThat(manifest).doesNotContain("""android:resizeableActivity="false"""")
         assertThat(manifest).doesNotContain("""android:screenOrientation=""")
 
+        val docBuilder = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = true
+        }.newDocumentBuilder()
+        val doc = docBuilder.parse(manifestFile)
+        val androidNs = "http://schemas.android.com/apk/res/android"
+        val usesFeatureNodes = doc.getElementsByTagName("uses-feature")
+        val optionalFeatures = mutableMapOf<String, String>()
+        for (i in 0 until usesFeatureNodes.length) {
+            val element = usesFeatureNodes.item(i) as org.w3c.dom.Element
+            val name = element.getAttributeNS(androidNs, "name")
+            val required = element.getAttributeNS(androidNs, "required")
+            optionalFeatures[name] = required
+        }
+        assertThat(optionalFeatures).containsAtLeast(
+            "android.hardware.nfc",
+            "false",
+            "android.hardware.location",
+            "false",
+            "android.hardware.location.gps",
+            "false",
+            "android.hardware.location.network",
+            "false",
+        )
+
         val mipmapAnyDpi = File(rootDir, "app/src/main/res/mipmap-anydpi-v26")
         assertThat(File(mipmapAnyDpi, "ic_launcher.xml").exists()).isTrue()
         assertThat(File(mipmapAnyDpi, "ic_launcher_round.xml").exists()).isTrue()

@@ -94,7 +94,23 @@ class AndroidLocationSource(context: Context, private val clockMs: () -> Long = 
         return fine || coarse
     }
 
+    fun hasLocationHardware(): Boolean {
+        val manager = locationManager ?: return false
+        val pm = appContext.packageManager
+        val hasDeclaredFeature = pm != null &&
+            runCatching {
+                pm.hasSystemFeature(PackageManager.FEATURE_LOCATION) ||
+                    pm.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS) ||
+                    pm.hasSystemFeature(PackageManager.FEATURE_LOCATION_NETWORK)
+            }.getOrDefault(false)
+        if (hasDeclaredFeature) return true
+        return runCatching {
+            manager.allProviders.any { it != LocationManager.PASSIVE_PROVIDER }
+        }.getOrDefault(false)
+    }
+
     fun isLocationServicesEnabled(): Boolean {
+        if (!hasLocationHardware()) return false
         val manager = locationManager ?: return false
         return runCatching { LocationManagerCompat.isLocationEnabled(manager) }.getOrDefault(false)
     }
