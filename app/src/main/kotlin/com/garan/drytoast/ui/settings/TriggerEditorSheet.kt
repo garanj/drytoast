@@ -1,5 +1,6 @@
 package com.garan.drytoast.ui.settings
 
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -389,9 +391,18 @@ fun ProfileEditorSheet(
     ) {
         val sheetFocusManager = LocalFocusManager.current
         val sheetKeyboardController = LocalSoftwareKeyboardController.current
-        DisposableEffect(sheetKeyboardController) {
+        val sheetView = LocalView.current
+        fun dismissSheetIme() {
+            sheetFocusManager.clearFocus()
+            sheetKeyboardController?.hide()
+            sheetView.context.getSystemService(InputMethodManager::class.java)
+                ?.hideSoftInputFromWindow(sheetView.windowToken, 0)
+        }
+        DisposableEffect(sheetView, sheetKeyboardController) {
             onDispose {
                 sheetKeyboardController?.hide()
+                sheetView.context.getSystemService(InputMethodManager::class.java)
+                    ?.hideSoftInputFromWindow(sheetView.windowToken, 0)
             }
         }
 
@@ -455,8 +466,7 @@ fun ProfileEditorSheet(
                     SegmentedButton(
                         selected = selectedKind == EditorTriggerKind.SCHEDULE,
                         onClick = {
-                            sheetFocusManager.clearFocus()
-                            sheetKeyboardController?.hide()
+                            dismissSheetIme()
                             if (selectedKind != EditorTriggerKind.SCHEDULE) {
                                 hapticEngine.rotaryDetent()
                                 selectedKind = EditorTriggerKind.SCHEDULE
@@ -478,8 +488,7 @@ fun ProfileEditorSheet(
                     SegmentedButton(
                         selected = selectedKind == EditorTriggerKind.GEO,
                         onClick = {
-                            sheetFocusManager.clearFocus()
-                            sheetKeyboardController?.hide()
+                            dismissSheetIme()
                             if (selectedKind != EditorTriggerKind.GEO) {
                                 hapticEngine.rotaryDetent()
                                 selectedKind = EditorTriggerKind.GEO
@@ -501,8 +510,7 @@ fun ProfileEditorSheet(
                     SegmentedButton(
                         selected = selectedKind == EditorTriggerKind.NFC,
                         onClick = {
-                            sheetFocusManager.clearFocus()
-                            sheetKeyboardController?.hide()
+                            dismissSheetIme()
                             if (allowNfcTriggerType && selectedKind != EditorTriggerKind.NFC) {
                                 hapticEngine.rotaryDetent()
                                 selectedKind = EditorTriggerKind.NFC

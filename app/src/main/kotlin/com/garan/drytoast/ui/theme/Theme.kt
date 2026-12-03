@@ -100,7 +100,7 @@ private val TransparentArgb = Color.Transparent.toArgb()
 private val AmoledBlackArgb = AmoledBlack.toArgb()
 private val PaperWhiteArgb = PaperWhite.toArgb()
 
-fun ComponentActivity.applySystemBarsAndWindowBackground(useDarkTheme: Boolean, applyDecorBackground: Boolean = true) {
+fun ComponentActivity.applyEdgeToEdgeSystemBars(useDarkTheme: Boolean) {
     val barStyle = if (useDarkTheme) {
         SystemBarStyle.dark(TransparentArgb)
     } else {
@@ -110,9 +110,10 @@ fun ComponentActivity.applySystemBarsAndWindowBackground(useDarkTheme: Boolean, 
         statusBarStyle = barStyle,
         navigationBarStyle = barStyle,
     )
-    if (applyDecorBackground) {
-        window?.decorView?.setBackgroundColor(if (useDarkTheme) AmoledBlackArgb else PaperWhiteArgb)
-    }
+}
+
+fun ComponentActivity.applyWindowDecorBackground(useDarkTheme: Boolean) {
+    window?.decorView?.setBackgroundColor(if (useDarkTheme) AmoledBlackArgb else PaperWhiteArgb)
 }
 
 @Composable

@@ -11,11 +11,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,7 +42,8 @@ import com.garan.drytoast.ui.settings.FeedbackEmailIntentFactory
 import com.garan.drytoast.ui.settings.HardenedModeDeepLink
 import com.garan.drytoast.ui.settings.SettingsViewModel
 import com.garan.drytoast.ui.theme.DryToastTheme
-import com.garan.drytoast.ui.theme.applySystemBarsAndWindowBackground
+import com.garan.drytoast.ui.theme.applyEdgeToEdgeSystemBars
+import com.garan.drytoast.ui.theme.applyWindowDecorBackground
 import com.garan.drytoast.ui.theme.resolveUseDarkTheme
 import com.garan.drytoast.ui.theme.shouldUseDarkTheme
 import com.garan.drytoast.ui.util.ImeUtils
@@ -451,9 +453,9 @@ class MainActivity : ComponentActivity() {
             AndroidSettingsRepository.readStartupThemeMode(this),
             resources.configuration,
         )
-        applySystemBarsAndWindowBackground(useDarkTheme = initialUseDark, applyDecorBackground = false)
+        applyEdgeToEdgeSystemBars(initialUseDark)
         super.onCreate(savedInstanceState)
-        applySystemBarsAndWindowBackground(useDarkTheme = initialUseDark)
+        applyWindowDecorBackground(initialUseDark)
 
         // Root Home launcher fallback at the bottom of the LIFO OnBackPressedDispatcher stack so
         // MainActivity never falls through to finishAfterTransition() even on Frame 0.
@@ -541,9 +543,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by container.themeModeFlow.collectAsStateWithLifecycle()
             val useDarkTheme = shouldUseDarkTheme(themeMode)
-            DisposableEffect(useDarkTheme) {
-                applySystemBarsAndWindowBackground(useDarkTheme)
-                onDispose {}
+            var appliedUseDark by remember { mutableStateOf(initialUseDark) }
+            LaunchedEffect(useDarkTheme) {
+                if (useDarkTheme != appliedUseDark) {
+                    appliedUseDark = useDarkTheme
+                    applyEdgeToEdgeSystemBars(useDarkTheme)
+                    applyWindowDecorBackground(useDarkTheme)
+                }
             }
             DryToastTheme(darkTheme = useDarkTheme) {
                 val resetTrigger by homeIntentResetCounter
