@@ -69,7 +69,7 @@ class HardenedModeScreenTest {
         val list = composeRule.onNodeWithTag(HardenedModeTestTags.SCREEN_LIST)
         list.performScrollToNode(hasTestTag(HardenedModeTestTags.OPEN_WEBSITE_BUTTON))
         composeRule.onNodeWithText(
-            "Hardened Mode cannot be toggled from inside Dry Toast's normal menus. You can enable or disable it either by scanning the QR codes on the Dry Toast website or via USB debugging (ADB) from a computer.",
+            "Hardened Mode cannot be toggled from inside Dry Toast's normal menus. Enable or disable it from the browser console at drytoast.app/console (runs locally with no server; an optional offline copy can be saved) or via USB debugging (ADB) from a computer.",
         ).assertIsDisplayed()
         composeRule.onNodeWithTag(HardenedModeTestTags.OPEN_WEBSITE_BUTTON)
             .assertIsDisplayed()

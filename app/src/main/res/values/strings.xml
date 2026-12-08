@@ -147,7 +147,7 @@
     <string name="hardened_mode_companion_adb_title">Settings Lock Console</string>
     <string name="hardened_mode_companion_adb_body">Completely locks Dry Toast Settings from being opened on the phone until unlocked from another device at drytoast.app/console.</string>
     <string name="hardened_mode_section_setup">Setup &amp; Removal</string>
-    <string name="hardened_mode_setup_intro">Hardened Mode cannot be toggled from inside Dry Toast\'s normal menus. You can enable or disable it either by scanning the QR codes on the Dry Toast website or via USB debugging (ADB) from a computer.</string>
+    <string name="hardened_mode_setup_intro">Hardened Mode cannot be toggled from inside Dry Toast\'s normal menus. Enable or disable it from the browser console at drytoast.app/console (runs locally with no server; an optional offline copy can be saved) or via USB debugging (ADB) from a computer.</string>
     <string name="action_open_hardened_mode_website">Open Hardened Mode Setup Guide</string>
     <string name="hardened_mode_website_url" translatable="false">https://drytoast.app/hardened-mode</string>
     <string name="docs_website_url" translatable="false">https://drytoast.app/configuration</string>
@@ -158,7 +158,7 @@
     <string name="setting_console_title">Settings Lock Console</string>
     <string name="setting_console_summary">Open drytoast.app/console on a computer or second device</string>
     <string name="second_device_sheet_title">Open on another device</string>
-    <string name="second_device_sheet_body">This console uses QR codes (or USB from a computer) so you can scan them with this phone. Open this address on a laptop, desktop, or second screen:</string>
+    <string name="second_device_sheet_body">This console uses QR codes (or USB from a computer) so you can scan them with this phone. It runs locally in your browser with no server or account—use it online anytime, or optionally save an offline copy to your computer:</string>
     <string name="action_share_link">Share link</string>
     <string name="action_copy_link">Copy link</string>
     <string name="action_open_on_this_phone">Open on this phone</string>
@@ -179,7 +179,7 @@
     <string name="settings_lock_title">Settings Lock</string>
     <string name="settings_lock_headline_unlocked">Lock Dry Toast Settings?</string>
     <string name="settings_lock_headline_locked">Unlock Dry Toast Settings?</string>
-    <string name="settings_lock_body_unlocked">Prevents opening Settings until unlocked via the website QR code or ADB.</string>
+    <string name="settings_lock_body_unlocked">Prevents opening Settings until unlocked via the browser console (online or saved offline copy) or ADB.</string>
     <string name="settings_lock_body_locked">Settings are currently locked. Verify with the website code to unlock.</string>
     <string name="action_lock_settings">Lock Settings</string>
     <string name="action_unlock_settings">Unlock Settings</string>

@@ -262,6 +262,53 @@
       line-height: 1.5;
       margin: 12px 0 0;
     }
+    .offline-archive {
+      margin-top: 24px;
+      padding: 16px 18px;
+      background: #0c0c0c;
+      border: 1px solid #222222;
+      border-radius: 2px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .offline-archive-copy {
+      flex: 1 1 280px;
+      font-size: 0.84rem;
+      color: #9e9e9e;
+      line-height: 1.45;
+      margin: 0;
+    }
+    .offline-archive-copy strong {
+      display: block;
+      color: #e0e0e0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.74rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .offline-download-btn {
+      display: inline-block;
+      text-decoration: none;
+      background: #141414;
+      border: 1px solid #3a3a3a;
+      border-radius: 2px;
+      padding: 9px 14px;
+      color: #ffffff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.76rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      transition: border-color 120ms ease, background-color 120ms ease;
+    }
+    .offline-download-btn:hover {
+      border-color: #ffffff;
+      background: #1c1c1c;
+    }
   </style>
 </head>
 <body>
@@ -341,30 +388,22 @@ adb shell am broadcast -a com.garan.drytoast.action.LOCK_SETTINGS -n com.garan.d
 # Unlock Dry Toast Settings
 adb shell am broadcast -a com.garan.drytoast.action.UNLOCK_SETTINGS -n com.garan.drytoast/.settings.SettingsLockReceiver</pre>
     </details>
+
+    <aside class="offline-archive" aria-label="Optional offline console download">
+      <p class="offline-archive-copy">
+        <strong>Runs locally in your browser · No server or account</strong>
+        Use this page online anytime, or optionally save a standalone offline copy (Settings Lock + Hardened Mode) to keep on your computer.
+      </p>
+      <a class="offline-download-btn" href="/console/drytoast-console.html" download="drytoast-console.html">Download offline copy (.html)</a>
+    </aside>
   </main>
 
+  <script src="/console/hmac.js?v=1"></script>
   <script>
     (function () {
-      const SECRET = "drytoast-v1-shared-totp-key-9f4b2c8e1d7a6053c8b4e2f1a9d07635";
       const DOMAIN = "settings-lock";
       const input = document.getElementById("challenge-input");
       const output = document.getElementById("response-output");
-
-      async function computeUnlockCode(challenge, epochMillis) {
-        const bucket = Math.floor(epochMillis / 300000);
-        const msg = new TextEncoder().encode(bucket + ":" + DOMAIN + ":" + challenge);
-        const keyData = new TextEncoder().encode(SECRET);
-        const key = await crypto.subtle.importKey(
-          "raw",
-          keyData,
-          { name: "HMAC", hash: "SHA-256" },
-          false,
-          ["sign"]
-        );
-        const sig = await crypto.subtle.sign("HMAC", key, msg);
-        const uint31 = new DataView(sig).getUint32(0, false) & 0x7fffffff;
-        return String(uint31 % 1000000).padStart(6, "0");
-      }
 
       async function updateCode() {
         const cleaned = input.value.replace(/\D/g, "").slice(0, 3);
@@ -376,7 +415,7 @@ adb shell am broadcast -a com.garan.drytoast.action.UNLOCK_SETTINGS -n com.garan
           output.classList.add("placeholder");
           return;
         }
-        const code = await computeUnlockCode(cleaned, Date.now());
+        const code = await window.DryToastHmac.computeUnlockCode(DOMAIN, cleaned, Date.now());
         output.textContent = code.split("").join(" ");
         output.classList.remove("placeholder");
       }
