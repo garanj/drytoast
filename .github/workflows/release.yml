@@ -145,6 +145,7 @@ jobs:
           sed -i 's/^          //' release-dist/provisioning-qr-payload.json
 
           cp "release-dist/provisioning-qr-payload.json" "site/provisioning-qr-payload.json"
+          python3 scripts/build_offline_console.py
 
           cat <<EOF > release-dist/RELEASE_NOTES.md
           ## Dry Toast ${TAG_NAME} (\`versionCode ${VERSION_CODE}\`)
