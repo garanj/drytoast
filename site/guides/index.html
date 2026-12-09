@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Guides | Dry Toast</title>
+  <meta name="description" content="Practical Android digital-minimalism guides: turning a generic NFC sticker into a physical app blocker, and blocking distracting apps without AccessibilityService.">
+  <link rel="canonical" href="https://drytoast.app/guides">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Dry Toast">
+  <meta property="og:title" content="Guides | Dry Toast">
+  <meta property="og:description" content="Practical Android digital-minimalism guides: turning a generic NFC sticker into a physical app blocker, and blocking distracting apps without AccessibilityService.">
+  <meta property="og:url" content="https://drytoast.app/guides">
+  <meta property="og:image" content="https://drytoast.app/images/demo-poster.jpg">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="720">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Guides | Dry Toast">
+  <meta name="twitter:description" content="Practical Android digital-minimalism guides: turning a generic NFC sticker into a physical app blocker, and blocking distracting apps without AccessibilityService.">
+  <meta name="twitter:image" content="https://drytoast.app/images/demo-poster.jpg">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <a href="/" class="logo-link">
+      <svg class="logo-caret" viewBox="22 25 64 56" aria-hidden="true">
+        <path fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linejoin="round" d="M35,77 C33.3,77 32,75.7 32,74 L32,48 C27.5,46.8 25.5,43 26.5,38.5 C27.8,32.5 36.5,29 54,29 C71.5,29 80.2,32.5 81.5,38.5 C82.5,43 80.5,46.8 76,48 L76,74 C76,75.7 74.7,77 73,77 Z"/>
+      </svg>
+      <span>Dry Toast</span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="/why">Why</a>
+      <a href="/features">Features</a>
+      <a href="/configuration">Configuration</a>
+      <a href="/hardened">Hardened Mode</a>
+      <a href="/guides" class="active" aria-current="page">Guides</a>
+      <a href="/console">Console</a>
+      <a href="https://play.google.com/store/apps/details?id=com.garan.drytoast" class="nav-cta">Get it on Play</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>Guides</h1>
+    <p>Practical setups and architectural notes for making an Android phone calmer without subscriptions, cloud accounts, or invasive permissions.</p>
+
+    <div class="item-list">
+      <section class="item">
+        <h2><a href="/guides/diy-nfc-app-blocker">How to Use a $0.50 NFC Sticker as a Physical Android App Blocker</a></h2>
+        <p>A free, offline DIY alternative to Brick and Unpluq. Buy any generic NTAG213 or NTAG215 sticker, stick it by the front door or desk, and bind it to a Dry Toast focus profile or timed daily break.</p>
+      </section>
+
+      <section class="item">
+        <h2><a href="/guides/block-apps-without-accessibility">How to Block Distracting Android Apps Without AccessibilityService</a></h2>
+        <p>Why most Android app blockers ask to read your screen, why that breaks banking apps and drains battery, and how Dry Toast combines launcher filtering with optional Android Device Owner (<code>setPackagesSuspended</code>) instead.</p>
+      </section>
+
+      <section class="item">
+        <h2><a href="/why">Why Dry Toast?</a></h2>
+        <p>The full design and architecture write-up: intent gatekeeping, zero internet permission, friction checkpoints, and local-only HMAC-SHA256 Settings Lock.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <span>Dry Toast</span>
+    <div>
+      <a href="/privacy-policy">Privacy Policy</a>
+      <a href="https://github.com/garanj/drytoast/issues" data-feedback>Feedback</a>
+      <a href="https://github.com/garanj/drytoast">GitHub</a>
+    </div>
+  </footer>
+  <script src="/feedback.js" defer></script>
+</body>
+</html>

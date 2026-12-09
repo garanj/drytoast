@@ -170,6 +170,18 @@ code {
   color: var(--text);
 }
 
+.cta-secondary-row {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cta-sep {
+  color: var(--subtle);
+  font-size: 0.88rem;
+}
+
 /* Demo Video Facade */
 .demo-video {
   margin: 3rem 0 0;
@@ -389,6 +401,53 @@ code {
 
 .essay-figures.single {
   grid-template-columns: minmax(0, 210px);
+}
+
+.guide-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--subtle);
+  margin: 0 0 0.75rem;
+}
+
+.table-wrap {
+  margin: 1.6rem 0 2rem;
+  overflow-x: auto;
+}
+
+.essay table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.essay th,
+.essay td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.75rem 0.9rem 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.essay th {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.essay td {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.essay td:first-child {
+  color: var(--text);
+  font-weight: 600;
 }
 
 /* Footer */
