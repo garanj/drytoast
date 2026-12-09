@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,6 +48,7 @@ internal fun SettingsRoute(
         settingsViewModel.ensureLoaded()
     }
     val context = LocalContext.current
+    val showRateOnPlay = remember(context) { PlayStoreIntentFactory.isPlayStoreAvailable(context) }
     val resources by rememberUpdatedState(LocalResources.current)
     val coroutineScope = rememberCoroutineScope()
     var backupStatusMessage by rememberSaveable { mutableStateOf<String?>(null) }
@@ -160,6 +162,12 @@ internal fun SettingsRoute(
         onDiscardPendingChanges = settingsViewModel::discardPendingChanges,
         onApplyPureBlackWallpaperAsync = onApplyPureBlackWallpaperAsync,
         onSendFeedback = onSendFeedback,
+        showRateOnPlay = showRateOnPlay,
+        onRateOnPlay = {
+            runCatching {
+                context.startActivity(PlayStoreIntentFactory.createRateOnPlayIntent(context.packageName))
+            }
+        },
         onRequestExport = { passphrase ->
             settingsViewModel.stageExportRequest(passphrase)
             exportDocumentLauncher.launch(defaultExportFilename)
