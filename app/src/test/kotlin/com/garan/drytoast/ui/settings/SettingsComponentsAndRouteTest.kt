@@ -3,7 +3,10 @@ package com.garan.drytoast.ui.settings
 import android.content.Context
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
@@ -11,13 +14,16 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.garan.drytoast.R
 import com.garan.drytoast.core.backup.ConfigBackupCodec
 import com.garan.drytoast.core.backup.ConfigImportError
+import com.garan.drytoast.core.model.FrictionChoice
 import com.garan.drytoast.core.security.VerificationDomain
 import com.garan.drytoast.ui.theme.DryToastTheme
 import com.google.common.truth.Truth.assertThat
@@ -212,5 +218,74 @@ class SettingsComponentsAndRouteTest {
         } finally {
             tempFile.delete()
         }
+    }
+
+    @Test
+    fun settingsBottomSections_hidesRateOnPlayButtonWhenPlayStoreUnavailable() {
+        composeTestRule.setContent {
+            DryToastTheme {
+                LazyColumn(modifier = Modifier.testTag("bottom_list")) {
+                    settingsBottomSections(
+                        currentFriction = FrictionChoice.TYPED_INTENTION,
+                        isSettingsLocked = false,
+                        onUpdateDefaultFriction = {},
+                        onShowExportConfigSheet = {},
+                        onRequestImport = {},
+                        onOpenDocs = {},
+                        onOpenSecondDeviceUrl = {},
+                        onSendFeedback = {},
+                        showRateOnPlay = false,
+                        onRateOnPlay = {},
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag("bottom_list")
+            .performScrollToNode(hasTestTag(SettingsTestTags.FEEDBACK_BUTTON))
+        composeTestRule.onNodeWithTag(SettingsTestTags.FEEDBACK_BUTTON).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(SettingsTestTags.RATE_ON_PLAY_BUTTON).assertDoesNotExist()
+    }
+
+    @Test
+    fun settingsBottomSections_showsRateOnPlayButtonBelowFeedbackAndDispatchesClick() {
+        var rateClicks = 0
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                LazyColumn(modifier = Modifier.testTag("bottom_list")) {
+                    settingsBottomSections(
+                        currentFriction = FrictionChoice.TYPED_INTENTION,
+                        isSettingsLocked = false,
+                        onUpdateDefaultFriction = {},
+                        onShowExportConfigSheet = {},
+                        onRequestImport = {},
+                        onOpenDocs = {},
+                        onOpenSecondDeviceUrl = {},
+                        onSendFeedback = {},
+                        showRateOnPlay = true,
+                        onRateOnPlay = { rateClicks++ },
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag("bottom_list")
+            .performScrollToNode(hasTestTag(SettingsTestTags.RATE_ON_PLAY_BUTTON))
+        composeTestRule.onNodeWithTag(SettingsTestTags.RATE_ON_PLAY_BUTTON).assertIsDisplayed()
+        val feedbackBottom = composeTestRule
+            .onNodeWithTag(SettingsTestTags.FEEDBACK_BUTTON)
+            .fetchSemanticsNode()
+            .boundsInRoot
+            .bottom
+        val rateTop = composeTestRule
+            .onNodeWithTag(SettingsTestTags.RATE_ON_PLAY_BUTTON)
+            .fetchSemanticsNode()
+            .boundsInRoot
+            .top
+        assertThat(rateTop).isAtLeast(feedbackBottom)
+
+        composeTestRule.onNodeWithTag(SettingsTestTags.RATE_ON_PLAY_BUTTON).performClick()
+        assertThat(rateClicks).isEqualTo(1)
     }
 }

@@ -79,6 +79,7 @@ object SettingsTestTags {
     const val DOCS_LINK_ROW = "settings_docs_link_row"
     const val CONSOLE_LINK_ROW = "settings_console_link_row"
     const val FEEDBACK_BUTTON = "settings_feedback_button"
+    const val RATE_ON_PLAY_BUTTON = "settings_rate_on_play_button"
     const val EXPORT_CONFIG_ACTION = "settings_export_config_action"
     const val IMPORT_CONFIG_ACTION = "settings_import_config_action"
     const val EXPORT_CONFIG_SHEET = "settings_export_config_sheet"
@@ -122,6 +123,8 @@ fun DryToastSettingsScreen(
     onApplyPureBlackWallpaper: () -> Unit = {},
     onApplyPureBlackWallpaperAsync: (suspend () -> Boolean)? = null,
     onSendFeedback: () -> Unit = {},
+    showRateOnPlay: Boolean = false,
+    onRateOnPlay: () -> Unit = {},
     onOpenWebsite: ((String) -> Unit)? = null,
     onRequestExport: (passphrase: String?) -> Unit = {},
     onRequestImport: () -> Unit = {},
@@ -450,6 +453,8 @@ fun DryToastSettingsScreen(
                     onOpenDocs = openWebsiteHandler,
                     onOpenSecondDeviceUrl = { url -> pendingSecondDeviceUrl = url },
                     onSendFeedback = onSendFeedback,
+                    showRateOnPlay = showRateOnPlay,
+                    onRateOnPlay = onRateOnPlay,
                 )
             }
         }

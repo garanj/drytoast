@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +29,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -421,6 +423,8 @@ internal fun LazyListScope.settingsBottomSections(
     onOpenDocs: (String) -> Unit,
     onOpenSecondDeviceUrl: (String) -> Unit,
     onSendFeedback: () -> Unit,
+    showRateOnPlay: Boolean = false,
+    onRateOnPlay: () -> Unit = {},
 ) {
     // SECTION 4: DEFAULT FRICTION
     item(key = "header_default_friction") {
@@ -531,13 +535,38 @@ internal fun LazyListScope.settingsBottomSections(
             shape = RoundedCornerShape(2.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 20.dp)
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 20.dp,
+                    bottom = if (showRateOnPlay) 4.dp else 20.dp,
+                )
                 .testTag(SettingsTestTags.FEEDBACK_BUTTON),
         ) {
             Text(
                 text = stringResource(R.string.action_feedback_is_a_gift),
                 style = MaterialTheme.typography.labelLarge,
             )
+        }
+    }
+
+    if (showRateOnPlay) {
+        item(key = "action_rate_on_play") {
+            TextButton(
+                onClick = onRateOnPlay,
+                shape = RoundedCornerShape(2.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                    .heightIn(min = 48.dp)
+                    .testTag(SettingsTestTags.RATE_ON_PLAY_BUTTON),
+            ) {
+                Text(
+                    text = stringResource(R.string.action_rate_on_play),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
