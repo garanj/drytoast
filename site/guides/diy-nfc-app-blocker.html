@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How to Use a $0.50 NFC Sticker as a Physical Android App Blocker | Dry Toast</title>
+  <meta name="description" content="Turn any generic NTAG213 or NTAG215 NFC sticker into a free, offline DIY Brick or Unpluq alternative on Android using Dry Toast focus profiles, timed breaks, and Break-Glass cards.">
+  <link rel="canonical" href="https://drytoast.app/guides/diy-nfc-app-blocker">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Dry Toast">
+  <meta property="og:title" content="How to Use a $0.50 NFC Sticker as a Physical Android App Blocker">
+  <meta property="og:description" content="Turn any generic NTAG213 or NTAG215 NFC sticker into a free, offline DIY Brick or Unpluq alternative on Android using Dry Toast.">
+  <meta property="og:url" content="https://drytoast.app/guides/diy-nfc-app-blocker">
+  <meta property="og:image" content="https://drytoast.app/images/demo-poster.jpg">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="720">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="How to Use a $0.50 NFC Sticker as a Physical Android App Blocker">
+  <meta name="twitter:description" content="Turn any generic NTAG213 or NTAG215 NFC sticker into a free, offline DIY Brick or Unpluq alternative on Android using Dry Toast.">
+  <meta name="twitter:image" content="https://drytoast.app/images/demo-poster.jpg">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "How to Use a $0.50 NFC Sticker as a Physical Android App Blocker (DIY Brick / Unpluq Alternative)",
+    "description": "Turn any generic NTAG213 or NTAG215 NFC sticker into a free, offline DIY Brick or Unpluq alternative on Android using Dry Toast focus profiles and timed breaks.",
+    "datePublished": "2026-12-09",
+    "dateModified": "2026-12-09",
+    "mainEntityOfPage": "https://drytoast.app/guides/diy-nfc-app-blocker",
+    "image": "https://drytoast.app/images/demo-poster.jpg",
+    "publisher": {
+      "@type": "Organization",
+      "name": "Dry Toast",
+      "url": "https://drytoast.app/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header>
+    <a href="/" class="logo-link">
+      <svg class="logo-caret" viewBox="22 25 64 56" aria-hidden="true">
+        <path fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linejoin="round" d="M35,77 C33.3,77 32,75.7 32,74 L32,48 C27.5,46.8 25.5,43 26.5,38.5 C27.8,32.5 36.5,29 54,29 C71.5,29 80.2,32.5 81.5,38.5 C82.5,43 80.5,46.8 76,48 L76,74 C76,75.7 74.7,77 73,77 Z"/>
+      </svg>
+      <span>Dry Toast</span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="/why">Why</a>
+      <a href="/features">Features</a>
+      <a href="/configuration">Configuration</a>
+      <a href="/hardened">Hardened Mode</a>
+      <a href="/guides" class="active" aria-current="page">Guides</a>
+      <a href="/console">Console</a>
+      <a href="https://play.google.com/store/apps/details?id=com.garan.drytoast" class="nav-cta">Get it on Play</a>
+    </nav>
+  </header>
+
+  <main class="essay">
+    <article>
+      <p class="guide-kicker">Guide &middot; NFC &amp; Physical Focus Triggers</p>
+      <h1>How to Use a $0.50 NFC Sticker as a Physical Android App Blocker</h1>
+      <p>
+        Hardware NFC phone blockers like Brick ($59) and Unpluq (subscription) proved a genuinely useful insight: moving the switch for your distracting apps off the screen and onto a physical object in another room breaks impulsive scrolling far better than a software toggle ever will.
+      </p>
+      <p>
+        On Android, you do not need proprietary hardware or a recurring subscription to do this. The NFC chip inside those devices is standard off-the-shelf silicon. With a pack of $0.50 NFC stickers and <a href="/">Dry Toast</a> (free, Apache-2.0 open source, zero internet permission), you can build the same physical workflow in about five minutes.
+      </p>
+
+      <h2>1. What NFC tag to buy</h2>
+      <p>
+        Dry Toast works with any standard writable <strong>NDEF</strong> NFC tag or card. You do not need anything branded or pre-programmed:
+      </p>
+      <ul>
+        <li><strong>NTAG213, NTAG215, or NTAG216 stickers or PVC cards:</strong> All three are inexpensive (typically $5–$10 for a pack of 10–30), passive (no battery), and supported by every Android phone with NFC.</li>
+        <li><strong>Avoid anti-metal pitfalls:</strong> If you plan to stick a tag onto a metal desk leg, fridge door, or laptop lid, buy <em>on-metal</em> (ferrite-backed) NTAG stickers; standard paper stickers stop reading on bare metal.</li>
+        <li><strong>NDEF support required:</strong> Dry Toast writes a small NDEF record to bind the tag cleanly. Read-only transit cards or hotel keycards that do not support NDEF will be rejected during registration.</li>
+      </ul>
+
+      <h2>2. Pick a physical workflow</h2>
+      <p>
+        Where you put the sticker matters more than the app list you choose. Dry Toast supports two NFC trigger modes for profiles, plus a separate emergency escape hatch:
+      </p>
+      <ol>
+        <li>
+          <strong>Tap-to-Toggle focus mode (the Brick workflow):</strong> Stick an NFC tag by your front door, on the fridge, or on the underside of your desk. Create a <em>Focus</em> or <em>Evening</em> profile that blocks social media, news, and video apps, and bind the tag in <strong>Toggle on tap</strong> mode. Tap once to lock into the profile; to unblock, you have to physically walk back to the sticker and tap again.
+        </li>
+        <li>
+          <strong>Timed break with a daily tap cap (the allowance workflow):</strong> Keep distracting apps blocked in your base configuration, then create a <em>Break</em> profile that temporarily allows them. Bind an NFC card in <strong>Timed session</strong> mode (for example, 15 minutes per tap, capped at 2 taps per day). Leave the card in a kitchen drawer or hand it to a partner. Once the timer expires, the profile drops off automatically — no second tap needed.
+        </li>
+        <li>
+          <strong>Location-paired desk tag:</strong> Dry Toast lets you combine reusable triggers on a single profile. You can require both a tapped NFC card <em>and</em> your office location, so tapping in at your desk locks down distractions and leaving the building automatically unlatches the profile without you remembering to tap out.
+        </li>
+      </ol>
+
+      <h2>3. Step-by-step setup in Dry Toast</h2>
+      <ol>
+        <li>Install <a href="https://play.google.com/store/apps/details?id=com.garan.drytoast">Dry Toast from Google Play</a> (or grab the signed APK from <a href="https://github.com/garanj/drytoast/releases/latest">GitHub Releases</a>) and set it as your default home app.</li>
+        <li>Open Dry Toast Settings by pressing and holding anywhere on the home screen for three seconds, or by typing <code>:settings</code> in search.</li>
+        <li>Go to <strong>Profiles</strong> and create a new profile (for example, <em>Deep Work</em> or <em>Timed Break</em>). Assign only the apps you want this profile to override to <strong>Allow</strong>, <strong>Guard</strong>, or <strong>Block</strong> — unspecified apps fall through to your base rules.</li>
+        <li>In the profile editor, open <strong>Triggers &rarr; NFC</strong>, choose either <strong>Toggle on tap</strong> or <strong>Timed session</strong> (setting the session duration and optional daily tap limit), and hold your blank NTAG sticker against the back of your phone until you feel the haptic confirmation.</li>
+        <li>Peel the sticker and place it somewhere inconvenient to reach from your couch or bed.</li>
+      </ol>
+      <p>
+        Because Dry Toast uses Android's native NFC dispatch, tapping the sticker works even when Dry Toast is not open on screen — you do not need to launch an app first.
+      </p>
+
+      <h2>4. Closing the loopholes (optional)</h2>
+      <p>
+        In standard mode, Dry Toast acts as an <a href="/why">Intent Gatekeeper</a>: blocked apps disappear from your home screen and fuzzy search without requesting <code>AccessibilityService</code> or drawing overlays. For most people, removing the front door and adding a physical NFC ritual is enough to stop automatic scrolling.
+      </p>
+      <p>
+        If you want Android itself to enforce the block so you cannot sneak around via notifications, deep links, Recent Apps, or by editing Settings:
+      </p>
+      <ul>
+        <li><strong>Lock Settings:</strong> Enable <strong>Require Reboot for Settings Changes</strong> or turn on <a href="/console">Settings Lock</a> so rules can only be edited using a second-device QR + 3-digit challenge code.</li>
+        <li><strong>Enable Hardened Mode:</strong> Optional <a href="/hardened">Hardened Mode</a> uses Android's built-in <code>DevicePolicyManager.setPackagesSuspended</code> to suspend blocked apps at the OS level whenever your NFC profile is active — still with zero <code>AccessibilityService</code> and zero internet access.</li>
+        <li><strong>Register a Break-Glass card:</strong> If you use Hardened Mode, register one spare NFC card under <strong>Break-Glass Card</strong> and keep it in your wallet or suitcase. Tapping it grants a 15-, 30-, or 60-minute emergency override of all app and install blocks before relocking automatically.</li>
+      </ul>
+
+      <hr>
+
+      <p>
+        <strong>Next:</strong> Read <a href="/guides/block-apps-without-accessibility">how Dry Toast blocks apps without AccessibilityService</a>, or download Dry Toast on <a href="https://play.google.com/store/apps/details?id=com.garan.drytoast">Google Play</a> and <a href="https://github.com/garanj/drytoast">GitHub</a>.
+      </p>
+    </article>
+  </main>
+
+  <footer>
+    <span>Dry Toast</span>
+    <div>
+      <a href="/privacy-policy">Privacy Policy</a>
+      <a href="https://github.com/garanj/drytoast/issues" data-feedback>Feedback</a>
+      <a href="https://github.com/garanj/drytoast">GitHub</a>
+    </div>
+  </footer>
+  <script src="/feedback.js" defer></script>
+</body>
+</html>

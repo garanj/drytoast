@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How to Block Distracting Android Apps Without AccessibilityService | Dry Toast</title>
+  <meta name="description" content="Why most Android app blockers demand AccessibilityService, why that triggers banking app warnings and drains battery, and how Dry Toast blocks apps cleanly using launcher filtering and Android Device Owner.">
+  <link rel="canonical" href="https://drytoast.app/guides/block-apps-without-accessibility">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Dry Toast">
+  <meta property="og:title" content="How to Block Distracting Android Apps Without AccessibilityService">
+  <meta property="og:description" content="Why most Android app blockers demand AccessibilityService, and how Dry Toast blocks apps cleanly using launcher filtering and optional Android Device Owner.">
+  <meta property="og:url" content="https://drytoast.app/guides/block-apps-without-accessibility">
+  <meta property="og:image" content="https://drytoast.app/images/demo-poster.jpg">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="720">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="How to Block Distracting Android Apps Without AccessibilityService">
+  <meta name="twitter:description" content="Why most Android app blockers demand AccessibilityService, and how Dry Toast blocks apps cleanly using launcher filtering and optional Android Device Owner.">
+  <meta name="twitter:image" content="https://drytoast.app/images/demo-poster.jpg">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "How to Block Distracting Android Apps Without AccessibilityService",
+    "description": "Why most Android app blockers demand AccessibilityService, why that triggers banking app warnings and drains battery, and how Dry Toast blocks apps cleanly using launcher filtering and optional Android Device Owner.",
+    "datePublished": "2026-12-09",
+    "dateModified": "2026-12-09",
+    "mainEntityOfPage": "https://drytoast.app/guides/block-apps-without-accessibility",
+    "image": "https://drytoast.app/images/demo-poster.jpg",
+    "publisher": {
+      "@type": "Organization",
+      "name": "Dry Toast",
+      "url": "https://drytoast.app/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header>
+    <a href="/" class="logo-link">
+      <svg class="logo-caret" viewBox="22 25 64 56" aria-hidden="true">
+        <path fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linejoin="round" d="M35,77 C33.3,77 32,75.7 32,74 L32,48 C27.5,46.8 25.5,43 26.5,38.5 C27.8,32.5 36.5,29 54,29 C71.5,29 80.2,32.5 81.5,38.5 C82.5,43 80.5,46.8 76,48 L76,74 C76,75.7 74.7,77 73,77 Z"/>
+      </svg>
+      <span>Dry Toast</span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="/why">Why</a>
+      <a href="/features">Features</a>
+      <a href="/configuration">Configuration</a>
+      <a href="/hardened">Hardened Mode</a>
+      <a href="/guides" class="active" aria-current="page">Guides</a>
+      <a href="/console">Console</a>
+      <a href="https://play.google.com/store/apps/details?id=com.garan.drytoast" class="nav-cta">Get it on Play</a>
+    </nav>
+  </header>
+
+  <main class="essay">
+    <article>
+      <p class="guide-kicker">Guide &middot; Android Architecture &amp; Privacy</p>
+      <h1>How to Block Distracting Android Apps Without AccessibilityService</h1>
+      <p>
+        If you have ever tried an Android app blocker or screen-time tool, you have probably hit the same warning screen: Android asks you to grant the app an <strong>Accessibility Service</strong> with permission to <em>"observe your actions"</em> and <em>"retrieve window content."</em>
+      </p>
+      <p>
+        That permission was built for screen readers and assistive switches, not app blockers. Giving it to a third-party utility comes with real trade-offs that rarely get mentioned on the store listing.
+      </p>
+
+      <h2>Why AccessibilityService app blockers are a compromise</h2>
+      <ul>
+        <li><strong>Broad screen visibility:</strong> An active <code>AccessibilityService</code> receives window-state and UI-hierarchy events across your entire phone — including inside banking apps, password managers, and private messages — just so the blocker can notice when Instagram opens and draw an overlay on top of it.</li>
+        <li><strong>Banking and payment app friction:</strong> Because banking trojans abuse Accessibility Services to read OTP codes and tap transfer buttons, many European and Asian banking apps now warn or refuse to run whenever any third-party Accessibility Service is enabled.</li>
+        <li><strong>Continuous overhead:</strong> Watching every window transition and maintaining a persistent overlay process (<code>SYSTEM_ALERT_WINDOW</code>) adds background memory pressure, occasional scroll jank, and battery drain — and Android's aggressive OEM battery killers frequently terminate the service anyway.</li>
+      </ul>
+
+      <h2>Two ways to block apps cleanly without AccessibilityService</h2>
+      <p>
+        <a href="/">Dry Toast</a> is an Apache-2.0 open-source Android launcher that never declares <code>AccessibilityService</code>, never requests <code>SYSTEM_ALERT_WINDOW</code>, and never declares <code>android.permission.INTERNET</code>. Instead, it separates everyday restraint from strict OS-level enforcement into two layers.
+      </p>
+
+      <h3>Layer 1: Standard Mode (Intent Gatekeeper)</h3>
+      <p>
+        In standard mode, Dry Toast replaces your stock home screen with a plain-text launcher. Rather than spying on running apps, it controls what you can launch in the first place:
+      </p>
+      <ul>
+        <li><strong>Blocked apps</strong> are filtered out of your home screen and fuzzy search index.</li>
+        <li><strong>Guarded apps</strong> require passing a deliberate friction checkpoint — holding a 16-second Toaster Timer, matching monochrome breakfast icons, or typing an intention — before launching.</li>
+        <li><strong>Contextual profiles</strong> switch rules automatically on exact <code>AlarmManager</code> schedule boundaries, foreground-only location checks, or <a href="/guides/diy-nfc-app-blocker">physical NFC taps</a>, with zero background polling service.</li>
+      </ul>
+      <p>
+        Standard mode is honest about its boundary: it does not intercept notifications, deep links, or Android's Recent Apps switcher. Even so, removing glossy icons and cutting off the home-screen reflex breaks the vast majority of habitual phone checks with zero invasive permissions.
+      </p>
+
+      <h3>Layer 2: Optional Hardened Mode (Android Device Owner)</h3>
+      <p>
+        When you want Android itself to enforce your blocks across notifications, deep links, Recent Apps, and Play Store shortcuts, Dry Toast offers optional <strong>Hardened Mode</strong> powered by Android's built-in <strong>Device Owner</strong> API (<code>DevicePolicyManager</code>).
+      </p>
+      <p>
+        Instead of watching your screen and racing to draw a pop-up over a blocked app, Dry Toast tells the Android OS which packages are suspended right now:
+      </p>
+      <pre><code>devicePolicyManager.setPackagesSuspended(
+    adminComponent,
+    packagesToSuspend,
+    true
+)</code></pre>
+      <ul>
+        <li><strong>OS-level suspension:</strong> Suspended apps are greyed out and blocked inside Android itself. Tapping a notification, chat link, or Recent Apps card triggers Android's native system policy dialog rather than opening the app.</li>
+        <li><strong>Guarded session leases:</strong> Resting Guarded apps stay suspended in the OS until you complete a friction checkpoint inside Dry Toast, which unsuspends the app for a configurable grace window (0–30 minutes) and re-suspends it automatically afterward.</li>
+        <li><strong>Tamper resistance:</strong> Device Owner locks Dry Toast as your persistent default home app (<code>addPersistentPreferredActivity</code>) and prevents impulse force-stopping or uninstalling (<code>setUninstallBlocked</code>, <code>setUserControlDisabledPackages</code>).</li>
+        <li><strong>Permanent dialer safety:</strong> Whichever app holds <code>android.app.role.DIALER</code> is permanently exempt from blocking and suspension, so emergency calls are never locked out.</li>
+      </ul>
+
+      <h2>How the three approaches compare</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Dimension</th>
+              <th>Accessibility Blocker</th>
+              <th>Dry Toast (Standard)</th>
+              <th>Dry Toast (Hardened)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Reads screen / window text</td>
+              <td>Yes (<code>AccessibilityService</code>)</td>
+              <td>No</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td>Banking app warnings</td>
+              <td>Common</td>
+              <td>None</td>
+              <td>None</td>
+            </tr>
+            <tr>
+              <td>Internet permission</td>
+              <td>Usually required</td>
+              <td>None</td>
+              <td>None</td>
+            </tr>
+            <tr>
+              <td>Blocks deep links &amp; Recents</td>
+              <td>Via overlay pop-up</td>
+              <td>No (launcher only)</td>
+              <td>Yes (OS-level <code>setPackagesSuspended</code>)</td>
+            </tr>
+            <tr>
+              <td>Background service overhead</td>
+              <td>Persistent watcher</td>
+              <td>None (event-driven)</td>
+              <td>None (reconciles on boundary)</td>
+            </tr>
+            <tr>
+              <td>Setup</td>
+              <td>Accessibility toggle</td>
+              <td>Set default home app</td>
+              <td>One-time USB setup (no factory reset) or 6-tap QR</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Enabling Hardened Mode without a factory reset</h2>
+      <p>
+        Android restricts Device Owner activation so rogue apps cannot grant themselves administrative control silently. On an existing phone, you do not need to wipe your data:
+      </p>
+      <ol>
+        <li>Install <a href="https://play.google.com/store/apps/details?id=com.garan.drytoast">Dry Toast</a> and configure your base rules and profiles.</li>
+        <li>Temporarily remove accounts under Android <strong>Settings &rarr; Passwords &amp; accounts</strong> (Android requires zero signed-in accounts at the exact moment Device Owner is assigned).</li>
+        <li>Connect your phone by USB to a computer and open the browser-based <a href="/console/hardening">Hardened Mode Console</a> (runs locally over WebUSB with no server, or follow the plain <code>adb shell dpm set-device-owner</code> command shown there).</li>
+        <li>Sign right back into your accounts. Whenever you want to leave Hardened Mode, the same Console deactivates Device Owner cleanly without wiping your phone.</li>
+      </ol>
+
+      <hr>
+
+      <p>
+        <strong>Next:</strong> Pair OS-level blocking with a <a href="/guides/diy-nfc-app-blocker">$0.50 NFC sticker trigger</a>, read the full <a href="/why">Why Dry Toast?</a> architecture notes, or inspect the source on <a href="https://github.com/garanj/drytoast">GitHub</a>.
+      </p>
+    </article>
+  </main>
+
+  <footer>
+    <span>Dry Toast</span>
+    <div>
+      <a href="/privacy-policy">Privacy Policy</a>
+      <a href="https://github.com/garanj/drytoast/issues" data-feedback>Feedback</a>
+      <a href="https://github.com/garanj/drytoast">GitHub</a>
+    </div>
+  </footer>
+  <script src="/feedback.js" defer></script>
+</body>
+</html>
