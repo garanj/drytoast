@@ -5,9 +5,11 @@
 Dry Toast (`com.garan.drytoast`) is a quiet, text-only Android launcher designed to treat your smartphone like a precision instrument rather than an entertainment console.
 
 - **Website & Documentation:** https://drytoast.app
+- **Guides (DIY NFC Blocker & Zero-Accessibility Blocking):** https://drytoast.app/guides
+- **2-Minute Walkthrough Video:** https://youtu.be/Q0iMEhKauEY
 - **Settings Lock & Hardened Mode Console:** https://drytoast.app/console
 - **Google Play:** https://play.google.com/store/apps/details?id=com.garan.drytoast
-- **Direct APK Releases:** https://github.com/garanj/drytoast/releases/latest
+- **Direct APK Releases:** https://github.com/garanj/drytoast/releases/latest · [Add to Obtainium](obtainium://add/https://github.com/garanj/drytoast)
 
 <p align="center">
   <img src="site/images/home.png" width="180" alt="Dry Toast Home Screen" />
@@ -24,6 +26,7 @@ Dry Toast (`com.garan.drytoast`) is a quiet, text-only Android launcher designed
 ## Core Features
 
 - **Typographic Home Screen:** No app icons, no notification badges, and no feeds. Displays only your pinned Quick Actions in plain text, subtle status info, and direct access to your dialer.
+- **OLED Dark & Light / E-Ink Themes:** Pure black for OLED displays, or a high-contrast black-on-white **Light / E-Ink** mode built for E-Ink Android phones and tablets.
 - **Zero-Latency Fuzzy Search:** Swipe up anywhere on the home screen (or tap the search prompt) with your keyboard ready. Automatically launches when a single app matches.
 - **Intentional Friction Checkpoints:** Mark apps as **Allowed**, **Guarded**, or **Blocked**. Opening a Guarded app asks for a short deliberate action first: holding a deliberate pause, sorting a quick sequence, or typing your intention.
 - **Cascading Focus Profiles & Triggers:** Layer profiles (such as *Work*, *Evening*, or *Weekend*) on top of your base rules. Multiple active profiles are evaluated in priority order: the first active profile that defines a rule for an app takes effect, while unspecified apps fall through to the next active profile or your base settings. Activate profiles by schedule, location, or physical NFC tag.
