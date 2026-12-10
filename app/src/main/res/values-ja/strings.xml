@@ -1,0 +1,408 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dry Toast</string>
+
+    <!-- Search Surface -->
+    <string name="search_placeholder">入力して起動…</string>
+    <string name="search_no_matching_apps">一致するアプリなし</string>
+    <string name="badge_guarded">保護中</string>
+    <string name="badge_action">操作</string>
+
+    <!-- Onboarding Hints -->
+    <string name="hint_long_press_to_configure">長押しで設定</string>
+
+    <!-- Onboarding Wizard -->
+    <string name="onboarding_step_indicator_format">%1$02d / %2$02d</string>
+    <string name="onboarding_back">戻る</string>
+    <string name="onboarding_next">次へ</string>
+    <string name="onboarding_set_default_launcher">Dry Toast を標準ホームに設定</string>
+    <string name="onboarding_enter_drytoast">Dry Toast を開く</string>
+    <string name="onboarding_default_launcher_required_warning">設定を完了するには標準ホームアプリへの設定が必要です。</string>
+    <string name="onboarding_default_launcher_active">標準ホームアプリ有効</string>
+    <string name="onboarding_default_launcher_pending">状態: 標準ホーム未設定</string>
+
+    <!-- Onboarding Page 01: Dry Toast -->
+    <string name="onboarding_p1_eyebrow">01 // 設計思想</string>
+    <string name="onboarding_p1_title">DRY TOAST</string>
+    <string name="onboarding_p1_subtitle">静かなホーム画面。</string>
+    <string name="onboarding_p1_body">Dry Toast はアイコンの羅列、通知バッジ、フィードを取り除き、落ち着いた最小限の画面を提供します。スマートフォンを注意を奪う端末ではなく、道具に戻します。</string>
+    <string name="onboarding_p1_item1_label">視覚ノイズゼロ</string>
+    <string name="onboarding_p1_item1_desc">カラフルなアイコン、未読バッジ、終わりのないホーム画面はありません。</string>
+    <string name="onboarding_p1_item2_label">起動ゲートキーパー</string>
+    <string name="onboarding_p1_item2_desc">制限アプリは起動面で静かにフィルタされ、常駐監視サービスを使いません。</string>
+    <string name="onboarding_p1_item3_label">オフライン &amp; プライベート</string>
+    <string name="onboarding_p1_item3_desc">インターネット権限ゼロ、テレメトリゼロ。設定はすべて端末内に保存されます。</string>
+
+    <!-- Onboarding Page 02: Deliberate Launch -->
+    <string name="onboarding_p2_eyebrow">02 // ナビゲーション</string>
+    <string name="onboarding_p2_title">意図的な起動</string>
+    <string name="onboarding_p2_subtitle">開きたいアプリを入力。</string>
+    <string name="onboarding_p2_body">ホーム画面の検索バーをタップして即座に絞り込むか、よく使うツールを最大7個まで固定できます。</string>
+    <string name="onboarding_p2_item1_label">高速あいまい検索</string>
+    <string name="onboarding_p2_item1_desc">許可アプリの名前を数文字入力するだけで遅延なく起動します。</string>
+    <string name="onboarding_p2_item2_label">最大7個のクイック起動</string>
+    <string name="onboarding_p2_item2_desc">毎日使うツールを検索欄の下に固定してワンタップで開けます。</string>
+    <string name="onboarding_p2_item3_label">内蔵アクション</string>
+    <string name="onboarding_p2_item3_desc">設定の起動や純黒壁紙の適用も検索から行えます。</string>
+
+    <!-- Onboarding Page 03: Intentional Friction -->
+    <string name="onboarding_p3_eyebrow">03 // 制御</string>
+    <string name="onboarding_p3_title">意図的なひと手間</string>
+    <string name="onboarding_p3_subtitle">すべてのアプリに3つの状態。</string>
+    <string name="onboarding_p3_body">各アプリに「許可」「保護」「制限」を割り当てます。下のトグルをタップして触覚フィードバックを試せます。</string>
+    <string name="onboarding_p3_demo_app_name">SNSアプリ</string>
+    <string name="onboarding_p3_demo_caption">体験デモ</string>
+    <string name="onboarding_p3_status_allow">許可: 検索やクイック起動から即座に開きます。</string>
+    <string name="onboarding_p3_status_guard">保護: 起動前に短い確認ステップを挟みます。</string>
+    <string name="onboarding_p3_status_block">制限: 検索から非表示になり、クイック起動も無効になります。</string>
+    <string name="onboarding_p3_checkpoints_header">確認ステップ</string>
+    <string name="onboarding_p3_preview_typed_title">意図の入力</string>
+    <string name="onboarding_p3_preview_typed_desc">短いフレーズを1文字ずつ入力して起動します。</string>
+    <string name="onboarding_p3_preview_drag_title">ペア合わせ</string>
+    <string name="onboarding_p3_preview_drag_desc">対になる図形をドラッグして一致させます。</string>
+    <string name="onboarding_p3_preview_caret_title">トースタータイマー</string>
+    <string name="onboarding_p3_preview_caret_desc">8枚すべて焼き上がるまでレバーを押し続けます。途中で離すとリセットされます。</string>
+    <string name="onboarding_p3_preview_random_title">ランダム</string>
+    <string name="onboarding_p3_preview_random_desc">起動のたびに異なる確認ステップを選びます。</string>
+
+    <!-- Onboarding Page 04: Contextual Profiles -->
+    <string name="onboarding_p4_eyebrow">04 // 自動化</string>
+    <string name="onboarding_p4_title">コンテキストプロファイル</string>
+    <string name="onboarding_p4_subtitle">時間・場所・NFCで自動切替。</string>
+    <string name="onboarding_p4_body">仕事や就寝などのプロファイルを基本ルールに重ね、AND / OR 条件で優先度順に適用します。</string>
+    <string name="onboarding_p4_item1_label">スケジュール</string>
+    <string name="onboarding_p4_item1_desc">決まった時間帯や曜日に自動でプロファイルを有効化します。</string>
+    <string name="onboarding_p4_item2_label">場所トリガー</string>
+    <string name="onboarding_p4_item2_desc">自宅や職場など保存した場所の内外でルールを切り替えます。</string>
+    <string name="onboarding_p4_item3_label">NFCタグ</string>
+    <string name="onboarding_p4_item3_desc">NFCタグにかざしてプロファイルを切替、または回数制限付きの時限セッションを開始します。</string>
+
+    <!-- Onboarding Page 05: Tamper Resistance -->
+    <string name="onboarding_p5_eyebrow">05 // 継続性</string>
+    <string name="onboarding_p5_title">衝動変更の防止</string>
+    <string name="onboarding_p5_subtitle">長押しで設定を開く。</string>
+    <string name="onboarding_p5_body">普段は設定画面を目立たせず、衝動的なルール変更を防ぐためのロック機能も備えています。</string>
+    <string name="onboarding_p5_item1_label">3秒長押し</string>
+    <string name="onboarding_p5_item1_desc">ホーム画面を3秒長押し（または設定を検索）して設定を開きます。</string>
+    <string name="onboarding_p5_item2_label">再起動後に適用</string>
+    <string name="onboarding_p5_item2_desc">有効にすると、今後の設定やプロファイル変更は端末の再起動後に反映されます。</string>
+    <string name="onboarding_p5_item3_label">設定ロック</string>
+    <string name="onboarding_p5_item3_desc">別端末のコンソールやADBから設定変更を完全にロックできます。</string>
+
+    <!-- Onboarding Page 06: Set Default Launcher -->
+    <string name="onboarding_p6_eyebrow">06 // 有効化</string>
+    <string name="onboarding_p6_title">標準ホームに設定</string>
+    <string name="onboarding_p6_subtitle">セットアップ完了に必須です。</string>
+    <string name="onboarding_p6_body">ホーム画面として機能するため、Dry Toast を標準ホームアプリに設定してください。未設定の場合は次回起動時にこの案内が再表示されます。</string>
+
+    <!-- Settings & App Configuration -->
+    <string name="settings_title">設定</string>
+    <string name="section_quick_actions">クイック起動</string>
+    <string name="section_general">一般</string>
+    <string name="setting_theme">テーマ</string>
+    <string name="theme_mode_dark">ダーク</string>
+    <string name="theme_mode_light">ライト</string>
+    <string name="theme_mode_system">システム</string>
+    <string name="setting_show_unlocks">ロック解除回数を表示</string>
+    <string name="setting_show_rest">放置時間を表示</string>
+    <string name="setting_show_dialer_icon">電話アイコンを表示</string>
+    <string name="setting_show_help_icon">ヘルプアイコンを表示</string>
+    <string name="setting_show_app_shortcuts">検索にショートカットを表示</string>
+    <string name="setting_require_full_typing">保護アプリはフル名入力を必須化</string>
+    <string name="setting_require_reboot">設定変更に再起動を必須化</string>
+    <string name="setting_require_reboot_summary">ルール・プロファイル・トリガーの変更は再起動後に適用されます</string>
+    <string name="setting_hardened_mode">強化モード</string>
+    <string name="setting_hardened_mode_active_summary">有効 · OSレベルの制限</string>
+    <string name="setting_hardened_mode_inactive_summary">無効 · 標準ゲートキーパー</string>
+    <string name="setting_guarded_grace_period">保護アプリの猶予時間</string>
+    <string name="setting_guarded_grace_period_sheet_subtitle">強化モードで確認ステップ通過後、ホーム復帰や画面オフで再停止するまでの猶予時間です。</string>
+    <string name="guarded_grace_immediate">即時（ホーム復帰・画面オフ時）</string>
+    <string name="guarded_grace_minutes_one">1分</string>
+    <string name="guarded_grace_minutes_format">%1$d分</string>
+    <string name="dpc_admin_description">OSレベルのアプリ停止と改ざん防止を行う Dry Toast 強化モードを有効化します。</string>
+    <string name="hardened_mode_title">強化モード</string>
+    <string name="hardened_mode_status_active_label">状態: 強化モード有効</string>
+    <string name="hardened_mode_status_inactive_label">状態: 標準モード（無効）</string>
+    <string name="hardened_mode_status_active_body">Dry Toast が Device Owner 権限を保持しています。制限・保護アプリはOS側で停止され、ランチャー保護が有効です。</string>
+    <string name="hardened_mode_status_inactive_body">標準モードで動作中です。制限アプリはホームから非表示になりますが、履歴・通知・リンクからは起動できます。</string>
+    <string name="hardened_mode_section_controls">強化モード設定</string>
+    <string name="setting_block_new_app_installs_title">新規アプリのインストールを禁止</string>
+    <string name="setting_block_new_app_installs_summary">有効時は Google Play 等からの新規インストールを防止します</string>
+    <string name="setting_lock_screen_text_title">ロック画面テキスト</string>
+    <string name="setting_lock_screen_owner_preview">この端末の所有者: %1$s</string>
+    <string name="setting_lock_screen_owner_name_label">所有者名</string>
+    <string name="setting_lock_screen_info_label">追加行（任意）</string>
+    <string name="setting_lock_screen_info_placeholder">例: 拾得時の連絡先…</string>
+    <string name="hardened_mode_section_capabilities">強化モードの保護内容</string>
+    <string name="hardened_mode_cap_suspend_title">OSレベルのアプリ停止</string>
+    <string name="hardened_mode_cap_suspend_body">Android の setPackagesSuspended で制限・保護アプリを停止します。保護アプリは確認通過後のみ一時解除され、猶予後に再停止します。</string>
+    <string name="hardened_mode_cap_home_title">標準ホームの固定</string>
+    <string name="hardened_mode_cap_home_body">Dry Toast を標準ホームアプリに固定し、システム設定からの切替を防ぎます。</string>
+    <string name="hardened_mode_cap_tamper_title">アンインストール・強制停止の防止</string>
+    <string name="hardened_mode_cap_tamper_body">強化モード中は Dry Toast の削除、強制停止、データ消去を無効化します。</string>
+    <string name="hardened_mode_section_companion">併用ロック</string>
+    <string name="hardened_mode_companion_intro">強化モードはOS側の抜け道を塞ぎます。設定ロックと併用すると衝動的な緩和も防げます。</string>
+    <string name="hardened_mode_companion_reboot_title">設定変更に再起動を必須化</string>
+    <string name="hardened_mode_companion_reboot_body">ルールやプロファイルの変更を再起動まで保留します。</string>
+    <string name="hardened_mode_companion_adb_title">設定ロックコンソール</string>
+    <string name="hardened_mode_companion_adb_body">別端末で drytoast.app/console から解除するまで設定画面を開けなくします。</string>
+    <string name="hardened_mode_section_setup">有効化と解除</string>
+    <string name="hardened_mode_setup_intro">強化モードは通常メニューから切り替えられません。ブラウザの drytoast.app/console（サーバー不要のローカル動作・オフライン保存対応）または USB (ADB) で操作します。</string>
+    <string name="action_open_hardened_mode_website">強化モード手順を開く</string>
+    <string name="section_guide_and_console">ガイド &amp; コンソール</string>
+    <string name="setting_docs_title">ドキュメント &amp; ガイド</string>
+    <string name="setting_docs_summary">プロファイル、トリガー、設定ロック、強化モード</string>
+    <string name="setting_console_title">設定ロックコンソール</string>
+    <string name="setting_console_summary">PCや別端末で drytoast.app/console を開く</string>
+    <string name="second_device_sheet_title">別端末で開く</string>
+    <string name="second_device_sheet_body">このコンソールはQRコード（またはPCからのUSB）を使用します。サーバーやアカウント不要でブラウザ内でローカル動作し、オフライン保存も可能です。</string>
+    <string name="action_share_link">リンクを共有</string>
+    <string name="action_copy_link">リンクをコピー</string>
+    <string name="action_open_on_this_phone">この端末で開く</string>
+    <string name="toast_link_copied">リンクをコピーしました</string>
+    <string name="disable_hardened_mode_title">強化モードを解除</string>
+    <string name="disable_hardened_mode_headline">Device Owner 保護を解除しますか？</string>
+    <string name="disable_hardened_mode_body">解除すると直ちに以下が行われます:\n\n• 制限アプリのOS停止をすべて解除\n• 標準ホーム変更、強制停止、削除のロックを解除\n• Device Owner 権限を完全に解除</string>
+    <string name="disable_hardened_mode_inactive_body">強化モード（Device Owner）は現在無効です。</string>
+    <string name="action_disable_hardened_mode">解除</string>
+    <string name="toast_hardened_mode_disabled">強化モードを解除しました</string>
+    <string name="challenge_code_label">チャレンジ</string>
+    <string name="challenge_code_supporting">この3桁コードを Dry Toast のWebサイトに入力してください。画面を離れるとコードが更新されます。</string>
+    <string name="challenge_response_label">6桁コード</string>
+    <string name="challenge_error_invalid_code">コードが無効または期限切れです。3桁のチャレンジを確認して再試行してください。</string>
+    <string name="challenge_multi_window_blocked">全画面表示が必要です。分割画面やフローティング表示を終了してください。</string>
+    <string name="challenge_keypad_clear">CLR</string>
+    <string name="challenge_keypad_backspace">DEL</string>
+    <string name="settings_lock_title">設定ロック</string>
+    <string name="settings_lock_headline_unlocked">設定をロックしますか？</string>
+    <string name="settings_lock_headline_locked">設定のロックを解除しますか？</string>
+    <string name="settings_lock_body_unlocked">コンソール（オンラインまたはオフライン版）かADBで解除するまで設定画面を開けなくなります。</string>
+    <string name="settings_lock_body_locked">設定はロック中です。Webサイトのコードで解除してください。</string>
+    <string name="action_lock_settings">ロックする</string>
+    <string name="action_unlock_settings">解除する</string>
+    <string name="toast_settings_lock_enabled">設定をロックしました</string>
+    <string name="toast_settings_lock_disabled">設定のロックを解除しました</string>
+    <string name="dialog_require_reboot_title">変更に再起動を必須にしますか？</string>
+    <string name="dialog_require_reboot_message">有効にすると、この設定のオフを含め、今後のルールやプロファイル変更は端末の再起動後に適用されます。</string>
+    <string name="action_enable">有効にする</string>
+    <string name="action_cancel">キャンセル</string>
+    <string name="banner_pending_reboot_title">未適用の設定変更</string>
+    <string name="banner_pending_reboot_body">保留中の変更を反映するには端末を再起動してください。</string>
+    <string name="action_discard_pending_changes">破棄</string>
+    <string name="toast_settings_locked">設定はロックされています</string>
+    <string name="toast_home_diagnostics_format">Dry Toast %1$s (%2$d) · 強化モード: %3$s</string>
+    <string name="hardened_mode_diagnostic_active">有効</string>
+    <string name="hardened_mode_diagnostic_inactive">無効</string>
+    <string name="action_set_black_wallpaper">純黒の壁紙を設定</string>
+    <string name="action_set_black_wallpaper_summary">ホームとロック画面にAMOLED純黒を設定</string>
+    <string name="dialog_black_wallpaper_title">純黒の壁紙を設定しますか？</string>
+    <string name="dialog_black_wallpaper_message">現在のホームとロック画面の壁紙を純黒に置き換えます。</string>
+    <string name="action_apply">適用</string>
+    <string name="toast_black_wallpaper_applied">純黒の壁紙を適用しました</string>
+    <string name="action_dry_toast_settings">Dry Toast 設定</string>
+    <string name="action_set_black_wallpaper_command">純黒の壁紙を設定</string>
+    <string name="action_send_feedback">フィードバック送信</string>
+    <string name="action_feedback_is_a_gift">ご意見をお待ちしています</string>
+    <string name="action_rate_on_play">Google Play で評価する</string>
+    <string name="feedback_email_subject">Dry Toast フィードバック</string>
+    <string name="feedback_email_body_template">アプリ版: %1$s\nAndroid版: %2$s\n端末: %3$s\n\nご意見をご記入ください。</string>
+    <string name="toast_no_email_app">メールアプリが見つかりません</string>
+    <string name="section_app_configuration">アプリ設定</string>
+    <string name="card_guarded_apps">保護アプリ</string>
+    <string name="card_blocked_apps">制限アプリ</string>
+    <string name="label_default_friction">既定のひと手間</string>
+    <string name="friction_typed_intention">意図の入力</string>
+    <string name="friction_drag_sort">ペア合わせ</string>
+    <string name="friction_caret_tracing">トースタータイマー</string>
+    <string name="toaster_hint_idle">レバーを押し続けて焼く</string>
+    <string name="toaster_hint_holding">%1$d / %2$d 枚完了</string>
+    <string name="toaster_hint_ready">全 %1$d 枚焼き上がり</string>
+    <string name="cd_toaster_lever">トースターレバー。押し続けて焼きます。</string>
+    <string name="action_latch_toaster_lever">レバーを押し下げる</string>
+    <string name="action_release_toaster_lever">レバーを離す</string>
+    <string name="cd_drag_sort_canvas">ペア合わせ確認</string>
+    <string name="drag_sort_progress_state">%1$d / %2$d 組一致</string>
+    <string name="drag_sort_complete_state">全 %1$d 組一致</string>
+    <string name="action_match_next_pair">次のペアを合わせる</string>
+    <string name="action_match_glyph_format">%1$s を合わせる</string>
+    <string name="glyph_name_toast">トースト</string>
+    <string name="glyph_name_plate">お皿</string>
+    <string name="glyph_name_jam_jar">ジャム瓶</string>
+    <string name="glyph_name_egg_cup">エッグカップ</string>
+    <string name="glyph_name_knife">ナイフ</string>
+    <string name="glyph_name_mug">マグカップ</string>
+    <string name="action_open_dry_toast_settings">Dry Toast 設定を開く</string>
+    <string name="friction_random">ランダム</string>
+    <string name="action_configure_default_apps">標準アプリルールを設定</string>
+    <string name="action_save">保存</string>
+    <string name="tier_blocked">制限</string>
+    <string name="tier_guarded">保護</string>
+    <string name="tier_standard">標準</string>
+    <string name="tier_allow">許可</string>
+    <string name="toggle_allow">許可</string>
+    <string name="toggle_guard">保護</string>
+    <string name="toggle_block">制限</string>
+    <string name="toggle_default">標準</string>
+    <string name="filter_all">すべて</string>
+    <string name="setting_override_friction">ひと手間を上書き</string>
+    <string name="guarded_subtitle_default_format">保護 · 既定 (%1$s)</string>
+    <string name="guarded_subtitle_override_format">保護 · %1$s (個別)</string>
+    <string name="label_empty">なし</string>
+    <string name="label_apps_count">%d 個のアプリ</string>
+    <string name="label_one_app">1 個のアプリ</string>
+    <string name="cd_block">制限</string>
+    <string name="cd_guard">保護</string>
+    <string name="cd_reset">標準に戻す</string>
+    <string name="cd_delete">削除</string>
+    <string name="cd_add">追加</string>
+    <string name="cd_open_dialer">電話を開く</string>
+    <string name="cd_open_help">クイックリファレンス</string>
+    <string name="home_help_sheet_title">クイックリファレンス</string>
+    <string name="home_help_sheet_subtitle">オフライン操作、コマンド、状態表示の一覧。</string>
+    <string name="home_help_item_search_title">起動と検索</string>
+    <string name="home_help_item_search_body">「入力して起動…」をタップするか、ホーム画面を上スワイプします。</string>
+    <string name="home_help_item_settings_title">設定を開く</string>
+    <string name="home_help_item_settings_body">ホーム画面を3秒長押し（または設定を検索）。余白を10回タップでバージョンと強化モード状態を表示。</string>
+    <string name="home_help_item_commands_title">内蔵アクション</string>
+    <string name="home_help_item_commands_body">設定の起動 · 純黒壁紙の適用 · フィードバックメール作成を検索から実行できます。</string>
+    <string name="home_help_item_badges_title">状態とバッジ</string>
+    <string name="home_help_item_badges_body">色付きの四角は有効なプロファイル、[!] は不足している権限を示します（タップで解決）。</string>
+    <string name="home_help_open_docs">設定ガイドを見る</string>
+    <string name="action_close">閉じる</string>
+    <string name="cd_time_picker_switch_to_input">キーボード入力に切替</string>
+    <string name="cd_time_picker_switch_to_dial">時計ダイヤルに切替</string>
+    <string name="cd_active_profile">有効なプロファイル: %1$s</string>
+    <string name="cd_missing_profile_permissions">プロファイル権限が不足しています</string>
+    <string name="capability_fault_sheet_title">プロファイル権限が必要です</string>
+    <string name="capability_fault_sheet_body">以下の有効なプロファイルを確実に動作させるには権限が必要です。</string>
+    <string name="capability_fault_exact_alarm">正確なアラームの権限が必要です</string>
+    <string name="capability_fault_background_location">位置情報の権限とサービスが必要です</string>
+    <string name="capability_fault_nfc_hardware">システム設定でNFCを有効にしてください</string>
+    <string name="action_dismiss">閉じる</string>
+    <string name="action_grant_permission">許可する</string>
+
+    <!-- Action Labels -->
+    <string name="action_go_back">戻る</string>
+    <string name="action_open">開く</string>
+
+    <!-- Friction Headers -->
+    <string name="friction_typed_intention_header">意図の入力</string>
+    <string name="friction_typed_intention_input_label">フレーズを入力: %1$s</string>
+    <string name="friction_typed_intention_progress">%1$d / %2$d 文字入力済み</string>
+    <string name="friction_typed_intention_complete">入力完了</string>
+
+    <string-array name="typed_intention_phrases">
+        <item>今 %s を使う必要がある</item>
+        <item>意図を持って %s を開く</item>
+        <item>%s でやる目的がある</item>
+        <item>%s を意識的に使う</item>
+        <item>自分で選んで %s を開く</item>
+        <item>明確な用事で %s を使う</item>
+        <item>理由があって %s を開く</item>
+        <item>%s は必要な用件だけ</item>
+        <item>やるべき作業を終わらせる</item>
+        <item>済ませたい用事がある</item>
+        <item>はっきりした目的がある</item>
+        <item>作業のために開く</item>
+        <item>一つの用件だけ済ませる</item>
+        <item>一つの結果に集中する</item>
+        <item>予定した作業を完了する</item>
+        <item>何をすべきか分かっている</item>
+        <item>短く目的のある利用にする</item>
+        <item>用事を終えたらすぐ閉じる</item>
+        <item>終わったらすぐ離れる</item>
+        <item>少しの時間だけ使う</item>
+        <item>今日の時間は大切にする</item>
+        <item>流し見するために開かない</item>
+        <item>必要なことだけ確認する</item>
+        <item>確認が終わればすぐ終了</item>
+        <item>自分の集中を意識する</item>
+        <item>ここに長居しない</item>
+        <item>これは意図的な行動だ</item>
+        <item>意識を保って操作する</item>
+        <item>始める前に一呼吸おく</item>
+        <item>シンプルに使い終える</item>
+    </string-array>
+
+    <!-- Break-Glass NFC Override -->
+    <string name="status_break_glass_format">緊急解除 · 残%1$d分</string>
+    <string name="setting_break_glass">緊急解除カード</string>
+    <string name="setting_break_glass_unconfigured">未設定</string>
+    <string name="setting_break_glass_configured_summary">登録済み · %1$d分間解除</string>
+    <string name="setting_break_glass_active_summary">有効 · 残り%1$d分</string>
+    <string name="break_glass_title">緊急解除カード</string>
+    <string name="break_glass_description">物理NFCカードを1枚登録できます（財布や家族に保管）。かざすと一時的にすべてのアプリとインストールを許可し、自動で再ロックします。設定ロックと強化モードは維持されます。</string>
+    <string name="break_glass_active_banner_title">緊急解除が有効です</string>
+    <string name="break_glass_active_banner_body">すべてのアプリと新規インストールが一時許可されています（残り%1$d分）。もう一度かざすか下で再ロックできます。</string>
+    <string name="break_glass_action_relock_now">今すぐ再ロック</string>
+    <string name="break_glass_section_card">登録カード</string>
+    <string name="break_glass_no_card_headline">緊急解除カード未登録</string>
+    <string name="break_glass_no_card_supporting">物理NFCカードを1枚登録できます。</string>
+    <string name="break_glass_card_registered_headline">緊急解除NFCカード</string>
+    <string name="break_glass_card_uid_format">UID: %1$s</string>
+    <string name="break_glass_action_register">NFCカードを登録</string>
+    <string name="break_glass_action_replace">カードを変更</string>
+    <string name="break_glass_action_remove">削除</string>
+    <string name="break_glass_action_cancel_scan">スキャン中止</string>
+    <string name="break_glass_scanning_prompt">NFCカードを端末の背面にかざしてください…</string>
+    <string name="break_glass_section_duration">解除時間</string>
+    <string name="break_glass_duration_supporting">時間経過後に自動で再ロックします。</string>
+    <string name="break_glass_duration_option_format">%1$d分</string>
+    <string name="break_glass_error_collision">このカードは既にプロファイルNFCに使用されています。別のカードを使ってください。</string>
+    <string name="break_glass_error_unsupported">NDEF非対応のカードです。書き込み可能なNFCタグを使ってください。</string>
+    <string name="break_glass_error_read_only">読み取り専用カードのため登録できません。</string>
+    <string name="break_glass_error_too_small">カード容量が不足しています。</string>
+    <string name="break_glass_error_write_failed">書き込みに失敗しました。動かさずに再試行してください。</string>
+    <string name="break_glass_locked_notice">設定ロックが有効です。カードを変更するにはロックを解除してください。</string>
+
+    <!-- Per-profile default rule for unspecified apps -->
+    <string name="profile_default_rule_header">未指定アプリの既定ルール</string>
+    <string name="profile_default_rule_fallthrough">継承</string>
+    <string name="profile_default_rule_allow_all">許可</string>
+    <string name="profile_default_rule_guard_all">保護</string>
+    <string name="profile_default_rule_block_all">制限</string>
+    <string name="profile_default_rule_fallthrough_desc">未指定アプリは下位プロファイルまたは基本ルールに従います。</string>
+    <string name="profile_default_rule_allow_all_desc">未指定アプリを許可し、基本ルールを上書きします。</string>
+    <string name="profile_default_rule_guard_all_desc">未指定アプリの起動前に確認ステップを要求します。</string>
+    <string name="profile_default_rule_block_all_desc">未指定アプリを制限します（電話アプリは常に許可）。</string>
+    <string name="profile_default_rule_summary_allow_all">既定: すべて許可</string>
+    <string name="profile_default_rule_summary_guard_all">既定: すべて保護</string>
+    <string name="profile_default_rule_summary_block_all">既定: すべて制限</string>
+    <string name="profile_apps_inherit_default">すべてのアプリが既定ルールを継承</string>
+    <string name="profile_app_rule_counts_format">制限 %1$d · 保護 %2$d · 許可 %3$d</string>
+    <string name="profile_app_summary_with_default_format">%1$s · %2$s</string>
+    <string name="profile_edit_action_schedule">時間</string>
+    <string name="profile_edit_action_location">場所</string>
+    <string name="profile_edit_action_nfc">NFC</string>
+    <string name="profile_edit_action_triggers">条件</string>
+
+    <!-- Local JSON configuration export & import -->
+    <string name="section_backup_and_restore">バックアップと復元</string>
+    <string name="setting_export_config_title">設定をエクスポート</string>
+    <string name="setting_export_config_summary">プロファイル・トリガー・ルールをJSONで保存</string>
+    <string name="setting_import_config_title">設定をインポート</string>
+    <string name="setting_import_config_summary">ローカルJSONファイルから設定を復元</string>
+    <string name="setting_import_config_locked_summary">設定ロック中は使用できません</string>
+    <string name="sheet_export_config_title">設定をエクスポート</string>
+    <string name="sheet_export_config_desc">空欄で平文JSON、パスフレーズ入力でAES-256-GCM暗号化します。</string>
+    <string name="sheet_export_passphrase_label">パスフレーズ（任意）</string>
+    <string name="sheet_export_confirm_passphrase_label">パスフレーズ確認</string>
+    <string name="sheet_export_passphrase_mismatch">パスフレーズが一致しません</string>
+    <string name="sheet_export_save_action">保存</string>
+    <string name="sheet_import_passphrase_title">暗号化バックアップ</string>
+    <string name="sheet_import_passphrase_desc">エクスポート時に設定したパスフレーズを入力してください。</string>
+    <string name="sheet_import_passphrase_label">パスフレーズ</string>
+    <string name="sheet_import_unlock_action">復号してインポート</string>
+    <string name="backup_export_success">設定をエクスポートしました</string>
+    <string name="backup_export_failed">バックアップを保存できませんでした</string>
+    <string name="backup_import_success">設定をインポートしました</string>
+    <string name="backup_import_staged">インポート待機中 — 再起動で適用されます</string>
+    <string name="backup_import_locked">設定ロック中です。先に解除してください。</string>
+    <string name="backup_import_read_failed">選択したファイルを読み込めませんでした</string>
+    <string name="backup_import_wrong_passphrase">パスフレーズが違うかファイルが破損しています</string>
+    <string name="backup_import_too_large">ファイルサイズが大きすぎます</string>
+    <string name="backup_import_invalid_format">有効な Dry Toast バックアップではありません</string>
+    <string name="backup_import_unsupported_version">非対応のバックアップバージョンです</string>
+    <string name="backup_import_invalid_values_format">設定値が無効です: %1$s</string>
+    <string name="backup_default_filename">drytoast-config.json</string>
+</resources>

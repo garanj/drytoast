@@ -1,0 +1,408 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dry Toast</string>
+
+    <!-- Search Surface -->
+    <string name="search_placeholder">Wpisz, aby uruchomić…</string>
+    <string name="search_no_matching_apps">BRAK PASUJĄCYCH APLIKACJI</string>
+    <string name="badge_guarded">CHRONIONA</string>
+    <string name="badge_action">AKCJA</string>
+
+    <!-- Onboarding Hints -->
+    <string name="hint_long_press_to_configure">Przytrzymaj, aby skonfigurować</string>
+
+    <!-- Onboarding Wizard -->
+    <string name="onboarding_step_indicator_format">%1$02d / %2$02d</string>
+    <string name="onboarding_back">Wstecz</string>
+    <string name="onboarding_next">Dalej</string>
+    <string name="onboarding_set_default_launcher">Ustaw Dry Toast jako domyślny launcher</string>
+    <string name="onboarding_enter_drytoast">Otwórz Dry Toast</string>
+    <string name="onboarding_default_launcher_required_warning">Rola domyślnego ekranu głównego jest wymagana do ukończenia.</string>
+    <string name="onboarding_default_launcher_active">DOMYŚLNY LAUNCHER AKTYWNY</string>
+    <string name="onboarding_default_launcher_pending">STATUS: NIE USTAWIONO JAKO DOMYŚLNY</string>
+
+    <!-- Onboarding Page 01: Dry Toast -->
+    <string name="onboarding_p1_eyebrow">01 // FILOZOFIA</string>
+    <string name="onboarding_p1_title">DRY TOAST</string>
+    <string name="onboarding_p1_subtitle">Spokój domyślnie.</string>
+    <string name="onboarding_p1_body">Dry Toast usuwa siatki ikon, kropki powiadomień i strumienie treści, zostawiając prosty, spokojny ekran. Zamienia telefon w precyzyjne narzędzie zamiast pułapki uwagi.</string>
+    <string name="onboarding_p1_item1_label">ZERO SZUMU WIZUALNEGO</string>
+    <string name="onboarding_p1_item1_desc">Bez kolorowych ikon, liczników i nieskończonych ekranów głównych.</string>
+    <string name="onboarding_p1_item2_label">STRAŻNIK URUCHAMIANIA</string>
+    <string name="onboarding_p1_item2_desc">Ograniczone aplikacje są filtrowane przy uruchamianiu bez inwazyjnych usług w tle.</string>
+    <string name="onboarding_p1_item3_label">OFFLINE I PRYWATNIE</string>
+    <string name="onboarding_p1_item3_desc">Zero uprawnień do internetu i zero telemetrii. Wszystkie reguły zostają na urządzeniu.</string>
+
+    <!-- Onboarding Page 02: Deliberate Launch -->
+    <string name="onboarding_p2_eyebrow">02 // NAWIGACJA</string>
+    <string name="onboarding_p2_title">ŚWIADOME OTWIERANIE</string>
+    <string name="onboarding_p2_subtitle">Wpisz to, co chcesz otworzyć.</string>
+    <string name="onboarding_p2_body">Dotknij wyszukiwania na ekranie głównym, aby błyskawicznie filtrować aplikacje, lub przypnij do 7 codziennych narzędzi poniżej.</string>
+    <string name="onboarding_p2_item1_label">NATYCHMIASTOWE WYSZUKIWANIE</string>
+    <string name="onboarding_p2_item1_desc">Wpisz kilka liter dozwolonej aplikacji, aby uruchomić ją bez opóźnień.</string>
+    <string name="onboarding_p2_item2_label">DO 7 SZYBKICH SKRÓTÓW</string>
+    <string name="onboarding_p2_item2_desc">Przypnij najczęściej używane narzędzia bezpośrednio pod wyszukiwarką.</string>
+    <string name="onboarding_p2_item3_label">WBUDOWANE AKCJE</string>
+    <string name="onboarding_p2_item3_desc">Wyszukaj ustawienia do konfiguracji lub tapeta dla czystej czerni.</string>
+
+    <!-- Onboarding Page 03: Intentional Friction -->
+    <string name="onboarding_p3_eyebrow">03 // KONTROLA</string>
+    <string name="onboarding_p3_title">ŚWIADOME OPÓŹNIENIE</string>
+    <string name="onboarding_p3_subtitle">Trzy stany dla każdej aplikacji.</string>
+    <string name="onboarding_p3_body">Przypisz każdej aplikacji Zezwól, Chroń lub Blokuj. Dotknij przełącznika poniżej, aby poczuć kliknięcie:</string>
+    <string name="onboarding_p3_demo_app_name">Social Feed</string>
+    <string name="onboarding_p3_demo_caption">INTERAKTYWNE DEMO</string>
+    <string name="onboarding_p3_status_allow">ZEZWÓL: Uruchamia się natychmiast z wyszukiwania i skrótów.</string>
+    <string name="onboarding_p3_status_guard">CHROŃ: Wymaga krótkiej, świadomej czynności przed otwarciem.</string>
+    <string name="onboarding_p3_status_block">BLOKUJ: Ukryta w wyszukiwaniu i wyłączona w szybkich skrótach.</string>
+    <string name="onboarding_p3_checkpoints_header">ETAPY WERYFIKACJI</string>
+    <string name="onboarding_p3_preview_typed_title">WPISANIE INTENCJI</string>
+    <string name="onboarding_p3_preview_typed_desc">Przepisz krótkie zdanie znak po znaku (np. \"Otwieram Social Feed świadomie\"), aby uruchomić aplikację.</string>
+    <string name="onboarding_p3_preview_drag_title">DOPASOWANIE</string>
+    <string name="onboarding_p3_preview_drag_desc">Przeciągnij pary symboli do odpowiednich pól z wyczuwalnym kliknięciem.</string>
+    <string name="onboarding_p3_preview_caret_title">TIMER TOSTERA</string>
+    <string name="onboarding_p3_preview_caret_desc">Przytrzymaj dźwignię tostera, aż wyskoczy wszystkie osiem kromek. Puszczenie resetuje czas.</string>
+    <string name="onboarding_p3_preview_random_title">LOSOWY</string>
+    <string name="onboarding_p3_preview_random_desc">Wybiera inną czynność przy każdej próbie uruchomienia.</string>
+
+    <!-- Onboarding Page 04: Contextual Profiles -->
+    <string name="onboarding_p4_eyebrow">04 // AUTOMATYZACJA</string>
+    <string name="onboarding_p4_title">PROFILE KONTEKSTOWE</string>
+    <string name="onboarding_p4_subtitle">Reguły zależne od czasu, miejsca i NFC.</string>
+    <string name="onboarding_p4_body">Nakładaj profile takie jak Praca czy Sen na reguły podstawowe, oceniane według priorytetu z warunkami I / LUB:</string>
+    <string name="onboarding_p4_item1_label">HARMONOGRAMY</string>
+    <string name="onboarding_p4_item1_desc">Aktywuj profile automatycznie w wybranych godzinach w dzień i w nocy.</string>
+    <string name="onboarding_p4_item2_label">STREFY LOKALIZACJI</string>
+    <string name="onboarding_p4_item2_desc">Zmieniaj reguły automatycznie w zapisanych miejscach, takich jak Dom czy Biuro.</string>
+    <string name="onboarding_p4_item3_label">FIZYCZNE TAGI NFC</string>
+    <string name="onboarding_p4_item3_desc">Przyłóż tag NFC, aby przełączyć profil lub rozpocząć sesję czasową z dziennym limitem.</string>
+
+    <!-- Onboarding Page 05: Tamper Resistance -->
+    <string name="onboarding_p5_eyebrow">05 // ZOBOWIĄZANIE</string>
+    <string name="onboarding_p5_title">OCHRONA PRZED ZMIANĄ</string>
+    <string name="onboarding_p5_subtitle">Przytrzymaj, aby skonfigurować.</string>
+    <string name="onboarding_p5_body">Dry Toast trzyma ustawienia z dala od wzroku i oferuje opcjonalne blokady chroniące przed impulsywnymi zmianami:</string>
+    <string name="onboarding_p5_item1_label">PRZYTRZYMANIE 3 SEKUNDY</string>
+    <string name="onboarding_p5_item1_desc">Przytrzymaj ekran główny przez 3 sekundy (lub wyszukaj Ustawienia Dry Toast), aby otworzyć menu.</string>
+    <string name="onboarding_p5_item2_label">ZMIANY PO RESTARCIE</string>
+    <string name="onboarding_p5_item2_desc">Po włączeniu wszystkie przyszłe zmiany reguł i profili zaczną działać dopiero po restarcie telefonu.</string>
+    <string name="onboarding_p5_item3_label">BLOKADA USTAWIEŃ</string>
+    <string name="onboarding_p5_item3_desc">Całkowicie zablokuj zmiany konfiguracji przez konsolę lub ADB.</string>
+
+    <!-- Onboarding Page 06: Set Default Launcher -->
+    <string name="onboarding_p6_eyebrow">06 // AKTYWACJA</string>
+    <string name="onboarding_p6_title">DOMYŚLNY LAUNCHER</string>
+    <string name="onboarding_p6_subtitle">Wymagane do zakończenia.</string>
+    <string name="onboarding_p6_body">Aby działać jako ekran główny, Dry Toast musi być domyślną aplikacją ekranu głównego. W przeciwnym razie kreator uruchomi się ponownie.</string>
+
+    <!-- Settings & App Configuration -->
+    <string name="settings_title">Ustawienia</string>
+    <string name="section_quick_actions">Szybkie skróty</string>
+    <string name="section_general">Ogólne</string>
+    <string name="setting_theme">Motyw</string>
+    <string name="theme_mode_dark">Ciemny</string>
+    <string name="theme_mode_light">Jasny</string>
+    <string name="theme_mode_system">System</string>
+    <string name="setting_show_unlocks">Pokaż odblokowania</string>
+    <string name="setting_show_rest">Pokaż czas spoczynku</string>
+    <string name="setting_show_dialer_icon">Pokaż ikonę telefonu</string>
+    <string name="setting_show_help_icon">Pokaż ikonę pomocy</string>
+    <string name="setting_show_app_shortcuts">Skróty aplikacji w wyszukiwaniu</string>
+    <string name="setting_require_full_typing">Wymagaj pełnej nazwy chronionych aplikacji</string>
+    <string name="setting_require_reboot">Wymagaj restartu dla zmian</string>
+    <string name="setting_require_reboot_summary">Zmiany reguł, profili i wyzwalaczy działają po ponownym uruchomieniu</string>
+    <string name="setting_hardened_mode">Tryb wzmocniony</string>
+    <string name="setting_hardened_mode_active_summary">Aktywny · Ochrona systemowa</string>
+    <string name="setting_hardened_mode_inactive_summary">Nieaktywny · Standardowy filtr</string>
+    <string name="setting_guarded_grace_period">Czas karencji chronionych aplikacji</string>
+    <string name="setting_guarded_grace_period_sheet_subtitle">Jak długo chroniona aplikacja pozostaje odblokowana w Trybie wzmocnionym po przejściu weryfikacji, zanim znów zostanie zawieszona.</string>
+    <string name="guarded_grace_immediate">Natychmiast (po powrocie / wygaszeniu)</string>
+    <string name="guarded_grace_minutes_one">1 minuta</string>
+    <string name="guarded_grace_minutes_format">%1$d min</string>
+    <string name="dpc_admin_description">Włącza Tryb wzmocniony Dry Toast dla systemowego zawieszania aplikacji i ochrony przed zmianami.</string>
+    <string name="hardened_mode_title">Tryb wzmocniony</string>
+    <string name="hardened_mode_status_active_label">STATUS: TRYB WZMOCNIONY AKTYWNY</string>
+    <string name="hardened_mode_status_inactive_label">STATUS: TRYB STANDARDOWY (NIEAKTYWNY)</string>
+    <string name="hardened_mode_status_active_body">Dry Toast ma uprawnienia Device Owner. Zablokowane i chronione aplikacje są zawieszane przez Androida, a ochrona launchera jest aktywna.</string>
+    <string name="hardened_mode_status_inactive_body">Dry Toast działa w trybie standardowym. Zablokowane aplikacje są ukryte w launcherze, ale nadal dostępne z Ostatnich, powiadomień i linków.</string>
+    <string name="hardened_mode_section_controls">Ustawienia Trybu wzmocnionego</string>
+    <string name="setting_block_new_app_installs_title">Blokuj nowe instalacje</string>
+    <string name="setting_block_new_app_installs_summary">Uniemożliwia instalowanie nowych aplikacji z Google Play i innych źródeł</string>
+    <string name="setting_lock_screen_text_title">Tekst na ekranie blokady</string>
+    <string name="setting_lock_screen_owner_preview">To urządzenie należy do: %1$s</string>
+    <string name="setting_lock_screen_owner_name_label">Imię właściciela</string>
+    <string name="setting_lock_screen_info_label">Dodatkowa linia (opcjonalnie)</string>
+    <string name="setting_lock_screen_info_placeholder">np. W razie znalezienia zadzwoń…</string>
+    <string name="hardened_mode_section_capabilities">Co wymusza Tryb wzmocniony</string>
+    <string name="hardened_mode_cap_suspend_title">Systemowe zawieszanie aplikacji</string>
+    <string name="hardened_mode_cap_suspend_body">Zawiesza zablokowane i chronione aplikacje w Androidzie (setPackagesSuspended). Chronione aplikacje odblokowują się tymczasowo po weryfikacji i ponownie zawieszają później.</string>
+    <string name="hardened_mode_cap_home_title">Stały domyślny launcher</string>
+    <string name="hardened_mode_cap_home_body">Blokuje Dry Toast jako domyślny ekran główny, uniemożliwiając przełączenie w ustawieniach Androida.</string>
+    <string name="hardened_mode_cap_tamper_title">Ochrona przed odinstalowaniem</string>
+    <string name="hardened_mode_cap_tamper_body">Wyłącza Odinstaluj, Wymuś zatrzymanie i Wyczyść dane dla Dry Toast w ustawieniach systemu.</string>
+    <string name="hardened_mode_section_companion">Dodatkowe warstwy ochrony</string>
+    <string name="hardened_mode_companion_intro">Tryb wzmocniony zamyka obejścia systemowe. Połącz go z blokadami ustawień przeciw impulsywnym zmianom:</string>
+    <string name="hardened_mode_companion_reboot_title">Wymagaj restartu dla zmian</string>
+    <string name="hardened_mode_companion_reboot_body">Odkłada zmiany reguł, profili i wyzwalaczy do ponownego uruchomienia telefonu.</string>
+    <string name="hardened_mode_companion_adb_title">Konsola Blokady Ustawień</string>
+    <string name="hardened_mode_companion_adb_body">Blokuje otwieranie ustawień Dry Toast na telefonie do czasu odblokowania z innego urządzenia na drytoast.app/console.</string>
+    <string name="hardened_mode_section_setup">Konfiguracja i wyłączanie</string>
+    <string name="hardened_mode_setup_intro">Trybu wzmocnionego nie można przełączyć w zwykłym menu. Włącz lub wyłącz go w konsoli drytoast.app/console (działa lokalnie bez serwera; dostępna kopia offline) lub przez USB (ADB).</string>
+    <string name="action_open_hardened_mode_website">Otwórz poradnik konfiguracji</string>
+    <string name="section_guide_and_console">PORADNIK I KONSOLA</string>
+    <string name="setting_docs_title">Dokumentacja i poradniki</string>
+    <string name="setting_docs_summary">Profile, wyzwalacze, Blokada Ustawień i Tryb wzmocniony</string>
+    <string name="setting_console_title">Konsola Blokady Ustawień</string>
+    <string name="setting_console_summary">Otwórz drytoast.app/console na komputerze lub drugim urządzeniu</string>
+    <string name="second_device_sheet_title">Otwórz na innym urządzeniu</string>
+    <string name="second_device_sheet_body">Konsola używa kodów QR (lub USB z komputera) do zeskanowania tym telefonem. Działa lokalnie w przeglądarce bez serwera i konta, online lub offline:</string>
+    <string name="action_share_link">Udostępnij link</string>
+    <string name="action_copy_link">Kopiuj link</string>
+    <string name="action_open_on_this_phone">Otwórz na tym telefonie</string>
+    <string name="toast_link_copied">Skopiowano link</string>
+    <string name="disable_hardened_mode_title">Wyłącz Tryb wzmocniony</string>
+    <string name="disable_hardened_mode_headline">Zwolnić ochronę Device Owner?</string>
+    <string name="disable_hardened_mode_body">Wyłączenie Trybu wzmocnionego natychmiast:\n\n• Odblokuje wszystkie zawieszone aplikacje w Androidzie\n• Odblokuje zmianę launchera, Wymuś zatrzymanie i Odinstaluj\n• Trwale zwolni uprawnienia Device Owner</string>
+    <string name="disable_hardened_mode_inactive_body">Tryb wzmocniony (Device Owner) nie jest obecnie aktywny.</string>
+    <string name="action_disable_hardened_mode">Dezaktywuj</string>
+    <string name="toast_hardened_mode_disabled">Tryb wzmocniony wyłączony</string>
+    <string name="challenge_code_label">KOD</string>
+    <string name="challenge_code_supporting">Wpisz ten 3-cyfrowy kod na stronie Dry Toast. Opuszczenie ekranu generuje nowy kod.</string>
+    <string name="challenge_response_label">KOD 6-CYFROWY</string>
+    <string name="challenge_error_invalid_code">Nieprawidłowy lub wygasły kod. Sprawdź 3-cyfrowy kod i spróbuj ponownie.</string>
+    <string name="challenge_multi_window_blocked">Wymagany tryb pełnoekranowy. Wyjdź z podziału ekranu lub okna pływającego.</string>
+    <string name="challenge_keypad_clear">CLR</string>
+    <string name="challenge_keypad_backspace">DEL</string>
+    <string name="settings_lock_title">Blokada Ustawień</string>
+    <string name="settings_lock_headline_unlocked">Zablokować ustawienia?</string>
+    <string name="settings_lock_headline_locked">Odblokować ustawienia?</string>
+    <string name="settings_lock_body_unlocked">Uniemożliwia otwarcie Ustawień do czasu odblokowania przez konsolę (online lub offline) lub ADB.</string>
+    <string name="settings_lock_body_locked">Ustawienia są zablokowane. Wpisz kod ze strony, aby odblokować.</string>
+    <string name="action_lock_settings">Zablokuj</string>
+    <string name="action_unlock_settings">Odblokuj</string>
+    <string name="toast_settings_lock_enabled">Ustawienia zablokowane</string>
+    <string name="toast_settings_lock_disabled">Ustawienia odblokowane</string>
+    <string name="dialog_require_reboot_title">Wymagać restartu dla zmian?</string>
+    <string name="dialog_require_reboot_message">Po włączeniu wszystkie przyszłe zmiany reguł, profili lub wyzwalaczy — w tym wyłączenie tej opcji — zaczną działać dopiero po restarcie.</string>
+    <string name="action_enable">Włącz</string>
+    <string name="action_cancel">Anuluj</string>
+    <string name="banner_pending_reboot_title">Oczekujące zmiany</string>
+    <string name="banner_pending_reboot_body">Uruchom ponownie urządzenie, aby zastosować zapisane zmiany.</string>
+    <string name="action_discard_pending_changes">Odrzuć</string>
+    <string name="toast_settings_locked">Ustawienia są zablokowane</string>
+    <string name="toast_home_diagnostics_format">Dry Toast %1$s (%2$d) · Tryb wzmocniony: %3$s</string>
+    <string name="hardened_mode_diagnostic_active">Aktywny</string>
+    <string name="hardened_mode_diagnostic_inactive">Nieaktywny</string>
+    <string name="action_set_black_wallpaper">Czysta czarna tapeta</string>
+    <string name="action_set_black_wallpaper_summary">Ustaw jednolitą czerń AMOLED na ekranie głównym i blokady</string>
+    <string name="dialog_black_wallpaper_title">Ustawić czystą czarną tapetę?</string>
+    <string name="dialog_black_wallpaper_message">Zastąpi obecne tapety ekranu głównego i blokady jednolitą czernią AMOLED.</string>
+    <string name="action_apply">Zastosuj</string>
+    <string name="toast_black_wallpaper_applied">Zastosowano czarną tapetę</string>
+    <string name="action_dry_toast_settings">Ustawienia Dry Toast</string>
+    <string name="action_set_black_wallpaper_command">Czysta czarna tapeta</string>
+    <string name="action_send_feedback">Wyślij opinię</string>
+    <string name="action_feedback_is_a_gift">Opinia to prezent!</string>
+    <string name="action_rate_on_play">Oceń w Google Play</string>
+    <string name="feedback_email_subject">Opinia o Dry Toast</string>
+    <string name="feedback_email_body_template">Wersja aplikacji: %1$s\nWersja Androida: %2$s\nUrządzenie: %3$s\n\nWpisz tutaj swoją opinię.</string>
+    <string name="toast_no_email_app">Nie znaleziono aplikacji pocztowej</string>
+    <string name="section_app_configuration">Konfiguracja aplikacji</string>
+    <string name="card_guarded_apps">Chronione aplikacje</string>
+    <string name="card_blocked_apps">Zablokowane aplikacje</string>
+    <string name="label_default_friction">Domyślne opóźnienie</string>
+    <string name="friction_typed_intention">Wpisanie intencji</string>
+    <string name="friction_drag_sort">Dopasowanie</string>
+    <string name="friction_caret_tracing">Timer tostera</string>
+    <string name="toaster_hint_idle">Przytrzymaj dźwignię w dół</string>
+    <string name="toaster_hint_holding">%1$d / %2$d kromek gotowych</string>
+    <string name="toaster_hint_ready">Wszystkie %1$d kromki gotowe</string>
+    <string name="cd_toaster_lever">Dźwignia tostera. Przytrzymaj w dół, aby opiekać.</string>
+    <string name="action_latch_toaster_lever">Opuść dźwignię tostera</string>
+    <string name="action_release_toaster_lever">Zwolnij dźwignię tostera</string>
+    <string name="cd_drag_sort_canvas">Zadanie dopasowania</string>
+    <string name="drag_sort_progress_state">%1$d / %2$d par dopasowanych</string>
+    <string name="drag_sort_complete_state">Wszystkie %1$d pary dopasowane</string>
+    <string name="action_match_next_pair">Dopasuj kolejną parę</string>
+    <string name="action_match_glyph_format">Dopasuj: %1$s</string>
+    <string name="glyph_name_toast">Tost</string>
+    <string name="glyph_name_plate">Talerz</string>
+    <string name="glyph_name_jam_jar">Dżem</string>
+    <string name="glyph_name_egg_cup">Kieliszek</string>
+    <string name="glyph_name_knife">Nóż</string>
+    <string name="glyph_name_mug">Kubek</string>
+    <string name="action_open_dry_toast_settings">Otwórz ustawienia Dry Toast</string>
+    <string name="friction_random">Losowy</string>
+    <string name="action_configure_default_apps">Konfiguruj domyślne reguły</string>
+    <string name="action_save">Zapisz</string>
+    <string name="tier_blocked">Zablokowana</string>
+    <string name="tier_guarded">Chroniona</string>
+    <string name="tier_standard">Standard</string>
+    <string name="tier_allow">Dozwolona</string>
+    <string name="toggle_allow">ZEZWÓL</string>
+    <string name="toggle_guard">CHROŃ</string>
+    <string name="toggle_block">BLOKUJ</string>
+    <string name="toggle_default">BAZA</string>
+    <string name="filter_all">Wszystkie</string>
+    <string name="setting_override_friction">Zmień opóźnienie</string>
+    <string name="guarded_subtitle_default_format">CHROŃ · domyślne (%1$s)</string>
+    <string name="guarded_subtitle_override_format">CHROŃ · %1$s (własne)</string>
+    <string name="label_empty">brak</string>
+    <string name="label_apps_count">%d aplikacji</string>
+    <string name="label_one_app">1 aplikacja</string>
+    <string name="cd_block">Blokuj</string>
+    <string name="cd_guard">Chroń</string>
+    <string name="cd_reset">Przywróć domyślne</string>
+    <string name="cd_delete">Usuń</string>
+    <string name="cd_add">Dodaj</string>
+    <string name="cd_open_dialer">Otwórz telefon</string>
+    <string name="cd_open_help">Szybka pomoc</string>
+    <string name="home_help_sheet_title">Szybka pomoc</string>
+    <string name="home_help_sheet_subtitle">Gesty offline, komendy i wskaźniki stanu.</string>
+    <string name="home_help_item_search_title">Uruchamianie i szukanie</string>
+    <string name="home_help_item_search_body">Dotknij \"Wpisz, aby uruchomić…\" lub przesuń w górę na ekranie głównym.</string>
+    <string name="home_help_item_settings_title">Otwórz ustawienia</string>
+    <string name="home_help_item_settings_body">Przytrzymaj ekran główny przez 3 sekundy (lub wyszukaj ustawienia). 10 dotknięć pustego miejsca pokazuje wersję i status.</string>
+    <string name="home_help_item_commands_title">Wbudowane akcje</string>
+    <string name="home_help_item_commands_body">Wyszukaj ustawienia dla menu · tapeta dla czerni AMOLED · opinia, aby wysłać e-mail.</string>
+    <string name="home_help_item_badges_title">Status i ikony</string>
+    <string name="home_help_item_badges_body">Kolorowe kwadraty oznaczają aktywne profile; [!] wskazuje brak uprawnień (dotknij, aby naprawić).</string>
+    <string name="home_help_open_docs">Pełny poradnik konfiguracji</string>
+    <string name="action_close">Zamknij</string>
+    <string name="cd_time_picker_switch_to_input">Przełącz na klawiaturę</string>
+    <string name="cd_time_picker_switch_to_dial">Przełącz na tarczę zegara</string>
+    <string name="cd_active_profile">Aktywny profil: %1$s</string>
+    <string name="cd_missing_profile_permissions">Brakujące uprawnienia profilu</string>
+    <string name="capability_fault_sheet_title">Wymagane uprawnienia</string>
+    <string name="capability_fault_sheet_body">Następujące aktywne profile wymagają uprawnień do niezawodnego działania:</string>
+    <string name="capability_fault_exact_alarm">Wymagane uprawnienie dokładnych alarmów</string>
+    <string name="capability_fault_background_location">Wymagane uprawnienie i usługi lokalizacji</string>
+    <string name="capability_fault_nfc_hardware">NFC musi być włączone w ustawieniach systemu</string>
+    <string name="action_dismiss">Zamknij</string>
+    <string name="action_grant_permission">Przyznaj</string>
+
+    <!-- Action Labels -->
+    <string name="action_go_back">Wstecz</string>
+    <string name="action_open">Otwórz</string>
+
+    <!-- Friction Headers -->
+    <string name="friction_typed_intention_header">WPISANIE INTENCJI</string>
+    <string name="friction_typed_intention_input_label">Wpisz zdanie: %1$s</string>
+    <string name="friction_typed_intention_progress">%1$d z %2$d znaków wpisano</string>
+    <string name="friction_typed_intention_complete">Zdanie gotowe</string>
+
+    <string-array name="typed_intention_phrases">
+        <item>Muszę teraz użyć %s</item>
+        <item>Otwieram %s świadomie</item>
+        <item>Mam konkretny cel w %s</item>
+        <item>Używam %s z uwagą</item>
+        <item>Świadomie wybieram %s</item>
+        <item>Korzystam z %s w jasnym celu</item>
+        <item>Otwieram %s z powodu</item>
+        <item>Tylko to co ważne w %s</item>
+        <item>Muszę dokończyć zadanie</item>
+        <item>Mam coś konkretnego do zrobienia</item>
+        <item>Mam tu wyraźny cel</item>
+        <item>Otwieram to do pracy</item>
+        <item>Wchodzę po jedną rzecz</item>
+        <item>Skupienie na jednym efekcie</item>
+        <item>Kończę zaplanowane działanie</item>
+        <item>Wiem dokładnie co zrobić</item>
+        <item>Krótka i celowa wizyta</item>
+        <item>Jedno zadanie i zamykam</item>
+        <item>Wyjdę jak tylko skończę</item>
+        <item>To zajmie tylko chwilę</item>
+        <item>Mój czas jest dziś cenny</item>
+        <item>Nie jestem tu by przewijać</item>
+        <item>Sprawdzam tylko to co trzeba</item>
+        <item>Zamykam zaraz po sprawdzeniu</item>
+        <item>Pilnuję swojej uwagi</item>
+        <item>Nie będę się tu zasiedzieć</item>
+        <item>To jest świadomy wybór</item>
+        <item>Działam z pełną uwagą</item>
+        <item>Chwila pauzy przed startem</item>
+        <item>Prosto i bez rozpraszania</item>
+    </string-array>
+
+    <!-- Break-Glass NFC Override -->
+    <string name="status_break_glass_format">AWARYJNY · %1$dM</string>
+    <string name="setting_break_glass">Karta awaryjna</string>
+    <string name="setting_break_glass_unconfigured">Nie skonfigurowano</string>
+    <string name="setting_break_glass_configured_summary">Karta zapisana · %1$d min</string>
+    <string name="setting_break_glass_active_summary">Aktywna · pozostało %1$d min</string>
+    <string name="break_glass_title">Karta awaryjna</string>
+    <string name="break_glass_description">Zarejestruj jedną fizyczną kartę NFC (w portfelu lub u bliskiej osoby). Przyłożenie tymczasowo odblokowuje wszystkie aplikacje i instalacje, po czym automatycznie przywraca blokadę. Blokada Ustawień i Tryb wzmocniony pozostają aktywne.</string>
+    <string name="break_glass_active_banner_title">TRYB AWARYJNY AKTYWNY</string>
+    <string name="break_glass_active_banner_body">Wszystkie aplikacje i instalacje są tymczasowo dozwolone (pozostało %1$d min). Przyłóż kartę ponownie lub zablokuj poniżej.</string>
+    <string name="break_glass_action_relock_now">Zablokuj teraz</string>
+    <string name="break_glass_section_card">ZAREJESTROWANA KARTA</string>
+    <string name="break_glass_no_card_headline">Brak karty awaryjnej</string>
+    <string name="break_glass_no_card_supporting">Można zarejestrować jedną fizyczną kartę NFC.</string>
+    <string name="break_glass_card_registered_headline">Awaryjna karta NFC</string>
+    <string name="break_glass_card_uid_format">UID: %1$s</string>
+    <string name="break_glass_action_register">Zarejestruj kartę NFC</string>
+    <string name="break_glass_action_replace">Zmień kartę</string>
+    <string name="break_glass_action_remove">Usuń</string>
+    <string name="break_glass_action_cancel_scan">Anuluj skan</string>
+    <string name="break_glass_scanning_prompt">Przyłóż kartę NFC z tyłu telefonu…</string>
+    <string name="break_glass_section_duration">CZAS ODBLOKOWANIA</string>
+    <string name="break_glass_duration_supporting">Automatycznie przywraca blokadę po upływie czasu.</string>
+    <string name="break_glass_duration_option_format">%1$d min</string>
+    <string name="break_glass_error_collision">Ta karta jest już przypisana do profilu NFC. Użyj innej karty.</string>
+    <string name="break_glass_error_unsupported">Karta nie obsługuje NDEF. Użyj zapisywalnego tagu NFC.</string>
+    <string name="break_glass_error_read_only">Karta jest tylko do odczytu.</string>
+    <string name="break_glass_error_too_small">Pamięć karty jest zbyt mała dla Dry Toast.</string>
+    <string name="break_glass_error_write_failed">Zapis nie powiódł się. Przytrzymaj kartę nieruchomo i spróbuj ponownie.</string>
+    <string name="break_glass_locked_notice">Blokada Ustawień jest aktywna. Odblokuj ustawienia, aby zmienić kartę.</string>
+
+    <!-- Per-profile default rule for unspecified apps -->
+    <string name="profile_default_rule_header">DOMYŚLNA REGUŁA DLA POZOSTAŁYCH</string>
+    <string name="profile_default_rule_fallthrough">Baza</string>
+    <string name="profile_default_rule_allow_all">Zezwól</string>
+    <string name="profile_default_rule_guard_all">Chroń</string>
+    <string name="profile_default_rule_block_all">Blokuj</string>
+    <string name="profile_default_rule_fallthrough_desc">Nieokreślone aplikacje dziedziczą niższe profile lub ustawienia bazowe.</string>
+    <string name="profile_default_rule_allow_all_desc">Nieokreślone aplikacje są dozwolone, nadpisując reguły bazowe.</string>
+    <string name="profile_default_rule_guard_all_desc">Nieokreślone aplikacje wymagają weryfikacji przed otwarciem.</string>
+    <string name="profile_default_rule_block_all_desc">Nieokreślone aplikacje są zablokowane (telefon zawsze pozostaje dostępny).</string>
+    <string name="profile_default_rule_summary_allow_all">Domyślnie: Zezwalaj wszystkim</string>
+    <string name="profile_default_rule_summary_guard_all">Domyślnie: Chroń wszystkie</string>
+    <string name="profile_default_rule_summary_block_all">Domyślnie: Blokuj wszystkie</string>
+    <string name="profile_apps_inherit_default">Wszystkie aplikacje dziedziczą reguły bazowe</string>
+    <string name="profile_app_rule_counts_format">%1$d zablok. · %2$d chron. · %3$d dozw.</string>
+    <string name="profile_app_summary_with_default_format">%1$s · %2$s</string>
+    <string name="profile_edit_action_schedule">Czas</string>
+    <string name="profile_edit_action_location">Miejsce</string>
+    <string name="profile_edit_action_nfc">NFC</string>
+    <string name="profile_edit_action_triggers">Warunki</string>
+
+    <!-- Local JSON configuration export & import -->
+    <string name="section_backup_and_restore">Kopia zapasowa i przywracanie</string>
+    <string name="setting_export_config_title">Eksportuj konfigurację</string>
+    <string name="setting_export_config_summary">Zapisz profile, wyzwalacze i reguły w lokalnym pliku JSON</string>
+    <string name="setting_import_config_title">Importuj konfigurację</string>
+    <string name="setting_import_config_summary">Przywróć profile, wyzwalacze i reguły z lokalnego pliku JSON</string>
+    <string name="setting_import_config_locked_summary">Zablokowane podczas aktywnej Blokady Ustawień</string>
+    <string name="sheet_export_config_title">Eksportuj konfigurację</string>
+    <string name="sheet_export_config_desc">Pozostaw puste dla zwykłego JSON lub wpisz hasło do szyfrowania AES-256-GCM.</string>
+    <string name="sheet_export_passphrase_label">Hasło (opcjonalne)</string>
+    <string name="sheet_export_confirm_passphrase_label">Potwierdź hasło</string>
+    <string name="sheet_export_passphrase_mismatch">Hasła nie są zgodne</string>
+    <string name="sheet_export_save_action">Zapisz kopię</string>
+    <string name="sheet_import_passphrase_title">Zaszyfrowana kopia</string>
+    <string name="sheet_import_passphrase_desc">Wpisz hasło użyte podczas eksportu tej konfiguracji.</string>
+    <string name="sheet_import_passphrase_label">Hasło</string>
+    <string name="sheet_import_unlock_action">Odszyfruj i importuj</string>
+    <string name="backup_export_success">Wyeksportowano konfigurację</string>
+    <string name="backup_export_failed">Nie udało się zapisać pliku kopii</string>
+    <string name="backup_import_success">Zaimportowano konfigurację</string>
+    <string name="backup_import_staged">Konfiguracja gotowa — uruchom ponownie</string>
+    <string name="backup_import_locked">Blokada Ustawień jest aktywna. Odblokuj przed importem.</string>
+    <string name="backup_import_read_failed">Nie udało się odczytać pliku</string>
+    <string name="backup_import_wrong_passphrase">Nieprawidłowe hasło lub zmieniony plik</string>
+    <string name="backup_import_too_large">Plik kopii jest zbyt duży</string>
+    <string name="backup_import_invalid_format">To nie jest prawidłowa kopia Dry Toast</string>
+    <string name="backup_import_unsupported_version">Nieobsługiwana wersja pliku kopii</string>
+    <string name="backup_import_invalid_values_format">Nieprawidłowa konfiguracja: %1$s</string>
+    <string name="backup_default_filename">drytoast-config.json</string>
+</resources>

@@ -1,0 +1,408 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dry Toast</string>
+
+    <!-- Search Surface -->
+    <string name="search_placeholder">Typ om te openen…</string>
+    <string name="search_no_matching_apps">GEEN OVEREENKOMENDE APPS</string>
+    <string name="badge_guarded">BESCHERMD</string>
+    <string name="badge_action">ACTIE</string>
+
+    <!-- Onboarding Hints -->
+    <string name="hint_long_press_to_configure">Houd ingedrukt om in te stellen</string>
+
+    <!-- Onboarding Wizard -->
+    <string name="onboarding_step_indicator_format">%1$02d / %2$02d</string>
+    <string name="onboarding_back">Terug</string>
+    <string name="onboarding_next">Volgende</string>
+    <string name="onboarding_set_default_launcher">Dry Toast als standaard launcher instellen</string>
+    <string name="onboarding_enter_drytoast">Open Dry Toast</string>
+    <string name="onboarding_default_launcher_required_warning">De rol van standaard startscherm is vereist om af te ronden.</string>
+    <string name="onboarding_default_launcher_active">STANDAARD LAUNCHER ACTIEF</string>
+    <string name="onboarding_default_launcher_pending">STATUS: NIET ALS STANDAARD LAUNCHER</string>
+
+    <!-- Onboarding Page 01: Dry Toast -->
+    <string name="onboarding_p1_eyebrow">01 // FILOSOFIE</string>
+    <string name="onboarding_p1_title">DRY TOAST</string>
+    <string name="onboarding_p1_subtitle">Standaard rustig.</string>
+    <string name="onboarding_p1_body">Dry Toast verwijdert app-rasters, meldingsbolletjes en feeds en biedt een sobere, rustige basis. Je telefoon wordt weer een hulpmiddel in plaats van een aandachtval.</string>
+    <string name="onboarding_p1_item1_label">GEEN VISUELE RUIS</string>
+    <string name="onboarding_p1_item1_desc">Geen kleurrijke iconen, tellers of eindeloze startschermen.</string>
+    <string name="onboarding_p1_item2_label">STARTFILTER</string>
+    <string name="onboarding_p1_item2_desc">Beperkte apps worden bij het openen gefilterd zonder opdringerige achtergrondservices.</string>
+    <string name="onboarding_p1_item3_label">OFFLINE &amp; PRIVÉ</string>
+    <string name="onboarding_p1_item3_desc">Geen internettoestemming en geen telemetrie. Alle regels blijven lokaal op je toestel.</string>
+
+    <!-- Onboarding Page 02: Deliberate Launch -->
+    <string name="onboarding_p2_eyebrow">02 // NAVIGATIE</string>
+    <string name="onboarding_p2_title">BEWUST OPENEN</string>
+    <string name="onboarding_p2_subtitle">Typ wat je wilt openen.</string>
+    <string name="onboarding_p2_body">Tik op de zoekbalk op het startscherm om direct te filteren, of zet tot 7 dagelijkse tools direct daaronder vast.</string>
+    <string name="onboarding_p2_item1_label">DIRECT ZOEKEN</string>
+    <string name="onboarding_p2_item1_desc">Typ een paar letters van een toegestane app om direct te starten.</string>
+    <string name="onboarding_p2_item2_label">TOT 7 SNELKOPPELINGEN</string>
+    <string name="onboarding_p2_item2_desc">Zet je meestgebruikte tools direct onder de zoekbalk voor één-tik toegang.</string>
+    <string name="onboarding_p2_item3_label">INGEBOUWDE ACTIES</string>
+    <string name="onboarding_p2_item3_desc">Zoek op instellingen om te configureren of achtergrond voor puur zwart.</string>
+
+    <!-- Onboarding Page 03: Intentional Friction -->
+    <string name="onboarding_p3_eyebrow">03 // CONTROLE</string>
+    <string name="onboarding_p3_title">BEWUSTE DREMPEL</string>
+    <string name="onboarding_p3_subtitle">Drie standen voor elke app.</string>
+    <string name="onboarding_p3_body">Wijs elke app toe aan Vrij, Pauze of Blok. Tik op de schakelaar hieronder voor de haptische klik:</string>
+    <string name="onboarding_p3_demo_app_name">Social Feed</string>
+    <string name="onboarding_p3_demo_caption">INTERACTIEVE DEMO</string>
+    <string name="onboarding_p3_status_allow">VRIJ: Opent direct vanuit zoeken en snelkoppelingen.</string>
+    <string name="onboarding_p3_status_guard">PAUZE: Vraagt eerst een korte, bewuste handeling voor het openen.</string>
+    <string name="onboarding_p3_status_block">BLOK: Verborgen in zoeken en uitgeschakeld bij snelkoppelingen.</string>
+    <string name="onboarding_p3_checkpoints_header">BEWUSTE STAPPEN</string>
+    <string name="onboarding_p3_preview_typed_title">INTENTIE TYPEN</string>
+    <string name="onboarding_p3_preview_typed_desc">Typ een korte zin letter voor letter over (bijv. \"Ik open Social Feed bewust\") om te openen.</string>
+    <string name="onboarding_p3_preview_drag_title">KOPPELEN</string>
+    <string name="onboarding_p3_preview_drag_desc">Sleep bijpassende symbolen naar hun doelvakken met voelbare klik.</string>
+    <string name="onboarding_p3_preview_caret_title">BROODROOSTERTIMER</string>
+    <string name="onboarding_p3_preview_caret_desc">Houd de hendel omlaag tot alle acht sneetjes klaar zijn. Loslaten reset de timer.</string>
+    <string name="onboarding_p3_preview_random_title">WILLEKEURIG</string>
+    <string name="onboarding_p3_preview_random_desc">Kiest bij elke startpoging een andere bewuste stap.</string>
+
+    <!-- Onboarding Page 04: Contextual Profiles -->
+    <string name="onboarding_p4_eyebrow">04 // AUTOMATISERING</string>
+    <string name="onboarding_p4_title">CONTEXTPROFIELEN</string>
+    <string name="onboarding_p4_subtitle">Regels op tijd, locatie en NFC.</string>
+    <string name="onboarding_p4_body">Leg profielen zoals Werk of Avond bovenop je basisregels, op volgorde van prioriteit met EN / OF-triggers:</string>
+    <string name="onboarding_p4_item1_label">SCHEMA\'S</string>
+    <string name="onboarding_p4_item1_desc">Schakel profielen automatisch in op vaste dag- of nachttijden.</string>
+    <string name="onboarding_p4_item2_label">LOCATIEZONES</string>
+    <string name="onboarding_p4_item2_desc">Wissel automatisch van regels binnen of buiten plekken zoals Thuis of Kantoor.</string>
+    <string name="onboarding_p4_item3_label">FYSIEKE NFC-TAGS</string>
+    <string name="onboarding_p4_item3_desc">Tik een NFC-tag aan om een profiel te schakelen of een tijdsessie met daglimiet te starten.</string>
+
+    <!-- Onboarding Page 05: Tamper Resistance -->
+    <string name="onboarding_p5_eyebrow">05 // ZELFBESCHERMING</string>
+    <string name="onboarding_p5_title">BESCHERMING</string>
+    <string name="onboarding_p5_subtitle">Houd ingedrukt om in te stellen.</string>
+    <string name="onboarding_p5_body">Dry Toast houdt instellingen uit het zicht en biedt optionele vergrendelingen tegen impulsieve aanpassingen:</string>
+    <string name="onboarding_p5_item1_label">3 SECONDEN INGEDRUKT HOUDEN</string>
+    <string name="onboarding_p5_item1_desc">Houd het startscherm 3 seconden ingedrukt (of zoek Dry Toast Instellingen) om te openen.</string>
+    <string name="onboarding_p5_item2_label">HERSTART VEREIST</string>
+    <string name="onboarding_p5_item2_desc">Wanneer ingeschakeld gaan wijzigingen aan regels of profielen pas in na opnieuw opstarten.</string>
+    <string name="onboarding_p5_item3_label">INSTELLINGENSLOT</string>
+    <string name="onboarding_p5_item3_desc">Vergrendel alle instellingen volledig via de console of ADB.</string>
+
+    <!-- Onboarding Page 06: Set Default Launcher -->
+    <string name="onboarding_p6_eyebrow">06 // ACTIVATIE</string>
+    <string name="onboarding_p6_title">STANDAARD LAUNCHER</string>
+    <string name="onboarding_p6_subtitle">Vereist om af te ronden.</string>
+    <string name="onboarding_p6_body">Om als startscherm te werken moet Dry Toast je standaard launcher zijn. Anders opent deze wizard opnieuw bij de volgende start.</string>
+
+    <!-- Settings & App Configuration -->
+    <string name="settings_title">Instellingen</string>
+    <string name="section_quick_actions">Snelkoppelingen</string>
+    <string name="section_general">Algemeen</string>
+    <string name="setting_theme">Thema</string>
+    <string name="theme_mode_dark">Donker</string>
+    <string name="theme_mode_light">Licht</string>
+    <string name="theme_mode_system">Systeem</string>
+    <string name="setting_show_unlocks">Ontgrendelingen tonen</string>
+    <string name="setting_show_rest">Rusttijd tonen</string>
+    <string name="setting_show_dialer_icon">Telefoonicoon tonen</string>
+    <string name="setting_show_help_icon">Help-icoon tonen</string>
+    <string name="setting_show_app_shortcuts">App-snelkoppelingen in zoeken</string>
+    <string name="setting_require_full_typing">Volledige naam vereisen bij beschermde apps</string>
+    <string name="setting_require_reboot">Herstart vereisen voor wijzigingen</string>
+    <string name="setting_require_reboot_summary">Wijzigingen aan regels, profielen en triggers gelden pas na herstart</string>
+    <string name="setting_hardened_mode">Hardened Mode</string>
+    <string name="setting_hardened_mode_active_summary">Actief · Systeembrede handhaving</string>
+    <string name="setting_hardened_mode_inactive_summary">Uit · Standaard startfilter</string>
+    <string name="setting_guarded_grace_period">Uitsteltijd beschermde apps</string>
+    <string name="setting_guarded_grace_period_sheet_subtitle">Hoe lang een beschermde app in Hardened Mode open blijft na de drempel voordat Android deze weer pauzeert.</string>
+    <string name="guarded_grace_immediate">Direct (bij terugkeer / scherm uit)</string>
+    <string name="guarded_grace_minutes_one">1 minuut</string>
+    <string name="guarded_grace_minutes_format">%1$d minuten</string>
+    <string name="dpc_admin_description">Schakelt Dry Toast Hardened Mode in voor systeembrede app-pauzering en verwijderbeveiliging.</string>
+    <string name="hardened_mode_title">Hardened Mode</string>
+    <string name="hardened_mode_status_active_label">STATUS: HARDENED MODE ACTIEF</string>
+    <string name="hardened_mode_status_inactive_label">STATUS: STANDAARDMODUS (UIT)</string>
+    <string name="hardened_mode_status_active_body">Dry Toast heeft Device Owner-rechten. Geblokkeerde en beschermde apps worden door Android gepauzeerd en zelfbescherming is actief.</string>
+    <string name="hardened_mode_status_inactive_body">Dry Toast werkt als standaard startfilter. Geblokkeerde apps zijn verborgen in de launcher, maar nog bereikbaar via Recente apps, meldingen of links.</string>
+    <string name="hardened_mode_section_controls">Hardened Mode-regelaars</string>
+    <string name="setting_block_new_app_installs_title">Nieuwe app-installaties blokkeren</string>
+    <string name="setting_block_new_app_installs_summary">Voorkomt installeren van nieuwe apps via Google Play of andere bronnen</string>
+    <string name="setting_lock_screen_text_title">Tekst op vergrendelscherm</string>
+    <string name="setting_lock_screen_owner_preview">Dit toestel is van %1$s</string>
+    <string name="setting_lock_screen_owner_name_label">Naam eigenaar</string>
+    <string name="setting_lock_screen_info_label">Extra regel (optioneel)</string>
+    <string name="setting_lock_screen_info_placeholder">bijv. Indien gevonden, bel…</string>
+    <string name="hardened_mode_section_capabilities">Wat Hardened Mode afdwingt</string>
+    <string name="hardened_mode_cap_suspend_title">Systeembrede app-pauzering</string>
+    <string name="hardened_mode_cap_suspend_body">Pauzeert geblokkeerde en beschermde apps in Android (setPackagesSuspended). Beschermde apps worden kort vrijgegeven na een drempel en daarna weer gepauzeerd.</string>
+    <string name="hardened_mode_cap_home_title">Vaste standaard launcher</string>
+    <string name="hardened_mode_cap_home_body">Vergrendelt Dry Toast als standaard startscherm zodat terugschakelen in Android-instellingen niet kan.</string>
+    <string name="hardened_mode_cap_tamper_title">Verwijder- &amp; stopbeveiliging</string>
+    <string name="hardened_mode_cap_tamper_body">Schakelt Verwijderen, Gedwongen stoppen en Gegevens wissen uit voor Dry Toast.</string>
+    <string name="hardened_mode_section_companion">Aanvullende beveiliging</string>
+    <string name="hardened_mode_companion_intro">Hardened Mode sluit Android-omwegen. Combineer het met instellingensloten tegen impulsieve aanpassingen:</string>
+    <string name="hardened_mode_companion_reboot_title">Herstart vereisen</string>
+    <string name="hardened_mode_companion_reboot_body">Stelt wijzigingen aan regels, profielen of triggers uit tot na een herstart.</string>
+    <string name="hardened_mode_companion_adb_title">Instellingenslot-console</string>
+    <string name="hardened_mode_companion_adb_body">Vergrendelt Dry Toast-instellingen op de telefoon tot ontgrendeling via een tweede apparaat op drytoast.app/console.</string>
+    <string name="hardened_mode_section_setup">Instellen &amp; verwijderen</string>
+    <string name="hardened_mode_setup_intro">Hardened Mode kan niet via het gewone menu worden geschakeld. Gebruik de browserconsole op drytoast.app/console (lokaal zonder server; offline kopie mogelijk) of USB (ADB).</string>
+    <string name="action_open_hardened_mode_website">Open Hardened Mode-gids</string>
+    <string name="section_guide_and_console">GIDS &amp; CONSOLE</string>
+    <string name="setting_docs_title">Documentatie &amp; gidsen</string>
+    <string name="setting_docs_summary">Profielen, triggers, Instellingenslot &amp; Hardened Mode</string>
+    <string name="setting_console_title">Instellingenslot-console</string>
+    <string name="setting_console_summary">Open drytoast.app/console op een computer of tweede apparaat</string>
+    <string name="second_device_sheet_title">Open op ander apparaat</string>
+    <string name="second_device_sheet_body">Deze console gebruikt QR-codes (of USB vanaf een computer) om met deze telefoon te scannen. Werkt lokaal in je browser zonder server of account, online of offline:</string>
+    <string name="action_share_link">Link delen</string>
+    <string name="action_copy_link">Link kopiëren</string>
+    <string name="action_open_on_this_phone">Openen op deze telefoon</string>
+    <string name="toast_link_copied">Link gekopieerd</string>
+    <string name="disable_hardened_mode_title">Hardened Mode uitschakelen</string>
+    <string name="disable_hardened_mode_headline">Device Owner-bescherming opheffen?</string>
+    <string name="disable_hardened_mode_body">Uitschakelen doet direct het volgende:\n\n• Alle geblokkeerde apps worden hervat in Android\n• Standaard launcher, Gedwongen stoppen en Verwijderen worden vrijgegeven\n• Device Owner-rechten worden permanent verwijderd</string>
+    <string name="disable_hardened_mode_inactive_body">Hardened Mode (Device Owner) is momenteel niet actief.</string>
+    <string name="action_disable_hardened_mode">Uitschakelen</string>
+    <string name="toast_hardened_mode_disabled">Hardened Mode uitgeschakeld</string>
+    <string name="challenge_code_label">CODE</string>
+    <string name="challenge_code_supporting">Voer deze 3-cijferige code in op de Dry Toast-website. Verlaten van dit scherm vernieuwt de code.</string>
+    <string name="challenge_response_label">6-CIJFERIGE CODE</string>
+    <string name="challenge_error_invalid_code">Ongeldige of verlopen code. Controleer de 3-cijferige code en probeer opnieuw.</string>
+    <string name="challenge_multi_window_blocked">Volledig scherm vereist. Sluit gesplitst scherm of zwevende vensters.</string>
+    <string name="challenge_keypad_clear">CLR</string>
+    <string name="challenge_keypad_backspace">DEL</string>
+    <string name="settings_lock_title">Instellingenslot</string>
+    <string name="settings_lock_headline_unlocked">Instellingen vergrendelen?</string>
+    <string name="settings_lock_headline_locked">Instellingen ontgrendelen?</string>
+    <string name="settings_lock_body_unlocked">Voorkomt openen van Instellingen tot ontgrendeling via de browserconsole (online of offline) of ADB.</string>
+    <string name="settings_lock_body_locked">Instellingen zijn vergrendeld. Voer de websitecode in om te ontgrendelen.</string>
+    <string name="action_lock_settings">Vergrendelen</string>
+    <string name="action_unlock_settings">Ontgrendelen</string>
+    <string name="toast_settings_lock_enabled">Instellingen vergrendeld</string>
+    <string name="toast_settings_lock_disabled">Instellingen ontgrendeld</string>
+    <string name="dialog_require_reboot_title">Herstart vereisen voor wijzigingen?</string>
+    <string name="dialog_require_reboot_message">Eenmaal actief gelden toekomstige wijzigingen aan regels, profielen of triggers — inclusief uitzetten van deze optie — pas na herstart.</string>
+    <string name="action_enable">Inschakelen</string>
+    <string name="action_cancel">Annuleren</string>
+    <string name="banner_pending_reboot_title">Wachtende wijzigingen</string>
+    <string name="banner_pending_reboot_body">Herstart je toestel om opgeslagen wijzigingen toe te passen.</string>
+    <string name="action_discard_pending_changes">Verwerpen</string>
+    <string name="toast_settings_locked">Instellingen zijn vergrendeld</string>
+    <string name="toast_home_diagnostics_format">Dry Toast %1$s (%2$d) · Hardened Mode: %3$s</string>
+    <string name="hardened_mode_diagnostic_active">Actief</string>
+    <string name="hardened_mode_diagnostic_inactive">Uit</string>
+    <string name="action_set_black_wallpaper">Puur zwarte achtergrond</string>
+    <string name="action_set_black_wallpaper_summary">Pas effen AMOLED-zwart toe op start- en vergrendelscherm</string>
+    <string name="dialog_black_wallpaper_title">Puur zwarte achtergrond instellen?</string>
+    <string name="dialog_black_wallpaper_message">Vervangt je huidige start- en vergrendelschermachtergrond door effen AMOLED-zwart.</string>
+    <string name="action_apply">Toepassen</string>
+    <string name="toast_black_wallpaper_applied">Puur zwarte achtergrond toegepast</string>
+    <string name="action_dry_toast_settings">Dry Toast Instellingen</string>
+    <string name="action_set_black_wallpaper_command">Puur zwarte achtergrond</string>
+    <string name="action_send_feedback">Feedback sturen</string>
+    <string name="action_feedback_is_a_gift">Feedback is een geschenk!</string>
+    <string name="action_rate_on_play">Beoordeel op Google Play</string>
+    <string name="feedback_email_subject">Dry Toast feedback</string>
+    <string name="feedback_email_body_template">App-versie: %1$s\nAndroid-versie: %2$s\nToestel: %3$s\n\nSchrijf hier je feedback.</string>
+    <string name="toast_no_email_app">Geen e-mailapp gevonden</string>
+    <string name="section_app_configuration">App-configuratie</string>
+    <string name="card_guarded_apps">Beschermde apps</string>
+    <string name="card_blocked_apps">Geblokkeerde apps</string>
+    <string name="label_default_friction">Standaard drempel</string>
+    <string name="friction_typed_intention">Intentie typen</string>
+    <string name="friction_drag_sort">Koppelen</string>
+    <string name="friction_caret_tracing">Broodroostertimer</string>
+    <string name="toaster_hint_idle">Houd de hendel omlaag</string>
+    <string name="toaster_hint_holding">%1$d / %2$d sneetjes klaar</string>
+    <string name="toaster_hint_ready">Alle %1$d sneetjes geroosterd</string>
+    <string name="cd_toaster_lever">Broodroosterhendel. Houd omlaag om te roosteren.</string>
+    <string name="action_latch_toaster_lever">Hendel omlaag drukken</string>
+    <string name="action_release_toaster_lever">Hendel loslaten</string>
+    <string name="cd_drag_sort_canvas">Koppelingsstap</string>
+    <string name="drag_sort_progress_state">%1$d / %2$d paren gekoppeld</string>
+    <string name="drag_sort_complete_state">Alle %1$d paren gekoppeld</string>
+    <string name="action_match_next_pair">Volgend paar koppelen</string>
+    <string name="action_match_glyph_format">%1$s koppelen</string>
+    <string name="glyph_name_toast">Toast</string>
+    <string name="glyph_name_plate">Bord</string>
+    <string name="glyph_name_jam_jar">Jampot</string>
+    <string name="glyph_name_egg_cup">Eierdop</string>
+    <string name="glyph_name_knife">Mes</string>
+    <string name="glyph_name_mug">Mok</string>
+    <string name="action_open_dry_toast_settings">Open Dry Toast Instellingen</string>
+    <string name="friction_random">Willekeurig</string>
+    <string name="action_configure_default_apps">Standaard app-gedrag instellen</string>
+    <string name="action_save">Opslaan</string>
+    <string name="tier_blocked">Geblokkeerd</string>
+    <string name="tier_guarded">Beschermd</string>
+    <string name="tier_standard">Standaard</string>
+    <string name="tier_allow">Vrij</string>
+    <string name="toggle_allow">VRIJ</string>
+    <string name="toggle_guard">PAUZE</string>
+    <string name="toggle_block">BLOK</string>
+    <string name="toggle_default">BASIS</string>
+    <string name="filter_all">Alle</string>
+    <string name="setting_override_friction">Drempel aanpassen</string>
+    <string name="guarded_subtitle_default_format">PAUZE · standaard (%1$s)</string>
+    <string name="guarded_subtitle_override_format">PAUZE · %1$s (aangepast)</string>
+    <string name="label_empty">leeg</string>
+    <string name="label_apps_count">%d apps</string>
+    <string name="label_one_app">1 app</string>
+    <string name="cd_block">Blokkeren</string>
+    <string name="cd_guard">Beschermen</string>
+    <string name="cd_reset">Terug naar standaard</string>
+    <string name="cd_delete">Verwijderen</string>
+    <string name="cd_add">Toevoegen</string>
+    <string name="cd_open_dialer">Telefoon openen</string>
+    <string name="cd_open_help">Snelle gids</string>
+    <string name="home_help_sheet_title">Snelle gids</string>
+    <string name="home_help_sheet_subtitle">Offline gebaren, commando\'s en statusindicatoren.</string>
+    <string name="home_help_item_search_title">Openen &amp; zoeken</string>
+    <string name="home_help_item_search_body">Tik op \"Typ om te openen…\" of veeg omhoog op het startscherm.</string>
+    <string name="home_help_item_settings_title">Instellingen openen</string>
+    <string name="home_help_item_settings_body">Houd het startscherm 3 seconden ingedrukt (of zoek instellingen). Tik 10× op lege ruimte voor versie en status.</string>
+    <string name="home_help_item_commands_title">Ingebouwde acties</string>
+    <string name="home_help_item_commands_body">Zoek instellingen voor het menu · achtergrond voor AMOLED-zwart · feedback voor een e-mail.</string>
+    <string name="home_help_item_badges_title">Status &amp; badges</string>
+    <string name="home_help_item_badges_body">Gekleurde vierkanten tonen actieve profielen; [!] markeert een ontbrekende machtiging (tik om op te lossen).</string>
+    <string name="home_help_open_docs">Volledige configuratiegids</string>
+    <string name="action_close">Sluiten</string>
+    <string name="cd_time_picker_switch_to_input">Schakel naar toetsenbordinvoer</string>
+    <string name="cd_time_picker_switch_to_dial">Schakel naar klok</string>
+    <string name="cd_active_profile">Actief profiel: %1$s</string>
+    <string name="cd_missing_profile_permissions">Ontbrekende profielmachtigingen</string>
+    <string name="capability_fault_sheet_title">Machtigingen vereist</string>
+    <string name="capability_fault_sheet_body">De volgende actieve profielen missen machtigingen om betrouwbaar te werken:</string>
+    <string name="capability_fault_exact_alarm">Machtiging voor exacte alarmen vereist</string>
+    <string name="capability_fault_background_location">Locatiemachtiging &amp; locatieservices vereist</string>
+    <string name="capability_fault_nfc_hardware">NFC moet aan staan in systeeminstellingen</string>
+    <string name="action_dismiss">Sluiten</string>
+    <string name="action_grant_permission">Toestaan</string>
+
+    <!-- Action Labels -->
+    <string name="action_go_back">Terug</string>
+    <string name="action_open">Openen</string>
+
+    <!-- Friction Headers -->
+    <string name="friction_typed_intention_header">INTENTIE TYPEN</string>
+    <string name="friction_typed_intention_input_label">Typ zin: %1$s</string>
+    <string name="friction_typed_intention_progress">%1$d van %2$d tekens getypt</string>
+    <string name="friction_typed_intention_complete">Zin compleet</string>
+
+    <string-array name="typed_intention_phrases">
+        <item>Ik heb %s nu echt nodig</item>
+        <item>Ik open %s heel bewust</item>
+        <item>Ik heb een doel in %s</item>
+        <item>Ik blijf aandachtig in %s</item>
+        <item>Ik kies ervoor %s te openen</item>
+        <item>Ik gebruik %s doelgericht</item>
+        <item>Ik open %s met een reden</item>
+        <item>Alleen het nodige in %s</item>
+        <item>Ik moet een taak afronden</item>
+        <item>Er is iets dat ik moet doen</item>
+        <item>Ik heb hier een concreet doel</item>
+        <item>Ik open dit om te werken</item>
+        <item>Ik kom voor één ding</item>
+        <item>Focus op één resultaat</item>
+        <item>Een geplande taak afronden</item>
+        <item>Ik weet precies wat te doen</item>
+        <item>Een kort en gericht bezoek</item>
+        <item>Eén taak doen en weer sluiten</item>
+        <item>Ik sluit af zodra ik klaar ben</item>
+        <item>Dit kost maar een moment</item>
+        <item>Mijn tijd is vandaag kostbaar</item>
+        <item>Ik ben hier niet om te scrollen</item>
+        <item>Alleen controleren wat nodig is</item>
+        <item>Direct weg zodra het klaar is</item>
+        <item>Bewust van mijn aandacht</item>
+        <item>Ik blijf hier niet hangen</item>
+        <item>Dit is een bewuste keuze</item>
+        <item>Handelen met volle aandacht</item>
+        <item>Even pauzeren voor ik begin</item>
+        <item>Houd het rustig en eenvoudig</item>
+    </string-array>
+
+    <!-- Break-Glass NFC Override -->
+    <string name="status_break_glass_format">NOOD · %1$dM OVER</string>
+    <string name="setting_break_glass">Noodkaart</string>
+    <string name="setting_break_glass_unconfigured">Niet ingesteld</string>
+    <string name="setting_break_glass_configured_summary">Kaart geregistreerd · %1$d min</string>
+    <string name="setting_break_glass_active_summary">Actief · %1$d min over</string>
+    <string name="break_glass_title">Noodkaart</string>
+    <string name="break_glass_description">Registreer één fysieke NFC-kaart (voor in je portemonnee of bij iemand die je vertrouwt). Aantikken staat tijdelijk alle apps en installaties toe en vergrendelt daarna automatisch weer. Instellingenslot en Hardened Mode blijven actief.</string>
+    <string name="break_glass_active_banner_title">NOODMODUS ACTIEF</string>
+    <string name="break_glass_active_banner_body">Alle apps en nieuwe installaties zijn tijdelijk toegestaan (%1$d min over). Tik de kaart opnieuw aan of vergrendel hieronder.</string>
+    <string name="break_glass_action_relock_now">Nu vergrendelen</string>
+    <string name="break_glass_section_card">GEREGISTREERDE KAART</string>
+    <string name="break_glass_no_card_headline">Geen noodkaart geregistreerd</string>
+    <string name="break_glass_no_card_supporting">Eén fysieke NFC-kaart kan worden geregistreerd.</string>
+    <string name="break_glass_card_registered_headline">NFC-noodkaart</string>
+    <string name="break_glass_card_uid_format">UID: %1$s</string>
+    <string name="break_glass_action_register">NFC-kaart registreren</string>
+    <string name="break_glass_action_replace">Kaart vervangen</string>
+    <string name="break_glass_action_remove">Verwijderen</string>
+    <string name="break_glass_action_cancel_scan">Scan annuleren</string>
+    <string name="break_glass_scanning_prompt">Houd een NFC-kaart tegen de achterkant van je telefoon…</string>
+    <string name="break_glass_section_duration">DUUR VAN VRIJGAVE</string>
+    <string name="break_glass_duration_supporting">Vergrendelt automatisch na afloop van deze tijd.</string>
+    <string name="break_glass_duration_option_format">%1$d min</string>
+    <string name="break_glass_error_collision">Deze kaart is al gekoppeld aan een profiel-NFC-trigger. Gebruik een aparte kaart.</string>
+    <string name="break_glass_error_unsupported">Kaart ondersteunt geen NDEF. Gebruik een beschrijfbare NFC-tag.</string>
+    <string name="break_glass_error_read_only">Kaart is alleen-lezen en kan niet worden ingesteld.</string>
+    <string name="break_glass_error_too_small">Kaartgeheugen is te klein voor Dry Toast.</string>
+    <string name="break_glass_error_write_failed">Schrijven mislukt. Houd de kaart stil en probeer opnieuw.</string>
+    <string name="break_glass_locked_notice">Instellingenslot is actief. Ontgrendel Instellingen om de noodkaart te wijzigen.</string>
+
+    <!-- Per-profile default rule for unspecified apps -->
+    <string name="profile_default_rule_header">STANDAARD VOOR OVERIGE APPS</string>
+    <string name="profile_default_rule_fallthrough">Basis</string>
+    <string name="profile_default_rule_allow_all">Vrij</string>
+    <string name="profile_default_rule_guard_all">Pauze</string>
+    <string name="profile_default_rule_block_all">Blok</string>
+    <string name="profile_default_rule_fallthrough_desc">Niet-gespecificeerde apps volgen lagere profielen of basisregels.</string>
+    <string name="profile_default_rule_allow_all_desc">Niet-gespecificeerde apps worden toegestaan en overschrijven basisregels.</string>
+    <string name="profile_default_rule_guard_all_desc">Niet-gespecificeerde apps vragen eerst een drempel voor het openen.</string>
+    <string name="profile_default_rule_block_all_desc">Niet-gespecificeerde apps worden geblokkeerd (je telefoon-app blijft altijd vrij).</string>
+    <string name="profile_default_rule_summary_allow_all">Standaard: Alles vrij</string>
+    <string name="profile_default_rule_summary_guard_all">Standaard: Alles beschermd</string>
+    <string name="profile_default_rule_summary_block_all">Standaard: Alles geblokkeerd</string>
+    <string name="profile_apps_inherit_default">Alle apps volgen de basisregels</string>
+    <string name="profile_app_rule_counts_format">%1$d geblokkeerd · %2$d beschermd · %3$d vrij</string>
+    <string name="profile_app_summary_with_default_format">%1$s · %2$s</string>
+    <string name="profile_edit_action_schedule">Schema</string>
+    <string name="profile_edit_action_location">Locatie</string>
+    <string name="profile_edit_action_nfc">NFC</string>
+    <string name="profile_edit_action_triggers">Triggers</string>
+
+    <!-- Local JSON configuration export & import -->
+    <string name="section_backup_and_restore">Back-up &amp; herstel</string>
+    <string name="setting_export_config_title">Configuratie exporteren</string>
+    <string name="setting_export_config_summary">Sla profielen, triggers en regels op als lokaal JSON-bestand</string>
+    <string name="setting_import_config_title">Configuratie importeren</string>
+    <string name="setting_import_config_summary">Herstel profielen, triggers en regels uit een JSON-bestand</string>
+    <string name="setting_import_config_locked_summary">Vergrendeld zolang Instellingenslot actief is</string>
+    <string name="sheet_export_config_title">Configuratie exporteren</string>
+    <string name="sheet_export_config_desc">Laat leeg voor gewone JSON of voer een wachtwoordzin in voor AES-256-GCM-versleuteling.</string>
+    <string name="sheet_export_passphrase_label">Wachtwoordzin (optioneel)</string>
+    <string name="sheet_export_confirm_passphrase_label">Bevestig wachtwoordzin</string>
+    <string name="sheet_export_passphrase_mismatch">Wachtwoordzinnen komen niet overeen</string>
+    <string name="sheet_export_save_action">Back-up opslaan</string>
+    <string name="sheet_import_passphrase_title">Versleutelde back-up</string>
+    <string name="sheet_import_passphrase_desc">Voer de wachtwoordzin in die bij het exporteren is gebruikt.</string>
+    <string name="sheet_import_passphrase_label">Wachtwoordzin</string>
+    <string name="sheet_import_unlock_action">Ontsleutelen &amp; importeren</string>
+    <string name="backup_export_success">Configuratie geëxporteerd</string>
+    <string name="backup_export_failed">Kan back-upbestand niet opslaan</string>
+    <string name="backup_import_success">Configuratie geïmporteerd</string>
+    <string name="backup_import_staged">Configuratie klaar — herstart om toe te passen</string>
+    <string name="backup_import_locked">Instellingenslot is actief. Ontgrendel vóór het importeren.</string>
+    <string name="backup_import_read_failed">Kan geselecteerd bestand niet lezen</string>
+    <string name="backup_import_wrong_passphrase">Onjuiste wachtwoordzin of gewijzigd bestand</string>
+    <string name="backup_import_too_large">Back-upbestand is te groot</string>
+    <string name="backup_import_invalid_format">Geen geldige Dry Toast-back-up</string>
+    <string name="backup_import_unsupported_version">Versie van back-upbestand niet ondersteund</string>
+    <string name="backup_import_invalid_values_format">Ongeldige configuratie: %1$s</string>
+    <string name="backup_default_filename">drytoast-config.json</string>
+</resources>

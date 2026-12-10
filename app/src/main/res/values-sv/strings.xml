@@ -1,0 +1,408 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dry Toast</string>
+
+    <!-- Search Surface -->
+    <string name="search_placeholder">Skriv för att öppna…</string>
+    <string name="search_no_matching_apps">INGA MATCHANDE APPAR</string>
+    <string name="badge_guarded">SKYDDAD</string>
+    <string name="badge_action">ÅTGÄRD</string>
+
+    <!-- Onboarding Hints -->
+    <string name="hint_long_press_to_configure">Håll ned för att konfigurera</string>
+
+    <!-- Onboarding Wizard -->
+    <string name="onboarding_step_indicator_format">%1$02d / %2$02d</string>
+    <string name="onboarding_back">Tillbaka</string>
+    <string name="onboarding_next">Nästa</string>
+    <string name="onboarding_set_default_launcher">Välj Dry Toast som standardlauncher</string>
+    <string name="onboarding_enter_drytoast">Öppna Dry Toast</string>
+    <string name="onboarding_default_launcher_required_warning">Standardhemskärm krävs för att slutföra installationen.</string>
+    <string name="onboarding_default_launcher_active">STANDARDLAUNCHER AKTIV</string>
+    <string name="onboarding_default_launcher_pending">STATUS: INTE VALD SOM STANDARD</string>
+
+    <!-- Onboarding Page 01: Dry Toast -->
+    <string name="onboarding_p1_eyebrow">01 // FILOSOFI</string>
+    <string name="onboarding_p1_title">DRY TOAST</string>
+    <string name="onboarding_p1_subtitle">Lugn som standard.</string>
+    <string name="onboarding_p1_body">Dry Toast tar bort ikonrutnät, notisprickar och flöden och ger dig en ren, lugn yta. Mobilen blir ett verktyg igen i stället för en uppmärksamhetsfälla.</string>
+    <string name="onboarding_p1_item1_label">NOLL VISUELLT BRUS</string>
+    <string name="onboarding_p1_item1_desc">Inga färggranna ikoner, räknare eller oändliga startsidor.</string>
+    <string name="onboarding_p1_item2_label">STARTFILTER</string>
+    <string name="onboarding_p1_item2_desc">Begränsade appar filtreras direkt vid start utan påträngande bakgrundstjänster.</string>
+    <string name="onboarding_p1_item3_label">OFFLINE &amp; PRIVAT</string>
+    <string name="onboarding_p1_item3_desc">Ingen internetbehörighet och ingen telemetri. Alla regler lagras lokalt på mobilen.</string>
+
+    <!-- Onboarding Page 02: Deliberate Launch -->
+    <string name="onboarding_p2_eyebrow">02 // NAVIGERING</string>
+    <string name="onboarding_p2_title">MEDVETEN START</string>
+    <string name="onboarding_p2_subtitle">Skriv det du vill öppna.</string>
+    <string name="onboarding_p2_body">Tryck på sökfältet på hemskärmen för att filtrera appar direkt, eller fäst upp till 7 dagliga verktyg under sökfältet.</string>
+    <string name="onboarding_p2_item1_label">DIREKTSÖKNING</string>
+    <string name="onboarding_p2_item1_desc">Skriv några bokstäver för en tillåten app för att öppna direkt.</string>
+    <string name="onboarding_p2_item2_label">UPP TILL 7 GENVÄGAR</string>
+    <string name="onboarding_p2_item2_desc">Fäst dina viktigaste verktyg under sökfältet för snabb åtkomst.</string>
+    <string name="onboarding_p2_item3_label">INBYGGDA ÅTGÄRDER</string>
+    <string name="onboarding_p2_item3_desc">Sök inställningar för att konfigurera eller bakgrund för helt svart bakgrund.</string>
+
+    <!-- Onboarding Page 03: Intentional Friction -->
+    <string name="onboarding_p3_eyebrow">03 // KONTROLL</string>
+    <string name="onboarding_p3_title">MEDVETEN FRIKTION</string>
+    <string name="onboarding_p3_subtitle">Tre lägen för varje app.</string>
+    <string name="onboarding_p3_body">Ställ in varje app som Tillåt, Skydd eller Spärr. Tryck på reglaget nedan för att känna haptiken:</string>
+    <string name="onboarding_p3_demo_app_name">Socialt flöde</string>
+    <string name="onboarding_p3_demo_caption">INTERAKTIV DEMO</string>
+    <string name="onboarding_p3_status_allow">TILLÅT: Öppnas direkt från sökning och genvägar utan fördröjning.</string>
+    <string name="onboarding_p3_status_guard">SKYDD: Kräver en kort, medveten handling innan appen öppnas.</string>
+    <string name="onboarding_p3_status_block">SPÄRR: Dold i sökning och inaktiverad i snabbgenvägar.</string>
+    <string name="onboarding_p3_checkpoints_header">MEDVETNA STEG</string>
+    <string name="onboarding_p3_preview_typed_title">SKRIV AVSIKT</string>
+    <string name="onboarding_p3_preview_typed_desc">Skriv av en kort mening tecken för tecken (t.ex. \"Jag öppnar Socialt flöde medvetet\") för att öppna.</string>
+    <string name="onboarding_p3_preview_drag_title">PARA IHOP</string>
+    <string name="onboarding_p3_preview_drag_desc">Dra matchande symbolpar till sina platser med taktilt klick.</string>
+    <string name="onboarding_p3_preview_caret_title">BRÖDROSTTIMER</string>
+    <string name="onboarding_p3_preview_caret_desc">Håll ned spaken tills alla åtta skivor poppar upp. Släpper du nollställs timern.</string>
+    <string name="onboarding_p3_preview_random_title">SLUMPMÄSSIG</string>
+    <string name="onboarding_p3_preview_random_desc">Väljer automatiskt olika steg vid varje startförsök.</string>
+
+    <!-- Onboarding Page 04: Contextual Profiles -->
+    <string name="onboarding_p4_eyebrow">04 // AUTOMATION</string>
+    <string name="onboarding_p4_title">KONTEXTPROFILER</string>
+    <string name="onboarding_p4_subtitle">Regler för tid, plats och NFC.</string>
+    <string name="onboarding_p4_body">Lägg profiler som Fokus eller Kväll ovanpå grundreglerna, utvärderade i prioritetsordning med OCH / ELLER-villkor:</string>
+    <string name="onboarding_p4_item1_label">SCHEMAN</string>
+    <string name="onboarding_p4_item1_desc">Aktivera profiler automatiskt under valda tider på dagen eller natten.</string>
+    <string name="onboarding_p4_item2_label">PLATSZONER</string>
+    <string name="onboarding_p4_item2_desc">Byt regler automatiskt på eller utanför sparade platser som Hem eller Kontor.</string>
+    <string name="onboarding_p4_item3_label">FYSISKA NFC-TAGGAR</string>
+    <string name="onboarding_p4_item3_desc">Håll mobilen mot en NFC-tagg för att växla profil eller starta en tidsbegränsad paus.</string>
+
+    <!-- Onboarding Page 05: Tamper Resistance -->
+    <string name="onboarding_p5_eyebrow">05 // SJÄLVKONTROLL</string>
+    <string name="onboarding_p5_title">SKYDD MOT ÄNDRING</string>
+    <string name="onboarding_p5_subtitle">Håll ned för att konfigurera.</string>
+    <string name="onboarding_p5_body">Dry Toast håller inställningar ur vägen i vardagen och erbjuder valfria lås mot impulsiva ändringar:</string>
+    <string name="onboarding_p5_item1_label">HÅLL NED I 3 SEKUNDER</string>
+    <string name="onboarding_p5_item1_desc">Håll ned på hemskärmen i 3 sekunder (eller sök Dry Toast Inställningar) för att öppna menyn.</string>
+    <string name="onboarding_p5_item2_label">KRÄV OMSTART</string>
+    <string name="onboarding_p5_item2_desc">När läget är på börjar framtida ändringar av regler eller profiler gälla först efter omstart.</string>
+    <string name="onboarding_p5_item3_label">INSTÄLLNINGSLÅS</string>
+    <string name="onboarding_p5_item3_desc">Lås alla inställningsändringar helt via konsolen eller ADB.</string>
+
+    <!-- Onboarding Page 06: Set Default Launcher -->
+    <string name="onboarding_p6_eyebrow">06 // AKTIVERING</string>
+    <string name="onboarding_p6_title">STANDARDLAUNCHER</string>
+    <string name="onboarding_p6_subtitle">Krävs för att slutföra.</string>
+    <string name="onboarding_p6_body">För att fungera som hemskärm måste Dry Toast vara vald som standardlauncher. Annars visas den här guiden igen nästa gång.</string>
+
+    <!-- Settings & App Configuration -->
+    <string name="settings_title">Inställningar</string>
+    <string name="section_quick_actions">Genvägar</string>
+    <string name="section_general">Allmänt</string>
+    <string name="setting_theme">Tema</string>
+    <string name="theme_mode_dark">Mörkt</string>
+    <string name="theme_mode_light">Ljust</string>
+    <string name="theme_mode_system">System</string>
+    <string name="setting_show_unlocks">Visa upplåsningar</string>
+    <string name="setting_show_rest">Visa vilotid</string>
+    <string name="setting_show_dialer_icon">Visa telefonikon</string>
+    <string name="setting_show_help_icon">Visa hjälpikon</string>
+    <string name="setting_show_app_shortcuts">Visa appgenvägar i sökning</string>
+    <string name="setting_require_full_typing">Kräv fullständigt namn för skyddade appar</string>
+    <string name="setting_require_reboot">Kräv omstart för ändringar</string>
+    <string name="setting_require_reboot_summary">Ändringar av regler, profiler och utlösare gäller efter omstart</string>
+    <string name="setting_hardened_mode">Hardened Mode</string>
+    <string name="setting_hardened_mode_active_summary">Aktivt · Systemnivåskydd</string>
+    <string name="setting_hardened_mode_inactive_summary">Av · Standardfilter</string>
+    <string name="setting_guarded_grace_period">Tidsfrist för skyddade appar</string>
+    <string name="setting_guarded_grace_period_sheet_subtitle">Hur länge en skyddad app hålls öppen i Hardened Mode efter friktionssteget innan den pausas igen.</string>
+    <string name="guarded_grace_immediate">Direkt (vid hemskärm / skärm av)</string>
+    <string name="guarded_grace_minutes_one">1 minut</string>
+    <string name="guarded_grace_minutes_format">%1$d minuter</string>
+    <string name="dpc_admin_description">Aktiverar Dry Toast Hardened Mode för app-paus på OS-nivå och skydd mot ändringar.</string>
+    <string name="hardened_mode_title">Hardened Mode</string>
+    <string name="hardened_mode_status_active_label">STATUS: HARDENED MODE AKTIVT</string>
+    <string name="hardened_mode_status_inactive_label">STATUS: STANDARDLÄGE (AV)</string>
+    <string name="hardened_mode_status_active_body">Dry Toast har Device Owner-behörighet. Blockerade och skyddade appar pausas av Android och självskyddet är aktivt.</string>
+    <string name="hardened_mode_status_inactive_body">Dry Toast kör i standardläge. Blockerade appar döljs i launchern men kan fortfarande öppnas via Senaste, notiser eller länkar.</string>
+    <string name="hardened_mode_section_controls">Hardened Mode-kontroller</string>
+    <string name="setting_block_new_app_installs_title">Blockera nya appinstallationer</string>
+    <string name="setting_block_new_app_installs_summary">Förhindrar installation av nya appar från Google Play eller andra källor</string>
+    <string name="setting_lock_screen_text_title">Låsskärmstext</string>
+    <string name="setting_lock_screen_owner_preview">Den här enheten tillhör %1$s</string>
+    <string name="setting_lock_screen_owner_name_label">Ägarens namn</string>
+    <string name="setting_lock_screen_info_label">Extra rad (valfritt)</string>
+    <string name="setting_lock_screen_info_placeholder">t.ex. Vid upphittande, ring…</string>
+    <string name="hardened_mode_section_capabilities">Vad Hardened Mode tvingar fram</string>
+    <string name="hardened_mode_cap_suspend_title">App-paus på OS-nivå</string>
+    <string name="hardened_mode_cap_suspend_body">Pausar blockerade och skyddade appar i Android (setPackagesSuspended). Skyddade appar öppnas tillfälligt efter friktion och pausas igen efteråt.</string>
+    <string name="hardened_mode_cap_home_title">Låst standardlauncher</string>
+    <string name="hardened_mode_cap_home_body">Låser Dry Toast som standardhemskärm så att den inte kan bytas bort i Android-inställningarna.</string>
+    <string name="hardened_mode_cap_tamper_title">Skydd mot avinstallation</string>
+    <string name="hardened_mode_cap_tamper_body">Inaktiverar Avinstallera, Tvinga stopp och Rensa lagring för Dry Toast medan Hardened Mode är aktivt.</string>
+    <string name="hardened_mode_section_companion">Kompletterande lås</string>
+    <string name="hardened_mode_companion_intro">Hardened Mode täpper till Android-genvägar. Kombinera med inställningslås mot impulsiva ändringar:</string>
+    <string name="hardened_mode_companion_reboot_title">Kräv omstart för ändringar</string>
+    <string name="hardened_mode_companion_reboot_body">Skjuter upp ändringar av regler, profiler och utlösare tills mobilen startas om.</string>
+    <string name="hardened_mode_companion_adb_title">Konsol för Inställningslås</string>
+    <string name="hardened_mode_companion_adb_body">Låser Dry Toast-inställningarna på mobilen tills de låses upp från en annan enhet på drytoast.app/console.</string>
+    <string name="hardened_mode_section_setup">Installation &amp; borttagning</string>
+    <string name="hardened_mode_setup_intro">Hardened Mode kan inte växlas i vanliga menyer. Aktivera eller inaktivera via webbläsarkonsolen på drytoast.app/console (lokalt utan server; offlinekopia finns) eller via USB (ADB).</string>
+    <string name="action_open_hardened_mode_website">Öppna guide för Hardened Mode</string>
+    <string name="section_guide_and_console">GUIDE &amp; KONSOL</string>
+    <string name="setting_docs_title">Dokumentation &amp; guider</string>
+    <string name="setting_docs_summary">Profiler, utlösare, Inställningslås &amp; Hardened Mode</string>
+    <string name="setting_console_title">Konsol för Inställningslås</string>
+    <string name="setting_console_summary">Öppna drytoast.app/console på dator eller annan enhet</string>
+    <string name="second_device_sheet_title">Öppna på annan enhet</string>
+    <string name="second_device_sheet_body">Konsolen använder QR-koder (eller USB från dator) som du skannar med mobilen. Kör lokalt i webbläsaren utan server eller konto, online eller offline:</string>
+    <string name="action_share_link">Dela länk</string>
+    <string name="action_copy_link">Kopiera länk</string>
+    <string name="action_open_on_this_phone">Öppna på denna mobil</string>
+    <string name="toast_link_copied">Länk kopierad</string>
+    <string name="disable_hardened_mode_title">Inaktivera Hardened Mode</string>
+    <string name="disable_hardened_mode_headline">Ta bort Device Owner-skydd?</string>
+    <string name="disable_hardened_mode_body">Inaktivering innebär omedelbart:\n\n• Alla blockerade appar återaktiveras i Android\n• Val av launcher, Tvinga stopp och Avinstallera låses upp\n• Device Owner-behörigheten tas bort permanent</string>
+    <string name="disable_hardened_mode_inactive_body">Hardened Mode (Device Owner) är inte aktivt på den här enheten.</string>
+    <string name="action_disable_hardened_mode">Inaktivera</string>
+    <string name="toast_hardened_mode_disabled">Hardened Mode inaktiverat</string>
+    <string name="challenge_code_label">KOD</string>
+    <string name="challenge_code_supporting">Ange denna 3-siffriga kod på Dry Toast-webbplatsen. Lämnar du skärmen byts koden.</string>
+    <string name="challenge_response_label">6-SIFFRIG KOD</string>
+    <string name="challenge_error_invalid_code">Ogiltig eller utgången kod. Kontrollera den 3-siffriga koden och försök igen.</string>
+    <string name="challenge_multi_window_blocked">Helskärm krävs. Avsluta delad skärm eller flytande fönster.</string>
+    <string name="challenge_keypad_clear">CLR</string>
+    <string name="challenge_keypad_backspace">DEL</string>
+    <string name="settings_lock_title">Inställningslås</string>
+    <string name="settings_lock_headline_unlocked">Låsa inställningar?</string>
+    <string name="settings_lock_headline_locked">Låsa upp inställningar?</string>
+    <string name="settings_lock_body_unlocked">Förhindrar att Inställningar öppnas tills de låses upp via konsolen (online eller offline) eller ADB.</string>
+    <string name="settings_lock_body_locked">Inställningarna är låsta. Ange koden från webbplatsen för att låsa upp.</string>
+    <string name="action_lock_settings">Lås</string>
+    <string name="action_unlock_settings">Lås upp</string>
+    <string name="toast_settings_lock_enabled">Inställningar låsta</string>
+    <string name="toast_settings_lock_disabled">Inställningar upplåsta</string>
+    <string name="dialog_require_reboot_title">Kräva omstart för ändringar?</string>
+    <string name="dialog_require_reboot_message">När läget är aktivt börjar alla framtida ändringar — inklusive att stänga av detta läge — gälla först efter omstart.</string>
+    <string name="action_enable">Aktivera</string>
+    <string name="action_cancel">Avbryt</string>
+    <string name="banner_pending_reboot_title">Väntande ändringar</string>
+    <string name="banner_pending_reboot_body">Starta om enheten för att aktivera sparade ändringar.</string>
+    <string name="action_discard_pending_changes">Kassera</string>
+    <string name="toast_settings_locked">Inställningarna är låsta</string>
+    <string name="toast_home_diagnostics_format">Dry Toast %1$s (%2$d) · Hardened Mode: %3$s</string>
+    <string name="hardened_mode_diagnostic_active">Aktivt</string>
+    <string name="hardened_mode_diagnostic_inactive">Av</string>
+    <string name="action_set_black_wallpaper">Helt svart bakgrund</string>
+    <string name="action_set_black_wallpaper_summary">Använd ren AMOLED-svart på hem- och låsskärm</string>
+    <string name="dialog_black_wallpaper_title">Ställa in helt svart bakgrund?</string>
+    <string name="dialog_black_wallpaper_message">Ersätter dina nuvarande bakgrundsbilder med helt svart AMOLED.</string>
+    <string name="action_apply">Använd</string>
+    <string name="toast_black_wallpaper_applied">Svart bakgrund använd</string>
+    <string name="action_dry_toast_settings">Dry Toast Inställningar</string>
+    <string name="action_set_black_wallpaper_command">Helt svart bakgrund</string>
+    <string name="action_send_feedback">Skicka feedback</string>
+    <string name="action_feedback_is_a_gift">Feedback är en gåva!</string>
+    <string name="action_rate_on_play">Betygsätt på Google Play</string>
+    <string name="feedback_email_subject">Dry Toast feedback</string>
+    <string name="feedback_email_body_template">Appversion: %1$s\nAndroid-version: %2$s\nEnhet: %3$s\n\nSkriv din feedback här.</string>
+    <string name="toast_no_email_app">Ingen e-postapp hittades</string>
+    <string name="section_app_configuration">Appkonfiguration</string>
+    <string name="card_guarded_apps">Skyddade appar</string>
+    <string name="card_blocked_apps">Blockerade appar</string>
+    <string name="label_default_friction">Standardfriktion</string>
+    <string name="friction_typed_intention">Skriv avsikt</string>
+    <string name="friction_drag_sort">Para ihop</string>
+    <string name="friction_caret_tracing">Brödrosttimer</string>
+    <string name="toaster_hint_idle">Håll ned spaken för att rosta</string>
+    <string name="toaster_hint_holding">%1$d / %2$d skivor klara</string>
+    <string name="toaster_hint_ready">Alla %1$d skivor rostade</string>
+    <string name="cd_toaster_lever">Brödrostspak. Håll ned för att rosta.</string>
+    <string name="action_latch_toaster_lever">Tryck ned spaken</string>
+    <string name="action_release_toaster_lever">Släpp spaken</string>
+    <string name="cd_drag_sort_canvas">Matchningssteg</string>
+    <string name="drag_sort_progress_state">%1$d / %2$d par matchade</string>
+    <string name="drag_sort_complete_state">Alla %1$d par matchade</string>
+    <string name="action_match_next_pair">Matcha nästa par</string>
+    <string name="action_match_glyph_format">Matcha %1$s</string>
+    <string name="glyph_name_toast">Rostat bröd</string>
+    <string name="glyph_name_plate">Tallrik</string>
+    <string name="glyph_name_jam_jar">Syltburk</string>
+    <string name="glyph_name_egg_cup">Äggkopp</string>
+    <string name="glyph_name_knife">Kniv</string>
+    <string name="glyph_name_mug">Mugg</string>
+    <string name="action_open_dry_toast_settings">Öppna Dry Toast Inställningar</string>
+    <string name="friction_random">Slumpmässig</string>
+    <string name="action_configure_default_apps">Konfigurera standardregler</string>
+    <string name="action_save">Spara</string>
+    <string name="tier_blocked">Blockerad</string>
+    <string name="tier_guarded">Skyddad</string>
+    <string name="tier_standard">Standard</string>
+    <string name="tier_allow">Tillåt</string>
+    <string name="toggle_allow">TILLÅT</string>
+    <string name="toggle_guard">SKYDD</string>
+    <string name="toggle_block">SPÄRR</string>
+    <string name="toggle_default">BAS</string>
+    <string name="filter_all">Alla</string>
+    <string name="setting_override_friction">Ändra friktion</string>
+    <string name="guarded_subtitle_default_format">SKYDD · standard (%1$s)</string>
+    <string name="guarded_subtitle_override_format">SKYDD · %1$s (egen)</string>
+    <string name="label_empty">tom</string>
+    <string name="label_apps_count">%d appar</string>
+    <string name="label_one_app">1 app</string>
+    <string name="cd_block">Blockera</string>
+    <string name="cd_guard">Skydda</string>
+    <string name="cd_reset">Återställ till standard</string>
+    <string name="cd_delete">Ta bort</string>
+    <string name="cd_add">Lägg till</string>
+    <string name="cd_open_dialer">Öppna telefon</string>
+    <string name="cd_open_help">Snabbreferens</string>
+    <string name="home_help_sheet_title">Snabbreferens</string>
+    <string name="home_help_sheet_subtitle">Offlinegester, kommandon och statusindikatorer.</string>
+    <string name="home_help_item_search_title">Starta &amp; sök</string>
+    <string name="home_help_item_search_body">Tryck på \"Skriv för att öppna…\" eller svep uppåt på hemskärmen.</string>
+    <string name="home_help_item_settings_title">Öppna inställningar</string>
+    <string name="home_help_item_settings_body">Håll ned på hemskärmen i 3 sekunder (eller sök inställningar). Tryck 10× på tom yta för version och status.</string>
+    <string name="home_help_item_commands_title">Inbyggda åtgärder</string>
+    <string name="home_help_item_commands_body">Sök inställningar för menyn · bakgrund för AMOLED-svart · feedback för e-post.</string>
+    <string name="home_help_item_badges_title">Status &amp; märken</string>
+    <string name="home_help_item_badges_body">Färgade rutor visar aktiva profiler; [!] markerar saknad behörighet (tryck för att lösa).</string>
+    <string name="home_help_open_docs">Fullständig guide</string>
+    <string name="action_close">Stäng</string>
+    <string name="cd_time_picker_switch_to_input">Växla till tangentbord</string>
+    <string name="cd_time_picker_switch_to_dial">Växla till urtavla</string>
+    <string name="cd_active_profile">Aktiv profil: %1$s</string>
+    <string name="cd_missing_profile_permissions">Saknade profilbehörigheter</string>
+    <string name="capability_fault_sheet_title">Behörigheter krävs</string>
+    <string name="capability_fault_sheet_body">Följande aktiva profiler saknar behörigheter för att utlösas tillförlitligt:</string>
+    <string name="capability_fault_exact_alarm">Behörighet för exakta alarm krävs</string>
+    <string name="capability_fault_background_location">Platsbehörighet &amp; platstjänster krävs</string>
+    <string name="capability_fault_nfc_hardware">NFC måste vara aktiverat i systeminställningarna</string>
+    <string name="action_dismiss">Stäng</string>
+    <string name="action_grant_permission">Tillåt</string>
+
+    <!-- Action Labels -->
+    <string name="action_go_back">Tillbaka</string>
+    <string name="action_open">Öppna</string>
+
+    <!-- Friction Headers -->
+    <string name="friction_typed_intention_header">SKRIV AVSIKT</string>
+    <string name="friction_typed_intention_input_label">Skriv meningen: %1$s</string>
+    <string name="friction_typed_intention_progress">%1$d av %2$d tecken skrivna</string>
+    <string name="friction_typed_intention_complete">Mening klar</string>
+
+    <string-array name="typed_intention_phrases">
+        <item>Jag behöver använda %s nu</item>
+        <item>Jag öppnar %s medvetet</item>
+        <item>Jag har ett syfte i %s</item>
+        <item>Jag är närvarande i %s</item>
+        <item>Jag väljer att öppna %s</item>
+        <item>Använder %s med tydligt mål</item>
+        <item>Öppnar %s av en anledning</item>
+        <item>Bara det nödvändiga i %s</item>
+        <item>Jag ska slutföra en uppgift</item>
+        <item>Det finns något jag måste göra</item>
+        <item>Jag har ett tydligt mål här</item>
+        <item>Öppnar detta för att arbeta</item>
+        <item>Jag är här för en enda sak</item>
+        <item>Fokus på ett enda resultat</item>
+        <item>Slutför en planerad uppgift</item>
+        <item>Jag vet precis vad jag ska göra</item>
+        <item>Ett kort och riktat besök</item>
+        <item>Gör en sak och stänger sedan</item>
+        <item>Jag lämnar så fort jag är klar</item>
+        <item>Det här tar bara ett ögonblick</item>
+        <item>Min tid i dag är värdefull</item>
+        <item>Jag är inte här för att skrolla</item>
+        <item>Kollar bara det som behövs</item>
+        <item>Stänger direkt när det är klart</item>
+        <item>Medveten om min uppmärksamhet</item>
+        <item>Jag stannar inte kvar här</item>
+        <item>Detta är en medveten handling</item>
+        <item>Agerar med full närvaro</item>
+        <item>En kort paus innan jag börjar</item>
+        <item>Håller det enkelt och lugnt</item>
+    </string-array>
+
+    <!-- Break-Glass NFC Override -->
+    <string name="status_break_glass_format">NÖD · %1$dM KVAR</string>
+    <string name="setting_break_glass">Nödkort</string>
+    <string name="setting_break_glass_unconfigured">Inte konfigurerat</string>
+    <string name="setting_break_glass_configured_summary">Kort sparat · %1$d min</string>
+    <string name="setting_break_glass_active_summary">Aktivt · %1$d min kvar</string>
+    <string name="break_glass_title">Nödkort</string>
+    <string name="break_glass_description">Registrera ett fysiskt NFC-kort (i plånboken eller hos någon du litar på). Håller du mot det tillåts tillfälligt alla appar och installationer innan allt låses igen automatiskt. Inställningslås och Hardened Mode förblir aktiva.</string>
+    <string name="break_glass_active_banner_title">NÖDLÄGE AKTIVT</string>
+    <string name="break_glass_active_banner_body">Alla appar och installationer tillåts tillfälligt (%1$d min kvar). Håll mot kortet igen eller lås nedan.</string>
+    <string name="break_glass_action_relock_now">Lås nu</string>
+    <string name="break_glass_section_card">REGISTRERAT KORT</string>
+    <string name="break_glass_no_card_headline">Inget nödkort registrerat</string>
+    <string name="break_glass_no_card_supporting">Ett fysiskt NFC-kort kan registreras.</string>
+    <string name="break_glass_card_registered_headline">NFC-nödkort</string>
+    <string name="break_glass_card_uid_format">UID: %1$s</string>
+    <string name="break_glass_action_register">Registrera NFC-kort</string>
+    <string name="break_glass_action_replace">Byt kort</string>
+    <string name="break_glass_action_remove">Ta bort</string>
+    <string name="break_glass_action_cancel_scan">Avbryt skanning</string>
+    <string name="break_glass_scanning_prompt">Håll ett NFC-kort mot baksidan av mobilen…</string>
+    <string name="break_glass_section_duration">VARAKTIGHET</string>
+    <string name="break_glass_duration_supporting">Låses automatiskt igen när tiden löper ut.</string>
+    <string name="break_glass_duration_option_format">%1$d min</string>
+    <string name="break_glass_error_collision">Kortet används redan för en NFC-profil. Använd ett annat kort.</string>
+    <string name="break_glass_error_unsupported">Kortet saknar NDEF-stöd. Använd en skrivbar NFC-tagg.</string>
+    <string name="break_glass_error_read_only">Kortet är skrivskyddat och kan inte användas.</string>
+    <string name="break_glass_error_too_small">Kortets minne är för litet för Dry Toast.</string>
+    <string name="break_glass_error_write_failed">Kunde inte skriva till kortet. Håll stilla och försök igen.</string>
+    <string name="break_glass_locked_notice">Inställningslås är aktivt. Lås upp inställningarna för att ändra kortet.</string>
+
+    <!-- Per-profile default rule for unspecified apps -->
+    <string name="profile_default_rule_header">STANDARD FÖR ÖVRIGA APPAR</string>
+    <string name="profile_default_rule_fallthrough">Bas</string>
+    <string name="profile_default_rule_allow_all">Tillåt</string>
+    <string name="profile_default_rule_guard_all">Skydd</string>
+    <string name="profile_default_rule_block_all">Spärr</string>
+    <string name="profile_default_rule_fallthrough_desc">Ospecificerade appar följer lägre profiler eller grundregler.</string>
+    <string name="profile_default_rule_allow_all_desc">Ospecificerade appar tillåts och åsidosätter grundreglerna.</string>
+    <string name="profile_default_rule_guard_all_desc">Ospecificerade appar kräver ett friktionssteg innan de öppnas.</string>
+    <string name="profile_default_rule_block_all_desc">Ospecificerade appar blockeras (telefonappen är alltid tillåten).</string>
+    <string name="profile_default_rule_summary_allow_all">Standard: Tillåt alla</string>
+    <string name="profile_default_rule_summary_guard_all">Standard: Skydda alla</string>
+    <string name="profile_default_rule_summary_block_all">Standard: Blockera alla</string>
+    <string name="profile_apps_inherit_default">Alla appar följer grundreglerna</string>
+    <string name="profile_app_rule_counts_format">%1$d spär. · %2$d skydd. · %3$d till.</string>
+    <string name="profile_app_summary_with_default_format">%1$s · %2$s</string>
+    <string name="profile_edit_action_schedule">Schema</string>
+    <string name="profile_edit_action_location">Plats</string>
+    <string name="profile_edit_action_nfc">NFC</string>
+    <string name="profile_edit_action_triggers">Regler</string>
+
+    <!-- Local JSON configuration export & import -->
+    <string name="section_backup_and_restore">Säkerhetskopia &amp; återställning</string>
+    <string name="setting_export_config_title">Exportera konfiguration</string>
+    <string name="setting_export_config_summary">Spara profiler, utlösare och regler som lokal JSON-fil</string>
+    <string name="setting_import_config_title">Importera konfiguration</string>
+    <string name="setting_import_config_summary">Återställ profiler, utlösare och regler från lokal JSON-fil</string>
+    <string name="setting_import_config_locked_summary">Låst medan Inställningslås är aktivt</string>
+    <string name="sheet_export_config_title">Exportera konfiguration</string>
+    <string name="sheet_export_config_desc">Lämna tomt för vanlig JSON eller ange lösenfras för AES-256-GCM-kryptering.</string>
+    <string name="sheet_export_passphrase_label">Lösenfras (valfritt)</string>
+    <string name="sheet_export_confirm_passphrase_label">Bekräfta lösenfras</string>
+    <string name="sheet_export_passphrase_mismatch">Lösenfraserna matchar inte</string>
+    <string name="sheet_export_save_action">Spara kopia</string>
+    <string name="sheet_import_passphrase_title">Krypterad säkerhetskopia</string>
+    <string name="sheet_import_passphrase_desc">Ange lösenfrasen som användes vid exporten.</string>
+    <string name="sheet_import_passphrase_label">Lösenfras</string>
+    <string name="sheet_import_unlock_action">Dekryptera &amp; importera</string>
+    <string name="backup_export_success">Konfiguration exporterad</string>
+    <string name="backup_export_failed">Kunde inte spara säkerhetskopian</string>
+    <string name="backup_import_success">Konfiguration importerad</string>
+    <string name="backup_import_staged">Konfiguration redo — starta om för att aktivera</string>
+    <string name="backup_import_locked">Inställningslås är aktivt. Lås upp före import.</string>
+    <string name="backup_import_read_failed">Kunde inte läsa vald fil</string>
+    <string name="backup_import_wrong_passphrase">Fel lösenfras eller ändrad fil</string>
+    <string name="backup_import_too_large">Säkerhetskopian är för stor</string>
+    <string name="backup_import_invalid_format">Filen är inte en giltig Dry Toast-kopia</string>
+    <string name="backup_import_unsupported_version">Versionen på säkerhetskopian stöds inte</string>
+    <string name="backup_import_invalid_values_format">Ogiltig konfiguration: %1$s</string>
+    <string name="backup_default_filename">drytoast-config.json</string>
+</resources>
