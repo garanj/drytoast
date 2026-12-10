@@ -1,0 +1,33 @@
+Turn your Android smartphone into a calm, distraction-free dumb phone.
+
+Dry Toast is a minimalist, text-only Android launcher engineered like a precision instrument rather than an entertainment console. No icon grids, no notification badges, no feeds, no subscriptions, and zero internet permission.
+
+QUIET BY DEFAULT
+• Text-only home screen with clock, date, optional unlock/rest counter, and up to 7 pinned daily tools.
+• Instant fuzzy search: type a few letters to launch any allowed app, app shortcut, or built-in action.
+• Dark AMOLED (pure black) and Light / E-Ink (high-contrast daylight & e-ink paper) themes, plus System Auto.
+• Adaptive layouts for phones, 7-inch and 10-inch tablets, and foldables (two-pane Settings).
+
+ALLOW, GUARD, OR BLOCK
+Every installed app sits in one of three clear states:
+• Allow: opens immediately with zero delay.
+• Guard: introduces deliberate, tactile friction before opening — type your intention, trace the mechanical toaster lever, or solve a brief puzzle to break autopilot scrolling.
+• Block: hidden completely from your home screen and search index.
+• Your system Dialer is permanently allowlisted for emergency calls.
+
+PRIORITY FOCUS PROFILES (TIME, PLACE & NFC)
+Create stacked focus profiles (Deep Work, Bedtime, Weekend, Study) with deterministic top-down priority:
+• Schedule triggers (days of week and time windows, including overnight ranges).
+• Geofence triggers (automatically switch rules at home, office, or library).
+• NFC tag triggers (tap a physical desk or bedside NFC sticker to snap into a profile).
+• Manual overrides when you need immediate focus.
+
+COMMITMENT LAYERS (OPTIONAL)
+• Reboot-to-apply staging: edits to rules or profiles take effect only after restarting your phone.
+• Settings Lock: lock Settings behind a second-device QR + 6-digit offline challenge code (or ADB).
+• Optional Hardened Mode (Device Owner): enforces OS-level package suspension (setPackagesSuspended) and persistent default home protection without any Accessibility Service.
+
+100% OFFLINE & OPEN SOURCE
+• Zero android.permission.INTERNET — technically incapable of sending telemetry, analytics, or crash reports.
+• Zero Accessibility Service for app blocking — no screen scraping or persistent overlays.
+• Lightweight memory footprint (< 30 MB PSS) and Apache-2.0 licensed open source.

@@ -33,6 +33,13 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Omit Google Play's encrypted dependency blob for clean F-Droid / IzzyOnDroid APKCheck
+    // and reproducible APK builds.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     signingConfigs {
         val keystorePath = System.getenv("SIGNING_KEYSTORE_PATH")
         val storePasswordEnv = System.getenv("SIGNING_STORE_PASSWORD")

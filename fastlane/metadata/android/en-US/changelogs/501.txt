@@ -1,0 +1,4 @@
+• Added optional Light / E-Ink theme mode (Dark, Light, and System Auto) with high-contrast monochrome surfaces and Frame-0 startup theme matching.
+• Updated the mechanical toaster friction surface to adapt seamlessly to both Dark AMOLED and Light / E-Ink polarities.
+• Added theme mode support to configuration backup/restore.
+• Improved foldable and soft-keyboard handling in settings sheets.
