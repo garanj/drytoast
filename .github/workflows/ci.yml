@@ -47,7 +47,7 @@ jobs:
           while IFS= read -r file; do
             [[ -z "$file" ]] && continue
             case "$file" in
-              site/*|firebase.json|.firebaserc|.agent/*|*.md|LICENSE)
+              site/*|fastlane/*|firebase.json|.firebaserc|.agent/*|*.md|LICENSE)
                 ;;
               *)
                 ANDROID_CHANGED="true"
