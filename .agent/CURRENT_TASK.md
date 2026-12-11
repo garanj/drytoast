@@ -1,11 +1,10 @@
 # Current Task
 
-- **Issue:** [#294](https://github.com/garanj/drytoast/issues/294) (`chore(release): add IzzyOnDroid / F-Droid Fastlane metadata and disable APK dependency blob`)
-- **Branch:** `chore/294-izzyondroid-fastlane-metadata`
+- **Issue:** [#296](https://github.com/garanj/drytoast/issues/296) (`docs(play-store): add 1024x500 Dual-Polarity Studio Feature Graphic to store and Fastlane assets`)
+- **Branch:** `docs/296-feature-graphic`
 - **Status:** Ready for Review
 
 ## Checklist
-- [x] Add `fastlane/metadata/android/en-US/` (`title.txt`, `short_description.txt`, `full_description.txt`, `changelogs/501.txt`, and phone/7-inch/10-inch screenshots).
-- [x] Add `dependenciesInfo { includeInApk = false; includeInBundle = false }` to `app/build.gradle.kts` for clean IzzyOnDroid `APKCheck` & reproducible builds.
-- [x] Add `fastlane/*` to `.github/workflows/ci.yml` non-Android skip list.
-- [x] Validate Fastlane character limits, run `./gradlew spotlessCheck verifyArchitectureGuardrails`, and open PR (`Closes #294`) assigned to `garanj`.
+- [x] Generate `1024 × 500` Dual-Polarity Studio Feature Graphic with dedicated center Play-button safe zone (`x = 512, y = 250`) and dual Dark AMOLED + Light / E-Ink Toaster framing.
+- [x] Add `docs/play-store/feature_graphic_1024x500.png` and `fastlane/metadata/android/en-US/images/featureGraphic.png`.
+- [x] Open PR (`Closes #296`) assigned to `garanj`.
