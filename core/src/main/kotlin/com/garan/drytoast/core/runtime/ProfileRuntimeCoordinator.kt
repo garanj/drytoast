@@ -72,6 +72,9 @@ class ProfileRuntimeCoordinator(
     private var hadScheduledScreenOffGuardedLeaseAlarm: Boolean = false
 
     @Volatile
+    private var lockEpoch: Long = 0L
+
+    @Volatile
     private var lastSettings: DryToastSettings? = null
 
     @Volatile
@@ -100,22 +103,30 @@ class ProfileRuntimeCoordinator(
             locationSource?.refreshLocation()
         }
         return mutex.withLock {
-            currentNfcLatches = settings.nfcLatches
-            currentNfcDailyUsage = settings.nfcDailyUsage
-            lastSettings = settings
-            val snapshot = reconcileLocked(settings, loadedCandidateComponents)
-            val extraExpiryMillis = resolveExtraAlarmExpiryMillis(
-                settings = snapshot.settings,
-                breakGlassActive = snapshot.breakGlassActive,
-            )
-            hadScheduledScreenOffGuardedLeaseAlarm = hasActiveScreenOffGuardedLease()
-            scheduleAlarmScheduler.syncNextScheduleAlarm(
-                profiles = snapshot.settings.customProfiles,
-                savedTriggers = snapshot.settings.savedTriggers,
-                nfcLatches = snapshot.activeNfcLatches,
-                extraExpiryEpochMillis = extraExpiryMillis,
-            )
-            snapshot
+            try {
+                currentNfcLatches = settings.nfcLatches
+                currentNfcDailyUsage = settings.nfcDailyUsage
+                lastSettings = settings
+                val snapshot = reconcileLocked(
+                    settings = settings,
+                    loadedCandidateComponents = loadedCandidateComponents,
+                    fromRepositorySnapshot = settingsRepository != null,
+                )
+                val extraExpiryMillis = resolveExtraAlarmExpiryMillis(
+                    settings = snapshot.settings,
+                    breakGlassActive = snapshot.breakGlassActive,
+                )
+                hadScheduledScreenOffGuardedLeaseAlarm = hasActiveScreenOffGuardedLease()
+                scheduleAlarmScheduler.syncNextScheduleAlarm(
+                    profiles = snapshot.settings.customProfiles,
+                    savedTriggers = snapshot.settings.savedTriggers,
+                    nfcLatches = snapshot.activeNfcLatches,
+                    extraExpiryEpochMillis = extraExpiryMillis,
+                )
+                snapshot
+            } finally {
+                lockEpoch++
+            }
         }
     }
 
@@ -126,44 +137,67 @@ class ProfileRuntimeCoordinator(
         syncAlarms: Boolean = false,
         preserveInMemoryLatchesWhenOverrideEmpty: Boolean = false,
     ): ProfileRuntimeSnapshot? {
-        val preSettings = settingsOverride ?: settingsRepository?.getSettings() ?: lastSettings ?: return null
-        if (hasEnabledGeoProfiles(preSettings) &&
-            (refreshLocationOnGeo || locationSource?.currentLocation?.value == null)
-        ) {
-            locationSource?.refreshLocation()
+        val preEpoch = lockEpoch
+        val shouldCheckGeoRefresh =
+            locationSource != null && (refreshLocationOnGeo || locationSource.currentLocation.value == null)
+        var preReadSettings: DryToastSettings? = null
+        var didRefreshLocation = false
+        if (shouldCheckGeoRefresh) {
+            val preSettings = settingsOverride ?: settingsRepository?.getSettings() ?: lastSettings ?: return null
+            preReadSettings = preSettings
+            if (hasEnabledGeoProfiles(preSettings)) {
+                locationSource.refreshLocation()
+                didRefreshLocation = true
+            }
         }
         return mutex.withLock {
-            val effectiveInput = settingsOverride ?: settingsRepository?.getSettings() ?: lastSettings
-                ?: return@withLock null
-            if (settingsOverride == null) {
-                currentNfcLatches = effectiveInput.nfcLatches
-                currentNfcDailyUsage = effectiveInput.nfcDailyUsage
-            } else if (!preserveInMemoryLatchesWhenOverrideEmpty || settingsOverride.nfcLatches.isNotEmpty()) {
-                currentNfcLatches = settingsOverride.nfcLatches
-                currentNfcDailyUsage = settingsOverride.nfcDailyUsage
-            }
-            lastSettings = effectiveInput
-            val hadBreakGlassTimestamp = effectiveInput.breakGlassUntilEpochMillis != null
-            val snapshot = reconcileLocked(effectiveInput, loadedCandidateComponents)
-            val hasScreenOffLeaseAlarm = hasActiveScreenOffGuardedLease()
-            if (syncAlarms ||
-                snapshot.breakGlassActive ||
-                hadBreakGlassTimestamp ||
-                hasScreenOffLeaseAlarm ||
-                hadScheduledScreenOffGuardedLeaseAlarm
-            ) {
-                hadScheduledScreenOffGuardedLeaseAlarm = hasScreenOffLeaseAlarm
-                scheduleAlarmScheduler.syncNextScheduleAlarm(
-                    profiles = snapshot.settings.customProfiles,
-                    savedTriggers = snapshot.settings.savedTriggers,
-                    nfcLatches = snapshot.activeNfcLatches,
-                    extraExpiryEpochMillis = resolveExtraAlarmExpiryMillis(
-                        settings = snapshot.settings,
-                        breakGlassActive = snapshot.breakGlassActive,
-                    ),
+            try {
+                val reusablePreSettings = if (!didRefreshLocation && lockEpoch == preEpoch) {
+                    preReadSettings
+                } else {
+                    null
+                }
+                val effectiveInput = settingsOverride
+                    ?: reusablePreSettings
+                    ?: settingsRepository?.getSettings()
+                    ?: lastSettings
+                    ?: return@withLock null
+                if (settingsOverride == null) {
+                    currentNfcLatches = effectiveInput.nfcLatches
+                    currentNfcDailyUsage = effectiveInput.nfcDailyUsage
+                } else if (!preserveInMemoryLatchesWhenOverrideEmpty || settingsOverride.nfcLatches.isNotEmpty()) {
+                    currentNfcLatches = settingsOverride.nfcLatches
+                    currentNfcDailyUsage = settingsOverride.nfcDailyUsage
+                }
+                lastSettings = effectiveInput
+                val hadBreakGlassTimestamp = effectiveInput.breakGlassUntilEpochMillis != null
+                val snapshot = reconcileLocked(
+                    settings = effectiveInput,
+                    loadedCandidateComponents = loadedCandidateComponents,
+                    fromRepositorySnapshot = settingsOverride == null && settingsRepository != null,
                 )
+                val hasScreenOffLeaseAlarm = hasActiveScreenOffGuardedLease()
+                if (syncAlarms ||
+                    snapshot.breakGlassActive ||
+                    hadBreakGlassTimestamp ||
+                    hasScreenOffLeaseAlarm ||
+                    hadScheduledScreenOffGuardedLeaseAlarm
+                ) {
+                    hadScheduledScreenOffGuardedLeaseAlarm = hasScreenOffLeaseAlarm
+                    scheduleAlarmScheduler.syncNextScheduleAlarm(
+                        profiles = snapshot.settings.customProfiles,
+                        savedTriggers = snapshot.settings.savedTriggers,
+                        nfcLatches = snapshot.activeNfcLatches,
+                        extraExpiryEpochMillis = resolveExtraAlarmExpiryMillis(
+                            settings = snapshot.settings,
+                            breakGlassActive = snapshot.breakGlassActive,
+                        ),
+                    )
+                }
+                snapshot
+            } finally {
+                lockEpoch++
             }
-            snapshot
         }
     }
 
@@ -171,87 +205,108 @@ class ProfileRuntimeCoordinator(
         rawUid: String,
         loadedCandidateComponents: Collection<ComponentKey> = emptyList(),
     ): ProfileRuntimeSnapshot? {
+        val preEpoch = lockEpoch
         val preSettings = settingsRepository?.getSettings() ?: lastSettings ?: return null
-        if (hasEnabledGeoProfiles(preSettings) && locationSource?.currentLocation?.value == null) {
-            locationSource?.refreshLocation()
+        var didRefreshLocation = false
+        if (hasEnabledGeoProfiles(preSettings) && locationSource != null) {
+            locationSource.refreshLocation()
+            didRefreshLocation = true
         }
         return mutex.withLock {
-            val effective = settingsRepository?.getSettings() ?: lastSettings ?: return@withLock null
-            if (settingsRepository != null) {
-                currentNfcLatches = effective.nfcLatches
-                currentNfcDailyUsage = effective.nfcDailyUsage
-            }
-            lastSettings = effective
-            val nowMillis = nowEpochMillisProvider()
-
-            if (cascadingEngine.matchesBreakGlassTag(rawUid, effective.general.breakGlassTagUid)) {
-                val nextUntil = if (effective.isBreakGlassActive(nowMillis)) {
-                    null
+            try {
+                val reusablePreSettings = if (!didRefreshLocation && lockEpoch == preEpoch) {
+                    preSettings
                 } else {
-                    nowMillis + effective.general.breakGlassDurationMinutes.coerceAtLeast(1) * 60_000L
+                    null
                 }
-                val updatedSettings = effective.copy(breakGlassUntilEpochMillis = nextUntil)
+                val effective = reusablePreSettings ?: settingsRepository?.getSettings() ?: lastSettings
+                    ?: return@withLock null
+                if (settingsRepository != null) {
+                    currentNfcLatches = effective.nfcLatches
+                    currentNfcDailyUsage = effective.nfcDailyUsage
+                }
+                lastSettings = effective
+                val nowMillis = nowEpochMillisProvider()
+
+                if (cascadingEngine.matchesBreakGlassTag(rawUid, effective.general.breakGlassTagUid)) {
+                    val nextUntil = if (effective.isBreakGlassActive(nowMillis)) {
+                        null
+                    } else {
+                        nowMillis + effective.general.breakGlassDurationMinutes.coerceAtLeast(1) * 60_000L
+                    }
+                    val updatedSettings = effective.copy(breakGlassUntilEpochMillis = nextUntil)
+                    lastSettings = updatedSettings
+                    settingsRepository?.updateBreakGlassUntil(nextUntil)
+                    hapticEngine.relaySnap()
+                    val snapshot = reconcileLocked(
+                        settings = updatedSettings,
+                        loadedCandidateComponents = loadedCandidateComponents,
+                        fromRepositorySnapshot = settingsRepository != null,
+                    )
+                    scheduleAlarmScheduler.syncNextScheduleAlarm(
+                        profiles = snapshot.settings.customProfiles,
+                        savedTriggers = snapshot.settings.savedTriggers,
+                        nfcLatches = snapshot.activeNfcLatches,
+                        extraExpiryEpochMillis = nextUntil,
+                    )
+                    return@withLock snapshot
+                }
+
+                val now = clockSource.now()
+                val currentLocation = locationSource?.currentLocation?.value
+                val tapResult = cascadingEngine.processNfcTagTap(
+                    rawTagUid = rawUid,
+                    customProfiles = effective.customProfiles,
+                    savedTriggers = effective.savedTriggers,
+                    currentDay = now.dayOfWeek,
+                    currentTime = now.timeOfDay,
+                    currentLocation = currentLocation,
+                    previouslyActiveTriggerIds = previouslyActiveTriggerIds,
+                    previouslyActiveProfileIds = previouslyActiveProfileIds,
+                    currentNfcLatches = currentNfcLatches,
+                    nowEpochMillis = nowMillis,
+                    currentDailyUsage = currentNfcDailyUsage,
+                    currentLocalDate = now.localDate,
+                )
+                val latchesChanged = tapResult.updatedLatches != currentNfcLatches
+                val usageChanged = tapResult.updatedDailyUsage != currentNfcDailyUsage
+                currentNfcLatches = tapResult.updatedLatches
+                currentNfcDailyUsage = tapResult.updatedDailyUsage
+                val updatedSettings = effective.copy(
+                    nfcLatches = currentNfcLatches,
+                    nfcDailyUsage = currentNfcDailyUsage,
+                )
                 lastSettings = updatedSettings
-                settingsRepository?.updateBreakGlassUntil(nextUntil)
-                hapticEngine.relaySnap()
-                val snapshot = reconcileLocked(updatedSettings, loadedCandidateComponents)
+                if (latchesChanged || usageChanged) {
+                    settingsRepository?.updateNfcLatches(
+                        latches = currentNfcLatches,
+                        dailyUsage = currentNfcDailyUsage,
+                    )
+                }
+                when (tapResult.outcome) {
+                    NfcTapOutcome.LATCHED_ON,
+                    NfcTapOutcome.UNLATCHED_OFF,
+                    -> hapticEngine.relaySnap()
+                    NfcTapOutcome.COMPANION_CONDITIONS_NOT_MET,
+                    NfcTapOutcome.DAILY_LIMIT_REACHED,
+                    -> hapticEngine.resistanceDetent()
+                    NfcTapOutcome.UNRECOGNIZED_TAG -> Unit
+                }
+                val snapshot = reconcileLocked(
+                    settings = updatedSettings,
+                    loadedCandidateComponents = loadedCandidateComponents,
+                    fromRepositorySnapshot = settingsRepository != null,
+                )
                 scheduleAlarmScheduler.syncNextScheduleAlarm(
                     profiles = snapshot.settings.customProfiles,
                     savedTriggers = snapshot.settings.savedTriggers,
                     nfcLatches = snapshot.activeNfcLatches,
-                    extraExpiryEpochMillis = nextUntil,
+                    extraExpiryEpochMillis = snapshot.settings.breakGlassUntilEpochMillis?.takeIf { it > nowMillis },
                 )
-                return@withLock snapshot
+                snapshot
+            } finally {
+                lockEpoch++
             }
-
-            val now = clockSource.now()
-            val currentLocation = locationSource?.currentLocation?.value
-            val tapResult = cascadingEngine.processNfcTagTap(
-                rawTagUid = rawUid,
-                customProfiles = effective.customProfiles,
-                savedTriggers = effective.savedTriggers,
-                currentDay = now.dayOfWeek,
-                currentTime = now.timeOfDay,
-                currentLocation = currentLocation,
-                previouslyActiveTriggerIds = previouslyActiveTriggerIds,
-                previouslyActiveProfileIds = previouslyActiveProfileIds,
-                currentNfcLatches = currentNfcLatches,
-                nowEpochMillis = nowMillis,
-                currentDailyUsage = currentNfcDailyUsage,
-                currentLocalDate = now.localDate,
-            )
-            val latchesChanged = tapResult.updatedLatches != currentNfcLatches
-            val usageChanged = tapResult.updatedDailyUsage != currentNfcDailyUsage
-            currentNfcLatches = tapResult.updatedLatches
-            currentNfcDailyUsage = tapResult.updatedDailyUsage
-            val updatedSettings = effective.copy(
-                nfcLatches = currentNfcLatches,
-                nfcDailyUsage = currentNfcDailyUsage,
-            )
-            lastSettings = updatedSettings
-            if (latchesChanged || usageChanged) {
-                settingsRepository?.updateNfcLatches(
-                    latches = currentNfcLatches,
-                    dailyUsage = currentNfcDailyUsage,
-                )
-            }
-            when (tapResult.outcome) {
-                NfcTapOutcome.LATCHED_ON,
-                NfcTapOutcome.UNLATCHED_OFF,
-                -> hapticEngine.relaySnap()
-                NfcTapOutcome.COMPANION_CONDITIONS_NOT_MET,
-                NfcTapOutcome.DAILY_LIMIT_REACHED,
-                -> hapticEngine.resistanceDetent()
-                NfcTapOutcome.UNRECOGNIZED_TAG -> Unit
-            }
-            val snapshot = reconcileLocked(updatedSettings, loadedCandidateComponents)
-            scheduleAlarmScheduler.syncNextScheduleAlarm(
-                profiles = snapshot.settings.customProfiles,
-                savedTriggers = snapshot.settings.savedTriggers,
-                nfcLatches = snapshot.activeNfcLatches,
-                extraExpiryEpochMillis = snapshot.settings.breakGlassUntilEpochMillis?.takeIf { it > nowMillis },
-            )
-            snapshot
         }
     }
 
@@ -281,6 +336,7 @@ class ProfileRuntimeCoordinator(
     private suspend fun reconcileLocked(
         settings: DryToastSettings,
         loadedCandidateComponents: Collection<ComponentKey>,
+        fromRepositorySnapshot: Boolean = false,
     ): ProfileRuntimeSnapshot {
         val now = clockSource.now()
         val nowMillis = nowEpochMillisProvider()
@@ -373,6 +429,7 @@ class ProfileRuntimeCoordinator(
             blockedComponents = workingSet.blockedComponents,
             defaultDialerPackage = dialerPkg,
             guardedComponents = workingSet.guardedComponents,
+            settingsSnapshot = if (fromRepositorySnapshot) resolvedSettings else null,
         )
 
         return ProfileRuntimeSnapshot(

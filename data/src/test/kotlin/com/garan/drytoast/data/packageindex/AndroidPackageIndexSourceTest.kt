@@ -753,4 +753,70 @@ class AndroidPackageIndexSourceTest {
                 ),
             ).inOrder()
         }
+
+    @Test
+    fun `observePackageChanges shares single LauncherApps callback across subscribers and unregisters`() =
+        runTest(testDispatcher) {
+            val user = Process.myUserHandle()
+            registerUserProfile(user, 0L)
+            val callbacksList = ReflectionHelpers.getStaticField<MutableList<*>>(
+                org.robolectric.shadows.ShadowLauncherApps::class.java,
+                "callbacks",
+            )
+            callbacksList.clear()
+
+            val events1 = mutableListOf<PackageChangeEvent>()
+            val events2 = mutableListOf<PackageChangeEvent>()
+            val job1 = launch(testDispatcher) {
+                packageIndexSource.observePackageChanges().collect { events1.add(it) }
+            }
+            val job2 = launch(testDispatcher) {
+                packageIndexSource.observePackageChanges().collect { events2.add(it) }
+            }
+            testScheduler.runCurrent()
+
+            // Two concurrent UI subscribers must share ONE OS LauncherApps.Callback registration
+            assertThat(callbacksList).hasSize(1)
+
+            val addedComp = ComponentName("com.example.shared", "com.example.shared.MainActivity")
+            val addedInfo = createLauncherActivityInfo(addedComp, "Shared App", user)
+            shadowLauncherApps.addActivity(user, addedInfo)
+            shadowLauncherApps.notifyPackageAdded("com.example.shared")
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            testScheduler.runCurrent()
+
+            val expectedAdded = PackageChangeEvent.Added(
+                InstalledApp(
+                    ComponentKey("com.example.shared", "com.example.shared.MainActivity", 0L),
+                    "Shared App",
+                ),
+            )
+            assertThat(events1).containsExactly(expectedAdded)
+            assertThat(events2).containsExactly(expectedAdded)
+
+            // Both subscribers also receive the exact component Removed event (zero knownComponents race!)
+            events1.clear()
+            events2.clear()
+            shadowLauncherApps.notifyPackageRemoved("com.example.shared")
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            testScheduler.runCurrent()
+
+            val expectedRemoved = PackageChangeEvent.Removed(
+                component = ComponentKey("com.example.shared", "com.example.shared.MainActivity", 0L),
+                isTemporaryUnavailable = false,
+                isPackageRemoved = true,
+            )
+            assertThat(events1).containsExactly(expectedRemoved)
+            assertThat(events2).containsExactly(expectedRemoved)
+
+            // Cancelling subscriber 1 keeps the shared callback registered for subscriber 2
+            job1.cancel()
+            testScheduler.runCurrent()
+            assertThat(callbacksList).hasSize(1)
+
+            // Cancelling the last subscriber unregisters the OS callback completely
+            job2.cancel()
+            testScheduler.runCurrent()
+            assertThat(callbacksList).isEmpty()
+        }
 }

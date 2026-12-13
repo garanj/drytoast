@@ -1,6 +1,7 @@
 package com.garan.drytoast.core.port
 
 import com.garan.drytoast.core.model.ComponentKey
+import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.FrictionPolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -62,6 +63,22 @@ interface AppAccessController {
         defaultDialerPackage: String,
         guardedComponents: Set<ComponentKey> = emptySet(),
     ): Set<String> = emptySet()
+
+    /**
+     * Overload accepting an already-resolved [settingsSnapshot] from [SettingsRepository] so
+     * runtime reconciliation pipelines do not re-query [SettingsRepository.getSettings] within
+     * the same pass. Defaults to delegating to the 3-argument [reconcileBlockedPackages].
+     */
+    suspend fun reconcileBlockedPackages(
+        blockedComponents: Set<ComponentKey>,
+        defaultDialerPackage: String,
+        guardedComponents: Set<ComponentKey>,
+        settingsSnapshot: DryToastSettings?,
+    ): Set<String> = reconcileBlockedPackages(
+        blockedComponents = blockedComponents,
+        defaultDialerPackage = defaultDialerPackage,
+        guardedComponents = guardedComponents,
+    )
 
     /**
      * Temporarily unsuspends a Guarded [component] prior to launch after passing a friction gate,

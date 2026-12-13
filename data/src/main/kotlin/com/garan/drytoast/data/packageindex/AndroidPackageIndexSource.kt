@@ -15,12 +15,15 @@ import com.garan.drytoast.core.port.PackageIndexSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
@@ -80,6 +83,39 @@ class AndroidPackageIndexSource internal constructor(
 
     // Tracks known installed components to resolve activities upon onPackageRemoved events
     private val knownComponents = ConcurrentHashMap<ComponentKey, String>()
+    private val observerScope = CoroutineScope(SupervisorJob() + ioDispatcher)
+
+    private val sharedPackageChanges: Flow<PackageChangeEvent> = callbackFlow {
+        val workChannel = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+        launch {
+            for (work in workChannel) {
+                work()
+            }
+        }
+
+        val callback = createLauncherCallback(
+            retryScope = this,
+            enqueueWork = { work -> workChannel.trySend(work) },
+            onEvent = { event -> trySend(event) },
+        )
+
+        synchronized(launcherApps) {
+            launcherApps.registerCallback(callback, mainHandler)
+        }
+
+        awaitClose {
+            workChannel.close()
+            synchronized(launcherApps) {
+                launcherApps.unregisterCallback(callback)
+            }
+        }
+    }
+        .flowOn(ioDispatcher)
+        .shareIn(
+            scope = observerScope,
+            started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 0L, replayExpirationMillis = 0L),
+            replay = 0,
+        )
 
     override suspend fun getInstalledApps(): List<InstalledApp> = withContext(ioDispatcher) {
         val apps = mutableListOf<InstalledApp>()
@@ -236,31 +272,7 @@ class AndroidPackageIndexSource internal constructor(
             .map { it.second }
     }
 
-    override fun observePackageChanges(): Flow<PackageChangeEvent> = callbackFlow {
-        val workChannel = Channel<suspend () -> Unit>(Channel.UNLIMITED)
-        launch {
-            for (work in workChannel) {
-                work()
-            }
-        }
-
-        val callback = createLauncherCallback(
-            retryScope = this,
-            enqueueWork = { work -> workChannel.trySend(work) },
-            onEvent = { event -> trySend(event) },
-        )
-
-        synchronized(launcherApps) {
-            launcherApps.registerCallback(callback, mainHandler)
-        }
-
-        awaitClose {
-            workChannel.close()
-            synchronized(launcherApps) {
-                launcherApps.unregisterCallback(callback)
-            }
-        }
-    }.flowOn(ioDispatcher)
+    override fun observePackageChanges(): Flow<PackageChangeEvent> = sharedPackageChanges
 
     internal fun createLauncherCallback(
         retryScope: CoroutineScope? = null,

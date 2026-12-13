@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.location.Location
 import android.location.LocationManager
+import android.nfc.NfcAdapter
+import android.os.Looper
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import com.garan.drytoast.DryToastAppContainer
@@ -29,9 +31,11 @@ import com.garan.drytoast.core.port.ScheduleAlarmScheduler
 import com.garan.drytoast.dpc.DryToastProvisioningActivity
 import com.garan.drytoast.schedule.AndroidScheduleAlarmScheduler
 import com.garan.drytoast.schedule.ScheduleAlarmReceiver
+import com.garan.drytoast.schedule.ScheduleTransitionNotifier
 import com.garan.drytoast.ui.search.SearchViewModel
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -42,7 +46,9 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -66,6 +72,14 @@ class DryToastRuntimeCoordinationTest {
     @After
     fun tearDown() {
         DryToastAppContainer.from(context).scheduleAlarmSchedulerOverrideForTesting = null
+    }
+
+    private fun awaitCondition(timeoutMs: Long = 3_000L, predicate: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (!predicate() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(15L)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -456,6 +470,138 @@ class DryToastRuntimeCoordinationTest {
             container.settingsRepository.updateDpcSuspendedPackages(emptySet())
             container.settingsRepository.updateCustomProfiles(emptyList())
             container.settingsRepository.updateBaseProfile(com.garan.drytoast.core.model.BaseProfileSettings())
+        }
+    }
+
+    @Test
+    fun headlessGeoReconcile_refreshesWarmAndAsyncLocationAndHandlesDynamicModeChangedBroadcast() = runTest {
+        val dpm = context.getSystemService(DevicePolicyManager::class.java)
+        val pm = context.packageManager
+        val socialPkg = "com.social.geo"
+        val socialComp = ComponentKey(socialPkg, "$socialPkg.MainActivity", 0L)
+        shadowOf(pm).installPackage(
+            android.content.pm.PackageInfo().apply {
+                packageName = socialPkg
+                applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = socialPkg }
+            },
+        )
+        shadowOf(locationManager).setProviderEnabled(LocationManager.FUSED_PROVIDER, false)
+        shadowOf(locationManager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, false)
+        shadowOf(locationManager).setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+
+        val container = DryToastAppContainer(context)
+        container.packageIndexSourceOverrideForTesting = object : com.garan.drytoast.core.port.PackageIndexSource {
+            override suspend fun getInstalledApps() = emptyList<com.garan.drytoast.core.model.InstalledApp>()
+            override suspend fun getInstalledComponents() = listOf(socialComp)
+            override fun observePackageChanges() =
+                kotlinx.coroutines.flow.emptyFlow<com.garan.drytoast.core.port.PackageChangeEvent>()
+        }
+
+        val officeProfile = CustomProfile(
+            id = "office-geo-dpc",
+            name = "Office Geo DPC",
+            enabled = true,
+            trigger = ProfileTrigger.Geo(
+                GeoTrigger(latitude = 0.0, longitude = 0.0, radiusMeters = 100, mode = GeoTriggerMode.INSIDE),
+            ),
+            appAssignments = mapOf(socialComp to AppAssignment.Blocked),
+        )
+        val adminComponent = com.garan.drytoast.dpc.DryToastDeviceAdminReceiver.getComponentName(context)
+        shadowOf(dpm).setDeviceOwner(adminComponent)
+        container.deviceOwnerOverrideForTesting = true
+        container.settingsRepository.updateCustomProfiles(listOf(officeProfile))
+        container.startLocationLifecycleMonitor()
+        container.startHardwareCapabilityMonitor()
+
+        try {
+            // 1. Seed fresh Home coordinate (1.0, 1.0) -> headless reconcile populates currentLocation (not suspended)
+            setGpsLocation(lat = 1.0, lon = 1.0)
+            container.reconcileDpcFromSettings()
+            assertThat(dpm.isPackageSuspended(adminComponent, socialPkg)).isFalse()
+
+            // 2. Warm headless process: OS lastKnownLocation updates to Office (0.0, 0.0) while currentLocation != null
+            setGpsLocation(lat = 0.0, lon = 0.0)
+            container.reconcileDpcFromSettings()
+            assertThat(dpm.isPackageSuspended(adminComponent, socialPkg)).isTrue()
+
+            // 3. Seed stale (> 2 min) Home fix so reconcileDpcFromSettings unsuspends initially & starts 1-shot GPS fix
+            val staleHomeLoc = Location(LocationManager.GPS_PROVIDER).apply {
+                latitude = 1.0
+                longitude = 1.0
+                accuracy = 5f
+                time = System.currentTimeMillis() - 150_000L
+                elapsedRealtimeNanos = (SystemClock.elapsedRealtimeNanos() - 150_000_000_000L).coerceAtLeast(1L)
+            }
+            @Suppress("DEPRECATION")
+            shadowOf(locationManager).setLastKnownLocation(LocationManager.GPS_PROVIDER, staleHomeLoc)
+            container.reconcileDpcFromSettings()
+            assertThat(dpm.isPackageSuspended(adminComponent, socialPkg)).isFalse()
+
+            // Async fresh GPS fix arrives at Office with ZERO Activity or ViewModel alive -> headlessly suspends!
+            val freshOfficeLoc = Location(LocationManager.GPS_PROVIDER).apply {
+                latitude = 0.0
+                longitude = 0.0
+                accuracy = 5f
+                time = System.currentTimeMillis()
+                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos().coerceAtLeast(1_000L)
+            }
+            shadowOf(locationManager).simulateLocation(freshOfficeLoc)
+            shadowOf(Looper.getMainLooper()).idle()
+            awaitCondition { dpm.isPackageSuspended(adminComponent, socialPkg) }
+            container.lastBackgroundReconcileJobForTesting?.join()
+            assertThat(dpm.isPackageSuspended(adminComponent, socialPkg)).isTrue()
+
+            // 4. User turns off Location Services -> dynamic MODE_CHANGED broadcast unsuspends headlessly!
+            shadowOf(locationManager).setLocationEnabled(false)
+            context.sendBroadcast(Intent(LocationManager.MODE_CHANGED_ACTION))
+            shadowOf(Looper.getMainLooper()).idle()
+            awaitCondition { !dpm.isPackageSuspended(adminComponent, socialPkg) }
+            container.lastBackgroundReconcileJobForTesting?.join()
+            assertThat(container.locationSource.currentLocation.value).isNull()
+            assertThat(dpm.isPackageSuspended(adminComponent, socialPkg)).isFalse()
+        } finally {
+            container.stopHardwareCapabilityMonitor()
+            container.stopLocationLifecycleMonitor()
+            container.packageIndexSourceOverrideForTesting = null
+            container.deviceOwnerOverrideForTesting = null
+            container.settingsRepository.updateDpcSuspendedPackages(emptySet())
+            container.settingsRepository.updateCustomProfiles(emptyList())
+        }
+    }
+
+    @Test
+    fun dynamicHardwareCapabilityReceiver_receivesImplicitBroadcastsAndManifestOmitsDeadActions() = runTest {
+        val manifestFile = sequenceOf(
+            File("src/main/AndroidManifest.xml"),
+            File("app/src/main/AndroidManifest.xml"),
+        ).first { it.isFile }
+        val manifestXml = manifestFile.readText()
+        assertThat(manifestXml).contains("com.garan.drytoast.action.SCHEDULE_TRANSITION_ALARM")
+        assertThat(manifestXml).contains("android.intent.action.BOOT_COMPLETED")
+        assertThat(manifestXml).doesNotContain("android.location.PROVIDERS_CHANGED")
+        assertThat(manifestXml).doesNotContain("android.location.MODE_CHANGED")
+        assertThat(manifestXml).doesNotContain("android.nfc.action.ADAPTER_STATE_CHANGED")
+
+        val container = DryToastAppContainer.from(context)
+        container.startHardwareCapabilityMonitor()
+        val transitionCount = AtomicInteger(0)
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            ScheduleTransitionNotifier.events.collect { transitionCount.incrementAndGet() }
+        }
+        try {
+            val beforeProviders = transitionCount.get()
+            context.sendBroadcast(Intent(LocationManager.PROVIDERS_CHANGED_ACTION))
+            shadowOf(Looper.getMainLooper()).idle()
+            container.lastBackgroundReconcileJobForTesting?.join()
+            assertThat(transitionCount.get()).isGreaterThan(beforeProviders)
+
+            val beforeNfc = transitionCount.get()
+            context.sendBroadcast(Intent(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED))
+            shadowOf(Looper.getMainLooper()).idle()
+            container.lastBackgroundReconcileJobForTesting?.join()
+            assertThat(transitionCount.get()).isGreaterThan(beforeNfc)
+        } finally {
+            collector.cancel()
         }
     }
 }

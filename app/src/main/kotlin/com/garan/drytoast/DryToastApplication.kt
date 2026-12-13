@@ -1,14 +1,19 @@
 package com.garan.drytoast
 
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.IntentFilter
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
+import android.location.LocationManager
+import android.nfc.NfcAdapter
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.UserHandle
 import android.os.UserManager
+import androidx.core.content.ContextCompat
 import com.garan.drytoast.core.cascading.CascadingResolutionEngine
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.ThemeMode
@@ -28,10 +33,12 @@ import com.garan.drytoast.dpc.AndroidAppAccessController
 import com.garan.drytoast.nfc.AndroidNfcReaderSource
 import com.garan.drytoast.schedule.AndroidProfileCapabilityChecker
 import com.garan.drytoast.schedule.AndroidScheduleAlarmScheduler
+import com.garan.drytoast.schedule.ScheduleAlarmReceiver
 import com.garan.drytoast.schedule.ScheduleTransitionNotifier
 import com.garan.drytoast.ui.launcher.AndroidLauncherRoleController
 import com.garan.drytoast.ui.launcher.DialerPackageResolver
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -54,6 +61,8 @@ class DryToastApplication : Application() {
         super.onCreate()
         container.startScreenLifecycleMonitor()
         container.startPackageLifecycleMonitor()
+        container.startHardwareCapabilityMonitor()
+        container.startLocationLifecycleMonitor()
     }
 }
 
@@ -141,6 +150,12 @@ class DryToastAppContainer(context: Context) {
 
     private val registeredPackageCallbackLock = Any()
     private var registeredPackageCallback: LauncherApps.Callback? = null
+
+    private val registeredHardwareReceiverLock = Any()
+    private var registeredHardwareReceiver: BroadcastReceiver? = null
+
+    private val locationObserverLock = Any()
+    private var locationObserverJob: Job? = null
 
     @Volatile
     var defaultLauncherOverrideForTesting: Boolean? = null
@@ -273,8 +288,11 @@ class DryToastAppContainer(context: Context) {
      * background reconciliations (`ACTION_SCREEN_OFF`, [com.garan.drytoast.schedule.ScheduleAlarmReceiver],
      * [com.garan.drytoast.dpc.DryToastDeviceAdminReceiver], [com.garan.drytoast.settings.SettingsLockReceiver]).
      */
-    suspend fun reconcileDpcFromSettings(syncAlarms: Boolean = false) {
-        profileRuntimeCoordinator.reconcile(syncAlarms = syncAlarms)
+    suspend fun reconcileDpcFromSettings(syncAlarms: Boolean = false, refreshLocationOnGeo: Boolean = true) {
+        profileRuntimeCoordinator.reconcile(
+            refreshLocationOnGeo = refreshLocationOnGeo,
+            syncAlarms = syncAlarms,
+        )
     }
 
     /**
@@ -282,12 +300,16 @@ class DryToastAppContainer(context: Context) {
      * (used by headless provisioning callbacks that must not block the main thread or rely on an
      * ephemeral Activity coroutine scope).
      */
-    fun launchBackgroundDpcReconcile(syncAlarms: Boolean = false): Job = backgroundScope.launch {
-        withTimeoutOrNull(RECEIVER_GO_ASYNC_TIMEOUT_MS) {
-            reconcileDpcFromSettings(syncAlarms = syncAlarms)
-            ScheduleTransitionNotifier.notifyTransition()
-        }
-    }.also { lastBackgroundReconcileJobForTesting = it }
+    fun launchBackgroundDpcReconcile(syncAlarms: Boolean = false, refreshLocationOnGeo: Boolean = true): Job =
+        backgroundScope.launch {
+            withTimeoutOrNull(RECEIVER_GO_ASYNC_TIMEOUT_MS) {
+                reconcileDpcFromSettings(
+                    syncAlarms = syncAlarms,
+                    refreshLocationOnGeo = refreshLocationOnGeo,
+                )
+                ScheduleTransitionNotifier.notifyTransition()
+            }
+        }.also { lastBackgroundReconcileJobForTesting = it }
 
     /**
      * Fallback handler when an NFC tag is tapped via [com.garan.drytoast.nfc.NfcTagDispatchActivity]
@@ -326,13 +348,13 @@ class DryToastAppContainer(context: Context) {
                 override fun onPackageAdded(packageName: String, user: UserHandle) {
                     if (packageName == selfPkg) return
                     appAccessController.invalidatePackageCache()
-                    launchBackgroundDpcReconcile()
+                    launchBackgroundDpcReconcile(refreshLocationOnGeo = false)
                 }
 
                 override fun onPackageChanged(packageName: String, user: UserHandle) {
                     if (packageName == selfPkg) return
                     appAccessController.invalidatePackageCache()
-                    launchBackgroundDpcReconcile()
+                    launchBackgroundDpcReconcile(refreshLocationOnGeo = false)
                 }
 
                 override fun onPackageRemoved(packageName: String, user: UserHandle) {
@@ -350,7 +372,7 @@ class DryToastAppContainer(context: Context) {
                                     ),
                                 ),
                             )
-                            reconcileDpcFromSettings()
+                            reconcileDpcFromSettings(refreshLocationOnGeo = false)
                             ScheduleTransitionNotifier.notifyTransition()
                         }
                     }
@@ -363,7 +385,7 @@ class DryToastAppContainer(context: Context) {
                 ) {
                     if (packageNames.isEmpty()) return
                     appAccessController.invalidatePackageCache()
-                    launchBackgroundDpcReconcile()
+                    launchBackgroundDpcReconcile(refreshLocationOnGeo = false)
                 }
 
                 override fun onPackagesUnavailable(
@@ -375,7 +397,7 @@ class DryToastAppContainer(context: Context) {
                     // Temporary storage unavailability (e.g. SD card unmount) preserves both
                     // Quick Actions and access rules while refreshing runtime DPC state.
                     appAccessController.invalidatePackageCache()
-                    launchBackgroundDpcReconcile()
+                    launchBackgroundDpcReconcile(refreshLocationOnGeo = false)
                 }
 
                 override fun onPackagesSuspended(packageNames: Array<out String>, user: UserHandle) = Unit
@@ -396,6 +418,78 @@ class DryToastAppContainer(context: Context) {
             val existing = registeredPackageCallback ?: return
             registeredPackageCallback = null
             runCatching { launcherApps?.unregisterCallback(existing) }
+        }
+    }
+
+    /**
+     * Dynamically registers a process-scoped exported broadcast receiver for implicit OS hardware
+     * toggle broadcasts (`LocationManager.MODE_CHANGED_ACTION`, `LocationManager.PROVIDERS_CHANGED_ACTION`,
+     * and `NfcAdapter.ACTION_ADAPTER_STATE_CHANGED`), which Android does not deliver to unexported
+     * static manifest receivers.
+     */
+    fun startHardwareCapabilityMonitor() {
+        synchronized(registeredHardwareReceiverLock) {
+            if (registeredHardwareReceiver != null) return
+            val receiver = ScheduleAlarmReceiver(containerOverride = this)
+            val filter = IntentFilter().apply {
+                addAction(LocationManager.MODE_CHANGED_ACTION)
+                addAction(LocationManager.PROVIDERS_CHANGED_ACTION)
+                addAction(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED)
+            }
+            runCatching {
+                ContextCompat.registerReceiver(
+                    appContext,
+                    receiver,
+                    filter,
+                    ContextCompat.RECEIVER_EXPORTED,
+                )
+                registeredHardwareReceiver = receiver
+            }
+        }
+    }
+
+    fun stopHardwareCapabilityMonitor() {
+        synchronized(registeredHardwareReceiverLock) {
+            val existing = registeredHardwareReceiver ?: return
+            registeredHardwareReceiver = null
+            runCatching { appContext.unregisterReceiver(existing) }
+        }
+    }
+
+    /**
+     * Observes [AndroidLocationSource.currentLocation] transitions on [backgroundScope] so an
+     * asynchronous GPS/network fix arriving after a stale cached fix immediately reconciles
+     * Hardened Mode DPC package suspension even when zero `Activity` or `ViewModel` is alive.
+     * Passes `refreshLocationOnGeo = false` to guarantee zero re-entrant location refresh loops.
+     */
+    fun startLocationLifecycleMonitor() {
+        synchronized(locationObserverLock) {
+            if (locationObserverJob?.isActive == true) return
+            var lastHandledFix = locationSource.currentLocation.value
+            locationObserverJob = backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                locationSource.currentLocation.collect { fix ->
+                    if (fix == lastHandledFix) return@collect
+                    lastHandledFix = fix
+                    val job = backgroundScope.launch {
+                        withTimeoutOrNull(RECEIVER_GO_ASYNC_TIMEOUT_MS) {
+                            reconcileDpcFromSettings(
+                                syncAlarms = true,
+                                refreshLocationOnGeo = false,
+                            )
+                            ScheduleTransitionNotifier.notifyTransition()
+                        }
+                    }
+                    lastBackgroundReconcileJobForTesting = job
+                    job.join()
+                }
+            }
+        }
+    }
+
+    fun stopLocationLifecycleMonitor() {
+        synchronized(locationObserverLock) {
+            locationObserverJob?.cancel()
+            locationObserverJob = null
         }
     }
 
