@@ -32,7 +32,7 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         val appContext = context.applicationContext ?: context
         val container = DryToastAppContainer.from(appContext)
-        container.backgroundScope.launch {
+        container.lastBackgroundReconcileJobForTesting = container.backgroundScope.launch {
             try {
                 withTimeoutOrNull(DryToastAppContainer.RECEIVER_GO_ASYNC_TIMEOUT_MS) {
                     if (action == Intent.ACTION_BOOT_COMPLETED) {

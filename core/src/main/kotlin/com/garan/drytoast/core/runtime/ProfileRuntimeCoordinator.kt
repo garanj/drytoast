@@ -66,8 +66,10 @@ class ProfileRuntimeCoordinator(
     private val nowEpochMillisProvider: () -> Long = { System.currentTimeMillis() },
     private val cascadingEngine: CascadingResolutionEngine = CascadingResolutionEngine(),
     private val random: Random = Random.Default,
+    private val isScreenInteractiveProvider: () -> Boolean = { true },
 ) {
     private val mutex = Mutex()
+    private var hadScheduledScreenOffGuardedLeaseAlarm: Boolean = false
 
     @Volatile
     private var lastSettings: DryToastSettings? = null
@@ -102,11 +104,16 @@ class ProfileRuntimeCoordinator(
             currentNfcDailyUsage = settings.nfcDailyUsage
             lastSettings = settings
             val snapshot = reconcileLocked(settings, loadedCandidateComponents)
+            val extraExpiryMillis = resolveExtraAlarmExpiryMillis(
+                settings = snapshot.settings,
+                breakGlassActive = snapshot.breakGlassActive,
+            )
+            hadScheduledScreenOffGuardedLeaseAlarm = hasActiveScreenOffGuardedLease()
             scheduleAlarmScheduler.syncNextScheduleAlarm(
                 profiles = snapshot.settings.customProfiles,
                 savedTriggers = snapshot.settings.savedTriggers,
                 nfcLatches = snapshot.activeNfcLatches,
-                extraExpiryEpochMillis = snapshot.settings.breakGlassUntilEpochMillis,
+                extraExpiryEpochMillis = extraExpiryMillis,
             )
             snapshot
         }
@@ -138,16 +145,22 @@ class ProfileRuntimeCoordinator(
             lastSettings = effectiveInput
             val hadBreakGlassTimestamp = effectiveInput.breakGlassUntilEpochMillis != null
             val snapshot = reconcileLocked(effectiveInput, loadedCandidateComponents)
-            if (syncAlarms || snapshot.breakGlassActive || hadBreakGlassTimestamp) {
+            val hasScreenOffLeaseAlarm = hasActiveScreenOffGuardedLease()
+            if (syncAlarms ||
+                snapshot.breakGlassActive ||
+                hadBreakGlassTimestamp ||
+                hasScreenOffLeaseAlarm ||
+                hadScheduledScreenOffGuardedLeaseAlarm
+            ) {
+                hadScheduledScreenOffGuardedLeaseAlarm = hasScreenOffLeaseAlarm
                 scheduleAlarmScheduler.syncNextScheduleAlarm(
                     profiles = snapshot.settings.customProfiles,
                     savedTriggers = snapshot.settings.savedTriggers,
                     nfcLatches = snapshot.activeNfcLatches,
-                    extraExpiryEpochMillis = if (snapshot.breakGlassActive) {
-                        snapshot.settings.breakGlassUntilEpochMillis
-                    } else {
-                        null
-                    },
+                    extraExpiryEpochMillis = resolveExtraAlarmExpiryMillis(
+                        settings = snapshot.settings,
+                        breakGlassActive = snapshot.breakGlassActive,
+                    ),
                 )
             }
             snapshot
@@ -341,11 +354,15 @@ class ProfileRuntimeCoordinator(
         currentNfcLatches = workingSet.activeNfcLatches
         val resolvedSettings = if (currentNfcLatches != previousLatches) {
             settingsRepository?.updateNfcLatches(currentNfcLatches)
+            hadScheduledScreenOffGuardedLeaseAlarm = hasActiveScreenOffGuardedLease()
             scheduleAlarmScheduler.syncNextScheduleAlarm(
                 profiles = effectiveSettings.customProfiles,
                 savedTriggers = effectiveSettings.savedTriggers,
                 nfcLatches = currentNfcLatches,
-                extraExpiryEpochMillis = if (breakGlassActive) effectiveSettings.breakGlassUntilEpochMillis else null,
+                extraExpiryEpochMillis = resolveExtraAlarmExpiryMillis(
+                    settings = effectiveSettings,
+                    breakGlassActive = breakGlassActive,
+                ),
             )
             effectiveSettings.copy(nfcLatches = currentNfcLatches).also { lastSettings = it }
         } else {
@@ -369,6 +386,19 @@ class ProfileRuntimeCoordinator(
             breakGlassActive = breakGlassActive,
             breakGlassRemainingMinutes = breakGlassRemainingMinutes,
         ).also { _latestSnapshot.value = it }
+    }
+
+    private fun hasActiveScreenOffGuardedLease(): Boolean =
+        !isScreenInteractiveProvider() && appAccessController.earliestActiveGuardedLeaseExpiryMillis() != null
+
+    private fun resolveExtraAlarmExpiryMillis(settings: DryToastSettings, breakGlassActive: Boolean): Long? {
+        val breakGlassExpiry = if (breakGlassActive) settings.breakGlassUntilEpochMillis else null
+        val guardedLeaseExpiry = if (!isScreenInteractiveProvider()) {
+            appAccessController.earliestActiveGuardedLeaseExpiryMillis()
+        } else {
+            null
+        }
+        return listOfNotNull(breakGlassExpiry, guardedLeaseExpiry).minOrNull()
     }
 
     private fun hasEnabledGeoProfiles(settings: DryToastSettings): Boolean {

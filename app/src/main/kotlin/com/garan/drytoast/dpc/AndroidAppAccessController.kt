@@ -55,7 +55,9 @@ class AndroidAppAccessController(
     @Volatile
     private var isSelfProtectionApplied: Boolean = false
 
-    private val activeGuardedLeases = mutableMapOf<String, Long>()
+    private data class GuardedLease(val expiresAtEpochMillis: Long, val immediateHandoverOnly: Boolean)
+
+    private val activeGuardedLeases = mutableMapOf<String, GuardedLease>()
     private val pendingRevokedLeasePackages: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     @Volatile
@@ -197,7 +199,7 @@ class AndroidAppAccessController(
                 }
             }
             if (removedAny) {
-                nextLeaseExpiryEpochMillis = activeGuardedLeases.values.minOrNull() ?: Long.MAX_VALUE
+                recomputeNextLeaseExpiryLocked()
                 invalidateFastPathLocked()
             }
         }
@@ -230,12 +232,12 @@ class AndroidAppAccessController(
         if (activeGuardedLeases.isNotEmpty()) {
             val iterator = activeGuardedLeases.entries.iterator()
             while (iterator.hasNext()) {
-                val (pkg, expiresAt) = iterator.next()
-                if (now >= expiresAt || pkg in blockedPackageNames) {
+                val (pkg, lease) = iterator.next()
+                if (now >= lease.expiresAtEpochMillis || pkg in blockedPackageNames) {
                     iterator.remove()
                 }
             }
-            nextLeaseExpiryEpochMillis = activeGuardedLeases.values.minOrNull() ?: Long.MAX_VALUE
+            recomputeNextLeaseExpiryLocked()
         }
 
         val previouslySuspended = (lastSuspendedPackages + currentSettings.dpcSuspendedPackages)
@@ -352,9 +354,13 @@ class AndroidAppAccessController(
         if (!isSuspendablePackage(pkg, effectiveDialerPackage, dynamicProtectedPackages)) return false
 
         val now = nowEpochMillisProvider()
+        val immediateHandoverOnly = graceDurationMillis <= 0L
         val effectiveGraceMs = maxOf(graceDurationMillis, MIN_LAUNCH_HANDOVER_GRACE_MS)
-        activeGuardedLeases[pkg] = now + effectiveGraceMs
-        nextLeaseExpiryEpochMillis = activeGuardedLeases.values.minOrNull() ?: Long.MAX_VALUE
+        activeGuardedLeases[pkg] = GuardedLease(
+            expiresAtEpochMillis = now + effectiveGraceMs,
+            immediateHandoverOnly = immediateHandoverOnly,
+        )
+        recomputeNextLeaseExpiryLocked()
         invalidateFastPathLocked()
 
         val failed = bridge.setPackagesSuspended(adminComponent, arrayOf(pkg), false)
@@ -375,11 +381,33 @@ class AndroidAppAccessController(
     override suspend fun revokeGuardedSession(packageName: String): Boolean = mutex.withLock {
         pendingRevokedLeasePackages.remove(packageName)
         val removed = activeGuardedLeases.remove(packageName) != null
-        nextLeaseExpiryEpochMillis = activeGuardedLeases.values.minOrNull() ?: Long.MAX_VALUE
+        recomputeNextLeaseExpiryLocked()
         if (removed) {
             invalidateFastPathLocked()
         }
         removed
+    }
+
+    override suspend fun expireImmediateGuardedLeases(): Boolean = mutex.withLock {
+        var removedAny = false
+        val iterator = activeGuardedLeases.entries.iterator()
+        while (iterator.hasNext()) {
+            if (iterator.next().value.immediateHandoverOnly) {
+                iterator.remove()
+                removedAny = true
+            }
+        }
+        if (removedAny) {
+            recomputeNextLeaseExpiryLocked()
+            invalidateFastPathLocked()
+        }
+        removedAny
+    }
+
+    override fun earliestActiveGuardedLeaseExpiryMillis(): Long? {
+        if (!isDeviceOwnerFlow.value) return null
+        val next = nextLeaseExpiryEpochMillis
+        return next.takeIf { it != Long.MAX_VALUE }
     }
 
     override fun invalidatePackageCache(removedPackageName: String?) {
@@ -457,6 +485,7 @@ class AndroidAppAccessController(
             bridge.setDeviceOwnerLockScreenInfo(adminComponent, null)
             bridge.clearDeviceOwnerApp(selfPackageName)
         }
+        bridge.removeActiveAdmin(adminComponent)
 
         activeGuardedLeases.clear()
         pendingRevokedLeasePackages.clear()
@@ -474,6 +503,11 @@ class AndroidAppAccessController(
         }
         isDeviceOwner()
         wasDeviceOwner
+    }
+
+    private fun recomputeNextLeaseExpiryLocked() {
+        nextLeaseExpiryEpochMillis =
+            activeGuardedLeases.values.minOfOrNull { it.expiresAtEpochMillis } ?: Long.MAX_VALUE
     }
 
     private fun clearOsRefusedCacheLocked() {

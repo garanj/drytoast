@@ -6,6 +6,7 @@ import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.UserHandle
 import android.os.UserManager
 import com.garan.drytoast.core.cascading.CascadingResolutionEngine
@@ -51,6 +52,7 @@ class DryToastApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        container.startScreenLifecycleMonitor()
         container.startPackageLifecycleMonitor()
     }
 }
@@ -88,8 +90,17 @@ class DryToastAppContainer(context: Context) {
         AndroidAntiMetricsRepository(
             context = appContext,
             onScreenOffListener = {
-                backgroundScope.launch {
-                    reconcileDpcFromSettings()
+                lastObservedScreenInteractive = false
+                lastBackgroundReconcileJobForTesting = backgroundScope.launch {
+                    appAccessController.expireImmediateGuardedLeases()
+                    reconcileDpcFromSettings(syncAlarms = true)
+                    ScheduleTransitionNotifier.notifyTransition()
+                }
+            },
+            onUnlockListener = {
+                lastObservedScreenInteractive = true
+                lastBackgroundReconcileJobForTesting = backgroundScope.launch {
+                    reconcileDpcFromSettings(syncAlarms = true)
                     ScheduleTransitionNotifier.notifyTransition()
                 }
             },
@@ -112,6 +123,12 @@ class DryToastAppContainer(context: Context) {
 
     @Volatile
     var scheduleAlarmSchedulerOverrideForTesting: ScheduleAlarmScheduler? = null
+
+    @Volatile
+    var screenInteractiveOverrideForTesting: Boolean? = null
+
+    @Volatile
+    private var lastObservedScreenInteractive: Boolean? = null
 
     @Volatile
     var pendingOnboardingRoleRequest: Boolean = false
@@ -228,6 +245,12 @@ class DryToastAppContainer(context: Context) {
         )
     }
 
+    val isScreenInteractiveProvider: () -> Boolean = {
+        screenInteractiveOverrideForTesting
+            ?: lastObservedScreenInteractive
+            ?: ((appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive != false)
+    }
+
     val profileRuntimeCoordinator by lazy {
         ProfileRuntimeCoordinator(
             settingsRepository = settingsRepository,
@@ -240,6 +263,7 @@ class DryToastAppContainer(context: Context) {
             clockSource = activeClockSource,
             nowEpochMillisProvider = activeNowEpochMillisProvider,
             cascadingEngine = CascadingResolutionEngine(),
+            isScreenInteractiveProvider = isScreenInteractiveProvider,
         )
     }
 
@@ -276,6 +300,15 @@ class DryToastAppContainer(context: Context) {
             ScheduleTransitionNotifier.notifyTransition()
         }
     }.also { lastBackgroundNfcScanJobForTesting = it }
+
+    /**
+     * Ensures the process-scoped `ACTION_SCREEN_OFF` / `ACTION_USER_PRESENT` broadcast receiver
+     * is active immediately on cold or headless process start (`BOOT_COMPLETED`, alarms, DPC callbacks)
+     * even before [MainActivity] has been created.
+     */
+    fun startScreenLifecycleMonitor() {
+        antiMetricsRepository
+    }
 
     /**
      * Registers a zero-allocation, process-scoped [LauncherApps.Callback] so OS package installs,
