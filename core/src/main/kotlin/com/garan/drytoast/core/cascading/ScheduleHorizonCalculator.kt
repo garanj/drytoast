@@ -4,6 +4,7 @@ import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.DayOfWeek
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.ScheduleTrigger
 import com.garan.drytoast.core.model.TimeOfDay
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -34,19 +35,12 @@ class ScheduleHorizonCalculator {
         var bestDay: DayOfWeek? = null
         var bestTime: TimeOfDay? = null
 
-        forEachEnabledScheduleWindow(customProfiles, savedTriggersById) { day, startTime, endDay, endTime ->
-            val startDelta = computeDeltaMinutes(nowMinuteOfWeek, day, startTime)
-            if (startDelta < bestDelta) {
-                bestDelta = startDelta
-                bestDay = day
-                bestTime = startTime
-            }
-
-            val endDelta = computeDeltaMinutes(nowMinuteOfWeek, endDay, endTime)
-            if (endDelta < bestDelta) {
-                bestDelta = endDelta
-                bestDay = endDay
-                bestTime = endTime
+        forEachEnabledScheduleTransitionBoundary(customProfiles, savedTriggersById) { targetDay, targetTime ->
+            val delta = computeDeltaMinutes(nowMinuteOfWeek, targetDay, targetTime)
+            if (delta < bestDelta) {
+                bestDelta = delta
+                bestDay = targetDay
+                bestTime = targetTime
             }
         }
 
@@ -113,33 +107,56 @@ class ScheduleHorizonCalculator {
             }
         }
 
-        forEachEnabledScheduleWindow(customProfiles, savedTriggersById) { day, startTime, endDay, endTime ->
-            considerBoundary(day, startTime)
-            considerBoundary(endDay, endTime)
+        forEachEnabledScheduleTransitionBoundary(customProfiles, savedTriggersById) { targetDay, targetTime ->
+            considerBoundary(targetDay, targetTime)
         }
 
         return earliestEpochMillis
     }
 
-    private inline fun forEachEnabledScheduleWindow(
+    private inline fun forEachEnabledScheduleTransitionBoundary(
         customProfiles: List<CustomProfile>,
         savedTriggersById: Map<String, SavedTrigger>,
-        block: (day: DayOfWeek, startTime: TimeOfDay, endDay: DayOfWeek, endTime: TimeOfDay) -> Unit,
+        block: (targetDay: DayOfWeek, targetTime: TimeOfDay) -> Unit,
     ) {
         for (profile in customProfiles) {
             if (!profile.enabled) continue
             val resolvedTriggers = profile.resolvedTriggers(savedTriggersById)
             for (trigger in resolvedTriggers) {
                 val scheduleTrigger = trigger as? ProfileTrigger.Schedule ?: continue
-                val dailyWindows = scheduleTrigger.schedule.dailyWindows
+                val schedule = scheduleTrigger.schedule
+                val dailyWindows = schedule.dailyWindows
                 if (dailyWindows.isEmpty()) continue
 
                 for ((day, window) in dailyWindows) {
-                    val endDay = if (window.isOvernight) day.nextDay() else day
-                    block(day, window.startTime, endDay, window.endTime)
+                    if (isGenuineStateTransition(schedule, day, window.startTime)) {
+                        block(day, window.startTime)
+                    }
+                    val endDay = if (window.spansToNextDay) day.nextDay() else day
+                    if (isGenuineStateTransition(schedule, endDay, window.endTime)) {
+                        block(endDay, window.endTime)
+                    }
                 }
             }
         }
+    }
+
+    /**
+     * Returns `true` iff [schedule]'s active state changes at `(targetDay, targetTime)` compared
+     * to the immediately preceding minute of the week. Suppresses redundant internal midnight
+     * wakeups across consecutive all-day windows (`true -> true`) and always-on 7-day 24/7 schedules.
+     */
+    private fun isGenuineStateTransition(
+        schedule: ScheduleTrigger,
+        targetDay: DayOfWeek,
+        targetTime: TimeOfDay,
+    ): Boolean {
+        val boundaryMinuteOfWeek = targetDay.ordinal * MINUTES_PER_DAY + targetTime.totalMinutes
+        val prevMinuteOfWeek = (boundaryMinuteOfWeek - 1 + MINUTES_PER_WEEK) % MINUTES_PER_WEEK
+        val prevDay = DayOfWeek.entries[prevMinuteOfWeek / MINUTES_PER_DAY]
+        val prevMinuteOfDay = prevMinuteOfWeek % MINUTES_PER_DAY
+        val prevTime = TimeOfDay(prevMinuteOfDay / 60, prevMinuteOfDay % 60)
+        return schedule.isActive(prevDay, prevTime) != schedule.isActive(targetDay, targetTime)
     }
 
     private fun computeDeltaMinutes(nowMinuteOfWeek: Int, targetDay: DayOfWeek, targetTime: TimeOfDay): Int {

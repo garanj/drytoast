@@ -25,6 +25,7 @@ import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.ScheduleTrigger
 import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.model.TimeOfDay
+import com.garan.drytoast.core.model.TimeWindow
 import com.garan.drytoast.core.model.TriggerRule
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -394,5 +395,66 @@ class DataStoreSettingsWireCompatTest {
         assertThat(afterPromotion.general.guardedSessionGraceMinutes).isEqualTo(5)
         assertThat(afterPromotion.general.themeMode).isEqualTo(ThemeMode.LIGHT)
         assertThat(afterPromotion.baseProfile.quickActions).hasSize(1)
+    }
+
+    @Test
+    fun allDayScheduleWindows_roundTripLosslesslyThroughDataStoreAndConfigBackupCodec() = runTest(testDispatcher) {
+        val uniformWeekendAllDay = SavedTrigger(
+            id = "trig-weekend-all-day",
+            name = "Weekend Unplug",
+            trigger = ProfileTrigger.Schedule(
+                ScheduleTrigger(
+                    days = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY),
+                    startTime = TimeOfDay(0, 0),
+                    endTime = TimeOfDay(0, 0),
+                    sameScheduleEveryDay = true,
+                ),
+            ),
+        )
+        val mixedPerDayAllDay = SavedTrigger(
+            id = "trig-mixed-all-day",
+            name = "Friday Night & Saturday",
+            trigger = ProfileTrigger.Schedule(
+                ScheduleTrigger(
+                    dailyWindows = mapOf(
+                        DayOfWeek.FRIDAY to TimeWindow(TimeOfDay(18, 0), TimeOfDay(23, 0)),
+                        DayOfWeek.SATURDAY to TimeWindow.ALL_DAY,
+                    ),
+                    sameScheduleEveryDay = false,
+                ),
+            ),
+        )
+
+        repository.saveTrigger(uniformWeekendAllDay)
+        repository.saveTrigger(mixedPerDayAllDay)
+
+        val coldReloadedRepo = AndroidSettingsRepository(
+            dataStore = dataStore,
+            ioDispatcher = testDispatcher,
+            bootCountProvider = { currentBootCount },
+        )
+        val reloaded = coldReloadedRepo.getSettings()
+        val loadedUniform =
+            (reloaded.savedTriggersById.getValue("trig-weekend-all-day").trigger as ProfileTrigger.Schedule)
+                .schedule
+        val loadedMixed =
+            (reloaded.savedTriggersById.getValue("trig-mixed-all-day").trigger as ProfileTrigger.Schedule)
+                .schedule
+
+        assertThat(loadedUniform.dailyWindows[DayOfWeek.SATURDAY]).isEqualTo(TimeWindow.ALL_DAY)
+        assertThat(loadedUniform.dailyWindows[DayOfWeek.SATURDAY]?.isAllDay).isTrue()
+        assertThat(loadedUniform.isActive(DayOfWeek.SATURDAY, TimeOfDay(23, 59))).isTrue()
+        assertThat(loadedUniform.isActive(DayOfWeek.MONDAY, TimeOfDay(0, 0))).isFalse()
+
+        assertThat(loadedMixed.dailyWindows[DayOfWeek.FRIDAY])
+            .isEqualTo(TimeWindow(TimeOfDay(18, 0), TimeOfDay(23, 0)))
+        assertThat(loadedMixed.dailyWindows[DayOfWeek.SATURDAY]).isEqualTo(TimeWindow.ALL_DAY)
+
+        val codec = ConfigBackupCodec(pbkdf2Iterations = ConfigBackupCodec.MIN_PBKDF2_ITERATIONS)
+        val decoded = codec.decode(codec.encode(reloaded.editableSnapshot))
+        assertThat(decoded).isInstanceOf(ConfigImportResult.Success::class.java)
+        val decodedTriggers = (decoded as ConfigImportResult.Success).snapshot.savedTriggers.associateBy { it.id }
+        assertThat(decodedTriggers.getValue("trig-weekend-all-day")).isEqualTo(uniformWeekendAllDay)
+        assertThat(decodedTriggers.getValue("trig-mixed-all-day")).isEqualTo(mixedPerDayAllDay)
     }
 }

@@ -1723,4 +1723,62 @@ class CascadingResolutionEngineTest {
         assertThat(wsAfterReinstall.effectiveProfile.resolveAccess(instagramWork, isDefaultDialer = false))
             .isEqualTo(AppAccessState.Direct)
     }
+
+    @Test
+    fun allDayScheduleBlockAllProfile_enforcesThrough2359WithoutNightlyHoleAndReleasesAtNextDayMidnight() {
+        val browser = ComponentKey("com.browser.app", "Main")
+        val baseProfile = BaseProfileSettings(
+            appAssignments = mapOf(browser to AppAssignment.Standard),
+        )
+        val sundaySabbatical = SavedTrigger(
+            id = "trig-sunday-all-day",
+            name = "Sunday All Day",
+            trigger = ProfileTrigger.Schedule(
+                ScheduleTrigger(
+                    days = setOf(DayOfWeek.SUNDAY),
+                    startTime = TimeOfDay(0, 0),
+                    endTime = TimeOfDay(0, 0),
+                ),
+            ),
+        )
+        val sabbaticalProfile = CustomProfile(
+            id = "sabbatical",
+            name = "Sunday Sabbatical",
+            priority = 0,
+            enabled = true,
+            defaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.BLOCK_ALL,
+            trigger = null,
+            activationRules = listOf(com.garan.drytoast.core.model.TriggerRule(listOf("trig-sunday-all-day"))),
+        )
+
+        for (sundaySpot in listOf(TimeOfDay(0, 0), TimeOfDay(12, 0), TimeOfDay(23, 59))) {
+            val ws = engine.resolveWorkingSet(
+                baseProfile = baseProfile,
+                customProfiles = listOf(sabbaticalProfile),
+                savedTriggers = listOf(sundaySabbatical),
+                currentDay = DayOfWeek.SUNDAY,
+                currentTime = sundaySpot,
+                defaultDialerPackage = dialerComponent.packageName,
+                additionalComponents = listOf(browser, dialerComponent),
+            )
+            assertThat(ws.blockedComponents).contains(browser)
+            // Universal dialer safety invariant remains permanently Direct
+            assertThat(ws.effectiveProfile.resolveAccess(dialerComponent, isDefaultDialer = true))
+                .isEqualTo(AppAccessState.Direct)
+        }
+
+        // Monday 00:00 -> cleanly releases back to Base Profile (Direct)
+        val wsMonday = engine.resolveWorkingSet(
+            baseProfile = baseProfile,
+            customProfiles = listOf(sabbaticalProfile),
+            savedTriggers = listOf(sundaySabbatical),
+            currentDay = DayOfWeek.MONDAY,
+            currentTime = TimeOfDay(0, 0),
+            defaultDialerPackage = dialerComponent.packageName,
+            additionalComponents = listOf(browser),
+        )
+        assertThat(wsMonday.blockedComponents).isEmpty()
+        assertThat(wsMonday.effectiveProfile.resolveAccess(browser, isDefaultDialer = false))
+            .isEqualTo(AppAccessState.Direct)
+    }
 }

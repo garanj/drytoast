@@ -293,25 +293,30 @@ fun ProfileEditorSheet(
 
     // Schedule state
     val seedSchedule = (initialTrigger as? ProfileTrigger.Schedule)?.schedule ?: initialSchedule
+    val seedFallbackWindow = seedSchedule.dailyWindows.values.firstOrNull { !it.isAllDay }
+        ?: TimeWindow(seedSchedule.startTime, seedSchedule.endTime)
+            .takeUnless { it.isAllDay }
+        ?: TimeWindow.DEFAULT_WORKDAY
     var selectedDays by rememberSaveable(stateSaver = DayOfWeekSetSaver) {
         mutableStateOf(seedSchedule.days)
     }
     var sameScheduleEveryDay by rememberSaveable { mutableStateOf(seedSchedule.sameScheduleEveryDay) }
-
-    var uniformWindow by rememberSaveable(stateSaver = TimeWindowSaver) {
+    var uniformAllDay by rememberSaveable {
         mutableStateOf(
-            TimeWindow(
-                startTime = seedSchedule.startTime,
-                endTime = seedSchedule.endTime,
-            ),
+            seedSchedule.dailyWindows.isNotEmpty() &&
+                seedSchedule.dailyWindows.values.all { it.isAllDay },
         )
     }
-
+    var uniformWindow by rememberSaveable(stateSaver = TimeWindowSaver) {
+        mutableStateOf(seedFallbackWindow)
+    }
+    var perDayAllDayDays by rememberSaveable(stateSaver = DayOfWeekSetSaver) {
+        mutableStateOf(seedSchedule.dailyWindows.filterValues { it.isAllDay }.keys)
+    }
     var perDayWindows by rememberSaveable(stateSaver = PerDayWindowsSaver) {
         mutableStateOf(
             DayOfWeek.entries.associateWith { day ->
-                seedSchedule.dailyWindows[day]
-                    ?: TimeWindow(seedSchedule.startTime, seedSchedule.endTime)
+                seedSchedule.dailyWindows[day]?.takeUnless { it.isAllDay } ?: seedFallbackWindow
             },
         )
     }
@@ -541,7 +546,18 @@ fun ProfileEditorSheet(
                         onSelectedDaysChange = { selectedDays = it },
                         sameScheduleEveryDay = sameScheduleEveryDay,
                         onSameScheduleEveryDayChange = { sameScheduleEveryDay = it },
+                        uniformAllDay = uniformAllDay,
+                        onUniformAllDayChange = { enabled ->
+                            uniformAllDay = enabled
+                            if (enabled) {
+                                perDayAllDayDays = DayOfWeek.entries.toSet()
+                            } else {
+                                perDayAllDayDays = emptySet()
+                            }
+                        },
                         uniformWindow = uniformWindow,
+                        perDayAllDayDays = perDayAllDayDays,
+                        onPerDayAllDayDaysChange = { perDayAllDayDays = it },
                         perDayWindows = perDayWindows,
                         onSelectTimeEdit = { activeTimeEdit = it },
                         hapticEngine = hapticEngine,
@@ -615,8 +631,16 @@ fun ProfileEditorSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            val hasZeroDurationSchedule = if (sameScheduleEveryDay) {
+                !uniformAllDay && uniformWindow.startTime == uniformWindow.endTime
+            } else {
+                selectedDays.any { day ->
+                    day !in perDayAllDayDays &&
+                        (perDayWindows[day] ?: uniformWindow).let { it.startTime == it.endTime }
+                }
+            }
             val canSubmit = when (selectedKind) {
-                EditorTriggerKind.SCHEDULE -> selectedDays.isNotEmpty()
+                EditorTriggerKind.SCHEDULE -> selectedDays.isNotEmpty() && !hasZeroDurationSchedule
                 EditorTriggerKind.GEO -> parsedFix != null
                 EditorTriggerKind.NFC -> nfcTags.isNotEmpty()
             }
@@ -646,7 +670,9 @@ fun ProfileEditorSheet(
                             EditorTriggerKind.SCHEDULE -> {
                                 val dailyMap = selectedDays.associateWith { day ->
                                     if (sameScheduleEveryDay) {
-                                        uniformWindow
+                                        if (uniformAllDay) TimeWindow.ALL_DAY else uniformWindow
+                                    } else if (day in perDayAllDayDays) {
+                                        TimeWindow.ALL_DAY
                                     } else {
                                         perDayWindows[day] ?: uniformWindow
                                     }

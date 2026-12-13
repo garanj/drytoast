@@ -143,4 +143,86 @@ class ScheduleTriggerTest {
         assertThat(t2.formatted()).isEqualTo("14:30")
         assertThat(t1.totalMinutes).isEqualTo(9 * 60 + 5)
     }
+
+    @Test
+    fun singleAllDayWindow_isActiveAcrossAll1440MinutesOfDayWithout2359GapOrNextDaySpillover() {
+        val saturdayAllDay = ScheduleTrigger(
+            days = setOf(DayOfWeek.SATURDAY),
+            startTime = TimeOfDay(0, 0),
+            endTime = TimeOfDay(0, 0),
+        )
+
+        // Friday 23:59 -> strictly inactive
+        assertThat(saturdayAllDay.isActive(DayOfWeek.FRIDAY, TimeOfDay(23, 59))).isFalse()
+
+        // Every single minute of Saturday (all 1,440 minutes including 00:00 and 23:59) -> active
+        for (hour in 0..23) {
+            for (minute in 0..59) {
+                val active = saturdayAllDay.isActive(DayOfWeek.SATURDAY, TimeOfDay(hour, minute))
+                assertThat(active).isTrue()
+            }
+        }
+
+        // Sunday 00:00 and all of Sunday -> strictly inactive (zero spillover)
+        assertThat(saturdayAllDay.isActive(DayOfWeek.SUNDAY, TimeOfDay(0, 0))).isFalse()
+        assertThat(saturdayAllDay.isActive(DayOfWeek.SUNDAY, TimeOfDay(12, 0))).isFalse()
+    }
+
+    @Test
+    fun consecutiveWeekendAndSevenDayAllDayWindows_chainAcrossMidnightAndSundayToMondayWrapWithZeroGap() {
+        val weekendAllDay = ScheduleTrigger(
+            days = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY),
+            startTime = TimeOfDay(0, 0),
+            endTime = TimeOfDay(0, 0),
+        )
+
+        assertThat(weekendAllDay.isActive(DayOfWeek.FRIDAY, TimeOfDay(23, 59))).isFalse()
+        for (day in listOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)) {
+            for (hour in 0..23) {
+                for (minute in 0..59) {
+                    assertThat(weekendAllDay.isActive(day, TimeOfDay(hour, minute))).isTrue()
+                }
+            }
+        }
+        assertThat(weekendAllDay.isActive(DayOfWeek.MONDAY, TimeOfDay(0, 0))).isFalse()
+
+        // Full 7-day 24/7 all-day schedule: active across all 10,080 minutes of the entire week
+        val alwaysAllDay = ScheduleTrigger(
+            days = DayOfWeek.entries.toSet(),
+            startTime = TimeOfDay(0, 0),
+            endTime = TimeOfDay(0, 0),
+        )
+        for (day in DayOfWeek.entries) {
+            for (hour in 0..23) {
+                for (minute in 0..59) {
+                    assertThat(alwaysAllDay.isActive(day, TimeOfDay(hour, minute))).isTrue()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun mixedPerDaySchedule_overnightFlowingIntoAllDayAndAllDayFollowedByDaytimeWindow() {
+        val schedule = ScheduleTrigger(
+            dailyWindows = mapOf(
+                DayOfWeek.FRIDAY to TimeWindow(TimeOfDay(22, 0), TimeOfDay(6, 0)),
+                DayOfWeek.SATURDAY to TimeWindow(TimeOfDay(0, 0), TimeOfDay(0, 0)),
+                DayOfWeek.SUNDAY to TimeWindow(TimeOfDay(10, 0), TimeOfDay(18, 0)),
+            ),
+            sameScheduleEveryDay = false,
+        )
+
+        assertThat(schedule.isActive(DayOfWeek.FRIDAY, TimeOfDay(21, 59))).isFalse()
+        assertThat(schedule.isActive(DayOfWeek.FRIDAY, TimeOfDay(22, 0))).isTrue()
+        assertThat(schedule.isActive(DayOfWeek.SATURDAY, TimeOfDay(0, 0))).isTrue()
+        assertThat(schedule.isActive(DayOfWeek.SATURDAY, TimeOfDay(6, 0))).isTrue()
+        assertThat(schedule.isActive(DayOfWeek.SATURDAY, TimeOfDay(23, 59))).isTrue()
+
+        // Sunday 00:00..09:59 is inactive because Saturday All-Day ended at Sunday 00:00
+        assertThat(schedule.isActive(DayOfWeek.SUNDAY, TimeOfDay(0, 0))).isFalse()
+        assertThat(schedule.isActive(DayOfWeek.SUNDAY, TimeOfDay(9, 59))).isFalse()
+        assertThat(schedule.isActive(DayOfWeek.SUNDAY, TimeOfDay(10, 0))).isTrue()
+        assertThat(schedule.isActive(DayOfWeek.SUNDAY, TimeOfDay(17, 59))).isTrue()
+        assertThat(schedule.isActive(DayOfWeek.SUNDAY, TimeOfDay(18, 0))).isFalse()
+    }
 }

@@ -1,23 +1,19 @@
 package com.garan.drytoast.ui.settings
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -28,19 +24,16 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.core.model.CoordinateParseResult
-import com.garan.drytoast.core.model.DayOfWeek
 import com.garan.drytoast.core.model.GeoTrigger
 import com.garan.drytoast.core.model.GeoTriggerMode
 import com.garan.drytoast.core.model.LocationFix
@@ -48,261 +41,6 @@ import com.garan.drytoast.core.model.NfcTagEntry
 import com.garan.drytoast.core.model.NfcTagRegistrationResult
 import com.garan.drytoast.core.model.NfcTrigger
 import com.garan.drytoast.core.model.NfcTriggerMode
-import com.garan.drytoast.core.model.TimeWindow
-import com.garan.drytoast.core.port.HapticEngine
-
-private val DAY_ABBREVIATIONS = listOf(
-    DayOfWeek.MONDAY to "M",
-    DayOfWeek.TUESDAY to "T",
-    DayOfWeek.WEDNESDAY to "W",
-    DayOfWeek.THURSDAY to "T",
-    DayOfWeek.FRIDAY to "F",
-    DayOfWeek.SATURDAY to "S",
-    DayOfWeek.SUNDAY to "S",
-)
-
-@Composable
-internal fun ScheduleEditorFields(
-    selectedDays: Set<DayOfWeek>,
-    onSelectedDaysChange: (Set<DayOfWeek>) -> Unit,
-    sameScheduleEveryDay: Boolean,
-    onSameScheduleEveryDayChange: (Boolean) -> Unit,
-    uniformWindow: TimeWindow,
-    perDayWindows: Map<DayOfWeek, TimeWindow>,
-    onSelectTimeEdit: (TimeEditTarget) -> Unit,
-    hapticEngine: HapticEngine,
-) {
-    Text(
-        text = "ACTIVE DAYS",
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-
-    Spacer(modifier = Modifier.height(8.dp))
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        DAY_ABBREVIATIONS.forEach { (day, label) ->
-            val isSelected = day in selectedDays
-            FilterChip(
-                selected = isSelected,
-                onClick = {
-                    hapticEngine.rotaryDetent()
-                    onSelectedDaysChange(
-                        if (isSelected) selectedDays - day else selectedDays + day,
-                    )
-                },
-                label = {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    )
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag(ProfilesTestTags.triggerEditorScheduleDay(day)),
-                shape = RoundedCornerShape(4.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = isSelected,
-                    borderColor = MaterialTheme.colorScheme.outlineVariant,
-                    selectedBorderColor = MaterialTheme.colorScheme.primary,
-                ),
-            )
-        }
-    }
-
-    Spacer(modifier = Modifier.height(12.dp))
-
-    ListItem(
-        headlineContent = { Text("Same schedule every day") },
-        supportingContent = { Text("Use the same start and end time across all active days") },
-        trailingContent = {
-            Switch(
-                checked = sameScheduleEveryDay,
-                onCheckedChange = null,
-            )
-        },
-        colors = ListItemDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(
-                value = sameScheduleEveryDay,
-                role = Role.Switch,
-                onValueChange = { useUniform ->
-                    hapticEngine.rotaryDetent()
-                    onSameScheduleEveryDayChange(useUniform)
-                },
-            ),
-    )
-
-    HorizontalDivider(
-        color = MaterialTheme.colorScheme.outlineVariant,
-        thickness = 1.dp,
-    )
-
-    if (sameScheduleEveryDay) {
-        val startFormatted = uniformWindow.startTime.formatted()
-        val endFormatted = uniformWindow.endTime.formatted()
-
-        ListItem(
-            leadingContent = {
-                Icon(
-                    imageVector = DryToastIcons.Schedule,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-            headlineContent = { Text("Start time") },
-            trailingContent = {
-                Text(
-                    text = startFormatted,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            },
-            colors = ListItemDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onSelectTimeEdit(TimeEditTarget.UniformStart) },
-        )
-
-        ListItem(
-            leadingContent = {
-                Icon(
-                    imageVector = DryToastIcons.Schedule,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-            headlineContent = { Text("End time") },
-            supportingContent = if (uniformWindow.isOvernight) {
-                { Text("Ends at $endFormatted the following day") }
-            } else {
-                null
-            },
-            trailingContent = {
-                Text(
-                    text = endFormatted,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            },
-            colors = ListItemDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onSelectTimeEdit(TimeEditTarget.UniformEnd) },
-        )
-    } else {
-        val orderedSelectedDays = DayOfWeek.entries.filter { it in selectedDays }
-        if (orderedSelectedDays.isEmpty()) {
-            Text(
-                text = "Select at least one active day above to configure daily times.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 16.dp),
-            )
-        } else {
-            orderedSelectedDays.forEachIndexed { index, day ->
-                val dayWindow = perDayWindows[day] ?: uniformWindow
-                val nextDayShort = day.nextDay().shortName()
-                val dayShort = day.shortName()
-
-                ListItem(
-                    headlineContent = {
-                        Text(
-                            text = day.displayName(),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    },
-                    supportingContent = if (dayWindow.isOvernight) {
-                        {
-                            val spanText = "${dayWindow.startTime.formatted()} $dayShort – " +
-                                "${dayWindow.endTime.formatted()} $nextDayShort (next day)"
-                            Text(
-                                text = spanText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                    trailingContent = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            OutlinedButton(
-                                onClick = { onSelectTimeEdit(TimeEditTarget.DayStart(day)) },
-                                shape = RoundedCornerShape(4.dp),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            ) {
-                                Text(
-                                    text = dayWindow.startTime.formatted(),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-
-                            Text(
-                                text = "–",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-
-                            OutlinedButton(
-                                onClick = { onSelectTimeEdit(TimeEditTarget.DayEnd(day)) },
-                                shape = RoundedCornerShape(4.dp),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            ) {
-                                Text(
-                                    text = dayWindow.endTime.formatted(),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-                    },
-                    colors = ListItemDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                if (index < orderedSelectedDays.lastIndex) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                        thickness = 0.5.dp,
-                    )
-                }
-            }
-        }
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
