@@ -247,6 +247,8 @@
     <string name="setting_override_friction">Ändra friktion</string>
     <string name="guarded_subtitle_default_format">SKYDD · standard (%1$s)</string>
     <string name="guarded_subtitle_override_format">SKYDD · %1$s (egen)</string>
+    <string name="app_not_installed">Inte installerad</string>
+    <string name="app_not_installed_with_detail_format">Inte installerad · %1$s</string>
     <string name="label_empty">tom</string>
     <string name="label_apps_count">%d appar</string>
     <string name="label_one_app">1 app</string>

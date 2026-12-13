@@ -1657,4 +1657,70 @@ class CascadingResolutionEngineTest {
         assertThat(ws.effectiveProfile.resolveAccess(personalSlackShare, isDefaultDialer = false))
             .isEqualTo(AppAccessState.Direct)
     }
+
+    @Test
+    fun uninstalledTombstoneRules_doNotInterfere_andImmediatelyEnforceOnReinstallEvenIfActivityRenamed() {
+        val instagramOld = ComponentKey("com.instagram.android", "com.instagram.android.OldSplashActivity", 0L)
+        val instagramNew = ComponentKey("com.instagram.android", "com.instagram.android.NewMainActivity", 0L)
+        val instagramWork = ComponentKey("com.instagram.android", "com.instagram.android.NewMainActivity", 10L)
+        val tiktokOld = ComponentKey("com.zhiliaoapp.musically", "com.ss.android.ugc.aweme.SplashActivity", 0L)
+        val tiktokNew = ComponentKey("com.zhiliaoapp.musically", "com.ss.android.ugc.aweme.MainActivity", 0L)
+        val installedClock = ComponentKey("com.android.deskclock", "com.android.deskclock.DeskClock", 0L)
+
+        val baseProfile = BaseProfileSettings(
+            appAssignments = mapOf(
+                instagramOld to AppAssignment.Blocked,
+            ),
+        )
+        val singleAppFocusProfile = CustomProfile(
+            id = "focus-tiktok",
+            name = "Focus",
+            priority = 0,
+            enabled = true,
+            defaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.FALLTHROUGH,
+            trigger = ProfileTrigger.Schedule(
+                ScheduleTrigger(
+                    days = setOf(DayOfWeek.MONDAY),
+                    startTime = TimeOfDay(9, 0),
+                    endTime = TimeOfDay(17, 0),
+                ),
+            ),
+            appAssignments = mapOf(
+                tiktokOld to AppAssignment.Guarded(FrictionChoice.DRAG_SORT),
+            ),
+        )
+
+        // 1. While Instagram & TikTok are uninstalled, working set resolves cleanly without crashing
+        val wsWhileUninstalled = engine.resolveWorkingSet(
+            baseProfile = baseProfile,
+            customProfiles = listOf(singleAppFocusProfile),
+            currentDay = DayOfWeek.MONDAY,
+            currentTime = TimeOfDay(12, 0),
+            defaultDialerPackage = dialerComponent.packageName,
+            additionalComponents = listOf(installedClock),
+        )
+        assertThat(wsWhileUninstalled.activeProfiles).containsExactly(singleAppFocusProfile)
+        assertThat(wsWhileUninstalled.effectiveProfile.resolveAccess(installedClock, isDefaultDialer = false))
+            .isEqualTo(AppAccessState.Direct)
+
+        // 2. Upon reinstall — even with renamed launcher Activity classes — Blocked and Guarded rules enforce immediately!
+        val wsAfterReinstall = engine.resolveWorkingSet(
+            baseProfile = baseProfile,
+            customProfiles = listOf(singleAppFocusProfile),
+            currentDay = DayOfWeek.MONDAY,
+            currentTime = TimeOfDay(12, 0),
+            defaultDialerPackage = dialerComponent.packageName,
+            additionalComponents = listOf(installedClock, instagramNew, instagramWork, tiktokNew),
+        )
+        assertThat(wsAfterReinstall.effectiveProfile.resolveAccess(instagramNew, isDefaultDialer = false))
+            .isEqualTo(AppAccessState.Blocked)
+        assertThat(wsAfterReinstall.blockedComponents).contains(instagramNew)
+        assertThat(wsAfterReinstall.effectiveProfile.resolveAccess(tiktokNew, isDefaultDialer = false))
+            .isInstanceOf(AppAccessState.Guarded::class.java)
+        assertThat(wsAfterReinstall.guardedComponents).contains(tiktokNew)
+
+        // Work profile (#10) remains isolated from personal profile (#0) tombstone rule
+        assertThat(wsAfterReinstall.effectiveProfile.resolveAccess(instagramWork, isDefaultDialer = false))
+            .isEqualTo(AppAccessState.Direct)
+    }
 }

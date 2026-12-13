@@ -247,6 +247,8 @@
     <string name="setting_override_friction">Sovrascrivi attrito</string>
     <string name="guarded_subtitle_default_format">PAUSA · base (%1$s)</string>
     <string name="guarded_subtitle_override_format">PAUSA · %1$s (propria)</string>
+    <string name="app_not_installed">Non installata</string>
+    <string name="app_not_installed_with_detail_format">Non installata · %1$s</string>
     <string name="label_empty">vuoto</string>
     <string name="label_apps_count">%d app</string>
     <string name="label_one_app">1 app</string>

@@ -251,6 +251,8 @@
     <string name="setting_override_friction">Override friction</string>
     <string name="guarded_subtitle_default_format">GUARD · default (%1$s)</string>
     <string name="guarded_subtitle_override_format">GUARD · %1$s (override)</string>
+    <string name="app_not_installed">Not installed</string>
+    <string name="app_not_installed_with_detail_format">Not installed · %1$s</string>
     <string name="label_empty">empty</string>
     <string name="label_apps_count">%d apps</string>
     <string name="label_one_app">1 app</string>

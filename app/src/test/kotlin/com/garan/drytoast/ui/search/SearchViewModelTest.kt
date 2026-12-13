@@ -1946,6 +1946,162 @@ class SearchViewModelTest {
             ).containsExactly("new_post")
         }
 
+    @Test
+    fun uninstallAndReinstall_prunesQuickAction_preservesBaseAndSingleAppProfileRules_andReblocksRenamedActivity() =
+        runTest(testDispatcher) {
+            val instagramOld = ComponentKey("com.instagram.android", "com.instagram.android.OldSplashActivity", 0L)
+            val instagramNew = ComponentKey("com.instagram.android", "com.instagram.android.NewMainActivity", 0L)
+            val tiktokOld = ComponentKey("com.zhiliaoapp.musically", "com.ss.android.ugc.aweme.SplashActivity", 0L)
+            val tiktokNew = ComponentKey("com.zhiliaoapp.musically", "com.ss.android.ugc.aweme.MainActivity", 0L)
+
+            val source = FakePackageIndexSource(
+                initialApps = listOf(
+                    InstalledApp(instagramOld, "Instagram"),
+                    InstalledApp(tiktokOld, "TikTok"),
+                    InstalledApp(calculatorComponent, "Calculator"),
+                ),
+            )
+            val repo = com.garan.drytoast.ui.settings.FakeSettingsRepository(
+                com.garan.drytoast.core.model.DryToastSettings(
+                    baseProfile = com.garan.drytoast.core.model.BaseProfileSettings(
+                        quickActions = listOf(
+                            InstalledApp(instagramOld, "Instagram"),
+                            InstalledApp(calculatorComponent, "Calculator"),
+                        ),
+                        appAssignments = mapOf(
+                            instagramOld to com.garan.drytoast.core.model.AppAssignment.Blocked,
+                        ),
+                    ),
+                    customProfiles = listOf(
+                        com.garan.drytoast.core.model.CustomProfile(
+                            id = "focus-tiktok",
+                            name = "Focus",
+                            priority = 0,
+                            enabled = true,
+                            defaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.FALLTHROUGH,
+                            trigger = com.garan.drytoast.core.model.ProfileTrigger.Schedule(
+                                com.garan.drytoast.core.model.ScheduleTrigger(
+                                    days = com.garan.drytoast.core.model.DayOfWeek.entries.toSet(),
+                                    startTime = com.garan.drytoast.core.model.TimeOfDay(0, 0),
+                                    endTime = com.garan.drytoast.core.model.TimeOfDay(23, 59),
+                                ),
+                            ),
+                            appAssignments = mapOf(
+                                tiktokOld to com.garan.drytoast.core.model.AppAssignment.Guarded(
+                                    com.garan.drytoast.core.model.FrictionChoice.DRAG_SORT,
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            )
+            val vmStore = androidx.lifecycle.ViewModelStore()
+            val vm = androidx.lifecycle.ViewModelProvider(
+                vmStore,
+                object : androidx.lifecycle.ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T = SearchViewModel(
+                        packageIndexSource = source,
+                        settingsRepository = repo,
+                        ioDispatcher = testDispatcher,
+                    ) as T
+                },
+            )[SearchViewModel::class.java]
+            try {
+                vm.ensureIndexLoaded()
+                advanceUntilIdle()
+
+                // 1. Uninstall both Instagram & TikTok
+                source.emitChange(PackageChangeEvent.Removed(instagramOld))
+                source.emitChange(PackageChangeEvent.Removed(tiktokOld))
+                advanceUntilIdle()
+
+                // Quick Action for Instagram is pruned; Calculator remains
+                val afterUninstall = repo.getSettings()
+                assertThat(afterUninstall.baseProfile.quickActions.map { it.component })
+                    .containsExactly(calculatorComponent)
+                // Base Blocked rule AND single-app FALLTHROUGH profile (enabled = true) MUST survive!
+                assertThat(afterUninstall.baseProfile.appAssignments)
+                    .containsEntry(instagramOld, com.garan.drytoast.core.model.AppAssignment.Blocked)
+                val survivedProfile = afterUninstall.customProfiles.single()
+                assertThat(survivedProfile.enabled).isTrue()
+                assertThat(survivedProfile.appAssignments).containsEntry(
+                    tiktokOld,
+                    com.garan.drytoast.core.model.AppAssignment.Guarded(
+                        com.garan.drytoast.core.model.FrictionChoice.DRAG_SORT,
+                    ),
+                )
+
+                // 2. Reinstall both apps (even with renamed launcher Activity classes in a newer APK!)
+                source.emitChange(PackageChangeEvent.Added(InstalledApp(instagramNew, "Instagram")))
+                source.emitChange(PackageChangeEvent.Added(InstalledApp(tiktokNew, "TikTok")))
+                advanceUntilIdle()
+
+                // Blocked Instagram does NOT appear in Search; Guarded TikTok appears as Guarded!
+                vm.onQueryChanged("Insta")
+                advanceUntilIdle()
+                assertThat(vm.uiState.value.results).isEmpty()
+
+                vm.onQueryChanged("Tik")
+                advanceUntilIdle()
+                assertThat(vm.uiState.value.results).hasSize(1)
+                val tiktokItem = vm.uiState.value.results.single().item as SearchItem.App
+                assertThat(vm.evaluateLaunch(tiktokItem))
+                    .isInstanceOf(LaunchResult.FrictionRequired::class.java)
+            } finally {
+                vmStore.clear()
+            }
+        }
+
+    @Test
+    fun temporaryStorageUnavailable_hidesAppFromSearch_withoutPruningQuickActionsOrRules() = runTest(testDispatcher) {
+        val sdCardAppComp = ComponentKey("com.sdcard.reader", "MainActivity", 0L)
+        val sdCardApp = InstalledApp(sdCardAppComp, "SD Reader")
+        val source = FakePackageIndexSource(
+            initialApps = listOf(sdCardApp, InstalledApp(calculatorComponent, "Calculator")),
+        )
+        val repo = com.garan.drytoast.ui.settings.FakeSettingsRepository(
+            com.garan.drytoast.core.model.DryToastSettings(
+                baseProfile = com.garan.drytoast.core.model.BaseProfileSettings(
+                    quickActions = listOf(sdCardApp),
+                    appAssignments = mapOf(
+                        sdCardAppComp to com.garan.drytoast.core.model.AppAssignment.Guarded(null),
+                    ),
+                ),
+            ),
+        )
+        val vmStore = androidx.lifecycle.ViewModelStore()
+        val vm = androidx.lifecycle.ViewModelProvider(
+            vmStore,
+            object : androidx.lifecycle.ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T = SearchViewModel(
+                    packageIndexSource = source,
+                    settingsRepository = repo,
+                    ioDispatcher = testDispatcher,
+                ) as T
+            },
+        )[SearchViewModel::class.java]
+        try {
+            vm.ensureIndexLoaded()
+            advanceUntilIdle()
+
+            // External SD card unmounted (isTemporaryUnavailable = true)
+            source.emitChange(PackageChangeEvent.Removed(sdCardAppComp, isTemporaryUnavailable = true))
+            advanceUntilIdle()
+
+            // Hidden from live search while unmounted, BUT Quick Action and Guarded rule both survive!
+            vm.onQueryChanged("SD")
+            advanceUntilIdle()
+            assertThat(vm.uiState.value.results).isEmpty()
+            assertThat(repo.getSettings().baseProfile.quickActions).containsExactly(sdCardApp)
+            assertThat(repo.getSettings().baseProfile.appAssignments)
+                .containsEntry(sdCardAppComp, com.garan.drytoast.core.model.AppAssignment.Guarded(null))
+        } finally {
+            vmStore.clear()
+        }
+    }
+
     private class FakePackageIndexSource(
         initialApps: List<InstalledApp> = emptyList(),
         initialShortcuts: List<com.garan.drytoast.core.model.AppShortcut> = emptyList(),

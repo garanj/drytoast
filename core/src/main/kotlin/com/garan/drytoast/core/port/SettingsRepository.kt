@@ -64,14 +64,25 @@ interface SettingsRepository {
     }
 
     /**
-     * Atomically updates or clears a single [component]'s [AppAssignment] on the Base Profile.
+     * Atomically updates or clears a single [component]'s [AppAssignment] on the Base Profile,
+     * optionally pruning [supersededComponents] (such as an orphaned launcher activity key from an
+     * older version of the same installed package) in the same transaction.
      */
-    suspend fun updateBaseAppAssignment(component: ComponentKey, assignment: AppAssignment?) {
+    suspend fun updateBaseAppAssignment(
+        component: ComponentKey,
+        assignment: AppAssignment?,
+        supersededComponents: Set<ComponentKey> = emptySet(),
+    ) {
         transformBaseProfile { current ->
-            val updatedAssignments = if (assignment == null) {
-                current.appAssignments - component
+            val cleaned = if (supersededComponents.isEmpty()) {
+                current.appAssignments
             } else {
-                current.appAssignments + (component to assignment)
+                current.appAssignments - supersededComponents
+            }
+            val updatedAssignments = if (assignment == null) {
+                cleaned - component
+            } else {
+                cleaned + (component to assignment)
             }
             if (updatedAssignments == current.appAssignments) {
                 current
@@ -101,7 +112,9 @@ interface SettingsRepository {
     }
 
     /**
-     * Removes specified app components from assignments and quick action slots (e.g. upon uninstallation).
+     * Prunes uninstalled app packages from Home Quick Action slots (both live and staged shadow)
+     * without deleting access rules (`appAssignments`) or disabling `CustomProfile`s, ensuring
+     * uninstalling and reinstalling an app can never bypass Block or Guard policies.
      */
     suspend fun removeApps(keys: Set<ComponentKey>)
 
@@ -128,18 +141,25 @@ interface SettingsRepository {
     }
 
     /**
-     * Atomically updates or clears a single [component]'s [AppAssignment] override on [profileId].
+     * Atomically updates or clears a single [component]'s [AppAssignment] override on [profileId],
+     * optionally pruning [supersededComponents] in the same transaction.
      */
     suspend fun updateCustomProfileAppAssignment(
         profileId: String,
         component: ComponentKey,
         assignment: AppAssignment?,
+        supersededComponents: Set<ComponentKey> = emptySet(),
     ) {
         transformCustomProfile(profileId) { profile ->
-            val updatedAssignments = if (assignment == null) {
-                profile.appAssignments - component
+            val cleaned = if (supersededComponents.isEmpty()) {
+                profile.appAssignments
             } else {
-                profile.appAssignments + (component to assignment)
+                profile.appAssignments - supersededComponents
+            }
+            val updatedAssignments = if (assignment == null) {
+                cleaned - component
+            } else {
+                cleaned + (component to assignment)
             }
             if (updatedAssignments == profile.appAssignments) {
                 profile

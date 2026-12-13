@@ -11,7 +11,6 @@ import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
 import com.garan.drytoast.core.model.NfcTagEntry
 import com.garan.drytoast.core.model.NfcTrigger
-import com.garan.drytoast.core.model.ProfileDefaultRule
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
@@ -430,47 +429,31 @@ class FakeSettingsRepository(
                 comp in keys || (comp.packageName to comp.userSerial) in removedPackageUsers
 
             val newQuick = current.baseProfile.quickActions.filterNot { isRemoved(it.component) }
-            val newAssignments = current.baseProfile.appAssignments.filterKeys { !isRemoved(it) }
-            val newProfiles = current.customProfiles.map { profile ->
-                val pruned = profile.appAssignments.filterKeys { !isRemoved(it) }
-                val shouldDisable = profile.defaultRule == ProfileDefaultRule.FALLTHROUGH &&
-                    pruned.isEmpty() &&
-                    profile.appAssignments.isNotEmpty()
-                profile.copy(
-                    appAssignments = pruned,
-                    enabled = if (shouldDisable) false else profile.enabled,
-                )
-            }
-            val prunedLive = current.copy(
-                baseProfile = current.baseProfile.copy(
-                    quickActions = newQuick,
-                    appAssignments = newAssignments,
-                ),
-                customProfiles = newProfiles,
-            )
+            val liveQuickChanged = newQuick != current.baseProfile.quickActions
             val existingShadow = current.stagedShadow
+            val newShadowQuick = existingShadow?.baseProfile?.quickActions?.filterNot { isRemoved(it.component) }
+            val shadowQuickChanged = existingShadow != null && newShadowQuick != existingShadow.baseProfile.quickActions
+
+            if (!liveQuickChanged && !shadowQuickChanged) {
+                return@update rawCurrent
+            }
+
+            val prunedLive = if (liveQuickChanged) {
+                current.copy(
+                    baseProfile = current.baseProfile.copy(
+                        quickActions = newQuick,
+                    ),
+                )
+            } else {
+                current
+            }
             if (existingShadow == null) {
                 prunedLive
             } else {
                 val prunedShadow = existingShadow.copy(
                     baseProfile = existingShadow.baseProfile.copy(
-                        quickActions = existingShadow.baseProfile.quickActions.filterNot {
-                            isRemoved(it.component)
-                        },
-                        appAssignments = existingShadow.baseProfile.appAssignments.filterKeys {
-                            !isRemoved(it)
-                        },
+                        quickActions = newShadowQuick ?: existingShadow.baseProfile.quickActions,
                     ),
-                    customProfiles = existingShadow.customProfiles.map { profile ->
-                        val pruned = profile.appAssignments.filterKeys { !isRemoved(it) }
-                        val shouldDisable = profile.defaultRule == ProfileDefaultRule.FALLTHROUGH &&
-                            pruned.isEmpty() &&
-                            profile.appAssignments.isNotEmpty()
-                        profile.copy(
-                            appAssignments = pruned,
-                            enabled = if (shouldDisable) false else profile.enabled,
-                        )
-                    },
                 )
                 if (prunedLive.hasSameConfigurationAs(prunedShadow)) {
                     stagedAtBootCount = null

@@ -813,10 +813,209 @@ class AndroidAppAccessControllerTest {
         )
     }
 
+    @Test
+    fun uninstalledBlockedPackage_isExcludedFromSuspendCalls_clearsTrackedSet_andPreservesO1FastPath() = runTest {
+        recordingBridge.isDeviceOwner = true
+        recordingBridge.uninstalledPackages.add("com.instagram.android")
+
+        // 1. First reconcile: Instagram is uninstalled, TikTok is installed -> only TikTok is suspended
+        val suspended = controller.reconcileBlockedPackages(
+            blockedComponents = setOf(instagramKey, tiktokKey),
+            defaultDialerPackage = dialerKey.packageName,
+        )
+        assertThat(suspended).containsExactly("com.zhiliaoapp.musically")
+        assertThat(recordingBridge.suspendCalls).containsExactly(
+            SuspendCall(packages = listOf("com.zhiliaoapp.musically"), suspended = true),
+        )
+        assertThat(fakeRepository.getSettings().dpcSuspendedPackages)
+            .containsExactly("com.zhiliaoapp.musically")
+
+        // 2. Second reconcile with identical inputs MUST hit the O(1) fast-path (zero extra DPM calls!)
+        recordingBridge.suspendCalls.clear()
+        val second = controller.reconcileBlockedPackages(
+            blockedComponents = setOf(instagramKey, tiktokKey),
+            defaultDialerPackage = dialerKey.packageName,
+        )
+        assertThat(second).containsExactly("com.zhiliaoapp.musically")
+        assertThat(recordingBridge.suspendCalls).isEmpty()
+    }
+
+    @Test
+    fun uninstallAndReinstallBlockedPackage_immediatelyResuspendsFreshlyInstalledApp() = runTest {
+        recordingBridge.isDeviceOwner = true
+
+        // 1. Instagram is installed & Blocked -> suspended
+        val initial = controller.reconcileBlockedPackages(
+            blockedComponents = setOf(instagramKey),
+            defaultDialerPackage = dialerKey.packageName,
+        )
+        assertThat(initial).containsExactly("com.instagram.android")
+        assertThat(recordingBridge.currentlySuspendedInOs).contains("com.instagram.android")
+        recordingBridge.suspendCalls.clear()
+
+        // 2. User uninstalls Instagram -> rules stay in blockedComponents, DPC drops it from tracked set cleanly
+        recordingBridge.simulateUninstall("com.instagram.android")
+        controller.invalidatePackageCache(removedPackageName = "com.instagram.android")
+        val whileUninstalled = controller.reconcileBlockedPackages(
+            blockedComponents = setOf(instagramKey),
+            defaultDialerPackage = dialerKey.packageName,
+        )
+        assertThat(whileUninstalled).isEmpty()
+        assertThat(recordingBridge.suspendCalls).isEmpty()
+        assertThat(fakeRepository.getSettings().dpcSuspendedPackages).isEmpty()
+
+        // 3. User reinstalls Instagram from Play Store (OS installs fresh APK unsuspended!)
+        recordingBridge.simulateReinstall("com.instagram.android")
+        controller.invalidatePackageCache()
+        val afterReinstall = controller.reconcileBlockedPackages(
+            blockedComponents = setOf(instagramKey),
+            defaultDialerPackage = dialerKey.packageName,
+        )
+        assertThat(afterReinstall).containsExactly("com.instagram.android")
+        assertThat(recordingBridge.suspendCalls).containsExactly(
+            SuspendCall(packages = listOf("com.instagram.android"), suspended = true),
+        )
+        assertThat(recordingBridge.currentlySuspendedInOs).contains("com.instagram.android")
+    }
+
+    @Test
+    fun uninstallAndReinstallWhileProcessDead_stalePersistedSuspendedSetStillResuspendsViaOsReadback() = runTest {
+        recordingBridge.isDeviceOwner = true
+
+        // 1. Instagram is suspended and persisted in dpcSuspendedPackages
+        controller.reconcileBlockedPackages(
+            blockedComponents = setOf(instagramKey),
+            defaultDialerPackage = dialerKey.packageName,
+        )
+        assertThat(fakeRepository.getSettings().dpcSuspendedPackages)
+            .containsExactly("com.instagram.android")
+
+        // 2. Process dies; while dead, Instagram is uninstalled and freshly reinstalled (unsuspended in OS!),
+        //    leaving "com.instagram.android" still present in persisted dpcSuspendedPackages!
+        recordingBridge.simulateUninstall("com.instagram.android")
+        recordingBridge.simulateReinstall("com.instagram.android")
+        recordingBridge.suspendCalls.clear()
+        assertThat(recordingBridge.currentlySuspendedInOs).doesNotContain("com.instagram.android")
+
+        val restartedController = AndroidAppAccessController(
+            context = context,
+            settingsRepository = fakeRepository,
+            bridge = recordingBridge,
+            nowEpochMillisProvider = { currentNowMillis },
+        )
+
+        // 3. Cold reconcile checks bridge.isPackageSuspended -> sees false -> MUST re-suspend!
+        val afterColdReconcile = restartedController.reconcileBlockedPackages(
+            blockedComponents = setOf(instagramKey),
+            defaultDialerPackage = dialerKey.packageName,
+        )
+        assertThat(afterColdReconcile).containsExactly("com.instagram.android")
+        assertThat(recordingBridge.suspendCalls).containsExactly(
+            SuspendCall(packages = listOf("com.instagram.android"), suspended = true),
+        )
+        assertThat(recordingBridge.currentlySuspendedInOs).contains("com.instagram.android")
+    }
+
+    @Test
+    fun guardedPackage_uninstalledDuringActiveSessionLease_revokesLeaseAndSuspendsAtRestUponReinstall() = runTest {
+        recordingBridge.isDeviceOwner = true
+
+        // 1. Guarded Instagram suspended at rest, then user passes friction for a 15m lease
+        controller.reconcileBlockedPackages(
+            blockedComponents = emptySet(),
+            defaultDialerPackage = dialerKey.packageName,
+            guardedComponents = setOf(instagramKey),
+        )
+        assertThat(
+            controller.grantGuardedSession(
+                component = instagramKey,
+                graceDurationMillis = 15 * 60_000L,
+                defaultDialerPackage = dialerKey.packageName,
+            ),
+        ).isTrue()
+        assertThat(recordingBridge.currentlySuspendedInOs).doesNotContain("com.instagram.android")
+        recordingBridge.suspendCalls.clear()
+
+        // 2. User uninstalls Instagram 1 minute into the lease and immediately reinstalls it
+        currentNowMillis += 60_000L
+        recordingBridge.simulateUninstall("com.instagram.android")
+        controller.invalidatePackageCache(removedPackageName = "com.instagram.android")
+        recordingBridge.simulateReinstall("com.instagram.android")
+        controller.invalidatePackageCache()
+
+        // 3. Freshly reinstalled Guarded app MUST NOT inherit the pre-uninstall lease — suspended at rest!
+        val afterReinstall = controller.reconcileBlockedPackages(
+            blockedComponents = emptySet(),
+            defaultDialerPackage = dialerKey.packageName,
+            guardedComponents = setOf(instagramKey),
+        )
+        assertThat(afterReinstall).containsExactly("com.instagram.android")
+        assertThat(recordingBridge.currentlySuspendedInOs).contains("com.instagram.android")
+    }
+
+    @Test
+    fun deactivateHardenedMode_skipsUninstalledTombstonePackages_whileUnsuspendingInstalledOnes() = runTest {
+        recordingBridge.isDeviceOwner = true
+        recordingBridge.uninstalledPackages.add("com.zhiliaoapp.musically")
+
+        fakeRepository.updateBaseProfile(
+            BaseProfileSettings(
+                appAssignments = mapOf(
+                    instagramKey to AppAssignment.Blocked,
+                    tiktokKey to AppAssignment.Blocked,
+                ),
+            ),
+        )
+        controller.reconcileBlockedPackages(
+            blockedComponents = setOf(instagramKey, tiktokKey),
+            defaultDialerPackage = dialerKey.packageName,
+        )
+        recordingBridge.suspendCalls.clear()
+
+        val deactivated = controller.deactivateHardenedMode()
+        assertThat(deactivated).isTrue()
+        // Only installed Instagram is passed to setPackagesSuspended(false); uninstalled TikTok is skipped
+        assertThat(recordingBridge.suspendCalls).containsExactly(
+            SuspendCall(packages = listOf("com.instagram.android"), suspended = false),
+        )
+        assertThat(fakeRepository.getSettings().dpcSuspendedPackages).isEmpty()
+    }
+
+    @Test
+    fun reinstalledPackageThatBecomesDefaultDialer_isNeverSuspendedDespiteTombstoneBlockedRule() = runTest {
+        recordingBridge.isDeviceOwner = true
+        val thirdPartyDialerKey = ComponentKey("com.truecaller", "MainActivity")
+        recordingBridge.simulateUninstall("com.truecaller")
+
+        // 1. Reconcile while com.truecaller is uninstalled with a tombstone Blocked rule
+        assertThat(
+            controller.reconcileBlockedPackages(
+                blockedComponents = setOf(thirdPartyDialerKey, instagramKey),
+                defaultDialerPackage = dialerKey.packageName,
+            ),
+        ).containsExactly("com.instagram.android")
+        recordingBridge.suspendCalls.clear()
+
+        // 2. User reinstalls com.truecaller AND selects it as the system default ROLE_DIALER
+        recordingBridge.simulateReinstall("com.truecaller")
+        controller.invalidatePackageCache()
+        val afterReinstallAsDialer = controller.reconcileBlockedPackages(
+            blockedComponents = setOf(thirdPartyDialerKey, instagramKey),
+            defaultDialerPackage = "com.truecaller",
+        )
+
+        // Prime Invariant #2: Default Dialer is permanently exempt from suspension!
+        assertThat(afterReinstallAsDialer).containsExactly("com.instagram.android")
+        assertThat(recordingBridge.currentlySuspendedInOs).doesNotContain("com.truecaller")
+        assertThat(recordingBridge.suspendCalls).isEmpty()
+    }
+
     private data class SuspendCall(val packages: List<String>, val suspended: Boolean)
 
     private class RecordingDpcPolicyBridge(var isDeviceOwner: Boolean) : DpcPolicyBridge {
         var packagesRefusedToSuspend: Set<String> = emptySet()
+        val uninstalledPackages = mutableSetOf<String>()
+        val currentlySuspendedInOs = mutableSetOf<String>()
         val suspendCalls = mutableListOf<SuspendCall>()
         val uninstallBlockedCalls = mutableListOf<Pair<String, Boolean>>()
         val userControlDisabledCalls = mutableListOf<List<String>>()
@@ -830,7 +1029,22 @@ class AndroidAppAccessControllerTest {
         val lockScreenInfoCalls = mutableListOf<CharSequence?>()
         val clearedDeviceOwnerPackages = mutableListOf<String>()
 
+        fun simulateUninstall(packageName: String) {
+            uninstalledPackages.add(packageName)
+            currentlySuspendedInOs.remove(packageName)
+        }
+
+        fun simulateReinstall(packageName: String) {
+            uninstalledPackages.remove(packageName)
+            currentlySuspendedInOs.remove(packageName)
+        }
+
         override fun isDeviceOwnerApp(packageName: String): Boolean = isDeviceOwner
+
+        override fun isPackageInstalled(packageName: String): Boolean = packageName !in uninstalledPackages
+
+        override fun isPackageSuspended(admin: ComponentName, packageName: String): Boolean =
+            packageName !in uninstalledPackages && packageName in currentlySuspendedInOs
 
         override fun setPackagesSuspended(
             admin: ComponentName,
@@ -838,11 +1052,15 @@ class AndroidAppAccessControllerTest {
             suspended: Boolean,
         ): Array<String> {
             suspendCalls.add(SuspendCall(packageNames.toList(), suspended))
-            return if (suspended) {
-                packageNames.filter { it in packagesRefusedToSuspend }.toTypedArray()
-            } else {
-                emptyArray()
+            val failed = packageNames.filter { pkg ->
+                pkg in uninstalledPackages || (suspended && pkg in packagesRefusedToSuspend)
+            }.toSet()
+            for (pkg in packageNames) {
+                if (pkg !in failed) {
+                    if (suspended) currentlySuspendedInOs.add(pkg) else currentlySuspendedInOs.remove(pkg)
+                }
             }
+            return failed.toTypedArray()
         }
 
         override fun setUninstallBlocked(admin: ComponentName, packageName: String, uninstallBlocked: Boolean) {

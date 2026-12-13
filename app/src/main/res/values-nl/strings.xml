@@ -247,6 +247,8 @@
     <string name="setting_override_friction">Drempel aanpassen</string>
     <string name="guarded_subtitle_default_format">PAUZE · standaard (%1$s)</string>
     <string name="guarded_subtitle_override_format">PAUZE · %1$s (aangepast)</string>
+    <string name="app_not_installed">Niet geïnstalleerd</string>
+    <string name="app_not_installed_with_detail_format">Niet geïnstalleerd · %1$s</string>
     <string name="label_empty">leeg</string>
     <string name="label_apps_count">%d apps</string>
     <string name="label_one_app">1 app</string>

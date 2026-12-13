@@ -13,7 +13,15 @@ sealed interface PackageChangeEvent {
         val component: ComponentKey get() = app.component
     }
 
-    data class Removed(val component: ComponentKey) : PackageChangeEvent
+    data class Removed(val component: ComponentKey, val isTemporaryUnavailable: Boolean = false) : PackageChangeEvent {
+        companion object {
+            /**
+             * Synthetic activity token emitted when a package is uninstalled before the full
+             * launcher activity index was lazily loaded into memory.
+             */
+            const val PACKAGE_LEVEL_ACTIVITY = "__package_removed__"
+        }
+    }
 
     data class Changed(val app: InstalledApp) : PackageChangeEvent {
         val component: ComponentKey get() = app.component

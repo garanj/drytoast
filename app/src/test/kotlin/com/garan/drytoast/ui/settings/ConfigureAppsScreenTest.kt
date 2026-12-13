@@ -1,5 +1,6 @@
 package com.garan.drytoast.ui.settings
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -311,5 +312,318 @@ class ConfigureAppsScreenTest {
         composeTestRule.onNodeWithText("GUARD · Drag-to-Match (override)").assertIsDisplayed()
         composeTestRule.onNodeWithText("caret tracing", substring = true).assertDoesNotExist()
         composeTestRule.onNodeWithText("drag sort", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun uninstalledAppsWithRules_renderWithPackageNameAndNotInstalledSubtitle_matchCounts_andDisappearWhenCleared() {
+        val uninstalledBlockedKey = ComponentKey("com.instagram.android", "MainActivity")
+        val uninstalledGuardedKey = ComponentKey("com.zhiliaoapp.musically", "MainActivity")
+        // Only Chrome and Clock are currently installed on the device!
+        val installedOnly = persistentListOf(
+            InstalledApp(chromeKey, "Chrome"),
+            InstalledApp(clockKey, "Clock"),
+        )
+        var assignments by mutableStateOf(
+            mapOf(
+                uninstalledBlockedKey to AppAssignment.Blocked,
+                uninstalledGuardedKey to AppAssignment.Guarded(FrictionChoice.DRAG_SORT),
+            ),
+        )
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                ConfigureAppsScreen(
+                    availableApps = installedOnly,
+                    initialAssignments = assignments,
+                    defaultFriction = FrictionChoice.TYPED_INTENTION,
+                    onSave = { assignments = it },
+                    onBack = {},
+                )
+            }
+        }
+
+        // 1. Header counts reflect 2 installed + 2 uninstalled tombstone rules (ALL = 4, BLOCKED = 1, GUARDED = 1, ALLOW = 2)
+        composeTestRule.onNodeWithText("ALL (4)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("BLOCKED (1)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("GUARDED (1)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("ALLOW (2)").assertIsDisplayed()
+
+        // 2. BLOCKED filter displays uninstalled com.instagram.android with "Not installed" subtitle
+        composeTestRule.onNodeWithText("BLOCKED (1)").performClick()
+        composeTestRule.onNodeWithText("com.instagram.android").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Not installed").assertIsDisplayed()
+
+        // 3. Tapping ALLOW on uninstalled com.instagram.android removes the tombstone rule and row disappears
+        composeTestRule.onNodeWithText("ALLOW").performClick()
+        composeTestRule.waitForIdle()
+        assertThat(assignments).doesNotContainKey(uninstalledBlockedKey)
+        composeTestRule.onNodeWithText("com.instagram.android").assertDoesNotExist()
+        composeTestRule.onNodeWithText("ALL (3)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("BLOCKED (0)").assertIsDisplayed()
+
+        // 4. GUARDED filter shows uninstalled com.zhiliaoapp.musically with combined Not installed + Guarded subtitle
+        composeTestRule.onNodeWithText("GUARDED (1)").performClick()
+        composeTestRule.onNodeWithText("com.zhiliaoapp.musically").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Not installed · GUARD · Drag-to-Match (override)").assertIsDisplayed()
+    }
+
+    @Test
+    fun customProfileMode_uninstalledBlockedAndAllowOverrides_renderNotInstalledAndClearOnDefault() {
+        val uninstalledAllowKey = ComponentKey("com.whatsapp", "Main")
+        val installedOnly = persistentListOf(InstalledApp(clockKey, "Clock"))
+        var assignments by mutableStateOf<Map<ComponentKey, AppAssignment>>(
+            mapOf(uninstalledAllowKey to AppAssignment.Standard),
+        )
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                ConfigureAppsScreen(
+                    availableApps = installedOnly,
+                    initialAssignments = assignments,
+                    defaultFriction = FrictionChoice.TYPED_INTENTION,
+                    onSave = { assignments = it },
+                    onBack = {},
+                    isCustomProfile = true,
+                    customProfileName = "Monk Mode",
+                    profileDefaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.BLOCK_ALL,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("ALL (2)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("ALLOW (1)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("DEFAULT (1)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("com.whatsapp").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Not installed").assertIsDisplayed()
+
+        // Tapping DEFAULT on uninstalled com.whatsapp clears the override and removes the tombstone row
+        composeTestRule.onNodeWithText("ALLOW (1)").performClick()
+        composeTestRule.onNodeWithText("DEFAULT").performClick()
+        composeTestRule.waitForIdle()
+        assertThat(assignments).isEmpty()
+        composeTestRule.onNodeWithText("com.whatsapp").assertDoesNotExist()
+        composeTestRule.onNodeWithText("ALL (1)").assertIsDisplayed()
+    }
+
+    @Test
+    fun reinstalledAppWithRenamedLauncherActivity_showsEffectiveRuleWithoutGhostDuplicate_andMigratesOrClearsOldKey() {
+        val oldInstaKey = ComponentKey("com.instagram.android", "com.instagram.android.OldSplashActivity")
+        val newInstaKey = ComponentKey("com.instagram.android", "com.instagram.android.NewMainActivity")
+        val installedWithNewActivity = persistentListOf(
+            InstalledApp(chromeKey, "Chrome"),
+            InstalledApp(newInstaKey, "Instagram"),
+        )
+        var assignments by mutableStateOf<Map<ComponentKey, AppAssignment>>(
+            mapOf(oldInstaKey to AppAssignment.Blocked),
+        )
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                ConfigureAppsScreen(
+                    availableApps = installedWithNewActivity,
+                    initialAssignments = assignments,
+                    defaultFriction = FrictionChoice.TYPED_INTENTION,
+                    onSave = { assignments = it },
+                    onBack = {},
+                    onUpdateAppAssignment = null,
+                )
+            }
+        }
+
+        // 1. Must NOT render a duplicate "com.instagram.android / Not installed" row — ALL is 2, BLOCKED is 1!
+        composeTestRule.onNodeWithText("ALL (2)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("BLOCKED (1)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Not installed").assertDoesNotExist()
+        composeTestRule.onNodeWithText("BLOCKED (1)").performClick()
+        composeTestRule.onNodeWithText("Instagram").assertIsDisplayed()
+
+        // 2. Switching Instagram to GUARD migrates the rule to newInstaKey and prunes oldInstaKey
+        composeTestRule.onNodeWithText("GUARD").performClick()
+        composeTestRule.waitForIdle()
+        assertThat(assignments).doesNotContainKey(oldInstaKey)
+        assertThat(assignments[newInstaKey]).isInstanceOf(AppAssignment.Guarded::class.java)
+
+        // 3. Instagram moved out of BLOCKED (0) into GUARDED (1); switch to GUARDED filter and clear to ALLOW
+        composeTestRule.onNodeWithText("BLOCKED (0)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("GUARDED (1)").performClick()
+        composeTestRule.onNodeWithText("ALLOW").performClick()
+        composeTestRule.waitForIdle()
+        assertThat(assignments).isEmpty()
+    }
+
+    @Test
+    fun multiActivityInstalledPackage_keepsBothInstalledActivitiesIndependent() {
+        val clockMain = ComponentKey("com.google.android.deskclock", "DeskClock")
+        val clockStopwatch = ComponentKey("com.google.android.deskclock", "StopwatchActivity")
+        val multiActivityApps = persistentListOf(
+            InstalledApp(clockMain, "Clock"),
+            InstalledApp(clockStopwatch, "Stopwatch"),
+        )
+        var assignments by mutableStateOf<Map<ComponentKey, AppAssignment>>(
+            mapOf(clockMain to AppAssignment.Blocked),
+        )
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                ConfigureAppsScreen(
+                    availableApps = multiActivityApps,
+                    initialAssignments = assignments,
+                    defaultFriction = FrictionChoice.TYPED_INTENTION,
+                    onSave = { assignments = it },
+                    onBack = {},
+                )
+            }
+        }
+
+        // Both installed activities in the same package remain distinct: Clock is Blocked, Stopwatch is Allowed
+        composeTestRule.onNodeWithText("ALL (2)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("BLOCKED (1)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("ALLOW (1)").assertIsDisplayed()
+    }
+
+    @Test
+    fun workProfileUninstalledRule_staysIsolatedFromInstalledPersonalAppWithSamePackageName() {
+        val personalSlack = ComponentKey("com.slack", "com.slack.MainActivity", userSerial = 0L)
+        val uninstalledWorkSlack = ComponentKey("com.slack", "com.slack.MainActivity", userSerial = 10L)
+        val installedPersonalOnly = persistentListOf(
+            InstalledApp(personalSlack, "Slack"),
+        )
+        var assignments by mutableStateOf<Map<ComponentKey, AppAssignment>>(
+            mapOf(uninstalledWorkSlack to AppAssignment.Blocked),
+        )
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                ConfigureAppsScreen(
+                    availableApps = installedPersonalOnly,
+                    initialAssignments = assignments,
+                    defaultFriction = FrictionChoice.TYPED_INTENTION,
+                    onSave = { assignments = it },
+                    onBack = {},
+                )
+            }
+        }
+
+        // Personal Slack (#0) stays ALLOW (1); uninstalled Work Slack (#10) renders separately as BLOCKED (1)
+        composeTestRule.onNodeWithText("ALL (2)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("BLOCKED (1)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("ALLOW (1)").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("BLOCKED (1)").performClick()
+        composeTestRule.onNodeWithText("com.slack").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Not installed").assertIsDisplayed()
+
+        // Clearing Work Slack (#10) removes only the #10 tombstone without affecting Personal Slack (#0)
+        composeTestRule.onNodeWithText("ALLOW").performClick()
+        composeTestRule.waitForIdle()
+        assertThat(assignments).isEmpty()
+        composeTestRule.onNodeWithText("ALL (1)").assertIsDisplayed()
+    }
+
+    @Test
+    fun uninstalledRows_at2xFontScaleAccessibilityLayout_renderInBothBaseAndCustomProfileBranches() {
+        val uninstalledGuardedKey = ComponentKey("com.zhiliaoapp.musically", "MainActivity")
+        val installedOnly = persistentListOf(InstalledApp(clockKey, "Clock"))
+        var isCustom by mutableStateOf(false)
+
+        composeTestRule.setContent {
+            val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                    density = baseDensity.density,
+                    fontScale = 2.0f,
+                ),
+            ) {
+                DryToastTheme {
+                    ConfigureAppsScreen(
+                        availableApps = installedOnly,
+                        initialAssignments = mapOf(
+                            uninstalledGuardedKey to AppAssignment.Guarded(FrictionChoice.CARET_TRACING),
+                        ),
+                        defaultFriction = FrictionChoice.TYPED_INTENTION,
+                        onSave = {},
+                        onBack = {},
+                        isCustomProfile = isCustom,
+                        customProfileName = if (isCustom) "Focus" else null,
+                    )
+                }
+            }
+        }
+
+        // 1. Base compact accessibility branch (fontScale = 2.0f)
+        composeTestRule.onNodeWithText("GUARDED (1)").performClick()
+        composeTestRule.onNodeWithText("com.zhiliaoapp.musically").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Not installed · GUARD · Toaster Timer (override)").assertIsDisplayed()
+
+        // 2. Custom Profile compact accessibility branch (fontScale = 2.0f)
+        isCustom = true
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("com.zhiliaoapp.musically").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Not installed · GUARD · Toaster Timer (override)").assertIsDisplayed()
+    }
+
+    @Test
+    fun configureAppsRoute_withRealViewModel_atomicallyPrunesOrphanedActivityKeyThroughRepository() {
+        val oldInstaKey = ComponentKey("com.instagram.android", "com.instagram.android.OldSplashActivity")
+        val newInstaKey = ComponentKey("com.instagram.android", "com.instagram.android.NewMainActivity")
+        val repo = FakeSettingsRepository(
+            com.garan.drytoast.core.model.DryToastSettings(
+                baseProfile = com.garan.drytoast.core.model.BaseProfileSettings(
+                    appAssignments = mapOf(oldInstaKey to AppAssignment.Blocked),
+                ),
+            ),
+        )
+        val source = object : com.garan.drytoast.core.port.PackageIndexSource {
+            override suspend fun getInstalledApps(): List<InstalledApp> = listOf(
+                InstalledApp(chromeKey, "Chrome"),
+                InstalledApp(newInstaKey, "Instagram"),
+            )
+            override fun observePackageChanges() =
+                kotlinx.coroutines.flow.emptyFlow<com.garan.drytoast.core.port.PackageChangeEvent>()
+        }
+        val vmStore = androidx.lifecycle.ViewModelStore()
+        val vm = androidx.lifecycle.ViewModelProvider(
+            vmStore,
+            object : androidx.lifecycle.ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T = SettingsViewModel(
+                    packageIndexSource = source,
+                    settingsRepository = repo,
+                    dialerPackageResolver = { "com.android.dialer" },
+                    ioDispatcher = kotlinx.coroutines.Dispatchers.Main.immediate,
+                ) as T
+            },
+        )[SettingsViewModel::class.java]
+
+        try {
+            var filter by mutableStateOf(AppListFilter.BLOCKED)
+            var expandedId by mutableStateOf<String?>(null)
+            composeTestRule.setContent {
+                val state = vm.uiState.collectAsState().value
+                DryToastTheme {
+                    ConfigureAppsRoute(
+                        profileId = null,
+                        settingsUiState = state,
+                        settingsViewModel = vm,
+                        hapticEngine = com.garan.drytoast.core.port.NoOpHapticEngine,
+                        baseConfigureAppsFilter = filter,
+                        onBaseConfigureAppsFilterChange = { filter = it },
+                        baseConfigureAppsExpandedAppId = expandedId,
+                        onBaseConfigureAppsExpandedAppIdChange = { expandedId = it },
+                        onBack = {},
+                    )
+                }
+            }
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithText("Instagram").assertIsDisplayed()
+
+            // Tapping ALLOW clears oldInstaKey atomically via SettingsViewModel -> SettingsRepository
+            composeTestRule.onNodeWithText("ALLOW").performClick()
+            composeTestRule.waitForIdle()
+
+            assertThat(kotlinx.coroutines.runBlocking { repo.getSettings().baseProfile.appAssignments }).isEmpty()
+        } finally {
+            vmStore.clear()
+        }
     }
 }

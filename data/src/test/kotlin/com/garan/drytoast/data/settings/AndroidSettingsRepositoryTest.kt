@@ -128,7 +128,7 @@ class AndroidSettingsRepositoryTest {
     }
 
     @Test
-    fun removeApps_removesFromBothQuickActionsAndAssignments() = runTest(testDispatcher) {
+    fun removeApps_prunesQuickActionsWhilePreservingAppAssignmentsAcrossDataStoreRestart() = runTest(testDispatcher) {
         val updatedBase = BaseProfileSettings(
             quickActions = listOf(chromeApp, socialApp),
             appAssignments = mapOf(
@@ -138,13 +138,26 @@ class AndroidSettingsRepositoryTest {
         )
         repository.updateBaseProfile(updatedBase)
 
-        // Simulate uninstall of Instagram
+        // Simulate uninstall of Instagram: prunes Quick Action, preserves Blocked assignment!
         repository.removeApps(setOf(socialKey))
 
         val result = repository.getSettings()
         assertThat(result.baseProfile.quickActions).containsExactly(chromeApp)
-        assertThat(result.baseProfile.appAssignments).doesNotContainKey(socialKey)
-        assertThat(result.baseProfile.appAssignments).containsKey(chromeKey)
+        assertThat(result.baseProfile.appAssignments).containsExactly(
+            chromeKey,
+            AppAssignment.Guarded(null),
+            socialKey,
+            AppAssignment.Blocked,
+        )
+
+        // Re-instantiate a fresh repository over the same DataStore to verify persisted JSON integrity
+        val reloadedRepo = AndroidSettingsRepository(
+            dataStore = testDataStore,
+            ioDispatcher = testDispatcher,
+        )
+        val reloaded = reloadedRepo.getSettings()
+        assertThat(reloaded.baseProfile.quickActions).containsExactly(chromeApp)
+        assertThat(reloaded.baseProfile.appAssignments).containsEntry(socialKey, AppAssignment.Blocked)
     }
 
     @Test
@@ -253,7 +266,7 @@ class AndroidSettingsRepositoryTest {
     }
 
     @Test
-    fun removeApps_prunesCustomProfilesAndDisablesWhenEmpty() = runTest(testDispatcher) {
+    fun removeApps_preservesCustomProfileAssignmentsAndNeverAutoDisablesFallthroughProfile() = runTest(testDispatcher) {
         val workProfile = com.garan.drytoast.core.model.CustomProfile(
             id = "work",
             name = "Work",
@@ -264,13 +277,13 @@ class AndroidSettingsRepositoryTest {
         )
         repository.saveCustomProfile(workProfile)
 
-        // Uninstall socialKey -> workProfile has no other apps -> should auto-disable
+        // Uninstall socialKey -> workProfile MUST keep its Blocked rule and stay enabled = true
         repository.removeApps(setOf(socialKey))
 
         val latest = repository.getSettings()
-        val prunedProfile = latest.customProfiles.first { it.id == "work" }
-        assertThat(prunedProfile.appAssignments).isEmpty()
-        assertThat(prunedProfile.enabled).isFalse() // Auto-disable invariant verified
+        val preservedProfile = latest.customProfiles.first { it.id == "work" }
+        assertThat(preservedProfile.appAssignments).containsExactly(socialKey, AppAssignment.Blocked)
+        assertThat(preservedProfile.enabled).isTrue()
     }
 
     @Test
@@ -1132,27 +1145,27 @@ class AndroidSettingsRepositoryTest {
                 .containsKey(calcKey)
             repository.setSettingsLocked(false)
 
-            // 2. Uninstalling Work Slack (#10) must NOT delete Personal Slack (#0) quick actions or rules!
+            // 2. Uninstalling Work Slack (#10) prunes ONLY Work Slack quick action while preserving ALL rules!
             repository.removeApps(setOf(workSlack))
             val afterWorkUninstall = repository.getSettings()
             assertThat(afterWorkUninstall.baseProfile.quickActions.map { it.component })
                 .containsExactly(personalSlack)
             assertThat(afterWorkUninstall.baseProfile.appAssignments.keys)
-                .containsExactly(personalSlack)
+                .containsExactly(personalSlack, workSlack)
             assertThat(afterWorkUninstall.customProfiles.first { it.id == "calc-fallthrough" }.appAssignments.keys)
-                .containsExactly(calcKey, personalSlack)
+                .containsExactly(calcKey, personalSlack, workSlack)
 
-            // 3. Uninstalling calcKey + personalSlack empties all 3 profiles' appAssignments:
-            //    FALLTHROUGH auto-disables, whereas BLOCK_ALL and GUARD_ALL MUST stay enabled!
+            // 3. Uninstalling calcKey + personalSlack preserves ALL 3 profiles' appAssignments and enabled = true!
             repository.removeApps(setOf(calcKey, personalSlack))
             val afterExceptionUninstall = repository.getSettings()
             val byId = afterExceptionUninstall.customProfiles.associateBy { it.id }
-            assertThat(byId.getValue("bedtime-block-all").appAssignments).isEmpty()
+            assertThat(byId.getValue("bedtime-block-all").appAssignments).containsKey(calcKey)
             assertThat(byId.getValue("bedtime-block-all").enabled).isTrue()
-            assertThat(byId.getValue("focus-guard-all").appAssignments).isEmpty()
+            assertThat(byId.getValue("focus-guard-all").appAssignments).containsKey(calcKey)
             assertThat(byId.getValue("focus-guard-all").enabled).isTrue()
-            assertThat(byId.getValue("calc-fallthrough").appAssignments).isEmpty()
-            assertThat(byId.getValue("calc-fallthrough").enabled).isFalse()
+            assertThat(byId.getValue("calc-fallthrough").appAssignments.keys)
+                .containsExactly(calcKey, personalSlack, workSlack)
+            assertThat(byId.getValue("calc-fallthrough").enabled).isTrue()
         }
 
     @Test

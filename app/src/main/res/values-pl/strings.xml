@@ -247,6 +247,8 @@
     <string name="setting_override_friction">Zmień opóźnienie</string>
     <string name="guarded_subtitle_default_format">CHROŃ · domyślne (%1$s)</string>
     <string name="guarded_subtitle_override_format">CHROŃ · %1$s (własne)</string>
+    <string name="app_not_installed">Niezainstalowana</string>
+    <string name="app_not_installed_with_detail_format">Niezainstalowana · %1$s</string>
     <string name="label_empty">brak</string>
     <string name="label_apps_count">%d aplikacji</string>
     <string name="label_one_app">1 aplikacja</string>

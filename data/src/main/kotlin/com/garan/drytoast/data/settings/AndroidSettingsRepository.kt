@@ -502,62 +502,33 @@ class AndroidSettingsRepository(
                 val prunedQuickActions = currentSettings.baseProfile.quickActions.filterNot {
                     isRemoved(it.component)
                 }
-                val prunedAssignments = currentSettings.baseProfile.appAssignments.filterKeys { comp ->
-                    !isRemoved(comp)
+                val liveQuickChanged = prunedQuickActions != currentSettings.baseProfile.quickActions
+                if (liveQuickChanged) {
+                    prefs[Keys.QUICK_ACTIONS] = serializeQuickActions(prunedQuickActions)
                 }
-
-                val prunedProfiles = currentSettings.customProfiles.map { profile ->
-                    val pruned = profile.appAssignments.filterKeys { comp -> !isRemoved(comp) }
-                    val shouldDisable = profile.defaultRule == ProfileDefaultRule.FALLTHROUGH &&
-                        pruned.isEmpty() &&
-                        profile.appAssignments.isNotEmpty()
-                    profile.copy(
-                        appAssignments = pruned,
-                        enabled = if (shouldDisable) false else profile.enabled,
-                    )
-                }
-
-                prefs[Keys.QUICK_ACTIONS] = serializeQuickActions(prunedQuickActions)
-                prefs[Keys.APP_ASSIGNMENTS] = serializeAppAssignments(prunedAssignments)
-                prefs[Keys.CUSTOM_PROFILES] = serializeCustomProfiles(prunedProfiles)
 
                 val existingShadow = currentSettings.stagedShadow
                 if (existingShadow != null) {
                     val prunedShadowQuickActions = existingShadow.baseProfile.quickActions.filterNot {
                         isRemoved(it.component)
                     }
-                    val prunedShadowAssignments = existingShadow.baseProfile.appAssignments.filterKeys { comp ->
-                        !isRemoved(comp)
-                    }
-                    val prunedShadowProfiles = existingShadow.customProfiles.map { profile ->
-                        val pruned = profile.appAssignments.filterKeys { comp -> !isRemoved(comp) }
-                        val shouldDisable = profile.defaultRule == ProfileDefaultRule.FALLTHROUGH &&
-                            pruned.isEmpty() &&
-                            profile.appAssignments.isNotEmpty()
-                        profile.copy(
-                            appAssignments = pruned,
-                            enabled = if (shouldDisable) false else profile.enabled,
+                    if (prunedShadowQuickActions != existingShadow.baseProfile.quickActions || liveQuickChanged) {
+                        val prunedShadow = existingShadow.copy(
+                            baseProfile = existingShadow.baseProfile.copy(
+                                quickActions = prunedShadowQuickActions,
+                            ),
                         )
-                    }
-                    val prunedShadow = existingShadow.copy(
-                        baseProfile = existingShadow.baseProfile.copy(
-                            quickActions = prunedShadowQuickActions,
-                            appAssignments = prunedShadowAssignments,
-                        ),
-                        customProfiles = prunedShadowProfiles,
-                    )
-                    val prunedLive = currentSettings.copy(
-                        baseProfile = currentSettings.baseProfile.copy(
-                            quickActions = prunedQuickActions,
-                            appAssignments = prunedAssignments,
-                        ),
-                        customProfiles = prunedProfiles,
-                    )
-                    if (prunedLive.hasSameConfigurationAs(prunedShadow)) {
-                        prefs.remove(Keys.STAGED_SHADOW)
-                        prefs.remove(Keys.STAGED_AT_BOOT_COUNT)
-                    } else {
-                        prefs[Keys.STAGED_SHADOW] = serializeStagedSnapshot(prunedShadow)
+                        val prunedLive = currentSettings.copy(
+                            baseProfile = currentSettings.baseProfile.copy(
+                                quickActions = prunedQuickActions,
+                            ),
+                        )
+                        if (prunedLive.hasSameConfigurationAs(prunedShadow)) {
+                            prefs.remove(Keys.STAGED_SHADOW)
+                            prefs.remove(Keys.STAGED_AT_BOOT_COUNT)
+                        } else if (prunedShadow != existingShadow) {
+                            prefs[Keys.STAGED_SHADOW] = serializeStagedSnapshot(prunedShadow)
+                        }
                     }
                 }
             }

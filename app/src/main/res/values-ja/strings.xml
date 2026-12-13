@@ -247,6 +247,8 @@
     <string name="setting_override_friction">ひと手間を上書き</string>
     <string name="guarded_subtitle_default_format">保護 · 既定 (%1$s)</string>
     <string name="guarded_subtitle_override_format">保護 · %1$s (個別)</string>
+    <string name="app_not_installed">未インストール</string>
+    <string name="app_not_installed_with_detail_format">未インストール · %1$s</string>
     <string name="label_empty">なし</string>
     <string name="label_apps_count">%d 個のアプリ</string>
     <string name="label_one_app">1 個のアプリ</string>

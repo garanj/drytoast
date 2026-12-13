@@ -88,6 +88,9 @@ class SettingsViewModel(
     private var loadJob: Job? = null
 
     @Volatile
+    private var packageObserverJob: Job? = null
+
+    @Volatile
     private var onboardingCompletedOverride: Boolean? = null
 
     init {
@@ -130,27 +133,39 @@ class SettingsViewModel(
     }
 
     /**
-     * Lazily resolves installed applications when entering Settings or Configuration screens.
+     * Lazily resolves installed applications when entering Settings or Configuration screens,
+     * and keeps the list refreshed while Settings remains open.
      * Preserves low ambient memory footprint (< 25 MB PSS) on the home canvas.
      */
     fun ensureLoaded() {
         if (!isIndexLoaded.compareAndSet(false, true)) return
         loadJob = viewModelScope.launch(ioDispatcher) {
-            val dialerPkg = dialerPackageResolver()
-            val apps = packageIndexSource.getInstalledApps()
-                .filterNot { it.component.packageName == dialerPkg }
-                .sortedBy { it.label.lowercase() }
-            val shortcuts = packageIndexSource.getStaticShortcuts()
-                .filterNot { it.parentComponent.packageName == dialerPkg }
-
-            if (isIndexLoaded.get()) {
-                _uiState.update {
-                    it.copy(
-                        availableApps = apps.toImmutableList(),
-                        availableShortcuts = shortcuts.toImmutableList(),
-                        isLoading = false,
-                    )
+            refreshLoadedAppsSnapshot()
+        }
+        packageObserverJob = viewModelScope.launch(ioDispatcher) {
+            packageIndexSource.observePackageChanges().collect {
+                if (isIndexLoaded.get()) {
+                    refreshLoadedAppsSnapshot()
                 }
+            }
+        }
+    }
+
+    private suspend fun refreshLoadedAppsSnapshot() {
+        val dialerPkg = dialerPackageResolver()
+        val apps = packageIndexSource.getInstalledApps()
+            .filterNot { it.component.packageName == dialerPkg }
+            .sortedBy { it.label.lowercase() }
+        val shortcuts = packageIndexSource.getStaticShortcuts()
+            .filterNot { it.parentComponent.packageName == dialerPkg }
+
+        if (isIndexLoaded.get()) {
+            _uiState.update {
+                it.copy(
+                    availableApps = apps.toImmutableList(),
+                    availableShortcuts = shortcuts.toImmutableList(),
+                    isLoading = false,
+                )
             }
         }
     }
@@ -163,6 +178,8 @@ class SettingsViewModel(
         if (!isIndexLoaded.compareAndSet(true, false)) return
         loadJob?.cancel()
         loadJob = null
+        packageObserverJob?.cancel()
+        packageObserverJob = null
         _uiState.update {
             it.copy(
                 availableApps = persistentListOf(),
@@ -394,9 +411,13 @@ class SettingsViewModel(
         }
     }
 
-    fun updateAppAssignment(component: ComponentKey, assignment: AppAssignment?) {
+    fun updateAppAssignment(
+        component: ComponentKey,
+        assignment: AppAssignment?,
+        supersededComponents: Set<ComponentKey> = emptySet(),
+    ) {
         viewModelScope.launch(ioDispatcher) {
-            settingsRepository.updateBaseAppAssignment(component, assignment)
+            settingsRepository.updateBaseAppAssignment(component, assignment, supersededComponents)
         }
     }
 
@@ -429,9 +450,19 @@ class SettingsViewModel(
         }
     }
 
-    fun updateCustomProfileAppAssignment(profileId: String, component: ComponentKey, assignment: AppAssignment?) {
+    fun updateCustomProfileAppAssignment(
+        profileId: String,
+        component: ComponentKey,
+        assignment: AppAssignment?,
+        supersededComponents: Set<ComponentKey> = emptySet(),
+    ) {
         viewModelScope.launch(ioDispatcher) {
-            settingsRepository.updateCustomProfileAppAssignment(profileId, component, assignment)
+            settingsRepository.updateCustomProfileAppAssignment(
+                profileId = profileId,
+                component = component,
+                assignment = assignment,
+                supersededComponents = supersededComponents,
+            )
         }
     }
 

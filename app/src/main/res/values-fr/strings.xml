@@ -247,6 +247,8 @@
     <string name="setting_override_friction">Changer la friction</string>
     <string name="guarded_subtitle_default_format">GARDE · défaut (%1$s)</string>
     <string name="guarded_subtitle_override_format">GARDE · %1$s (personnalisé)</string>
+    <string name="app_not_installed">Non installée</string>
+    <string name="app_not_installed_with_detail_format">Non installée · %1$s</string>
     <string name="label_empty">vide</string>
     <string name="label_apps_count">%d applis</string>
     <string name="label_one_app">1 appli</string>
