@@ -1,13 +1,11 @@
 # Current Task
 
-- **Issue:** [#301](https://github.com/garanj/drytoast/issues/301) (`fix(settings): uninstall + reinstall silently deletes an app's Block/Guard rules and disables profiles (bypasses Require Reboot & Hardened Mode)`)
-- **Branch:** `fix/301-preserve-rules-on-uninstall`
+- **Issue:** [#303](https://github.com/garanj/drytoast/issues/303) (`fix(dpc): exempt active IMEs and accessibility services from package suspension and cap OS-refused retry churn`)
+- **Branch:** `fix/303-dpc-ime-and-retry-guard`
 - **Status:** Ready for Review
 
 ## Checklist
-- [x] Write comprehensive tests across `CascadingResolutionEngineTest`, `SettingsRepositoryContractTest`, `AndroidSettingsRepositoryTest`, `AndroidPackageIndexSourceTest`, `AndroidAppAccessControllerTest`, `SearchViewModelTest`, `SettingsViewModelTest`, `ConfigureAppsScreenTest`, and `DryToastRuntimeCoordinationTest`.
-- [x] Preserve `appAssignments` and `CustomProfile.enabled` on uninstall/storage-unmount while continuing to prune `quickActions` only on genuine uninstall (`!isTemporaryUnavailable`).
-- [x] Handle uninstalled & reinstalled packages in `AndroidAppAccessController` (`isPackageInstalled` + `isPackageSuspended` + `invalidatePackageCache`) without breaking the O(1) fast-path or skipping re-suspension on reinstall.
-- [x] Register lightweight process-scoped `LauncherApps.Callback` in `DryToastAppContainer` for headless package install/remove reconciliation while preserving zero cold-boot app-list loading (`< 25 MB` PSS invariant).
-- [x] Synthesize `"Not installed"` rows and activity-rename fallback/migration in `ConfigureAppsScreen` with 10-locale string parity.
+- [x] Write failing unit & Robolectric tests in `AndroidAppAccessControllerSystemSafetyTest` covering dynamic IME/Accessibility/Settings/Admin exemptions, mid-profile IME activation auto-unsuspend, transient vs permanent OS-refused retry cap restoring O(1) fast-path, and uncapped unsuspend safety retries.
+- [x] Extract `DpcPolicyBridge` / `AndroidDpcPolicyBridge` into `DpcPolicyBridge.kt` (keeping `AndroidAppAccessController.kt` well below ~600 LOC) and implement `resolveProtectedSystemPackages()`.
+- [x] Update `AndroidAppAccessController` fast-path invalidation, dynamic protected package exemptions, and bounded consecutive suspend-failure cache.
 - [x] Run full PR gates (`./gradlew spotlessCheck verifyArchitectureGuardrails lintRelease test`) and open PR assigned to `garanj`.

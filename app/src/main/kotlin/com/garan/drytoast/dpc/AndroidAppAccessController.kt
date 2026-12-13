@@ -1,12 +1,9 @@
 package com.garan.drytoast.dpc
 
-import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.UserManager
 import com.garan.drytoast.MainActivity
 import com.garan.drytoast.core.model.ComponentKey
@@ -20,107 +17,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
-
-/**
- * Low-level bridge abstracting Android [DevicePolicyManager] calls for Hardened Mode.
- * Allows deterministic unit testing of partial-failure arrays and security exceptions while
- * delegating directly to [DevicePolicyManager] in production and Robolectric tests.
- */
-interface DpcPolicyBridge {
-    fun isDeviceOwnerApp(packageName: String): Boolean
-    fun isPackageInstalled(packageName: String): Boolean = true
-    fun isPackageSuspended(admin: ComponentName, packageName: String): Boolean = false
-    fun setPackagesSuspended(admin: ComponentName, packageNames: Array<String>, suspended: Boolean): Array<String>
-    fun setUninstallBlocked(admin: ComponentName, packageName: String, uninstallBlocked: Boolean)
-    fun setUserControlDisabledPackages(admin: ComponentName, packages: List<String>)
-    fun addUserRestriction(admin: ComponentName, key: String)
-    fun clearUserRestriction(admin: ComponentName, key: String)
-    fun addPersistentPreferredActivity(admin: ComponentName, filter: IntentFilter, activity: ComponentName)
-    fun clearPackagePersistentPreferredActivities(admin: ComponentName, packageName: String)
-    fun setBackupServiceEnabled(admin: ComponentName, enabled: Boolean)
-    fun setOrganizationName(admin: ComponentName, title: CharSequence?)
-    fun setShortSupportMessage(admin: ComponentName, message: CharSequence?)
-    fun setDeviceOwnerLockScreenInfo(admin: ComponentName, info: CharSequence?)
-    fun clearDeviceOwnerApp(packageName: String)
-}
-
-internal class AndroidDpcPolicyBridge(private val context: Context) : DpcPolicyBridge {
-    private val dpm: DevicePolicyManager?
-        get() = (context.applicationContext ?: context)
-            .getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
-
-    override fun isDeviceOwnerApp(packageName: String): Boolean =
-        runCatching { dpm?.isDeviceOwnerApp(packageName) == true }.getOrDefault(false)
-
-    override fun isPackageInstalled(packageName: String): Boolean = runCatching {
-        val pm = (context.applicationContext ?: context).packageManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0L))
-        } else {
-            @Suppress("DEPRECATION")
-            pm.getPackageInfo(packageName, 0)
-        }
-        true
-    }.getOrDefault(false)
-
-    override fun isPackageSuspended(admin: ComponentName, packageName: String): Boolean =
-        runCatching { dpm?.isPackageSuspended(admin, packageName) == true }.getOrDefault(false)
-
-    override fun setPackagesSuspended(
-        admin: ComponentName,
-        packageNames: Array<String>,
-        suspended: Boolean,
-    ): Array<String> = runCatching {
-        dpm?.setPackagesSuspended(admin, packageNames, suspended) ?: packageNames
-    }.getOrDefault(packageNames)
-
-    override fun setUninstallBlocked(admin: ComponentName, packageName: String, uninstallBlocked: Boolean) {
-        runCatching { dpm?.setUninstallBlocked(admin, packageName, uninstallBlocked) }
-    }
-
-    override fun setUserControlDisabledPackages(admin: ComponentName, packages: List<String>) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            runCatching { dpm?.setUserControlDisabledPackages(admin, packages) }
-        }
-    }
-
-    override fun addUserRestriction(admin: ComponentName, key: String) {
-        runCatching { dpm?.addUserRestriction(admin, key) }
-    }
-
-    override fun clearUserRestriction(admin: ComponentName, key: String) {
-        runCatching { dpm?.clearUserRestriction(admin, key) }
-    }
-
-    override fun addPersistentPreferredActivity(admin: ComponentName, filter: IntentFilter, activity: ComponentName) {
-        runCatching { dpm?.addPersistentPreferredActivity(admin, filter, activity) }
-    }
-
-    override fun clearPackagePersistentPreferredActivities(admin: ComponentName, packageName: String) {
-        runCatching { dpm?.clearPackagePersistentPreferredActivities(admin, packageName) }
-    }
-
-    override fun setBackupServiceEnabled(admin: ComponentName, enabled: Boolean) {
-        runCatching { dpm?.setBackupServiceEnabled(admin, enabled) }
-    }
-
-    override fun setOrganizationName(admin: ComponentName, title: CharSequence?) {
-        runCatching { dpm?.setOrganizationName(admin, title) }
-    }
-
-    override fun setShortSupportMessage(admin: ComponentName, message: CharSequence?) {
-        runCatching { dpm?.setShortSupportMessage(admin, message) }
-    }
-
-    override fun setDeviceOwnerLockScreenInfo(admin: ComponentName, info: CharSequence?) {
-        runCatching { dpm?.setDeviceOwnerLockScreenInfo(admin, info) }
-    }
-
-    @Suppress("DEPRECATION")
-    override fun clearDeviceOwnerApp(packageName: String) {
-        runCatching { dpm?.clearDeviceOwnerApp(packageName) }
-    }
-}
 
 /**
  * Android Device Policy Controller (DPC) implementation of [AppAccessController].
@@ -171,10 +67,13 @@ class AndroidAppAccessController(
     private var lastReconciledBlocked: Set<ComponentKey>? = null
     private var lastReconciledGuarded: Set<ComponentKey>? = null
     private var lastReconciledDialer: String? = null
+    private var lastReconciledDynamicProtected: Set<String>? = null
     private var lastBlockNewAppInstalls: Boolean? = null
     private var lastOwnerName: String? = null
     private var lastLockScreenInfo: String? = null
     private var hasPendingRetry: Boolean = false
+    private val consecutiveSuspendFailures = mutableMapOf<String, Int>()
+    private val osRefusedSuspendPackages = mutableSetOf<String>()
 
     private val _isDeviceOwnerFlow = MutableStateFlow(computeIsDeviceOwner())
     override val isDeviceOwnerFlow: StateFlow<Boolean> = _isDeviceOwnerFlow.asStateFlow()
@@ -263,6 +162,7 @@ class AndroidAppAccessController(
     ): Set<String> = mutex.withLock {
         if (!isDeviceOwner()) {
             isSelfProtectionApplied = false
+            clearOsRefusedCacheLocked()
             invalidateFastPathLocked()
             return emptySet()
         }
@@ -280,6 +180,12 @@ class AndroidAppAccessController(
         syncLockScreenBrandingLocked(currentSettings.general)
 
         val effectiveDialerPackage = defaultDialerPackage.ifBlank { defaultDialerPackageProvider() }
+        val dynamicProtectedPackages = bridge.resolveProtectedSystemPackages()
+        if ((lastReconciledDialer != null && lastReconciledDialer != effectiveDialerPackage) ||
+            (lastReconciledDynamicProtected != null && lastReconciledDynamicProtected != dynamicProtectedPackages)
+        ) {
+            clearOsRefusedCacheLocked()
+        }
 
         if (pendingRevokedLeasePackages.isNotEmpty()) {
             val snapshot = pendingRevokedLeasePackages.toList()
@@ -297,17 +203,19 @@ class AndroidAppAccessController(
         }
         if (forceFullReconcile) {
             forceFullReconcile = false
+            clearOsRefusedCacheLocked()
             invalidateFastPathLocked()
         }
 
         // O(1) fast-path short-circuit when no guarded session lease has expired, no prior partial
         // OS failure needs retrying, no package install/remove event invalidated the cache, and the
-        // resolved blocked/guarded component sets are unchanged.
+        // resolved blocked/guarded/protected sets are unchanged.
         if (!hasPendingRetry &&
             now < nextLeaseExpiryEpochMillis &&
             lastReconciledBlocked == blockedComponents &&
             lastReconciledGuarded == guardedComponents &&
-            lastReconciledDialer == effectiveDialerPackage
+            lastReconciledDialer == effectiveDialerPackage &&
+            lastReconciledDynamicProtected == dynamicProtectedPackages
         ) {
             return lastSuspendedPackages
         }
@@ -330,17 +238,18 @@ class AndroidAppAccessController(
             nextLeaseExpiryEpochMillis = activeGuardedLeases.values.minOrNull() ?: Long.MAX_VALUE
         }
 
-        val settings = settingsRepository.getSettings()
-        val previouslySuspended = (lastSuspendedPackages + settings.dpcSuspendedPackages)
+        val previouslySuspended = (lastSuspendedPackages + currentSettings.dpcSuspendedPackages)
             .filterTo(linkedSetOf()) { pkg -> bridge.isPackageInstalled(pkg) }
 
-        // Prime Invariant #2 (Universal Dialer Safety Invariant) + Self-Protection:
-        // Never suspend the default dialer, Dry Toast itself, core system packages, or uninstalled packages
-        // (uninstalled packages keep their rules in settings without causing permanent retry churn).
+        // Prime Invariant #2 (Universal Dialer Safety Invariant) + Active System Service Safety:
+        // Never suspend the default dialer, Dry Toast itself, core system packages, active/enabled IMEs,
+        // enabled Accessibility Services, active Device Admins, or uninstalled packages.
         // Guarded packages are suspended at rest except while holding an active, non-expired session lease.
-        val targetPackages = buildSet {
+        val rawDesiredSuspendPackages = buildSet {
             for (pkg in blockedPackageNames) {
-                if (isSuspendablePackage(pkg, effectiveDialerPackage) && bridge.isPackageInstalled(pkg)) {
+                if (isSuspendablePackage(pkg, effectiveDialerPackage, dynamicProtectedPackages) &&
+                    bridge.isPackageInstalled(pkg)
+                ) {
                     add(pkg)
                 }
             }
@@ -349,13 +258,17 @@ class AndroidAppAccessController(
                 val pkg = comp.packageName
                 if (pkg !in blockedPackageNames &&
                     pkg !in activeGuardedLeases &&
-                    isSuspendablePackage(pkg, effectiveDialerPackage) &&
+                    isSuspendablePackage(pkg, effectiveDialerPackage, dynamicProtectedPackages) &&
                     bridge.isPackageInstalled(pkg)
                 ) {
                     add(pkg)
                 }
             }
         }
+
+        osRefusedSuspendPackages.retainAll(rawDesiredSuspendPackages)
+        consecutiveSuspendFailures.keys.retainAll(rawDesiredSuspendPackages)
+        val targetPackages = rawDesiredSuspendPackages - osRefusedSuspendPackages
 
         // Verify live OS suspension state for tracked targets so a package uninstalled and freshly
         // reinstalled (even while Dry Toast's process was dead) is always re-suspended immediately.
@@ -378,6 +291,27 @@ class AndroidAppAccessController(
             emptySet()
         }
 
+        for (pkg in newlySuspended) {
+            consecutiveSuspendFailures.remove(pkg)
+        }
+        var hasRetryableSuspendFailure = false
+        if (failedToSuspend.isNotEmpty()) {
+            val stillDeviceOwner = isDeviceOwner()
+            for (pkg in failedToSuspend) {
+                if (!stillDeviceOwner) {
+                    hasRetryableSuspendFailure = true
+                } else if (bridge.isPackageInstalled(pkg)) {
+                    val strikes = (consecutiveSuspendFailures[pkg] ?: 0) + 1
+                    consecutiveSuspendFailures[pkg] = strikes
+                    if (strikes >= MAX_SUSPEND_RETRY_ATTEMPTS) {
+                        osRefusedSuspendPackages.add(pkg)
+                    } else {
+                        hasRetryableSuspendFailure = true
+                    }
+                }
+            }
+        }
+
         val failedToUnsuspend = if (toUnsuspend.isNotEmpty()) {
             bridge.setPackagesSuspended(
                 adminComponent,
@@ -396,9 +330,10 @@ class AndroidAppAccessController(
         lastReconciledBlocked = blockedComponents
         lastReconciledGuarded = guardedComponents
         lastReconciledDialer = effectiveDialerPackage
-        hasPendingRetry = failedToSuspend.isNotEmpty() || failedToUnsuspend.isNotEmpty()
+        lastReconciledDynamicProtected = dynamicProtectedPackages
+        hasPendingRetry = hasRetryableSuspendFailure || failedToUnsuspend.isNotEmpty()
 
-        if (updatedSuspended != settings.dpcSuspendedPackages) {
+        if (updatedSuspended != currentSettings.dpcSuspendedPackages) {
             settingsRepository.updateDpcSuspendedPackages(updatedSuspended)
         }
         updatedSuspended
@@ -412,8 +347,9 @@ class AndroidAppAccessController(
         if (!isDeviceOwner()) return false
         if (component.userSerial != OWNER_USER_SERIAL) return false
         val effectiveDialerPackage = defaultDialerPackage.ifBlank { defaultDialerPackageProvider() }
+        val dynamicProtectedPackages = bridge.resolveProtectedSystemPackages()
         val pkg = component.packageName
-        if (!isSuspendablePackage(pkg, effectiveDialerPackage)) return false
+        if (!isSuspendablePackage(pkg, effectiveDialerPackage, dynamicProtectedPackages)) return false
 
         val now = nowEpochMillisProvider()
         val effectiveGraceMs = maxOf(graceDurationMillis, MIN_LAUNCH_HANDOVER_GRACE_MS)
@@ -457,11 +393,18 @@ class AndroidAppAccessController(
         mutex.withLock {
             if (!isDeviceOwner()) return false
             val effectiveDialerPackage = if (suspended) defaultDialerPackageProvider() else ""
+            val dynamicProtectedPackages = if (suspended) bridge.resolveProtectedSystemPackages() else emptySet()
             val packages = components
                 .asSequence()
                 .filter { it.userSerial == OWNER_USER_SERIAL }
                 .map { it.packageName }
-                .filter { pkg -> isSuspendablePackage(pkg, defaultDialerPackage = effectiveDialerPackage) }
+                .filter { pkg ->
+                    isSuspendablePackage(
+                        packageName = pkg,
+                        defaultDialerPackage = effectiveDialerPackage,
+                        dynamicProtectedPackages = dynamicProtectedPackages,
+                    )
+                }
                 .distinct()
                 .sorted()
                 .toList()
@@ -517,6 +460,7 @@ class AndroidAppAccessController(
 
         activeGuardedLeases.clear()
         pendingRevokedLeasePackages.clear()
+        clearOsRefusedCacheLocked()
         forceFullReconcile = false
         nextLeaseExpiryEpochMillis = Long.MAX_VALUE
         invalidateFastPathLocked()
@@ -532,20 +476,37 @@ class AndroidAppAccessController(
         wasDeviceOwner
     }
 
+    private fun clearOsRefusedCacheLocked() {
+        consecutiveSuspendFailures.clear()
+        osRefusedSuspendPackages.clear()
+    }
+
     private fun invalidateFastPathLocked() {
         lastReconciledBlocked = null
         lastReconciledGuarded = null
         lastReconciledDialer = null
+        lastReconciledDynamicProtected = null
     }
 
-    private fun isSuspendablePackage(packageName: String, defaultDialerPackage: String): Boolean =
-        packageName.isNotBlank() &&
-            packageName != selfPackageName &&
-            !packageName.equals(defaultDialerPackage, ignoreCase = true) &&
-            packageName !in PROTECTED_SYSTEM_PACKAGES
+    private fun isSuspendablePackage(
+        packageName: String,
+        defaultDialerPackage: String,
+        dynamicProtectedPackages: Set<String> = emptySet(),
+    ): Boolean = packageName.isNotBlank() &&
+        packageName != selfPackageName &&
+        !packageName.equals(defaultDialerPackage, ignoreCase = true) &&
+        packageName !in PROTECTED_SYSTEM_PACKAGES &&
+        packageName !in dynamicProtectedPackages
 
     companion object {
         const val OWNER_USER_SERIAL = 0L
+
+        /**
+         * Maximum consecutive `setPackagesSuspended(..., true)` OS rejections for an installed package
+         * before treating it as permanently OS-protected until package/role state changes (preserving
+         * one transient retry pass while keeping the O(1) fast-path intact under `BLOCK_ALL`/`GUARD_ALL`).
+         */
+        const val MAX_SUSPEND_RETRY_ATTEMPTS = 2
 
         /**
          * Minimum handover window (5 seconds) when a guarded app is launched with a 0-minute grace period
