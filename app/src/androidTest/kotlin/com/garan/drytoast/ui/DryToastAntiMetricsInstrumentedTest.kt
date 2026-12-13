@@ -91,4 +91,26 @@ class DryToastAntiMetricsInstrumentedTest {
         )
         assertThat(updatedStatus).isNotNull()
     }
+
+    @Test
+    fun realOsSleepAndKeyguardDismiss_deliversUserPresentFromSystemUiAndIncrementsUnlockCount() {
+        val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
+        val powerManager = targetContext.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        val container = com.garan.drytoast.DryToastAppContainer.from(targetContext)
+        val baselineUnlocks = container.antiMetricsRepository.metrics.value.unlockCount
+
+        // Real OS sleep (ACTION_SCREEN_OFF from system_server) + real OS wake & keyguard dismiss
+        // (ACTION_USER_PRESENT from com.android.systemui, non-1000 UID requiring RECEIVER_EXPORTED)
+        device.sleep()
+        assertThat(pollFresh(5_000L) { !powerManager.isInteractive }).isTrue()
+
+        device.wakeUp()
+        device.executeShellCommand("wm dismiss-keyguard")
+        assertThat(pollFresh(5_000L) { powerManager.isInteractive }).isTrue()
+
+        val incremented = pollFresh(5_000L) {
+            container.antiMetricsRepository.metrics.value.unlockCount > baselineUnlocks
+        }
+        assertThat(incremented).isTrue()
+    }
 }

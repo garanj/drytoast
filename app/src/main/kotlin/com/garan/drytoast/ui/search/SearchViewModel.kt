@@ -44,6 +44,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -318,6 +319,14 @@ class SearchViewModel(
                 refreshLocationOnGeo = true,
             )?.let(::applySnapshotToUi)
         }
+    }
+
+    fun onReturnedHomeFromExternalApp(): Job = viewModelScope.launch(ioDispatcher) {
+        appAccessController.expireImmediateGuardedLeases()
+        coordinator.reconcile(
+            loadedCandidateComponents = loadedCandidateComponents(),
+            refreshLocationOnGeo = true,
+        )?.let(::applySnapshotToUi)
     }
 
     fun onNfcTagScanned(rawUid: String) {

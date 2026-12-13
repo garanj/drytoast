@@ -80,6 +80,21 @@ interface AppAccessController {
     suspend fun revokeGuardedSession(packageName: String): Boolean = false
 
     /**
+     * Expires any launch-handover-only (`0 min` "Immediate") Guarded session buffers upon
+     * screen-off or returning to the Home launcher after the target app took foreground,
+     * while preserving explicit `> 0 min` grace leases until their deadline.
+     *
+     * @return `true` if one or more immediate handover leases were expired.
+     */
+    suspend fun expireImmediateGuardedLeases(): Boolean = false
+
+    /**
+     * Returns the earliest epoch-millisecond expiry deadline across active Guarded session
+     * leases when running in Hardened (Device Owner) mode, or `null` if none are active.
+     */
+    fun earliestActiveGuardedLeaseExpiryMillis(): Long? = null
+
+    /**
      * Invalidates any cached reconciliation fast-path state after an OS package install, update,
      * removal, or storage availability transition so freshly installed/reinstalled packages are
      * immediately re-evaluated against OS suspension state. When [removedPackageName] is non-null,

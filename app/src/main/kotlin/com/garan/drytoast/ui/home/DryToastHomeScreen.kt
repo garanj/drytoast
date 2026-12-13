@@ -207,12 +207,19 @@ fun DryToastHomeScreen(
     // Clear any open or completed friction gate when the screen locks or the user leaves the launcher,
     // preventing pre-warmed friction checkpoints from lingering across sessions.
     DisposableEffect(lifecycleOwner, viewModel) {
+        var stoppedSinceLastResume = false
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
-                    viewModel.refreshScheduleEvaluation()
+                    if (stoppedSinceLastResume) {
+                        stoppedSinceLastResume = false
+                        viewModel.onReturnedHomeFromExternalApp()
+                    } else {
+                        viewModel.refreshScheduleEvaluation()
+                    }
                 }
                 Lifecycle.Event.ON_STOP -> {
+                    stoppedSinceLastResume = true
                     diagnosticTapTracker.reset()
                     viewModel.dismissFriction()
                 }

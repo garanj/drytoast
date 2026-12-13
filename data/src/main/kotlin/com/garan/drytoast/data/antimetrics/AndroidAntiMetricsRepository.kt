@@ -30,6 +30,7 @@ class AndroidAntiMetricsRepository(
     private val elapsedRealtimeProvider: () -> Long = { SystemClock.elapsedRealtime() },
     registerSystemReceiver: Boolean = true,
     private val onScreenOffListener: (() -> Unit)? = null,
+    private val onUnlockListener: (() -> Unit)? = null,
 ) : AntiMetricsRepository {
 
     private val appContext = context.applicationContext ?: context
@@ -64,11 +65,15 @@ class AndroidAntiMetricsRepository(
                         }
                     }
                 }
+                // All 5 actions in `filter` are kernel-enforced AOSP `<protected-broadcast>`s (unspoofable
+                // by third-party apps). `RECEIVER_EXPORTED` is required on Android 14+ because
+                // `ACTION_USER_PRESENT` is broadcast by `com.android.systemui` (an app-range UID, not
+                // `SYSTEM_UID = 1000`), which `BroadcastQueue` silently drops under `RECEIVER_NOT_EXPORTED`.
                 ContextCompat.registerReceiver(
                     appContext,
                     receiver,
                     filter,
-                    ContextCompat.RECEIVER_NOT_EXPORTED,
+                    ContextCompat.RECEIVER_EXPORTED,
                 )
                 registeredReceiver = receiver
             }
@@ -176,6 +181,7 @@ class AndroidAntiMetricsRepository(
                 unlockCount = newCount,
             )
         }
+        onUnlockListener?.invoke()
     }
 
     private fun isDuplicateUnlockWithinDebounceWindow(

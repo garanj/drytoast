@@ -35,6 +35,7 @@ interface DpcPolicyBridge {
     fun setShortSupportMessage(admin: ComponentName, message: CharSequence?)
     fun setDeviceOwnerLockScreenInfo(admin: ComponentName, info: CharSequence?)
     fun clearDeviceOwnerApp(packageName: String)
+    fun removeActiveAdmin(admin: ComponentName) {}
 }
 
 internal class AndroidDpcPolicyBridge(context: Context) : DpcPolicyBridge {
@@ -181,6 +182,10 @@ internal class AndroidDpcPolicyBridge(context: Context) : DpcPolicyBridge {
     @Suppress("DEPRECATION")
     override fun clearDeviceOwnerApp(packageName: String) {
         runCatching { dpm?.clearDeviceOwnerApp(packageName) }
+    }
+
+    override fun removeActiveAdmin(admin: ComponentName) {
+        runCatching { dpm?.removeActiveAdmin(admin) }
     }
 
     companion object {
