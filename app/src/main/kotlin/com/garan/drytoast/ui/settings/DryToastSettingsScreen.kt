@@ -135,6 +135,7 @@ fun DryToastSettingsScreen(
     onDismissImportPassphraseSheet: () -> Unit = {},
     backupStatusMessage: String? = null,
     onClearBackupStatusMessage: () -> Unit = {},
+    onOpenQuickActionPicker: () -> Unit = {},
 ) {
     val isMasterPane = LocalIsSettingsMasterPane.current
     val isMasterWithPushedDetail = LocalIsSettingsMasterWithPushedDetail.current
@@ -461,6 +462,9 @@ fun DryToastSettingsScreen(
     }
 
     if (showAddQuickActionSheet) {
+        LaunchedEffect(Unit) {
+            onOpenQuickActionPicker()
+        }
         AddQuickActionBottomSheet(
             availableApps = uiState.availableApps,
             availableShortcuts = uiState.availableShortcuts,

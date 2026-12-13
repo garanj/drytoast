@@ -92,10 +92,65 @@ class SearchViewModel(
 
     private fun refreshDialerPackage(): String = dialerPackageResolver().also { cachedDialerPackage = it }
 
-    private val _uiState = MutableStateFlow(SearchUiState())
+    private val _uiState = MutableStateFlow(SearchUiState(isSettingsLoaded = settingsRepository == null))
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
+    val isHardenedModeActiveFlow: StateFlow<Boolean>
+        get() = appAccessController.isDeviceOwnerFlow
+
     fun isHardenedModeActive(): Boolean = appAccessController.isDeviceOwner()
+
+    fun refreshHardenedModeStatus() {
+        appAccessController.isDeviceOwner()
+    }
+
+    @Volatile
+    private var onboardingCompletedOverride: Boolean? = null
+
+    fun setShowRoleRequiredWarning(show: Boolean) {
+        _uiState.update { current ->
+            if (current.showRoleRequiredWarning == show) current else current.copy(showRoleRequiredWarning = show)
+        }
+    }
+
+    fun completeOnboarding() {
+        val currentState = _uiState.value
+        if (currentState.isSettingsLoaded &&
+            currentState.generalSettings.hasCompletedOnboarding &&
+            onboardingCompletedOverride == null
+        ) {
+            return
+        }
+        onboardingCompletedOverride = true
+        _uiState.update { current ->
+            current.copy(
+                generalSettings = current.generalSettings.copy(hasCompletedOnboarding = true),
+                showRoleRequiredWarning = false,
+            )
+        }
+        val repo = settingsRepository ?: return
+        viewModelScope.launch(ioDispatcher) {
+            repo.setHasCompletedOnboarding(true)
+        }
+    }
+
+    fun resetOnboarding() {
+        val currentState = _uiState.value
+        if (currentState.isSettingsLoaded &&
+            !currentState.generalSettings.hasCompletedOnboarding &&
+            onboardingCompletedOverride == null
+        ) {
+            return
+        }
+        onboardingCompletedOverride = false
+        _uiState.update { current ->
+            current.copy(generalSettings = current.generalSettings.copy(hasCompletedOnboarding = false))
+        }
+        val repo = settingsRepository ?: return
+        viewModelScope.launch(ioDispatcher) {
+            repo.setHasCompletedOnboarding(false)
+        }
+    }
 
     private val candidatesMutex = Mutex()
 
@@ -502,7 +557,14 @@ class SearchViewModel(
         val quickItems = buildQuickActionUiItems(snapshot, cascadingEngine, now, nowMillis, random)
         val capabilityIssues = resolveCapabilityIssues(capabilityChecker, snapshot)
         val snapshotCandidates = candidates
-        val snapshotShortcuts = activeShortcutCandidates(snapshot.settings.general)
+        val overrideVal = onboardingCompletedOverride
+        if (overrideVal != null && snapshot.settings.general.hasCompletedOnboarding == overrideVal) {
+            onboardingCompletedOverride = null
+        }
+        val resolvedGeneral = onboardingCompletedOverride?.let {
+            snapshot.settings.general.copy(hasCompletedOnboarding = it)
+        } ?: snapshot.settings.general
+        val snapshotShortcuts = activeShortcutCandidates(resolvedGeneral)
 
         var dismissedBlockedFriction = false
         _uiState.update { current ->
@@ -519,6 +581,7 @@ class SearchViewModel(
                 now = now,
                 nowMillis = nowMillis,
                 random = random,
+                resolvedGeneral = resolvedGeneral,
             )
             dismissedBlockedFriction = dismissed
             nextState

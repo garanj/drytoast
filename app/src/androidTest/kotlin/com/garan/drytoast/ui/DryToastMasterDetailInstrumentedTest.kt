@@ -160,7 +160,12 @@ class DryToastMasterDetailInstrumentedTest {
                 pollFresh(5_000L) {
                     var released = false
                     scenario?.onActivity { activity ->
-                        released = activity.settingsViewModel.uiState.value.availableApps.isEmpty()
+                        released = activity.activeSettingsViewModelOrNull
+                            ?.uiState
+                            ?.value
+                            ?.availableApps
+                            .orEmpty()
+                            .isEmpty()
                     }
                     released
                 },

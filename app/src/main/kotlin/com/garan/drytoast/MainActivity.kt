@@ -37,6 +37,9 @@ import com.garan.drytoast.schedule.ScheduleTransitionNotifier
 import com.garan.drytoast.ui.launcher.AndroidAppLauncher
 import com.garan.drytoast.ui.navigation.DryToastNavHost
 import com.garan.drytoast.ui.navigation.MainActivityHostActions
+import com.garan.drytoast.ui.navigation.NavScopeViewModelStoreHolder
+import com.garan.drytoast.ui.navigation.SETTINGS_GRAPH_VIEW_MODEL_SCOPE_KEY
+import com.garan.drytoast.ui.navigation.createSettingsViewModelFactory
 import com.garan.drytoast.ui.search.SearchViewModel
 import com.garan.drytoast.ui.settings.FeedbackEmailIntentFactory
 import com.garan.drytoast.ui.settings.HardenedModeDeepLink
@@ -85,8 +88,15 @@ class MainActivity : ComponentActivity() {
 
     internal lateinit var searchViewModel: SearchViewModel
         private set
-    internal lateinit var settingsViewModel: SettingsViewModel
-        private set
+    private lateinit var settingsViewModelFactory: ViewModelProvider.Factory
+
+    internal val activeSettingsViewModelOrNull: SettingsViewModel?
+        get() {
+            if (!::settingsViewModelFactory.isInitialized) return null
+            val holder = ViewModelProvider(this)[NavScopeViewModelStoreHolder::class.java]
+            val existingStore = holder.peek(SETTINGS_GRAPH_VIEW_MODEL_SCOPE_KEY) ?: return null
+            return ViewModelProvider(existingStore, settingsViewModelFactory)[SettingsViewModel::class.java]
+        }
 
     private val homeIntentResetCounter = mutableIntStateOf(0)
     private val pendingDeepLinkTarget = mutableStateOf<String?>(null)
@@ -110,42 +120,41 @@ class MainActivity : ComponentActivity() {
         intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true &&
         intent?.hasCategory(Intent.CATEGORY_HOME) != true
 
+    private fun setRoleWarningOnViewModels(show: Boolean) {
+        if (::searchViewModel.isInitialized) searchViewModel.setShowRoleRequiredWarning(show)
+        activeSettingsViewModelOrNull?.setShowRoleRequiredWarning(show)
+    }
+
+    private fun syncOnboardingCompletion(completed: Boolean) {
+        if (::searchViewModel.isInitialized) {
+            if (completed) searchViewModel.completeOnboarding() else searchViewModel.resetOnboarding()
+        } else {
+            lifecycleScope.launch { appContainer.settingsRepository.setHasCompletedOnboarding(completed) }
+        }
+        activeSettingsViewModelOrNull?.let { if (completed) it.completeOnboarding() else it.resetOnboarding() }
+    }
+
     internal fun handleDefaultLauncherRoleResult() {
         val granted = appContainer.launcherRoleController.refresh()
         syncRootHomeBackCallback()
+        appContainer.pendingOnboardingRoleRequest = false
         if (granted) {
-            appContainer.pendingOnboardingRoleRequest = false
             appContainer.hapticEngine.targetSnap()
-            if (::settingsViewModel.isInitialized) {
-                settingsViewModel.setShowRoleRequiredWarning(false)
-                settingsViewModel.completeOnboarding()
-            } else {
-                lifecycleScope.launch {
-                    appContainer.settingsRepository.setHasCompletedOnboarding(true)
-                }
-            }
+            setRoleWarningOnViewModels(false)
+            syncOnboardingCompletion(true)
         } else {
-            appContainer.pendingOnboardingRoleRequest = false
             appContainer.hapticEngine.resistanceDetent()
-            if (::settingsViewModel.isInitialized) {
-                settingsViewModel.setShowRoleRequiredWarning(true)
-                settingsViewModel.resetOnboarding()
-            } else {
-                lifecycleScope.launch {
-                    appContainer.settingsRepository.setHasCompletedOnboarding(false)
-                }
-            }
+            setRoleWarningOnViewModels(true)
+            syncOnboardingCompletion(false)
         }
     }
 
     internal fun requestDefaultLauncherRole() {
         appContainer.pendingOnboardingRoleRequest = true
-        if (::settingsViewModel.isInitialized) {
-            settingsViewModel.completeOnboarding()
-        }
+        if (::searchViewModel.isInitialized) searchViewModel.completeOnboarding()
+        activeSettingsViewModelOrNull?.completeOnboarding()
         val intent = appContainer.launcherRoleController.createRequestRoleIntent()
-        val launched = runCatching { defaultLauncherRoleLauncher.launch(intent) }.isSuccess
-        if (!launched) {
+        if (!runCatching { defaultLauncherRoleLauncher.launch(intent) }.isSuccess) {
             handleDefaultLauncherRoleResult()
         }
     }
@@ -186,41 +195,23 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         appContainer.nfcReaderSource.onActivityResumed(this)
         appContainer.appAccessController.isDeviceOwner()
-        if (::settingsViewModel.isInitialized) {
-            settingsViewModel.refreshHardenedModeStatus()
-        }
+        activeSettingsViewModelOrNull?.refreshHardenedModeStatus()
         val isDefault = appContainer.launcherRoleController.refresh()
         syncRootHomeBackCallback()
         if (isDefault) {
-            if (::settingsViewModel.isInitialized) {
-                settingsViewModel.setShowRoleRequiredWarning(false)
-            }
+            setRoleWarningOnViewModels(false)
             if (appContainer.pendingOnboardingRoleRequest) {
                 appContainer.pendingOnboardingRoleRequest = false
                 appContainer.hapticEngine.targetSnap()
-                if (::settingsViewModel.isInitialized) {
-                    settingsViewModel.completeOnboarding()
-                } else {
-                    lifecycleScope.launch {
-                        appContainer.settingsRepository.setHasCompletedOnboarding(true)
-                    }
-                }
+                syncOnboardingCompletion(true)
             }
         } else {
             if (appContainer.pendingOnboardingRoleRequest) {
                 appContainer.pendingOnboardingRoleRequest = false
-                if (::settingsViewModel.isInitialized) {
-                    settingsViewModel.setShowRoleRequiredWarning(true)
-                }
+                setRoleWarningOnViewModels(true)
                 appContainer.hapticEngine.resistanceDetent()
             }
-            if (::settingsViewModel.isInitialized) {
-                settingsViewModel.resetOnboarding()
-            } else {
-                lifecycleScope.launch {
-                    appContainer.settingsRepository.setHasCompletedOnboarding(false)
-                }
-            }
+            syncOnboardingCompletion(false)
         }
     }
 
@@ -418,7 +409,8 @@ class MainActivity : ComponentActivity() {
     private fun confirmDisableHardenedMode(onCompletePopBackStack: () -> Unit) {
         lifecycleScope.launch {
             appContainer.appAccessController.deactivateHardenedMode()
-            settingsViewModel.refreshHardenedModeStatus()
+            appContainer.appAccessController.isDeviceOwner()
+            activeSettingsViewModelOrNull?.refreshHardenedModeStatus()
             ScheduleTransitionNotifier.notifyTransition()
             appContainer.hapticEngine.targetSnap()
             Toast.makeText(
@@ -490,28 +482,12 @@ class MainActivity : ComponentActivity() {
             },
         )[SearchViewModel::class.java]
         searchViewModel.updateActions(buildLauncherActions(this))
-
-        settingsViewModel = ViewModelProvider(
-            this,
-            object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T = SettingsViewModel(
-                    packageIndexSource = container.packageIndexSource,
-                    settingsRepository = container.settingsRepository,
-                    dialerPackageResolver = container.dialerPackageResolver,
-                    appAccessController = container.appAccessController,
-                    onConfigurationImported = {
-                        container.reconcileDpcFromSettings()
-                        ScheduleTransitionNotifier.notifyTransition()
-                    },
-                ) as T
-            },
-        )[SettingsViewModel::class.java]
+        settingsViewModelFactory = createSettingsViewModelFactory(container)
 
         if (container.launcherRoleController.isDefaultLauncher() && container.pendingOnboardingRoleRequest) {
             container.pendingOnboardingRoleRequest = false
             container.hapticEngine.targetSnap()
-            settingsViewModel.completeOnboarding()
+            searchViewModel.completeOnboarding()
         }
 
         if (savedInstanceState != null) {
@@ -581,7 +557,7 @@ class MainActivity : ComponentActivity() {
 
                 DryToastNavHost(
                     searchViewModel = searchViewModel,
-                    settingsViewModel = settingsViewModel,
+                    settingsViewModelFactory = settingsViewModelFactory,
                     appLauncher = appLauncher,
                     locationSource = locationSource,
                     isDefaultLauncherInitial = container.launcherRoleController.isDefaultLauncher(),

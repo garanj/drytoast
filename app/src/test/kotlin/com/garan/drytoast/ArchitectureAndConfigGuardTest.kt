@@ -371,6 +371,7 @@ class ArchitectureAndConfigGuardTest {
             "app/src/main/kotlin/com/garan/drytoast/MainActivity.kt",
             "app/src/main/kotlin/com/garan/drytoast/DryToastRoute.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/navigation/DryToastNavHost.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/navigation/NavEntryViewModelStoreDecorator.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/SettingsRoute.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/HardenedModeScreen.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/SecurityChallengeScreens.kt",

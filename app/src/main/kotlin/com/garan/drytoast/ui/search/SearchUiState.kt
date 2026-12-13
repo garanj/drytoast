@@ -46,6 +46,9 @@ data class SearchUiState(
     val activeProfiles: ImmutableList<CustomProfile> = persistentListOf(),
     val capabilityIssues: ImmutableList<ProfileCapabilityIssue> = persistentListOf(),
     val breakGlassRemainingMinutes: Int = 0,
+    val isSettingsLoaded: Boolean = false,
+    val isSettingsLocked: Boolean = false,
+    val showRoleRequiredWarning: Boolean = false,
 ) {
     val isBreakGlassActive: Boolean get() = breakGlassRemainingMinutes > 0
 }
@@ -180,6 +183,7 @@ internal fun reduceSnapshotToSearchUiState(
     now: LocalDayTime,
     nowMillis: Long,
     random: Random,
+    resolvedGeneral: GeneralSettings = snapshot.settings.general,
 ): Pair<SearchUiState, Boolean> {
     val effectiveSettings = snapshot.settings
     val workingSet = snapshot.workingSet
@@ -207,22 +211,26 @@ internal fun reduceSnapshotToSearchUiState(
             shortcuts = snapshotShortcuts,
         )
         current.copy(
-            generalSettings = effectiveSettings.general,
+            generalSettings = resolvedGeneral,
             quickActions = quickItems,
             activeProfiles = workingSet.activeProfiles.toImmutableList(),
             capabilityIssues = capabilityIssues,
             breakGlassRemainingMinutes = snapshot.breakGlassRemainingMinutes,
+            isSettingsLoaded = true,
+            isSettingsLocked = effectiveSettings.isSettingsLocked,
             activeFriction = nextFriction,
             results = response.results.toImmutableList(),
             autoLaunchCandidate = response.autoLaunchCandidate,
         )
     } else {
         current.copy(
-            generalSettings = effectiveSettings.general,
+            generalSettings = resolvedGeneral,
             quickActions = quickItems,
             activeProfiles = workingSet.activeProfiles.toImmutableList(),
             capabilityIssues = capabilityIssues,
             breakGlassRemainingMinutes = snapshot.breakGlassRemainingMinutes,
+            isSettingsLoaded = true,
+            isSettingsLocked = effectiveSettings.isSettingsLocked,
             activeFriction = nextFriction,
             results = persistentListOf(),
             autoLaunchCandidate = null,

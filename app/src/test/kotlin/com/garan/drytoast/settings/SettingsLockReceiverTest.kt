@@ -63,7 +63,7 @@ class SettingsLockReceiverTest {
             container.settingsRepository.setSettingsLocked(false)
         }
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.activity.settingsViewModel.uiState.value.general.hasCompletedOnboarding
+            composeRule.activity.searchViewModel.uiState.value.generalSettings.hasCompletedOnboarding
         }
         composeRule.waitForIdle()
     }
@@ -119,7 +119,7 @@ class SettingsLockReceiverTest {
         //    kicks user back to Home with Toast
         SettingsLockReceiver().onReceive(context, Intent(SettingsLockReceiver.ACTION_LOCK_SETTINGS))
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.activity.settingsViewModel.uiState.value.isSettingsLocked
+            composeRule.activity.searchViewModel.uiState.value.isSettingsLocked
         }
         composeRule.waitForIdle()
 
@@ -209,7 +209,7 @@ class SettingsLockReceiverTest {
         composeRule.onNodeWithTag(HardenedModeTestTags.CONFIRM_SETTINGS_LOCK_BUTTON)
             .performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            !composeRule.activity.settingsViewModel.uiState.value.isSettingsLocked
+            !composeRule.activity.searchViewModel.uiState.value.isSettingsLocked
         }
         composeRule.waitForIdle()
         assertThat(ShadowToast.getTextOfLatestToast()).isEqualTo("Settings unlocked")
@@ -217,7 +217,7 @@ class SettingsLockReceiverTest {
         // Re-lock via ADB so step 6 can also verify ADB UNLOCK_SETTINGS
         SettingsLockReceiver().onReceive(context, Intent(SettingsLockReceiver.ACTION_LOCK_SETTINGS))
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.activity.settingsViewModel.uiState.value.isSettingsLocked
+            composeRule.activity.searchViewModel.uiState.value.isSettingsLocked
         }
         composeRule.waitForIdle()
 
@@ -225,7 +225,7 @@ class SettingsLockReceiverTest {
         //    long-pressing home canvas opens Settings again
         SettingsLockReceiver().onReceive(context, Intent(SettingsLockReceiver.ACTION_UNLOCK_SETTINGS))
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            !composeRule.activity.settingsViewModel.uiState.value.isSettingsLocked
+            !composeRule.activity.searchViewModel.uiState.value.isSettingsLocked
         }
         composeRule.activity.searchViewModel.dismissSearch()
         composeRule.waitForIdle()

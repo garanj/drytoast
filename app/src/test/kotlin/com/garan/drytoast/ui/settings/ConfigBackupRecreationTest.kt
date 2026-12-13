@@ -244,7 +244,7 @@ class ConfigBackupRecreationTest {
             scenario.onActivity { activity ->
                 createDocIntent = checkNotNull(shadowOf(activity).nextStartedActivityForResult?.intent)
                 // Simulate process-death loss of in-memory ViewModel request before SAF callback arrives
-                activity.settingsViewModel.cancelPendingExportRequest()
+                checkNotNull(activity.activeSettingsViewModelOrNull).cancelPendingExportRequest()
                 shadowOf(activity).receiveResult(
                     checkNotNull(createDocIntent),
                     Activity.RESULT_OK,
