@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
+import com.garan.drytoast.DEEP_LINK_DISABLE_HARDENED
 import com.garan.drytoast.DEEP_LINK_SETTINGS_LOCK
 import com.garan.drytoast.core.model.AppAssignment
 import com.garan.drytoast.core.model.BaseProfileSettings
@@ -31,6 +32,7 @@ import com.garan.drytoast.core.model.LocationFix
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.TriggerRule
+import com.garan.drytoast.core.port.AppAccessController
 import com.garan.drytoast.core.port.LocationSource
 import com.garan.drytoast.core.port.LocationTelemetry
 import com.garan.drytoast.core.port.NoOpScheduleAlarmScheduler
@@ -342,5 +344,79 @@ class DryToastNavHostIsolationTest {
 
         composeTestRule.onNodeWithTag(ProfilesTestTags.TRIGGER_EDITOR_NAME_INPUT)
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun navHost_coldMountWithSettingsLockedAndDisableDeepLink_doesNotPopDisableScreen() {
+        val fakeSettings = FakeSettingsRepository()
+        runBlocking {
+            fakeSettings.transformGeneralSettings { it.copy(hasCompletedOnboarding = true) }
+            fakeSettings.setSettingsLocked(true)
+        }
+        val deviceOwnerFlow = MutableStateFlow(true)
+        val fakeDpcController = object : AppAccessController {
+            override val isDeviceOwnerFlow = deviceOwnerFlow
+            override fun isDeviceOwner(): Boolean = deviceOwnerFlow.value
+        }
+        val packageSource = object : PackageIndexSource {
+            override suspend fun getInstalledApps(): List<InstalledApp> = emptyList()
+            override fun observePackageChanges(): Flow<PackageChangeEvent> = MutableSharedFlow()
+        }
+
+        val provider = ViewModelProvider(
+            vmStore,
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = when {
+                    modelClass.isAssignableFrom(SearchViewModel::class.java) -> SearchViewModel(
+                        packageIndexSource = packageSource,
+                        settingsRepository = fakeSettings,
+                        capabilityChecker = ProfileCapabilityChecker { true },
+                        scheduleAlarmScheduler = NoOpScheduleAlarmScheduler,
+                        appAccessController = fakeDpcController,
+                    ) as T
+                    modelClass.isAssignableFrom(SettingsViewModel::class.java) -> SettingsViewModel(
+                        packageIndexSource = packageSource,
+                        settingsRepository = fakeSettings,
+                        dialerPackageResolver = { "com.android.dialer" },
+                        appAccessController = fakeDpcController,
+                    ) as T
+                    else -> error("Unexpected ViewModel: $modelClass")
+                }
+            },
+        )
+        val searchViewModel = provider[SearchViewModel::class.java]
+        val settingsViewModel = provider[SettingsViewModel::class.java]
+
+        var lockedToastCount = 0
+        var pendingDeepLink by mutableStateOf<String?>(DEEP_LINK_DISABLE_HARDENED)
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                DryToastNavHost(
+                    searchViewModel = searchViewModel,
+                    settingsViewModel = settingsViewModel,
+                    appLauncher = object : AppLauncher {
+                        override fun launchApp(component: ComponentKey): Boolean = true
+                        override fun openAppInfo(component: ComponentKey): Boolean = true
+                    },
+                    locationSource = CountingLocationSource(),
+                    isDefaultLauncherInitial = true,
+                    isDefaultLauncherFlow = MutableStateFlow(true),
+                    isPendingOnboardingRoleRequest = { false },
+                    hostActions = MainActivityHostActions(
+                        onShowSettingsLockedToast = { lockedToastCount++ },
+                    ),
+                    pendingDeepLink = pendingDeepLink,
+                    onConsumeDeepLink = { pendingDeepLink = null },
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        assertThat(pendingDeepLink).isNull()
+        assertThat(lockedToastCount).isEqualTo(0)
+        composeTestRule.onNodeWithTag(HardenedModeTestTags.DISABLE_SCREEN_ROOT).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(HardenedModeTestTags.CHALLENGE_CODE_VALUE).assertIsDisplayed()
     }
 }
