@@ -308,15 +308,37 @@ class AndroidPackageIndexSource internal constructor(
             }
         }
 
-        private fun handlePackageRemovedSync(packageName: String, user: UserHandle) {
+        private fun handlePackageRemovedSync(
+            packageName: String,
+            user: UserHandle,
+            isTemporaryUnavailable: Boolean = false,
+        ) {
             if (packageName == selfPackageName) return
             val serial = userManager.getSerialNumberForUser(user)
             val removed = knownComponents.keys.filter {
                 it.packageName == packageName && it.userSerial == serial
             }
-            for (component in removed) {
-                knownComponents.remove(component)
-                onEvent(PackageChangeEvent.Removed(component))
+            if (removed.isNotEmpty()) {
+                for (component in removed) {
+                    knownComponents.remove(component)
+                    onEvent(
+                        PackageChangeEvent.Removed(
+                            component = component,
+                            isTemporaryUnavailable = isTemporaryUnavailable,
+                        ),
+                    )
+                }
+            } else {
+                onEvent(
+                    PackageChangeEvent.Removed(
+                        component = ComponentKey(
+                            packageName = packageName,
+                            activityName = PackageChangeEvent.Removed.PACKAGE_LEVEL_ACTIVITY,
+                            userSerial = serial,
+                        ),
+                        isTemporaryUnavailable = isTemporaryUnavailable,
+                    ),
+                )
             }
         }
 
@@ -404,12 +426,12 @@ class AndroidPackageIndexSource internal constructor(
             if (enqueueWork != null) {
                 enqueueWork {
                     for (pkg in packagesSnapshot) {
-                        handlePackageRemovedSync(pkg, user)
+                        handlePackageRemovedSync(pkg, user, isTemporaryUnavailable = true)
                     }
                 }
             } else {
                 for (pkg in packagesSnapshot) {
-                    handlePackageRemovedSync(pkg, user)
+                    handlePackageRemovedSync(pkg, user, isTemporaryUnavailable = true)
                 }
             }
         }

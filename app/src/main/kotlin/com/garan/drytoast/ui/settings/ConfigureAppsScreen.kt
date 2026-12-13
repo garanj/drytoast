@@ -121,15 +121,20 @@ internal fun ConfigureAppsRoute(
                 settingsViewModel.updateCustomProfileDefaultRule(profile.id, rule)
             }
         },
-        onUpdateAppAssignment = { component, assignment ->
+        onUpdateAppAssignmentWithCleanup = { component, assignment, superseded ->
             if (targetProfile != null) {
                 settingsViewModel.updateCustomProfileAppAssignment(
                     profileId = targetProfile.id,
                     component = component,
                     assignment = assignment,
+                    supersededComponents = superseded,
                 )
             } else {
-                settingsViewModel.updateAppAssignment(component, assignment)
+                settingsViewModel.updateAppAssignment(
+                    component = component,
+                    assignment = assignment,
+                    supersededComponents = superseded,
+                )
             }
         },
         selectedFilterOverride = if (isCustomProfile) null else baseConfigureAppsFilter,
@@ -154,6 +159,7 @@ fun ConfigureAppsScreen(
     profileDefaultRule: ProfileDefaultRule = ProfileDefaultRule.FALLTHROUGH,
     onUpdateProfileDefaultRule: (ProfileDefaultRule) -> Unit = {},
     onUpdateAppAssignment: ((ComponentKey, AppAssignment?) -> Unit)? = null,
+    onUpdateAppAssignmentWithCleanup: ((ComponentKey, AppAssignment?, Set<ComponentKey>) -> Unit)? = null,
     selectedFilterOverride: AppListFilter? = null,
     onSelectedFilterChange: ((AppListFilter) -> Unit)? = null,
     expandedAppIdOverride: String? = null,
@@ -168,15 +174,32 @@ fun ConfigureAppsScreen(
     val currentAssignments by rememberUpdatedState(initialAssignments)
     val currentAvailableApps by rememberUpdatedState(availableApps)
 
-    fun dispatchAssignmentDelta(component: ComponentKey, assignment: AppAssignment?) {
+    fun dispatchAssignmentDelta(
+        component: ComponentKey,
+        assignment: AppAssignment?,
+        supersededComponents: Set<ComponentKey> = emptySet(),
+    ) {
+        val atomicCallback = onUpdateAppAssignmentWithCleanup
         val perAppCallback = onUpdateAppAssignment
-        if (perAppCallback != null) {
+        if (atomicCallback != null) {
+            atomicCallback(component, assignment, supersededComponents)
+        } else if (perAppCallback != null) {
+            for (stale in supersededComponents) {
+                if (stale != component) {
+                    perAppCallback(stale, null)
+                }
+            }
             perAppCallback(component, assignment)
         } else {
-            val updated = if (assignment == null) {
-                currentAssignments - component
+            val cleaned = if (supersededComponents.isEmpty()) {
+                currentAssignments
             } else {
-                currentAssignments + (component to assignment)
+                currentAssignments - supersededComponents
+            }
+            val updated = if (assignment == null) {
+                cleaned - component
+            } else {
+                cleaned + (component to assignment)
             }
             onSave(updated)
         }
@@ -196,21 +219,31 @@ fun ConfigureAppsScreen(
         onExpandedAppIdChange?.invoke(next)
     }
 
-    // Efficient derived counts for filter chip bar driven directly from hoisted assignments
+    val displayItems by remember(isCustomProfile) {
+        derivedStateOf {
+            buildConfigureAppDisplayItems(
+                availableApps = currentAvailableApps,
+                assignments = currentAssignments,
+                isCustomProfile = isCustomProfile,
+            )
+        }
+    }
+
+    // Efficient derived counts for filter chip bar driven from unified installed + uninstalled items
     val blockedCount by remember {
         derivedStateOf {
-            currentAvailableApps.count { currentAssignments[it.component] is AppAssignment.Blocked }
+            displayItems.count { it.effectiveAssignment is AppAssignment.Blocked }
         }
     }
     val guardedCount by remember {
         derivedStateOf {
-            currentAvailableApps.count { currentAssignments[it.component] is AppAssignment.Guarded }
+            displayItems.count { it.effectiveAssignment is AppAssignment.Guarded }
         }
     }
     val allowCount by remember(isCustomProfile) {
         derivedStateOf {
-            currentAvailableApps.count {
-                val current = currentAssignments[it.component]
+            displayItems.count {
+                val current = it.effectiveAssignment
                 if (isCustomProfile) {
                     current is AppAssignment.Standard
                 } else {
@@ -222,38 +255,24 @@ fun ConfigureAppsScreen(
     val defaultCount by remember(isCustomProfile) {
         derivedStateOf {
             if (isCustomProfile) {
-                currentAvailableApps.count { currentAssignments[it.component] == null }
+                displayItems.count { it.effectiveAssignment == null }
             } else {
                 null
             }
         }
     }
     val allCount by remember {
-        derivedStateOf { currentAvailableApps.size }
+        derivedStateOf { displayItems.size }
     }
 
-    // Pre-sorted alphabetical list (avoids re-sorting or lowercasing on assignment toggles)
-    val sortedApps by remember {
-        derivedStateOf {
-            val alreadySorted = currentAvailableApps.zipWithNext().all { (a, b) ->
-                a.label.compareTo(b.label, ignoreCase = true) <= 0
-            }
-            if (alreadySorted) {
-                currentAvailableApps
-            } else {
-                currentAvailableApps.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
-            }
-        }
-    }
-
-    // Filtered unified alphabetical list (skips assignment map lookups completely in ALL filter)
-    val filteredApps by remember(isCustomProfile) {
+    // Filtered unified alphabetical list
+    val filteredItems by remember(isCustomProfile) {
         derivedStateOf {
             if (currentSelectedFilter == AppListFilter.ALL) {
-                sortedApps
+                displayItems
             } else {
-                sortedApps.filter { app ->
-                    val assignment = currentAssignments[app.component]
+                displayItems.filter { item ->
+                    val assignment = item.effectiveAssignment
                     when (currentSelectedFilter) {
                         AppListFilter.ALL -> true
                         AppListFilter.BLOCKED -> assignment is AppAssignment.Blocked
@@ -363,7 +382,7 @@ fun ConfigureAppsScreen(
                     }
                 }
 
-                if (filteredApps.isEmpty()) {
+                if (filteredItems.isEmpty()) {
                     item(key = "empty_state") {
                         Box(
                             modifier = Modifier
@@ -385,8 +404,10 @@ fun ConfigureAppsScreen(
                         }
                     }
                 } else {
-                    items(filteredApps, key = { it.component.id }) { app ->
-                        val assignment = initialAssignments[app.component]
+                    items(filteredItems, key = { it.app.component.id }) { displayItem ->
+                        val app = displayItem.app
+                        val assignment = displayItem.effectiveAssignment
+                        val superseded = displayItem.supersededComponents
                         val isExpanded = expandedAppId == app.component.id
 
                         UnifiedAppRow(
@@ -400,16 +421,20 @@ fun ConfigureAppsScreen(
                             onSelectToggle = { toggleState ->
                                 when (toggleState) {
                                     BaseToggleState.ALLOW -> {
-                                        dispatchAssignmentDelta(app.component, null)
+                                        dispatchAssignmentDelta(app.component, null, superseded)
                                         if (isExpanded) setExpandedAppId(null)
                                     }
                                     BaseToggleState.GUARD -> {
                                         val existing = assignment as? AppAssignment.Guarded
-                                        dispatchAssignmentDelta(app.component, existing ?: AppAssignment.Guarded(null))
+                                        dispatchAssignmentDelta(
+                                            app.component,
+                                            existing ?: AppAssignment.Guarded(null),
+                                            superseded,
+                                        )
                                         setExpandedAppId(app.component.id)
                                     }
                                     BaseToggleState.BLOCK -> {
-                                        dispatchAssignmentDelta(app.component, AppAssignment.Blocked)
+                                        dispatchAssignmentDelta(app.component, AppAssignment.Blocked, superseded)
                                         if (isExpanded) setExpandedAppId(null)
                                     }
                                 }
@@ -417,28 +442,33 @@ fun ConfigureAppsScreen(
                             onSelectOverrideToggle = { override ->
                                 when (override) {
                                     null -> {
-                                        dispatchAssignmentDelta(app.component, null)
+                                        dispatchAssignmentDelta(app.component, null, superseded)
                                         if (isExpanded) setExpandedAppId(null)
                                     }
                                     BaseToggleState.ALLOW -> {
-                                        dispatchAssignmentDelta(app.component, AppAssignment.Standard)
+                                        dispatchAssignmentDelta(app.component, AppAssignment.Standard, superseded)
                                         if (isExpanded) setExpandedAppId(null)
                                     }
                                     BaseToggleState.GUARD -> {
                                         val existing = assignment as? AppAssignment.Guarded
-                                        dispatchAssignmentDelta(app.component, existing ?: AppAssignment.Guarded(null))
+                                        dispatchAssignmentDelta(
+                                            app.component,
+                                            existing ?: AppAssignment.Guarded(null),
+                                            superseded,
+                                        )
                                         setExpandedAppId(app.component.id)
                                     }
                                     BaseToggleState.BLOCK -> {
-                                        dispatchAssignmentDelta(app.component, AppAssignment.Blocked)
+                                        dispatchAssignmentDelta(app.component, AppAssignment.Blocked, superseded)
                                         if (isExpanded) setExpandedAppId(null)
                                     }
                                 }
                             },
                             onUpdateGuardedAssignment = { updated ->
-                                dispatchAssignmentDelta(app.component, updated)
+                                dispatchAssignmentDelta(app.component, updated, superseded)
                             },
                             hapticEngine = hapticEngine,
+                            isInstalled = displayItem.isInstalled,
                             isCustomProfile = isCustomProfile,
                         )
                     }

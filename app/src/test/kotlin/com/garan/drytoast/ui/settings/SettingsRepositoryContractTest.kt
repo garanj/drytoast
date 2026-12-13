@@ -389,6 +389,221 @@ abstract class SettingsRepositoryContractTest {
         assertThat(afterMixedImport.editableSnapshot.general.showRest).isFalse()
         assertThat(afterMixedImport.hasPendingRebootChanges).isTrue()
     }
+
+    @Test
+    fun removeApps_preservesAssignmentsAndEnabledState_acrossLiveAndShadow_whilePruningQuickActions() =
+        runTest(testDispatcher) {
+            val instagramComp = ComponentKey("com.instagram.android", "MainActivity", 0L)
+            val tiktokComp = ComponentKey("com.zhiliaoapp.musically", "MainActivity", 0L)
+            val youtubeComp = ComponentKey("com.google.android.youtube", "HomeActivity", 0L)
+            val slackComp = ComponentKey("com.slack", "MainActivity", 0L)
+
+            val instagramApp = InstalledApp(instagramComp, "Instagram")
+            val instagramDmShortcut = AppShortcut(instagramComp, "dm", "Direct", "Instagram").toQuickActionApp()
+            val youtubeApp = InstalledApp(youtubeComp, "YouTube")
+            val slackApp = InstalledApp(slackComp, "Slack")
+
+            // 1. Seed live settings with Base rules, Quick Actions, a single-app FALLTHROUGH profile,
+            //    and a BLOCK_ALL profile with an ALLOW exception, THEN enable requireRebootForSettingsChange.
+            repository.updateBaseProfile(
+                com.garan.drytoast.core.model.BaseProfileSettings(
+                    quickActions = listOf(instagramApp, instagramDmShortcut, slackApp),
+                    appAssignments = mapOf(
+                        instagramComp to AppAssignment.Blocked,
+                        tiktokComp to AppAssignment.Guarded(com.garan.drytoast.core.model.FrictionChoice.DRAG_SORT),
+                    ),
+                ),
+            )
+            repository.updateCustomProfiles(
+                listOf(
+                    CustomProfile(
+                        id = "single-app-fallthrough",
+                        name = "No Insta",
+                        priority = 0,
+                        enabled = true,
+                        defaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.FALLTHROUGH,
+                        appAssignments = mapOf(instagramComp to AppAssignment.Blocked),
+                    ),
+                    CustomProfile(
+                        id = "bedtime-block-all",
+                        name = "Bedtime",
+                        priority = 1,
+                        enabled = true,
+                        defaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.BLOCK_ALL,
+                        appAssignments = mapOf(instagramComp to AppAssignment.Standard),
+                    ),
+                ),
+            )
+            repository.updateGeneralSettings(
+                GeneralSettings(requireRebootForSettingsChange = true),
+            )
+
+            // 2. Stage pending reboot edits adding YouTube to Base assignments + Quick Actions + a staged profile rule
+            repository.transformBaseProfile { current ->
+                current.copy(
+                    quickActions = current.quickActions + youtubeApp,
+                    appAssignments = current.appAssignments + (youtubeComp to AppAssignment.Blocked),
+                )
+            }
+            repository.transformCustomProfile("single-app-fallthrough") { profile ->
+                profile.copy(appAssignments = profile.appAssignments + (youtubeComp to AppAssignment.Blocked))
+            }
+            assertThat(repository.getSettings().hasPendingRebootChanges).isTrue()
+
+            // 3. Uninstall Instagram & YouTube while Require Reboot is active
+            repository.removeApps(setOf(instagramComp, youtubeComp))
+
+            val afterUninstall = repository.getSettings()
+            val shadow = afterUninstall.editableSnapshot
+
+            // Quick Actions (app + shortcut) for uninstalled packages ARE pruned in both live and shadow
+            assertThat(afterUninstall.baseProfile.quickActions).containsExactly(slackApp)
+            assertThat(shadow.baseProfile.quickActions).containsExactly(slackApp)
+
+            // Live Base assignments MUST be preserved intact (uninstall is never a block bypass!)
+            assertThat(afterUninstall.baseProfile.appAssignments).containsExactly(
+                instagramComp,
+                AppAssignment.Blocked,
+                tiktokComp,
+                AppAssignment.Guarded(com.garan.drytoast.core.model.FrictionChoice.DRAG_SORT),
+            )
+            // Staged shadow Base assignments MUST also be preserved intact
+            assertThat(shadow.baseProfile.appAssignments).containsExactly(
+                instagramComp,
+                AppAssignment.Blocked,
+                tiktokComp,
+                AppAssignment.Guarded(com.garan.drytoast.core.model.FrictionChoice.DRAG_SORT),
+                youtubeComp,
+                AppAssignment.Blocked,
+            )
+
+            // Live & Staged FALLTHROUGH profile MUST stay enabled = true with all rules intact!
+            val liveFallthrough = afterUninstall.customProfiles.first { it.id == "single-app-fallthrough" }
+            assertThat(liveFallthrough.enabled).isTrue()
+            assertThat(liveFallthrough.appAssignments).containsExactly(instagramComp, AppAssignment.Blocked)
+
+            val shadowFallthrough = shadow.customProfiles.first { it.id == "single-app-fallthrough" }
+            assertThat(shadowFallthrough.enabled).isTrue()
+            assertThat(shadowFallthrough.appAssignments).containsExactly(
+                instagramComp,
+                AppAssignment.Blocked,
+                youtubeComp,
+                AppAssignment.Blocked,
+            )
+
+            val liveBedtime = afterUninstall.customProfiles.first { it.id == "bedtime-block-all" }
+            assertThat(liveBedtime.enabled).isTrue()
+            assertThat(liveBedtime.appAssignments).containsExactly(instagramComp, AppAssignment.Standard)
+
+            assertThat(afterUninstall.hasPendingRebootChanges).isTrue()
+        }
+
+    @Test
+    fun removeApps_whenAppNotInQuickActions_emitsZeroRedundantSettingsUpdates() = runTest(testDispatcher) {
+        val blockedOnlyComp = ComponentKey("com.instagram.android", "MainActivity", 0L)
+        val pinnedComp = ComponentKey("com.slack", "MainActivity", 0L)
+
+        repository.updateBaseProfile(
+            com.garan.drytoast.core.model.BaseProfileSettings(
+                quickActions = listOf(InstalledApp(pinnedComp, "Slack")),
+                appAssignments = mapOf(blockedOnlyComp to AppAssignment.Blocked),
+            ),
+        )
+
+        val emissions = mutableListOf<com.garan.drytoast.core.model.DryToastSettings>()
+        val collectJob = launch(testDispatcher) {
+            repository.observeSettings().collect { emissions.add(it) }
+        }
+        assertThat(emissions).hasSize(1)
+        emissions.clear()
+
+        // Uninstalling an app that only has an assignment (not in quickActions) is a pure no-op with 0 emissions
+        repository.removeApps(setOf(blockedOnlyComp))
+        assertThat(emissions).isEmpty()
+        assertThat(repository.getSettings().baseProfile.appAssignments)
+            .containsEntry(blockedOnlyComp, AppAssignment.Blocked)
+
+        collectJob.cancel()
+    }
+
+    @Test
+    fun removeApps_isolatesUserSerialForQuickActions_andRespectsSettingsLock() = runTest(testDispatcher) {
+        val personalSlack = ComponentKey("com.slack", "MainActivity", userSerial = 0L)
+        val workSlack = ComponentKey("com.slack", "MainActivity", userSerial = 10L)
+
+        repository.updateBaseProfile(
+            com.garan.drytoast.core.model.BaseProfileSettings(
+                quickActions = listOf(
+                    InstalledApp(personalSlack, "Slack"),
+                    InstalledApp(workSlack, "Slack (Work)"),
+                ),
+                appAssignments = mapOf(
+                    personalSlack to AppAssignment.Guarded(null),
+                    workSlack to AppAssignment.Blocked,
+                ),
+            ),
+        )
+
+        // 1. Settings Lock blocks even Quick Action pruning
+        repository.setSettingsLocked(true)
+        repository.removeApps(setOf(workSlack))
+        assertThat(repository.getSettings().baseProfile.quickActions).hasSize(2)
+        repository.setSettingsLocked(false)
+
+        // 2. Uninstalling Work Slack (#10) prunes ONLY Work Slack quick action while preserving ALL assignments
+        repository.removeApps(setOf(workSlack))
+        val afterWorkRemove = repository.getSettings()
+        assertThat(afterWorkRemove.baseProfile.quickActions.map { it.component })
+            .containsExactly(personalSlack)
+        assertThat(afterWorkRemove.baseProfile.appAssignments).containsExactly(
+            personalSlack,
+            AppAssignment.Guarded(null),
+            workSlack,
+            AppAssignment.Blocked,
+        )
+    }
+
+    @Test
+    fun uninstall_stageAllowUnderRequireReboot_keepsLiveBlockActiveForReinstallUntilRebootPromotes() =
+        runTest(testDispatcher) {
+            val instagramOld = ComponentKey("com.instagram.android", "com.instagram.android.OldActivity", 0L)
+            val instagramNew = ComponentKey("com.instagram.android", "com.instagram.android.NewActivity", 0L)
+
+            repository.updateBaseProfile(
+                com.garan.drytoast.core.model.BaseProfileSettings(
+                    appAssignments = mapOf(instagramOld to AppAssignment.Blocked),
+                ),
+            )
+            repository.updateGeneralSettings(
+                GeneralSettings(requireRebootForSettingsChange = true),
+            )
+
+            // 1. User uninstalls Instagram
+            repository.removeApps(setOf(instagramOld))
+
+            // 2. User clears the uninstalled tombstone rule to ALLOW in Settings while Require Reboot is ON
+            repository.updateBaseAppAssignment(instagramOld, null)
+
+            val beforeReboot = repository.getSettings()
+            // Editable UI snapshot shows the rule cleared (pending reboot)...
+            assertThat(beforeReboot.editableSnapshot.baseProfile.appAssignments).isEmpty()
+            assertThat(beforeReboot.hasPendingRebootChanges).isTrue()
+            // ...but LIVE enforcement STILL keeps Instagram Blocked if reinstalled before reboot!
+            assertThat(beforeReboot.baseProfile.appAssignments)
+                .containsEntry(instagramOld, AppAssignment.Blocked)
+            assertThat(
+                beforeReboot.baseProfile.resolveAccess(instagramNew, isDefaultDialer = false),
+            ).isEqualTo(com.garan.drytoast.core.model.AppAccessState.Blocked)
+
+            // 3. Only after an actual device reboot (bootCount 100 -> 101) does Instagram become Direct
+            currentBootCount = 101
+            val afterReboot = repository.getSettings()
+            assertThat(afterReboot.hasPendingRebootChanges).isFalse()
+            assertThat(afterReboot.baseProfile.appAssignments).isEmpty()
+            assertThat(
+                afterReboot.baseProfile.resolveAccess(instagramNew, isDefaultDialer = false),
+            ).isEqualTo(com.garan.drytoast.core.model.AppAccessState.Direct)
+        }
 }
 
 class FakeSettingsRepositoryContractTest : SettingsRepositoryContractTest() {

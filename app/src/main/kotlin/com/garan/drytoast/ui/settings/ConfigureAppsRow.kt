@@ -35,10 +35,104 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
 import com.garan.drytoast.core.model.AppAssignment
+import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.FrictionChoice
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.port.HapticEngine
 import com.garan.drytoast.ui.motion.DryToastMotion
+
+internal data class ConfigureAppDisplayItem(
+    val app: InstalledApp,
+    val isInstalled: Boolean,
+    val effectiveAssignment: AppAssignment?,
+    val supersededComponents: Set<ComponentKey> = emptySet(),
+)
+
+internal fun buildConfigureAppDisplayItems(
+    availableApps: List<InstalledApp>,
+    assignments: Map<ComponentKey, AppAssignment>,
+    isCustomProfile: Boolean,
+): List<ConfigureAppDisplayItem> {
+    if (assignments.isEmpty()) {
+        val alreadySorted = availableApps.zipWithNext().all { (a, b) ->
+            a.label.compareTo(b.label, ignoreCase = true) <= 0
+        }
+        val sortedInstalled = if (alreadySorted) {
+            availableApps
+        } else {
+            availableApps.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+        }
+        return sortedInstalled.map { app ->
+            ConfigureAppDisplayItem(
+                app = app,
+                isInstalled = true,
+                effectiveAssignment = null,
+            )
+        }
+    }
+
+    val installedComponentSet = availableApps.mapTo(hashSetOf()) { it.component }
+    val installedPkgUsers = availableApps.mapTo(hashSetOf()) {
+        it.component.packageName to it.component.userSerial
+    }
+
+    val orphanedByInstalledPkgUser =
+        LinkedHashMap<Pair<String, Long>, MutableList<Map.Entry<ComponentKey, AppAssignment>>>()
+    val uninstalledByPkgUser = LinkedHashMap<Pair<String, Long>, MutableList<Map.Entry<ComponentKey, AppAssignment>>>()
+
+    for (entry in assignments.entries) {
+        if (entry.key in installedComponentSet) continue
+        val pkgUser = entry.key.packageName to entry.key.userSerial
+        if (pkgUser in installedPkgUsers) {
+            orphanedByInstalledPkgUser.getOrPut(pkgUser) { mutableListOf() }.add(entry)
+        } else {
+            uninstalledByPkgUser.getOrPut(pkgUser) { mutableListOf() }.add(entry)
+        }
+    }
+
+    val combined = ArrayList<ConfigureAppDisplayItem>(availableApps.size + uninstalledByPkgUser.size)
+    for (app in availableApps) {
+        val pkgUser = app.component.packageName to app.component.userSerial
+        val orphaned = orphanedByInstalledPkgUser[pkgUser].orEmpty()
+        val effective = assignments[app.component] ?: orphaned.firstOrNull()?.value
+        val superseded = if (orphaned.isEmpty()) {
+            emptySet()
+        } else {
+            orphaned.mapTo(linkedSetOf()) { it.key }
+        }
+        combined.add(
+            ConfigureAppDisplayItem(
+                app = app,
+                isInstalled = true,
+                effectiveAssignment = effective,
+                supersededComponents = superseded,
+            ),
+        )
+    }
+
+    for ((_, entries) in uninstalledByPkgUser) {
+        val primary = entries.firstOrNull { isCustomProfile || it.value !is AppAssignment.Standard } ?: continue
+        val extraStale = if (entries.size > 1) {
+            entries.mapNotNullTo(linkedSetOf()) { if (it.key != primary.key) it.key else null }
+        } else {
+            emptySet()
+        }
+        combined.add(
+            ConfigureAppDisplayItem(
+                app = InstalledApp(component = primary.key, label = primary.key.packageName),
+                isInstalled = false,
+                effectiveAssignment = primary.value,
+                supersededComponents = extraStale,
+            ),
+        )
+    }
+
+    combined.sortWith(
+        compareBy<ConfigureAppDisplayItem, String>(String.CASE_INSENSITIVE_ORDER) { it.app.label }
+            .thenBy { it.app.component.id },
+    )
+    return combined
+}
 
 /**
  * Single app row in the unified alphabetical list.
@@ -60,6 +154,7 @@ internal fun UnifiedAppRow(
     onUpdateGuardedAssignment: (AppAssignment.Guarded) -> Unit,
     hapticEngine: HapticEngine,
     modifier: Modifier = Modifier,
+    isInstalled: Boolean = true,
     isCustomProfile: Boolean = false,
     onSelectOverrideToggle: (BaseToggleState?) -> Unit = {},
 ) {
@@ -79,6 +174,15 @@ internal fun UnifiedAppRow(
         }
     } else {
         null
+    }
+
+    val supportingSubtitle = when {
+        !isInstalled && guardedSubtitle != null ->
+            stringResource(R.string.app_not_installed_with_detail_format, guardedSubtitle)
+        !isInstalled ->
+            stringResource(R.string.app_not_installed)
+        else ->
+            guardedSubtitle
     }
 
     Column(
@@ -121,10 +225,10 @@ internal fun UnifiedAppRow(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        if (guardedSubtitle != null) {
+                        if (supportingSubtitle != null) {
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = guardedSubtitle,
+                                text = supportingSubtitle,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.fillMaxWidth(),
@@ -149,10 +253,10 @@ internal fun UnifiedAppRow(
                                 modifier = Modifier.weight(1f),
                             )
 
-                            if (guardedSubtitle != null) {
+                            if (supportingSubtitle != null) {
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = guardedSubtitle,
+                                    text = supportingSubtitle,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -191,9 +295,9 @@ internal fun UnifiedAppRow(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (guardedSubtitle != null) {
+                    if (supportingSubtitle != null) {
                         Text(
-                            text = guardedSubtitle,
+                            text = supportingSubtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -224,7 +328,7 @@ internal fun UnifiedAppRow(
                             overflow = TextOverflow.Ellipsis,
                         )
                     },
-                    supportingContent = guardedSubtitle?.let { subtitle ->
+                    supportingContent = supportingSubtitle?.let { subtitle ->
                         {
                             Text(
                                 text = subtitle,

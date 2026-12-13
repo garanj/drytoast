@@ -646,4 +646,68 @@ class AndroidPackageIndexSourceTest {
                 ),
             ).inOrder()
         }
+
+    @Test
+    fun `onPackageRemoved on cold boot before getInstalledApps emits package-level Removed event`() =
+        runTest(testDispatcher) {
+            val personalUser = Process.myUserHandle()
+            val workUser = UserHandle.getUserHandleForUid(100000)
+            registerUserProfile(personalUser, 0L)
+            registerUserProfile(workUser, 10L)
+
+            // Cold boot: getInstalledApps() has NEVER been called, so knownComponents is empty!
+            val events = mutableListOf<PackageChangeEvent>()
+            val callback = packageIndexSource.createLauncherCallback { events.add(it) }
+
+            callback.onPackageRemoved("com.instagram.android", personalUser)
+            callback.onPackageRemoved("com.slack", workUser)
+
+            assertThat(events).containsExactly(
+                PackageChangeEvent.Removed(
+                    component = ComponentKey(
+                        packageName = "com.instagram.android",
+                        activityName = PackageChangeEvent.Removed.PACKAGE_LEVEL_ACTIVITY,
+                        userSerial = 0L,
+                    ),
+                    isTemporaryUnavailable = false,
+                ),
+                PackageChangeEvent.Removed(
+                    component = ComponentKey(
+                        packageName = "com.slack",
+                        activityName = PackageChangeEvent.Removed.PACKAGE_LEVEL_ACTIVITY,
+                        userSerial = 10L,
+                    ),
+                    isTemporaryUnavailable = false,
+                ),
+            ).inOrder()
+        }
+
+    @Test
+    fun `onPackagesUnavailable when replacing is false marks event as temporaryUnavailable`() =
+        runTest(testDispatcher) {
+            val user = Process.myUserHandle()
+            registerUserProfile(user, 0L)
+
+            val clockComponent = ComponentName("com.example.clock", "com.example.clock.ClockActivity")
+            val clockInfo = createLauncherActivityInfo(clockComponent, "Clock", user)
+            shadowLauncherApps.addActivity(user, clockInfo)
+
+            val events = mutableListOf<PackageChangeEvent>()
+            val callback = packageIndexSource.createLauncherCallback { events.add(it) }
+            callback.onPackageAdded("com.example.clock", user)
+            events.clear()
+
+            // 1. In-place app update (replacing = true) emits 0 Removed events
+            callback.onPackagesUnavailable(arrayOf("com.example.clock"), user, true)
+            assertThat(events).isEmpty()
+
+            // 2. External storage unmount (replacing = false) emits Removed with isTemporaryUnavailable = true
+            callback.onPackagesUnavailable(arrayOf("com.example.clock"), user, false)
+            assertThat(events).containsExactly(
+                PackageChangeEvent.Removed(
+                    component = ComponentKey("com.example.clock", "com.example.clock.ClockActivity", 0L),
+                    isTemporaryUnavailable = true,
+                ),
+            )
+        }
 }

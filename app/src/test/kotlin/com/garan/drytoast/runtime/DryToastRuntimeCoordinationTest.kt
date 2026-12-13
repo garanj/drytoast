@@ -314,4 +314,148 @@ class DryToastRuntimeCoordinationTest {
                 container.scheduleAlarmSchedulerOverrideForTesting = null
             }
         }
+
+    @Test
+    fun headlessPackageUninstallAndReinstall_preservesRulesPrunesQuickActionAndResuspends() = runTest {
+        val dpm = context.getSystemService(DevicePolicyManager::class.java)
+        val launcherApps = context.getSystemService(android.content.pm.LauncherApps::class.java)
+        val pm = context.packageManager
+        val socialPkg = "com.social.feed"
+        val videoPkg = "com.video.short"
+        val clockPkg = "com.example.clock"
+        val socialComp = ComponentKey(socialPkg, "$socialPkg.MainActivity", 0L)
+        val videoComp = ComponentKey(videoPkg, "$videoPkg.MainActivity", 0L)
+        val clockComp = ComponentKey(clockPkg, "$clockPkg.MainActivity", 0L)
+
+        fun installShadowPkg(pkg: String) {
+            shadowOf(pm).installPackage(
+                android.content.pm.PackageInfo().apply {
+                    packageName = pkg
+                    applicationInfo = android.content.pm.ApplicationInfo().apply {
+                        packageName = pkg
+                    }
+                },
+            )
+        }
+        installShadowPkg(socialPkg)
+        installShadowPkg(videoPkg)
+        installShadowPkg(clockPkg)
+
+        val getInstalledAppsCalls = java.util.concurrent.atomic.AtomicInteger(0)
+        val installedInFakeIndex = mutableSetOf(socialComp, videoComp, clockComp)
+        val container = DryToastAppContainer.from(context)
+        container.packageIndexSourceOverrideForTesting = object : com.garan.drytoast.core.port.PackageIndexSource {
+            override suspend fun getInstalledApps(): List<com.garan.drytoast.core.model.InstalledApp> {
+                getInstalledAppsCalls.incrementAndGet()
+                return installedInFakeIndex.map {
+                    com.garan.drytoast.core.model.InstalledApp(it, it.packageName)
+                }
+            }
+            override suspend fun getInstalledComponents(): List<ComponentKey> = installedInFakeIndex.toList()
+            override fun observePackageChanges() =
+                kotlinx.coroutines.flow.emptyFlow<com.garan.drytoast.core.port.PackageChangeEvent>()
+        }
+
+        try {
+            // Enable headless package monitor on container (as DryToastApplication.onCreate does)
+            container.startPackageLifecycleMonitor()
+
+            // Configure Base Blocked + Quick Action for socialPkg, and single-app FALLTHROUGH profile for videoPkg
+            container.settingsRepository.updateBaseProfile(
+                com.garan.drytoast.core.model.BaseProfileSettings(
+                    quickActions = listOf(
+                        com.garan.drytoast.core.model.InstalledApp(socialComp, "Social"),
+                        com.garan.drytoast.core.model.InstalledApp(clockComp, "Clock"),
+                    ),
+                    appAssignments = mapOf(socialComp to AppAssignment.Blocked),
+                ),
+            )
+            container.settingsRepository.updateCustomProfiles(
+                listOf(
+                    CustomProfile(
+                        id = "work-video",
+                        name = "No Video",
+                        priority = 0,
+                        enabled = true,
+                        defaultRule = com.garan.drytoast.core.model.ProfileDefaultRule.FALLTHROUGH,
+                        trigger = ProfileTrigger.Schedule(
+                            ScheduleTrigger(
+                                days = DayOfWeek.entries.toSet(),
+                                startTime = TimeOfDay(0, 0),
+                                endTime = TimeOfDay(23, 59),
+                            ),
+                        ),
+                        appAssignments = mapOf(videoComp to AppAssignment.Blocked),
+                    ),
+                ),
+            )
+
+            val adminComponent = com.garan.drytoast.dpc.DryToastDeviceAdminReceiver.getComponentName(context)
+            shadowOf(dpm).setDeviceOwner(adminComponent)
+            container.deviceOwnerOverrideForTesting = true
+
+            // 1. Initial headless reconcile suspends both socialPkg & videoPkg
+            container.reconcileDpcFromSettings()
+            assertThat(container.settingsRepository.getSettings().dpcSuspendedPackages)
+                .containsAtLeast(socialPkg, videoPkg)
+
+            // 2. Uninstall both socialPkg & videoPkg with ZERO Activity or ViewModel alive!
+            //    (Clear ShadowDevicePolicyManager's static suspended set before removing from ShadowPackageManager
+            //    so reinstalling later starts unsuspended in the OS just like a real APK reinstall.)
+            dpm.setPackagesSuspended(adminComponent, arrayOf(socialPkg, videoPkg), false)
+            @Suppress("DEPRECATION")
+            shadowOf(pm).removePackage(socialPkg)
+            @Suppress("DEPRECATION")
+            shadowOf(pm).removePackage(videoPkg)
+            installedInFakeIndex.remove(socialComp)
+            installedInFakeIndex.remove(videoComp)
+            shadowOf(launcherApps).notifyPackageRemoved(socialPkg)
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            container.lastBackgroundReconcileJobForTesting?.join()
+            shadowOf(launcherApps).notifyPackageRemoved(videoPkg)
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            container.lastBackgroundReconcileJobForTesting?.join()
+
+            val afterUninstall = container.settingsRepository.getSettings()
+            // Quick Action for socialPkg pruned; Clock quick action kept
+            assertThat(afterUninstall.baseProfile.quickActions.map { it.component })
+                .containsExactly(clockComp)
+            // Both Blocked rules AND single-app FALLTHROUGH profile (enabled = true) preserved!
+            assertThat(afterUninstall.baseProfile.appAssignments)
+                .containsEntry(socialComp, AppAssignment.Blocked)
+            val survivedProfile = afterUninstall.customProfiles.single { it.id == "work-video" }
+            assertThat(survivedProfile.enabled).isTrue()
+            assertThat(survivedProfile.appAssignments)
+                .containsEntry(videoComp, AppAssignment.Blocked)
+            // Uninstalled packages removed from active dpcSuspendedPackages
+            assertThat(afterUninstall.dpcSuspendedPackages).doesNotContain(socialPkg)
+            assertThat(afterUninstall.dpcSuspendedPackages).doesNotContain(videoPkg)
+            // Zero getInstalledApps() label-loading calls (preserving < 25 MB memory invariant!)
+            assertThat(getInstalledAppsCalls.get()).isEqualTo(0)
+
+            // 3. Reinstall both socialPkg & videoPkg headlessly -> immediately re-suspended in DPM!
+            installShadowPkg(socialPkg)
+            installShadowPkg(videoPkg)
+            installedInFakeIndex.add(socialComp)
+            installedInFakeIndex.add(videoComp)
+            shadowOf(launcherApps).notifyPackageAdded(socialPkg)
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            container.lastBackgroundReconcileJobForTesting?.join()
+            shadowOf(launcherApps).notifyPackageAdded(videoPkg)
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            container.lastBackgroundReconcileJobForTesting?.join()
+
+            val afterReinstall = container.settingsRepository.getSettings()
+            assertThat(afterReinstall.dpcSuspendedPackages).containsAtLeast(socialPkg, videoPkg)
+            assertThat(dpm.isPackageSuspended(adminComponent, socialPkg)).isTrue()
+            assertThat(dpm.isPackageSuspended(adminComponent, videoPkg)).isTrue()
+            assertThat(getInstalledAppsCalls.get()).isEqualTo(0)
+        } finally {
+            container.packageIndexSourceOverrideForTesting = null
+            container.deviceOwnerOverrideForTesting = null
+            container.settingsRepository.updateDpcSuspendedPackages(emptySet())
+            container.settingsRepository.updateCustomProfiles(emptyList())
+            container.settingsRepository.updateBaseProfile(com.garan.drytoast.core.model.BaseProfileSettings())
+        }
+    }
 }

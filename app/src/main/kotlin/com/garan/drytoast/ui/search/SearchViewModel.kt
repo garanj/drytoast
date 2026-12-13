@@ -238,8 +238,24 @@ class SearchViewModel(
             }
 
             packageIndexSource.observePackageChanges().collect { event ->
-                if (event is PackageChangeEvent.Removed) {
-                    settingsRepository?.removeApps(setOf(event.component))
+                when (event) {
+                    is PackageChangeEvent.Removed -> {
+                        appAccessController.invalidatePackageCache(
+                            removedPackageName = if (event.isTemporaryUnavailable) {
+                                null
+                            } else {
+                                event.component.packageName
+                            },
+                        )
+                        if (!event.isTemporaryUnavailable) {
+                            settingsRepository?.removeApps(setOf(event.component))
+                        }
+                    }
+                    is PackageChangeEvent.Added,
+                    is PackageChangeEvent.Changed,
+                    -> {
+                        appAccessController.invalidatePackageCache()
+                    }
                 }
                 val refreshedShortcuts = when (event) {
                     is PackageChangeEvent.Added, is PackageChangeEvent.Changed -> {
@@ -254,7 +270,16 @@ class SearchViewModel(
                                 AppSearchCandidate(event.app.component, event.app.label)
                         }
                         is PackageChangeEvent.Removed -> {
-                            candidates.filterNot { it.component == event.component }
+                            val isPkgLevel =
+                                event.component.activityName == PackageChangeEvent.Removed.PACKAGE_LEVEL_ACTIVITY
+                            candidates.filterNot { candidate ->
+                                candidate.component == event.component ||
+                                    (
+                                        isPkgLevel &&
+                                            candidate.component.packageName == event.component.packageName &&
+                                            candidate.component.userSerial == event.component.userSerial
+                                        )
+                            }
                         }
                         is PackageChangeEvent.Changed -> {
                             candidates.filterNot { it.component == event.component } +
@@ -267,9 +292,10 @@ class SearchViewModel(
                         val remainingPkgUsers = candidates.mapTo(hashSetOf()) {
                             it.component.packageName to it.component.userSerial
                         }
+                        val removedComp = (event as PackageChangeEvent.Removed).component
                         shortcutCandidates.filter { candidate ->
                             val parent = candidate.shortcut.parentComponent
-                            parent != (event as PackageChangeEvent.Removed).component &&
+                            parent != removedComp &&
                                 (parent.packageName to parent.userSerial) in remainingPkgUsers
                         }
                     }

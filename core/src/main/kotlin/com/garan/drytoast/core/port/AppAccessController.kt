@@ -80,6 +80,14 @@ interface AppAccessController {
     suspend fun revokeGuardedSession(packageName: String): Boolean = false
 
     /**
+     * Invalidates any cached reconciliation fast-path state after an OS package install, update,
+     * removal, or storage availability transition so freshly installed/reinstalled packages are
+     * immediately re-evaluated against OS suspension state. When [removedPackageName] is non-null,
+     * any active Guarded session lease for that uninstalled package is also revoked.
+     */
+    fun invalidatePackageCache(removedPackageName: String? = null) {}
+
+    /**
      * Direct DPC-level package suspension (`setPackagesSuspended`).
      * Returns `true` if successfully applied; `false` if unsupported or not in DPC mode.
      */

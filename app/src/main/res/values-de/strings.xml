@@ -247,6 +247,8 @@
     <string name="setting_override_friction">Hürde überschreiben</string>
     <string name="guarded_subtitle_default_format">SCHUTZ · Standard (%1$s)</string>
     <string name="guarded_subtitle_override_format">SCHUTZ · %1$s (eigene)</string>
+    <string name="app_not_installed">Nicht installiert</string>
+    <string name="app_not_installed_with_detail_format">Nicht installiert · %1$s</string>
     <string name="label_empty">leer</string>
     <string name="label_apps_count">%d Apps</string>
     <string name="label_one_app">1 App</string>

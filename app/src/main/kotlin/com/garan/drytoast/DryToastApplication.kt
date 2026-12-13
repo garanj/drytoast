@@ -2,9 +2,17 @@ package com.garan.drytoast
 
 import android.app.Application
 import android.content.Context
+import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
+import android.os.Handler
+import android.os.Looper
+import android.os.UserHandle
+import android.os.UserManager
 import com.garan.drytoast.core.cascading.CascadingResolutionEngine
+import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.port.ClockSource
+import com.garan.drytoast.core.port.PackageChangeEvent
 import com.garan.drytoast.core.port.PackageIndexSource
 import com.garan.drytoast.core.port.ScheduleAlarmScheduler
 import com.garan.drytoast.core.port.SystemClockSource
@@ -40,6 +48,11 @@ import java.time.temporal.ChronoUnit
 
 class DryToastApplication : Application() {
     val container: DryToastAppContainer by lazy { DryToastAppContainer(applicationContext) }
+
+    override fun onCreate() {
+        super.onCreate()
+        container.startPackageLifecycleMonitor()
+    }
 }
 
 /**
@@ -108,6 +121,9 @@ class DryToastAppContainer(context: Context) {
 
     @Volatile
     internal var lastBackgroundNfcScanJobForTesting: Job? = null
+
+    private val registeredPackageCallbackLock = Any()
+    private var registeredPackageCallback: LauncherApps.Callback? = null
 
     @Volatile
     var defaultLauncherOverrideForTesting: Boolean? = null
@@ -260,6 +276,95 @@ class DryToastAppContainer(context: Context) {
             ScheduleTransitionNotifier.notifyTransition()
         }
     }.also { lastBackgroundNfcScanJobForTesting = it }
+
+    /**
+     * Registers a zero-allocation, process-scoped [LauncherApps.Callback] so OS package installs,
+     * reinstalls, updates, and uninstalls reconcile headlessly (pruning Quick Actions on genuine
+     * uninstall while preserving access rules, and immediately re-suspending reinstalled Blocked or
+     * resting Guarded apps in Hardened Mode) without loading the full package/label index.
+     */
+    fun startPackageLifecycleMonitor() {
+        val launcherApps = appContext.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps ?: return
+        val userManager = appContext.getSystemService(Context.USER_SERVICE) as? UserManager ?: return
+        val selfPkg = appContext.packageName
+        synchronized(registeredPackageCallbackLock) {
+            if (registeredPackageCallback != null) return
+            val callback = object : LauncherApps.Callback() {
+                override fun onPackageAdded(packageName: String, user: UserHandle) {
+                    if (packageName == selfPkg) return
+                    appAccessController.invalidatePackageCache()
+                    launchBackgroundDpcReconcile()
+                }
+
+                override fun onPackageChanged(packageName: String, user: UserHandle) {
+                    if (packageName == selfPkg) return
+                    appAccessController.invalidatePackageCache()
+                    launchBackgroundDpcReconcile()
+                }
+
+                override fun onPackageRemoved(packageName: String, user: UserHandle) {
+                    if (packageName == selfPkg) return
+                    val serial = userManager.getSerialNumberForUser(user)
+                    appAccessController.invalidatePackageCache(removedPackageName = packageName)
+                    lastBackgroundReconcileJobForTesting = backgroundScope.launch {
+                        withTimeoutOrNull(RECEIVER_GO_ASYNC_TIMEOUT_MS) {
+                            settingsRepository.removeApps(
+                                setOf(
+                                    ComponentKey(
+                                        packageName = packageName,
+                                        activityName = PackageChangeEvent.Removed.PACKAGE_LEVEL_ACTIVITY,
+                                        userSerial = serial,
+                                    ),
+                                ),
+                            )
+                            reconcileDpcFromSettings()
+                            ScheduleTransitionNotifier.notifyTransition()
+                        }
+                    }
+                }
+
+                override fun onPackagesAvailable(
+                    packageNames: Array<out String>,
+                    user: UserHandle,
+                    replacing: Boolean,
+                ) {
+                    if (packageNames.isEmpty()) return
+                    appAccessController.invalidatePackageCache()
+                    launchBackgroundDpcReconcile()
+                }
+
+                override fun onPackagesUnavailable(
+                    packageNames: Array<out String>,
+                    user: UserHandle,
+                    replacing: Boolean,
+                ) {
+                    if (replacing || packageNames.isEmpty()) return
+                    // Temporary storage unavailability (e.g. SD card unmount) preserves both
+                    // Quick Actions and access rules while refreshing runtime DPC state.
+                    appAccessController.invalidatePackageCache()
+                    launchBackgroundDpcReconcile()
+                }
+
+                override fun onPackagesSuspended(packageNames: Array<out String>, user: UserHandle) = Unit
+                override fun onPackagesUnsuspended(packageNames: Array<out String>, user: UserHandle) = Unit
+                override fun onShortcutsChanged(packageName: String, shortcuts: List<ShortcutInfo>, user: UserHandle) =
+                    Unit
+            }
+            runCatching {
+                launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
+                registeredPackageCallback = callback
+            }
+        }
+    }
+
+    fun stopPackageLifecycleMonitor() {
+        val launcherApps = appContext.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
+        synchronized(registeredPackageCallbackLock) {
+            val existing = registeredPackageCallback ?: return
+            registeredPackageCallback = null
+            runCatching { launcherApps?.unregisterCallback(existing) }
+        }
+    }
 
     companion object {
         const val RECEIVER_GO_ASYNC_TIMEOUT_MS = 8_000L

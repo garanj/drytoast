@@ -333,9 +333,13 @@ class SettingsViewModelTest {
                     fakeRepository.transformBaseProfile(transform)
                 }
 
-                override suspend fun updateBaseAppAssignment(component: ComponentKey, assignment: AppAssignment?) {
+                override suspend fun updateBaseAppAssignment(
+                    component: ComponentKey,
+                    assignment: AppAssignment?,
+                    supersededComponents: Set<ComponentKey>,
+                ) {
                     kotlinx.coroutines.delay(25L)
-                    fakeRepository.updateBaseAppAssignment(component, assignment)
+                    fakeRepository.updateBaseAppAssignment(component, assignment, supersededComponents)
                 }
             }
             val concurrentVm = SettingsViewModel(
@@ -375,5 +379,52 @@ class SettingsViewModelTest {
                 socialComponent,
                 AppAssignment.Guarded(FrictionChoice.DRAG_SORT),
             )
+        }
+
+    @Test
+    fun packageChangesWhileSettingsLoaded_refreshAvailableAppsAutomatically_andStopAfterRelease() =
+        runTest(testDispatcher) {
+            val currentApps = mutableListOf(
+                InstalledApp(dialerComponent, "Phone"),
+                InstalledApp(chromeComponent, "Chrome"),
+                InstalledApp(socialComponent, "Instagram"),
+            )
+            val packageEvents = MutableSharedFlow<PackageChangeEvent>(extraBufferCapacity = 4)
+            val dynamicSource = object : PackageIndexSource {
+                override suspend fun getInstalledApps(): List<InstalledApp> = currentApps.toList()
+                override fun observePackageChanges(): Flow<PackageChangeEvent> = packageEvents
+            }
+
+            val vm = SettingsViewModel(
+                packageIndexSource = dynamicSource,
+                settingsRepository = fakeRepository,
+                dialerPackageResolver = { "com.android.dialer" },
+                ioDispatcher = testDispatcher,
+            )
+            vm.ensureLoaded()
+            advanceUntilIdle()
+            assertThat(vm.uiState.value.availableApps.map { it.component })
+                .containsExactly(chromeComponent, socialComponent)
+
+            // 1. Uninstall Instagram while Settings / Configure Apps is open -> availableApps refreshes
+            currentApps.removeAll { it.component == socialComponent }
+            packageEvents.emit(PackageChangeEvent.Removed(socialComponent))
+            advanceUntilIdle()
+            assertThat(vm.uiState.value.availableApps.map { it.component })
+                .containsExactly(chromeComponent)
+
+            // 2. Install Clock while Settings is open -> availableApps refreshes sorted
+            currentApps.add(clockApp)
+            packageEvents.emit(PackageChangeEvent.Added(clockApp))
+            advanceUntilIdle()
+            assertThat(vm.uiState.value.availableApps.map { it.component })
+                .containsExactly(chromeComponent, clockComponent)
+
+            // 3. Returning to Home calls releaseLoadedApps() -> drops list and ignores background events until reopened
+            vm.releaseLoadedApps()
+            currentApps.add(InstalledApp(socialComponent, "Instagram"))
+            packageEvents.emit(PackageChangeEvent.Added(InstalledApp(socialComponent, "Instagram")))
+            advanceUntilIdle()
+            assertThat(vm.uiState.value.availableApps).isEmpty()
         }
 }
