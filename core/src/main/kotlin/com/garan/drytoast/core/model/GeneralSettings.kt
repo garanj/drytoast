@@ -60,23 +60,32 @@ data class GeneralSettings(
     fun effectiveHardenedOwnerName(): String = hardenedOwnerName.trim().ifEmpty { DEFAULT_HARDENED_OWNER_NAME }
 
     /**
+     * Returns a copy with canonicalized string fields ([hardenedOwnerName], [hardenedLockScreenInfo],
+     * and [breakGlassTagUid]).
+     */
+    fun normalizedConfig(): GeneralSettings = copy(
+        hardenedOwnerName = effectiveHardenedOwnerName(),
+        hardenedLockScreenInfo = hardenedLockScreenInfo.trim(),
+        breakGlassTagUid = normalizedBreakGlassTagUid(),
+    )
+
+    /**
+     * Copies immediate runtime/visual flags ([hasSeenFirstRunHint], [hasCompletedOnboarding], and
+     * [themeMode]) from [source] onto this [GeneralSettings] instance.
+     */
+    fun withRuntimeFlagsFrom(source: GeneralSettings): GeneralSettings = copy(
+        hasSeenFirstRunHint = source.hasSeenFirstRunHint,
+        hasCompletedOnboarding = source.hasCompletedOnboarding,
+        themeMode = source.themeMode,
+    )
+
+    /**
      * Returns `true` if the reboot-governed general settings match [other], ignoring
      * runtime-only and immediate visual flags ([hasSeenFirstRunHint], [hasCompletedOnboarding],
      * and [themeMode]).
      */
-    fun hasSameConfigurationAs(other: GeneralSettings): Boolean = showUnlocks == other.showUnlocks &&
-        showRest == other.showRest &&
-        showDialerIcon == other.showDialerIcon &&
-        showHelpIcon == other.showHelpIcon &&
-        showAppShortcutsInSearch == other.showAppShortcutsInSearch &&
-        requireFullTypingOfGuardedApps == other.requireFullTypingOfGuardedApps &&
-        requireRebootForSettingsChange == other.requireRebootForSettingsChange &&
-        guardedSessionGraceMinutes == other.guardedSessionGraceMinutes &&
-        blockNewAppInstalls == other.blockNewAppInstalls &&
-        effectiveHardenedOwnerName() == other.effectiveHardenedOwnerName() &&
-        hardenedLockScreenInfo.trim() == other.hardenedLockScreenInfo.trim() &&
-        normalizedBreakGlassTagUid() == other.normalizedBreakGlassTagUid() &&
-        breakGlassDurationMinutes == other.breakGlassDurationMinutes
+    fun hasSameConfigurationAs(other: GeneralSettings): Boolean =
+        normalizedConfig().withRuntimeFlagsFrom(other) == other.normalizedConfig()
 
     companion object {
         const val DEFAULT_GUARDED_SESSION_GRACE_MINUTES = 5
