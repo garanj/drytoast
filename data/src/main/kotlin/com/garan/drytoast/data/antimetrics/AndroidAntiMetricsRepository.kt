@@ -81,6 +81,16 @@ class AndroidAntiMetricsRepository(
     }
 
     /**
+     * Clears persisted and in-memory anti-metrics state atomically for test isolation.
+     */
+    fun clearForTesting() {
+        synchronized(lock) {
+            prefs.edit().clear().commit()
+            _metrics.value = AntiMetrics(restDurationMs = null, unlockCount = 0)
+        }
+    }
+
+    /**
      * Unregisters this repository instance's [BroadcastReceiver] idempotently.
      */
     fun unregister() {

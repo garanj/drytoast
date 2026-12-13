@@ -27,15 +27,13 @@ class DryToastAntiMetricsInstrumentedTest {
         device = UiDevice.getInstance(instrumentation)
         instrumentation.uiAutomation.adoptShellPermissionIdentity("android.permission.QUERY_ALL_PACKAGES")
 
-        // Reset anti-metrics storage for test isolation
-        instrumentation.targetContext.getSharedPreferences("dry_toast_anti_metrics", Context.MODE_PRIVATE)
-            .edit()
-            .clear()
-            .commit()
+        // Reset both persisted and in-memory anti-metrics state atomically for test isolation
+        val container = com.garan.drytoast.DryToastAppContainer.from(instrumentation.targetContext)
+        container.antiMetricsRepository.clearForTesting()
 
         device.wakeUp()
         device.executeShellCommand("wm dismiss-keyguard")
-        val container = com.garan.drytoast.DryToastAppContainer.from(instrumentation.targetContext)
+        device.executeShellCommand("am wait-for-broadcast-idle")
         container.defaultLauncherOverrideForTesting = true
         kotlinx.coroutines.runBlocking {
             container.settingsRepository.setHasCompletedOnboarding(true)
