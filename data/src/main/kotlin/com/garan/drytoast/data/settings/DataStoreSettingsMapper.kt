@@ -1,0 +1,376 @@
+package com.garan.drytoast.data.settings
+
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.garan.drytoast.core.model.AppAssignment
+import com.garan.drytoast.core.model.BaseProfileSettings
+import com.garan.drytoast.core.model.ComponentKey
+import com.garan.drytoast.core.model.CustomProfile
+import com.garan.drytoast.core.model.DryToastSettings
+import com.garan.drytoast.core.model.FrictionChoice
+import com.garan.drytoast.core.model.GeneralSettings
+import com.garan.drytoast.core.model.InstalledApp
+import com.garan.drytoast.core.model.NfcDailyUsage
+import com.garan.drytoast.core.model.NfcLatchState
+import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.StagedSettingsSnapshot
+import com.garan.drytoast.core.model.ThemeMode
+import com.garan.drytoast.core.settings.PersistedSettingsState
+import com.garan.drytoast.core.settings.SettingsNormalizer
+
+/**
+ * Preferences DataStore key schema and wire-format mapper for [PersistedSettingsState].
+ *
+ * Preserves 100% backward-compatible v0.1–v0.3 preference key names and JSON payload schemas
+ * (via [DataStoreSettingsJsonCodec]) while delegating all normalization, clamping, and
+ * inline-trigger migration to [SettingsNormalizer].
+ */
+internal object SettingsPreferenceKeys {
+    val SHOW_UNLOCKS = booleanPreferencesKey("show_unlocks")
+    val SHOW_REST = booleanPreferencesKey("show_rest")
+    val SHOW_DIALER_ICON = booleanPreferencesKey("show_dialer_icon")
+    val SHOW_HELP_ICON = booleanPreferencesKey("show_help_icon")
+    val SHOW_APP_SHORTCUTS_IN_SEARCH = booleanPreferencesKey("show_app_shortcuts_in_search")
+    val REQUIRE_FULL_TYPING = booleanPreferencesKey("require_full_typing")
+    val REQUIRE_REBOOT = booleanPreferencesKey("require_reboot_for_settings_change")
+    val HAS_SEEN_FIRST_RUN_HINT = booleanPreferencesKey("has_seen_first_run_hint")
+    val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
+    val GUARDED_SESSION_GRACE_MINUTES = intPreferencesKey("guarded_session_grace_minutes")
+    val BLOCK_NEW_APP_INSTALLS = booleanPreferencesKey("block_new_app_installs")
+    val HARDENED_OWNER_NAME = stringPreferencesKey("hardened_owner_name")
+    val HARDENED_LOCK_SCREEN_INFO = stringPreferencesKey("hardened_lock_screen_info")
+    val BREAK_GLASS_TAG_UID = stringPreferencesKey("break_glass_tag_uid")
+    val BREAK_GLASS_DURATION_MINUTES = intPreferencesKey("break_glass_duration_minutes")
+    val THEME_MODE = stringPreferencesKey("theme_mode")
+    val BREAK_GLASS_UNTIL_EPOCH_MILLIS = longPreferencesKey("break_glass_until_epoch_millis")
+    val DEFAULT_FRICTION = stringPreferencesKey("default_friction")
+    val QUICK_ACTIONS = stringPreferencesKey("quick_actions")
+    val APP_ASSIGNMENTS = stringPreferencesKey("app_assignments")
+    val CUSTOM_PROFILES = stringPreferencesKey("custom_profiles")
+    val SAVED_TRIGGERS = stringPreferencesKey("saved_triggers")
+    val NFC_LATCHES = stringPreferencesKey("nfc_latches")
+    val NFC_DAILY_USAGE = stringPreferencesKey("nfc_daily_usage")
+    val STAGED_SHADOW = stringPreferencesKey("staged_shadow_settings")
+    val STAGED_AT_BOOT_COUNT = intPreferencesKey("staged_at_boot_count")
+    val SETTINGS_LOCKED = booleanPreferencesKey("settings_locked")
+    val DPC_SUSPENDED_PACKAGES = stringPreferencesKey("dpc_suspended_packages")
+}
+
+internal class DataStoreSettingsMapper {
+
+    private val cacheLock = Any()
+    private var cachedQuickActionsRaw: String? = null
+    private var cachedQuickActions: List<InstalledApp> = emptyList()
+    private var cachedAppAssignmentsRaw: String? = null
+    private var cachedAppAssignments: Map<ComponentKey, AppAssignment> = emptyMap()
+    private var cachedSavedTriggersRaw: String? = null
+    private var cachedCustomProfilesRaw: String? = null
+    private var cachedMigratedTriggers: List<SavedTrigger> = emptyList()
+    private var cachedMigratedProfiles: List<CustomProfile> = emptyList()
+    private var cachedNfcLatchesRaw: String? = null
+    private var cachedNfcLatches: Map<String, NfcLatchState> = emptyMap()
+    private var cachedNfcDailyUsageRaw: String? = null
+    private var cachedNfcDailyUsage: Map<String, NfcDailyUsage> = emptyMap()
+    private var cachedStagedShadowRaw: String? = null
+    private var cachedStagedShadow: StagedSettingsSnapshot? = null
+
+    fun readPersistedState(prefs: Preferences): PersistedSettingsState {
+        val live = readLiveSettingsOnly(prefs)
+        val stagedShadowRaw = prefs[SettingsPreferenceKeys.STAGED_SHADOW].orEmpty()
+        val stagedAtBootCount = prefs[SettingsPreferenceKeys.STAGED_AT_BOOT_COUNT]
+        if (stagedShadowRaw.isBlank()) {
+            return PersistedSettingsState(settings = live, stagedAtBootCount = null)
+        }
+
+        val rawSnapshot = synchronized(cacheLock) {
+            if (stagedShadowRaw == cachedStagedShadowRaw) {
+                cachedStagedShadow
+            } else {
+                val parsed = DataStoreSettingsJsonCodec.deserializeStagedSnapshot(
+                    raw = stagedShadowRaw,
+                    runtimeGeneralSource = live.general,
+                )
+                cachedStagedShadowRaw = stagedShadowRaw
+                cachedStagedShadow = parsed
+                parsed
+            }
+        } ?: return PersistedSettingsState(settings = live, stagedAtBootCount = null)
+
+        val syncedShadow = rawSnapshot.copy(
+            general = rawSnapshot.general.withRuntimeFlagsFrom(live.general),
+        )
+        return PersistedSettingsState(
+            settings = live.copy(stagedShadow = syncedShadow),
+            stagedAtBootCount = stagedAtBootCount,
+        )
+    }
+
+    fun writePersistedStateDiff(
+        prefs: MutablePreferences,
+        previous: PersistedSettingsState,
+        next: PersistedSettingsState,
+        forceCleanOrphanShadowKeys: Boolean = false,
+    ) {
+        if (next == previous) {
+            if (forceCleanOrphanShadowKeys && next.settings.stagedShadow == null) {
+                prefs.remove(SettingsPreferenceKeys.STAGED_SHADOW)
+                prefs.remove(SettingsPreferenceKeys.STAGED_AT_BOOT_COUNT)
+            }
+            return
+        }
+
+        val prevSettings = previous.settings
+        val nextSettings = next.settings
+        val prevGen = prevSettings.general
+        val nextGen = nextSettings.general
+
+        if (prevGen.showUnlocks != nextGen.showUnlocks) {
+            prefs[SettingsPreferenceKeys.SHOW_UNLOCKS] = nextGen.showUnlocks
+        }
+        if (prevGen.showRest != nextGen.showRest) {
+            prefs[SettingsPreferenceKeys.SHOW_REST] = nextGen.showRest
+        }
+        if (prevGen.showDialerIcon != nextGen.showDialerIcon) {
+            prefs[SettingsPreferenceKeys.SHOW_DIALER_ICON] = nextGen.showDialerIcon
+        }
+        if (prevGen.showHelpIcon != nextGen.showHelpIcon) {
+            prefs[SettingsPreferenceKeys.SHOW_HELP_ICON] = nextGen.showHelpIcon
+        }
+        if (prevGen.showAppShortcutsInSearch != nextGen.showAppShortcutsInSearch) {
+            prefs[SettingsPreferenceKeys.SHOW_APP_SHORTCUTS_IN_SEARCH] = nextGen.showAppShortcutsInSearch
+        }
+        if (prevGen.requireFullTypingOfGuardedApps != nextGen.requireFullTypingOfGuardedApps) {
+            prefs[SettingsPreferenceKeys.REQUIRE_FULL_TYPING] = nextGen.requireFullTypingOfGuardedApps
+        }
+        if (prevGen.requireRebootForSettingsChange != nextGen.requireRebootForSettingsChange) {
+            prefs[SettingsPreferenceKeys.REQUIRE_REBOOT] = nextGen.requireRebootForSettingsChange
+        }
+        if (prevGen.hasSeenFirstRunHint != nextGen.hasSeenFirstRunHint) {
+            prefs[SettingsPreferenceKeys.HAS_SEEN_FIRST_RUN_HINT] = nextGen.hasSeenFirstRunHint
+        }
+        if (prevGen.hasCompletedOnboarding != nextGen.hasCompletedOnboarding) {
+            prefs[SettingsPreferenceKeys.HAS_COMPLETED_ONBOARDING] = nextGen.hasCompletedOnboarding
+        }
+        if (prevGen.guardedSessionGraceMinutes != nextGen.guardedSessionGraceMinutes) {
+            prefs[SettingsPreferenceKeys.GUARDED_SESSION_GRACE_MINUTES] = nextGen.guardedSessionGraceMinutes
+        }
+        if (prevGen.blockNewAppInstalls != nextGen.blockNewAppInstalls) {
+            prefs[SettingsPreferenceKeys.BLOCK_NEW_APP_INSTALLS] = nextGen.blockNewAppInstalls
+        }
+        val nextOwnerName = nextGen.effectiveHardenedOwnerName()
+        if (prevGen.effectiveHardenedOwnerName() != nextOwnerName) {
+            prefs[SettingsPreferenceKeys.HARDENED_OWNER_NAME] = nextOwnerName
+        }
+        val nextLockInfo = nextGen.hardenedLockScreenInfo.trim()
+        if (prevGen.hardenedLockScreenInfo.trim() != nextLockInfo) {
+            prefs[SettingsPreferenceKeys.HARDENED_LOCK_SCREEN_INFO] = nextLockInfo
+        }
+        val nextBreakGlassUid = nextGen.normalizedBreakGlassTagUid()
+        if (prevGen.normalizedBreakGlassTagUid() != nextBreakGlassUid) {
+            if (nextBreakGlassUid == null) {
+                prefs.remove(SettingsPreferenceKeys.BREAK_GLASS_TAG_UID)
+            } else {
+                prefs[SettingsPreferenceKeys.BREAK_GLASS_TAG_UID] = nextBreakGlassUid
+            }
+        }
+        if (prevGen.breakGlassDurationMinutes != nextGen.breakGlassDurationMinutes) {
+            prefs[SettingsPreferenceKeys.BREAK_GLASS_DURATION_MINUTES] = nextGen.breakGlassDurationMinutes
+        }
+        if (prevGen.themeMode != nextGen.themeMode) {
+            prefs[SettingsPreferenceKeys.THEME_MODE] = nextGen.themeMode.name
+        }
+
+        if (prevSettings.baseProfile.defaultFriction != nextSettings.baseProfile.defaultFriction) {
+            prefs[SettingsPreferenceKeys.DEFAULT_FRICTION] = nextSettings.baseProfile.defaultFriction.name
+        }
+        if (prevSettings.baseProfile.quickActions != nextSettings.baseProfile.quickActions) {
+            prefs[SettingsPreferenceKeys.QUICK_ACTIONS] =
+                DataStoreSettingsJsonCodec.serializeQuickActions(nextSettings.baseProfile.quickActions)
+        }
+        if (prevSettings.baseProfile.appAssignments != nextSettings.baseProfile.appAssignments) {
+            prefs[SettingsPreferenceKeys.APP_ASSIGNMENTS] =
+                DataStoreSettingsJsonCodec.serializeAppAssignments(nextSettings.baseProfile.appAssignments)
+        }
+        if (prevSettings.customProfiles != nextSettings.customProfiles) {
+            prefs[SettingsPreferenceKeys.CUSTOM_PROFILES] =
+                DataStoreSettingsJsonCodec.serializeCustomProfiles(nextSettings.customProfiles)
+        }
+        if (prevSettings.savedTriggers != nextSettings.savedTriggers) {
+            prefs[SettingsPreferenceKeys.SAVED_TRIGGERS] =
+                DataStoreSettingsJsonCodec.serializeSavedTriggers(nextSettings.savedTriggers)
+        }
+        if (prevSettings.nfcLatches != nextSettings.nfcLatches) {
+            prefs[SettingsPreferenceKeys.NFC_LATCHES] =
+                DataStoreSettingsJsonCodec.serializeNfcLatches(nextSettings.nfcLatches)
+        }
+        if (prevSettings.nfcDailyUsage != nextSettings.nfcDailyUsage) {
+            prefs[SettingsPreferenceKeys.NFC_DAILY_USAGE] =
+                DataStoreSettingsJsonCodec.serializeNfcDailyUsage(nextSettings.nfcDailyUsage)
+        }
+        if (prevSettings.isSettingsLocked != nextSettings.isSettingsLocked) {
+            prefs[SettingsPreferenceKeys.SETTINGS_LOCKED] = nextSettings.isSettingsLocked
+        }
+        if (prevSettings.dpcSuspendedPackages != nextSettings.dpcSuspendedPackages) {
+            val serialized = nextSettings.dpcSuspendedPackages.sorted().joinToString(";")
+            if (serialized.isEmpty()) {
+                prefs.remove(SettingsPreferenceKeys.DPC_SUSPENDED_PACKAGES)
+            } else {
+                prefs[SettingsPreferenceKeys.DPC_SUSPENDED_PACKAGES] = serialized
+            }
+        }
+        if (prevSettings.breakGlassUntilEpochMillis != nextSettings.breakGlassUntilEpochMillis) {
+            val until = nextSettings.breakGlassUntilEpochMillis
+            if (until == null || until <= 0L) {
+                prefs.remove(SettingsPreferenceKeys.BREAK_GLASS_UNTIL_EPOCH_MILLIS)
+            } else {
+                prefs[SettingsPreferenceKeys.BREAK_GLASS_UNTIL_EPOCH_MILLIS] = until
+            }
+        }
+
+        val nextShadow = nextSettings.stagedShadow
+        if (nextShadow == null) {
+            prefs.remove(SettingsPreferenceKeys.STAGED_SHADOW)
+            prefs.remove(SettingsPreferenceKeys.STAGED_AT_BOOT_COUNT)
+        } else {
+            if (prevSettings.stagedShadow != nextShadow) {
+                prefs[SettingsPreferenceKeys.STAGED_SHADOW] =
+                    DataStoreSettingsJsonCodec.serializeStagedSnapshot(nextShadow)
+            }
+            val bootCount = next.stagedAtBootCount
+            if (bootCount == null) {
+                prefs.remove(SettingsPreferenceKeys.STAGED_AT_BOOT_COUNT)
+            } else if (previous.stagedAtBootCount != bootCount ||
+                !prefs.contains(SettingsPreferenceKeys.STAGED_AT_BOOT_COUNT)
+            ) {
+                prefs[SettingsPreferenceKeys.STAGED_AT_BOOT_COUNT] = bootCount
+            }
+        }
+    }
+
+    private fun readLiveSettingsOnly(prefs: Preferences): DryToastSettings {
+        val general = GeneralSettings(
+            showUnlocks = prefs[SettingsPreferenceKeys.SHOW_UNLOCKS] ?: true,
+            showRest = prefs[SettingsPreferenceKeys.SHOW_REST] ?: true,
+            showDialerIcon = prefs[SettingsPreferenceKeys.SHOW_DIALER_ICON] ?: true,
+            showHelpIcon = prefs[SettingsPreferenceKeys.SHOW_HELP_ICON] ?: true,
+            showAppShortcutsInSearch = prefs[SettingsPreferenceKeys.SHOW_APP_SHORTCUTS_IN_SEARCH] ?: true,
+            requireFullTypingOfGuardedApps = prefs[SettingsPreferenceKeys.REQUIRE_FULL_TYPING] ?: false,
+            requireRebootForSettingsChange = prefs[SettingsPreferenceKeys.REQUIRE_REBOOT] ?: false,
+            hasSeenFirstRunHint = prefs[SettingsPreferenceKeys.HAS_SEEN_FIRST_RUN_HINT] ?: false,
+            hasCompletedOnboarding = prefs[SettingsPreferenceKeys.HAS_COMPLETED_ONBOARDING] ?: false,
+            guardedSessionGraceMinutes = prefs[SettingsPreferenceKeys.GUARDED_SESSION_GRACE_MINUTES]
+                ?: GeneralSettings.DEFAULT_GUARDED_SESSION_GRACE_MINUTES,
+            blockNewAppInstalls = prefs[SettingsPreferenceKeys.BLOCK_NEW_APP_INSTALLS] ?: false,
+            hardenedOwnerName = prefs[SettingsPreferenceKeys.HARDENED_OWNER_NAME].orEmpty(),
+            hardenedLockScreenInfo = prefs[SettingsPreferenceKeys.HARDENED_LOCK_SCREEN_INFO].orEmpty(),
+            breakGlassTagUid = prefs[SettingsPreferenceKeys.BREAK_GLASS_TAG_UID],
+            breakGlassDurationMinutes = prefs[SettingsPreferenceKeys.BREAK_GLASS_DURATION_MINUTES]
+                ?: GeneralSettings.DEFAULT_BREAK_GLASS_DURATION_MINUTES,
+            themeMode = prefs[SettingsPreferenceKeys.THEME_MODE]?.let { raw ->
+                runCatching { ThemeMode.valueOf(raw) }.getOrNull()
+            } ?: ThemeMode.DARK,
+        ).let(SettingsNormalizer::normalizeGeneral)
+
+        val breakGlassUntilEpochMillis =
+            prefs[SettingsPreferenceKeys.BREAK_GLASS_UNTIL_EPOCH_MILLIS]?.takeIf { it > 0L }
+        val isSettingsLocked = prefs[SettingsPreferenceKeys.SETTINGS_LOCKED] ?: false
+        val dpcSuspendedPackagesRaw = prefs[SettingsPreferenceKeys.DPC_SUSPENDED_PACKAGES].orEmpty()
+        val dpcSuspendedPackages = if (dpcSuspendedPackagesRaw.isBlank()) {
+            emptySet()
+        } else {
+            SettingsNormalizer.normalizeDpcSuspendedPackages(dpcSuspendedPackagesRaw.split(";").toSet())
+        }
+
+        val defaultFriction = prefs[SettingsPreferenceKeys.DEFAULT_FRICTION]?.let { raw ->
+            runCatching { FrictionChoice.valueOf(raw) }.getOrNull()
+        } ?: FrictionChoice.TYPED_INTENTION
+
+        val quickActionsRaw = prefs[SettingsPreferenceKeys.QUICK_ACTIONS].orEmpty()
+        val appAssignmentsRaw = prefs[SettingsPreferenceKeys.APP_ASSIGNMENTS].orEmpty()
+        val savedTriggersRaw = prefs[SettingsPreferenceKeys.SAVED_TRIGGERS].orEmpty()
+        val customProfilesRaw = prefs[SettingsPreferenceKeys.CUSTOM_PROFILES].orEmpty()
+        val nfcLatchesRaw = prefs[SettingsPreferenceKeys.NFC_LATCHES].orEmpty()
+        val nfcDailyUsageRaw = prefs[SettingsPreferenceKeys.NFC_DAILY_USAGE].orEmpty()
+
+        val quickActions: List<InstalledApp>
+        val appAssignments: Map<ComponentKey, AppAssignment>
+        val migratedTriggers: List<SavedTrigger>
+        val migratedProfiles: List<CustomProfile>
+        val nfcLatches: Map<String, NfcLatchState>
+        val nfcDailyUsage: Map<String, NfcDailyUsage>
+
+        synchronized(cacheLock) {
+            quickActions = if (quickActionsRaw == cachedQuickActionsRaw) {
+                cachedQuickActions
+            } else {
+                val parsed = DataStoreSettingsJsonCodec.deserializeQuickActions(quickActionsRaw)
+                cachedQuickActionsRaw = quickActionsRaw
+                cachedQuickActions = parsed
+                parsed
+            }
+
+            appAssignments = if (appAssignmentsRaw == cachedAppAssignmentsRaw) {
+                cachedAppAssignments
+            } else {
+                val parsed = DataStoreSettingsJsonCodec.deserializeAppAssignments(appAssignmentsRaw)
+                cachedAppAssignmentsRaw = appAssignmentsRaw
+                cachedAppAssignments = parsed
+                parsed
+            }
+
+            if (savedTriggersRaw == cachedSavedTriggersRaw && customProfilesRaw == cachedCustomProfilesRaw) {
+                migratedTriggers = cachedMigratedTriggers
+                migratedProfiles = cachedMigratedProfiles
+            } else {
+                val (triggersList, profilesList) = SettingsNormalizer.migrateAndNormalizeTriggersAndProfiles(
+                    triggers = DataStoreSettingsJsonCodec.deserializeSavedTriggers(savedTriggersRaw),
+                    profiles = DataStoreSettingsJsonCodec.deserializeCustomProfiles(customProfilesRaw),
+                )
+                cachedSavedTriggersRaw = savedTriggersRaw
+                cachedCustomProfilesRaw = customProfilesRaw
+                cachedMigratedTriggers = triggersList
+                cachedMigratedProfiles = profilesList
+                migratedTriggers = triggersList
+                migratedProfiles = profilesList
+            }
+
+            nfcLatches = if (nfcLatchesRaw == cachedNfcLatchesRaw) {
+                cachedNfcLatches
+            } else {
+                val parsed = DataStoreSettingsJsonCodec.deserializeNfcLatches(nfcLatchesRaw)
+                cachedNfcLatchesRaw = nfcLatchesRaw
+                cachedNfcLatches = parsed
+                parsed
+            }
+
+            nfcDailyUsage = if (nfcDailyUsageRaw == cachedNfcDailyUsageRaw) {
+                cachedNfcDailyUsage
+            } else {
+                val parsed = DataStoreSettingsJsonCodec.deserializeNfcDailyUsage(nfcDailyUsageRaw)
+                cachedNfcDailyUsageRaw = nfcDailyUsageRaw
+                cachedNfcDailyUsage = parsed
+                parsed
+            }
+        }
+
+        return DryToastSettings(
+            general = general,
+            baseProfile = BaseProfileSettings(
+                defaultFriction = defaultFriction,
+                appAssignments = appAssignments,
+                quickActions = quickActions,
+            ),
+            customProfiles = migratedProfiles,
+            savedTriggers = migratedTriggers,
+            nfcLatches = nfcLatches,
+            nfcDailyUsage = nfcDailyUsage,
+            isSettingsLocked = isSettingsLocked,
+            dpcSuspendedPackages = dpcSuspendedPackages,
+            breakGlassUntilEpochMillis = breakGlassUntilEpochMillis,
+        )
+    }
+}

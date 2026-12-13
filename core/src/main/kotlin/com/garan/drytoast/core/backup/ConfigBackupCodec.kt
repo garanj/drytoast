@@ -620,50 +620,54 @@ private fun ConfigPayloadDto.toDomain(): StagedSettingsSnapshot {
 
     val seenTriggerIds = hashSetOf<String>()
     val domainTriggers = savedTriggers.map { dto ->
-        if (!seenTriggerIds.add(dto.id)) {
-            throw ConfigValidationException("Duplicate saved trigger ID '${dto.id}'.")
+        val trimmedId = dto.id.trim()
+        if (!seenTriggerIds.add(trimmedId)) {
+            throw ConfigValidationException("Duplicate saved trigger ID '$trimmedId'.")
         }
         SavedTrigger(
-            id = dto.id,
-            name = dto.name,
-            trigger = dto.trigger.toDomain("savedTrigger '${dto.id}'"),
+            id = trimmedId,
+            name = dto.name.trim(),
+            trigger = dto.trigger.toDomain("savedTrigger '$trimmedId'"),
         )
     }
 
     val seenProfileIds = hashSetOf<String>()
     val domainProfiles = customProfiles.map { dto ->
-        if (!seenProfileIds.add(dto.id)) {
-            throw ConfigValidationException("Duplicate custom profile ID '${dto.id}'.")
+        val trimmedId = dto.id.trim()
+        if (!seenProfileIds.add(trimmedId)) {
+            throw ConfigValidationException("Duplicate custom profile ID '$trimmedId'.")
         }
         val rules = dto.activationRules.mapIndexed { ruleIdx, triggerIds ->
             if (triggerIds.isEmpty()) {
                 throw ConfigValidationException(
-                    "Profile '${dto.id}' activationRules[$ruleIdx] must not be empty.",
+                    "Profile '$trimmedId' activationRules[$ruleIdx] must not be empty.",
                 )
             }
-            for (triggerId in triggerIds) {
-                if (triggerId !in seenTriggerIds) {
+            val cleanedTriggerIds = triggerIds.map { rawTriggerId ->
+                val cleaned = rawTriggerId.trim()
+                if (cleaned !in seenTriggerIds) {
                     throw ConfigValidationException(
-                        "Profile '${dto.id}' references unknown saved trigger ID '$triggerId'.",
+                        "Profile '$trimmedId' references unknown saved trigger ID '$rawTriggerId'.",
                     )
                 }
+                cleaned
             }
-            TriggerRule(triggerIds)
+            TriggerRule(cleanedTriggerIds)
         }
-        val assignments = parseAssignments(dto.appAssignments, "profile '${dto.id}'")
+        val assignments = parseAssignments(dto.appAssignments, "profile '$trimmedId'")
         val defaultRule = parseEnum<ProfileDefaultRule>(
             raw = dto.defaultRule,
-            field = "profile '${dto.id}'.defaultRule",
+            field = "profile '$trimmedId'.defaultRule",
         )
         val frictionOverride = dto.frictionOverride?.let {
-            parseEnum<FrictionChoice>(it, "profile '${dto.id}'.frictionOverride")
+            parseEnum<FrictionChoice>(it, "profile '$trimmedId'.frictionOverride")
         }
         CustomProfile(
-            id = dto.id,
-            name = dto.name,
+            id = trimmedId,
+            name = dto.name.trim(),
             enabled = dto.enabled,
             priority = dto.priority,
-            trigger = dto.trigger?.toDomain("profile '${dto.id}'.trigger"),
+            trigger = dto.trigger?.toDomain("profile '$trimmedId'.trigger"),
             activationRules = rules,
             appAssignments = assignments,
             defaultRule = defaultRule,

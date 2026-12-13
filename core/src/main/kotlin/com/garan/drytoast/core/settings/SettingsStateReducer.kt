@@ -1,0 +1,460 @@
+package com.garan.drytoast.core.settings
+
+import com.garan.drytoast.core.model.BaseProfileSettings
+import com.garan.drytoast.core.model.ComponentKey
+import com.garan.drytoast.core.model.CustomProfile
+import com.garan.drytoast.core.model.DryToastSettings
+import com.garan.drytoast.core.model.GeneralSettings
+import com.garan.drytoast.core.model.NfcDailyUsage
+import com.garan.drytoast.core.model.NfcLatchState
+import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.StagedSettingsSnapshot
+import com.garan.drytoast.core.port.PackageChangeEvent
+
+/**
+ * Complete persisted state envelope pairing [DryToastSettings] with the optional OS boot counter
+ * recorded when [DryToastSettings.stagedShadow] was first created.
+ */
+data class PersistedSettingsState(
+    val settings: DryToastSettings = DryToastSettings(),
+    val stagedAtBootCount: Int? = null,
+)
+
+/**
+ * Pure-Kotlin state machine governing all [com.garan.drytoast.core.port.SettingsRepository] reads
+ * and mutations, including:
+ * - `requireRebootForSettingsChange` shadow staging, auto-collapse when staged matches live, and
+ *   automatic promotion when `currentBootCount > stagedAtBootCount`;
+ * - `isSettingsLocked` mutation rejection (while permitting runtime session state updates such as
+ *   Break-Glass expiry, NFC latches, DPC suspended package tracking, and boot promotion);
+ * - Immediate propagation of non-staged flags (`hasSeenFirstRunHint`, `hasCompletedOnboarding`,
+ *   and `themeMode`) across both live and staged configurations;
+ * - Trimmed-ID matching on profile/trigger upserts and deletes (`BUG-9b`);
+ * - `<activity-alias>` sibling preservation vs. `PACKAGE_LEVEL_ACTIVITY` pruning in [removeApps].
+ */
+object SettingsStateReducer {
+
+    fun createInitialState(
+        initialSettings: DryToastSettings = DryToastSettings(),
+        currentBootCount: Int? = null,
+    ): PersistedSettingsState {
+        val normalized = SettingsNormalizer.normalizeSettings(initialSettings)
+        val bootCount = if (normalized.stagedShadow != null) currentBootCount else null
+        return PersistedSettingsState(
+            settings = normalized,
+            stagedAtBootCount = bootCount,
+        )
+    }
+
+    /**
+     * Resolves the externally visible [DryToastSettings] at read time without mutating storage,
+     * keeping runtime flags synced onto [DryToastSettings.stagedShadow] and virtually promoting
+     * [DryToastSettings.stagedShadow] as soon as [currentBootCount] advances past
+     * [PersistedSettingsState.stagedAtBootCount].
+     */
+    fun resolveForRead(state: PersistedSettingsState, currentBootCount: Int?): DryToastSettings {
+        val raw = state.settings
+        val shadow = raw.stagedShadow ?: return raw
+        val syncedShadow = SettingsNormalizer.normalizeStagedSnapshot(
+            snapshot = shadow,
+            runtimeGeneralSource = raw.general,
+        )
+        val recordedBoot = state.stagedAtBootCount
+        if (recordedBoot != null && currentBootCount != null && currentBootCount > recordedBoot) {
+            return applyLiveSnapshotToSettings(raw, syncedShadow)
+        }
+        return if (raw.hasSameConfigurationAs(syncedShadow)) {
+            raw.copy(stagedShadow = null)
+        } else {
+            raw.copy(stagedShadow = syncedShadow)
+        }
+    }
+
+    fun transformGeneralSettings(
+        state: PersistedSettingsState,
+        currentBootCount: Int?,
+        transform: (GeneralSettings) -> GeneralSettings,
+    ): PersistedSettingsState {
+        if (state.settings.isSettingsLocked) return state
+        val promoted = promoteIfBootCountAdvanced(state, currentBootCount)
+        var nextRuntimeFlagsSource = promoted.settings.general
+        val afterConfig = mutatePromotedConfiguration(promoted, currentBootCount) { snapshot ->
+            val updated = transform(snapshot.general)
+            nextRuntimeFlagsSource = updated
+            snapshot.copy(
+                general = updated.withRuntimeFlagsFrom(snapshot.general),
+            )
+        }
+        val updatedLiveGeneral = afterConfig.settings.general.withRuntimeFlagsFrom(nextRuntimeFlagsSource)
+        val updatedShadow = afterConfig.settings.stagedShadow?.let { shadow ->
+            shadow.copy(
+                general = shadow.general.withRuntimeFlagsFrom(nextRuntimeFlagsSource),
+            )
+        }
+        return afterConfig.copy(
+            settings = afterConfig.settings.copy(
+                general = updatedLiveGeneral,
+                stagedShadow = updatedShadow,
+            ),
+        )
+    }
+
+    fun transformBaseProfile(
+        state: PersistedSettingsState,
+        currentBootCount: Int?,
+        transform: (BaseProfileSettings) -> BaseProfileSettings,
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { snapshot ->
+        snapshot.copy(baseProfile = transform(snapshot.baseProfile))
+    }
+
+    fun setHasSeenFirstRunHint(state: PersistedSettingsState, hasSeen: Boolean): PersistedSettingsState {
+        val current = state.settings
+        if (current.general.hasSeenFirstRunHint == hasSeen) return state
+        val updatedGeneral = current.general.copy(hasSeenFirstRunHint = hasSeen)
+        val updatedShadow = current.stagedShadow?.let { shadow ->
+            shadow.copy(general = shadow.general.copy(hasSeenFirstRunHint = hasSeen))
+        }
+        return state.copy(
+            settings = current.copy(
+                general = updatedGeneral,
+                stagedShadow = updatedShadow,
+            ),
+        )
+    }
+
+    fun setHasCompletedOnboarding(state: PersistedSettingsState, completed: Boolean): PersistedSettingsState {
+        val current = state.settings
+        if (current.general.hasCompletedOnboarding == completed) return state
+        val updatedGeneral = current.general.copy(hasCompletedOnboarding = completed)
+        val updatedShadow = current.stagedShadow?.let { shadow ->
+            shadow.copy(general = shadow.general.copy(hasCompletedOnboarding = completed))
+        }
+        return state.copy(
+            settings = current.copy(
+                general = updatedGeneral,
+                stagedShadow = updatedShadow,
+            ),
+        )
+    }
+
+    fun updateCustomProfiles(
+        state: PersistedSettingsState,
+        currentBootCount: Int?,
+        profiles: List<CustomProfile>,
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { snapshot ->
+        snapshot.copy(customProfiles = profiles)
+    }
+
+    fun saveCustomProfile(
+        state: PersistedSettingsState,
+        currentBootCount: Int?,
+        profile: CustomProfile,
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { current ->
+        val trimmedId = profile.id.trim()
+        val existingIndex = current.customProfiles.indexOfFirst { it.id.trim() == trimmedId }
+        val updated = if (existingIndex >= 0) {
+            current.customProfiles.toMutableList().apply { set(existingIndex, profile) }
+        } else {
+            current.customProfiles + profile
+        }
+        current.copy(customProfiles = updated)
+    }
+
+    fun transformCustomProfile(
+        state: PersistedSettingsState,
+        currentBootCount: Int?,
+        profileId: String,
+        transform: (CustomProfile) -> CustomProfile,
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { current ->
+        val trimmedId = profileId.trim()
+        val existingIndex = current.customProfiles.indexOfFirst { it.id.trim() == trimmedId }
+        if (existingIndex < 0) {
+            current
+        } else {
+            val existing = current.customProfiles[existingIndex]
+            val transformed = transform(existing)
+            if (transformed == existing) {
+                current
+            } else {
+                val updated = current.customProfiles.toMutableList().apply { set(existingIndex, transformed) }
+                current.copy(customProfiles = updated)
+            }
+        }
+    }
+
+    fun deleteCustomProfile(
+        state: PersistedSettingsState,
+        currentBootCount: Int?,
+        profileId: String,
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { current ->
+        val trimmedId = profileId.trim()
+        current.copy(customProfiles = current.customProfiles.filter { it.id.trim() != trimmedId })
+    }
+
+    fun saveTrigger(
+        state: PersistedSettingsState,
+        currentBootCount: Int?,
+        trigger: SavedTrigger,
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { current ->
+        val trimmedId = trigger.id.trim()
+        val existingIndex = current.savedTriggers.indexOfFirst { it.id.trim() == trimmedId }
+        val updated = if (existingIndex >= 0) {
+            current.savedTriggers.toMutableList().apply { set(existingIndex, trigger) }
+        } else {
+            current.savedTriggers + trigger
+        }
+        current.copy(savedTriggers = updated)
+    }
+
+    fun deleteTrigger(
+        state: PersistedSettingsState,
+        currentBootCount: Int?,
+        triggerId: String,
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { current ->
+        val trimmedId = triggerId.trim()
+        val updatedTriggers = current.savedTriggers.filter { it.id.trim() != trimmedId }
+        val updatedProfiles = current.customProfiles.map { profile ->
+            if (trimmedId in profile.referencedTriggerIds) {
+                profile.withoutTrigger(trimmedId)
+            } else {
+                profile
+            }
+        }
+        current.copy(
+            savedTriggers = updatedTriggers,
+            customProfiles = updatedProfiles,
+        )
+    }
+
+    fun removeApps(
+        state: PersistedSettingsState,
+        currentBootCount: Int?,
+        keys: Set<ComponentKey>,
+    ): PersistedSettingsState {
+        if (keys.isEmpty() || state.settings.isSettingsLocked) return state
+        val promotedState = promoteIfBootCountAdvanced(state, currentBootCount)
+        val wasBootPromoted = promotedState != state
+        val current = promotedState.settings
+
+        val removedPackageUsers = keys.asSequence()
+            .filter { it.activityName == PackageChangeEvent.Removed.PACKAGE_LEVEL_ACTIVITY }
+            .mapTo(HashSet()) { it.packageName to it.userSerial }
+        fun isRemoved(comp: ComponentKey): Boolean =
+            comp in keys || (comp.packageName to comp.userSerial) in removedPackageUsers
+
+        val newQuick = current.baseProfile.quickActions.filterNot { isRemoved(it.component) }
+        val liveQuickChanged = newQuick != current.baseProfile.quickActions
+        val existingShadow = current.stagedShadow
+        val newShadowQuick = existingShadow?.baseProfile?.quickActions?.filterNot { isRemoved(it.component) }
+        val shadowQuickChanged = existingShadow != null && newShadowQuick != existingShadow.baseProfile.quickActions
+
+        if (!liveQuickChanged && !shadowQuickChanged) {
+            return if (wasBootPromoted) promotedState else state
+        }
+
+        val prunedLive = if (liveQuickChanged) {
+            current.copy(
+                baseProfile = current.baseProfile.copy(quickActions = newQuick),
+            )
+        } else {
+            current
+        }
+
+        return if (existingShadow == null) {
+            promotedState.copy(settings = prunedLive)
+        } else {
+            val prunedShadow = existingShadow.copy(
+                baseProfile = existingShadow.baseProfile.copy(
+                    quickActions = newShadowQuick ?: existingShadow.baseProfile.quickActions,
+                ),
+            )
+            if (prunedLive.hasSameConfigurationAs(prunedShadow)) {
+                PersistedSettingsState(
+                    settings = prunedLive.copy(stagedShadow = null),
+                    stagedAtBootCount = null,
+                )
+            } else {
+                promotedState.copy(
+                    settings = prunedLive.copy(stagedShadow = prunedShadow),
+                )
+            }
+        }
+    }
+
+    fun discardPendingChanges(state: PersistedSettingsState): PersistedSettingsState {
+        if (state.settings.isSettingsLocked) return state
+        if (state.settings.stagedShadow == null && state.stagedAtBootCount == null) return state
+        return PersistedSettingsState(
+            settings = state.settings.copy(stagedShadow = null),
+            stagedAtBootCount = null,
+        )
+    }
+
+    fun promotePendingSettingsOnBoot(state: PersistedSettingsState): Pair<PersistedSettingsState, Boolean> {
+        val shadow = state.settings.stagedShadow
+        if (shadow == null) {
+            val cleaned = if (state.stagedAtBootCount != null) state.copy(stagedAtBootCount = null) else state
+            return cleaned to false
+        }
+        val normalizedShadow = SettingsNormalizer.normalizeStagedSnapshot(
+            snapshot = shadow,
+            runtimeGeneralSource = state.settings.general,
+        )
+        return PersistedSettingsState(
+            settings = applyLiveSnapshotToSettings(state.settings, normalizedShadow),
+            stagedAtBootCount = null,
+        ) to true
+    }
+
+    fun setSettingsLocked(state: PersistedSettingsState, locked: Boolean): PersistedSettingsState {
+        if (state.settings.isSettingsLocked == locked) return state
+        return state.copy(settings = state.settings.copy(isSettingsLocked = locked))
+    }
+
+    fun updateDpcSuspendedPackages(state: PersistedSettingsState, packages: Set<String>): PersistedSettingsState {
+        val normalized = SettingsNormalizer.normalizeDpcSuspendedPackages(packages)
+        if (state.settings.dpcSuspendedPackages == normalized) return state
+        return state.copy(settings = state.settings.copy(dpcSuspendedPackages = normalized))
+    }
+
+    fun updateNfcLatches(
+        state: PersistedSettingsState,
+        latches: Map<String, NfcLatchState>,
+        dailyUsage: Map<String, NfcDailyUsage>?,
+    ): PersistedSettingsState {
+        val normalizedLatches = SettingsNormalizer.normalizeNfcLatches(latches)
+        val normalizedUsage = if (dailyUsage != null) {
+            SettingsNormalizer.normalizeNfcDailyUsage(dailyUsage)
+        } else {
+            state.settings.nfcDailyUsage
+        }
+        if (state.settings.nfcLatches == normalizedLatches &&
+            state.settings.nfcDailyUsage == normalizedUsage
+        ) {
+            return state
+        }
+        return state.copy(
+            settings = state.settings.copy(
+                nfcLatches = normalizedLatches,
+                nfcDailyUsage = normalizedUsage,
+            ),
+        )
+    }
+
+    fun updateBreakGlassUntil(state: PersistedSettingsState, untilEpochMillis: Long?): PersistedSettingsState {
+        val normalized = untilEpochMillis?.takeIf { it > 0L }
+        if (state.settings.breakGlassUntilEpochMillis == normalized) return state
+        return state.copy(settings = state.settings.copy(breakGlassUntilEpochMillis = normalized))
+    }
+
+    fun importConfiguration(
+        state: PersistedSettingsState,
+        currentBootCount: Int?,
+        snapshot: StagedSettingsSnapshot,
+    ): Pair<PersistedSettingsState, Boolean> {
+        if (state.settings.isSettingsLocked) return state to false
+        val promoted = promoteIfBootCountAdvanced(state, currentBootCount)
+        val afterConfig = mutatePromotedConfiguration(promoted, currentBootCount) { current ->
+            snapshot.copy(
+                general = snapshot.general.withRuntimeFlagsFrom(current.general),
+            )
+        }
+        val importedThemeMode = snapshot.general.themeMode
+        val updatedSettings = afterConfig.settings.copy(
+            general = afterConfig.settings.general.copy(themeMode = importedThemeMode),
+            stagedShadow = afterConfig.settings.stagedShadow?.let { shadow ->
+                shadow.copy(general = shadow.general.copy(themeMode = importedThemeMode))
+            },
+        )
+        return afterConfig.copy(settings = updatedSettings) to true
+    }
+
+    private fun promoteIfBootCountAdvanced(
+        state: PersistedSettingsState,
+        currentBootCount: Int?,
+    ): PersistedSettingsState {
+        val shadow = state.settings.stagedShadow ?: return state
+        val recordedBoot = state.stagedAtBootCount
+        if (recordedBoot != null && currentBootCount != null && currentBootCount > recordedBoot) {
+            val normalizedShadow = SettingsNormalizer.normalizeStagedSnapshot(
+                snapshot = shadow,
+                runtimeGeneralSource = state.settings.general,
+            )
+            return PersistedSettingsState(
+                settings = applyLiveSnapshotToSettings(state.settings, normalizedShadow),
+                stagedAtBootCount = null,
+            )
+        }
+        return state
+    }
+
+    private fun mutateConfiguration(
+        state: PersistedSettingsState,
+        currentBootCount: Int?,
+        transform: (StagedSettingsSnapshot) -> StagedSettingsSnapshot,
+    ): PersistedSettingsState {
+        if (state.settings.isSettingsLocked) return state
+        val promoted = promoteIfBootCountAdvanced(state, currentBootCount)
+        return mutatePromotedConfiguration(promoted, currentBootCount, transform)
+    }
+
+    private fun mutatePromotedConfiguration(
+        promotedState: PersistedSettingsState,
+        currentBootCount: Int?,
+        transform: (StagedSettingsSnapshot) -> StagedSettingsSnapshot,
+    ): PersistedSettingsState {
+        val current = promotedState.settings
+        if (!current.general.requireRebootForSettingsChange) {
+            val updatedSnapshot = transform(current.toStagedSnapshot())
+            return PersistedSettingsState(
+                settings = applyLiveSnapshotToSettings(current, updatedSnapshot),
+                stagedAtBootCount = null,
+            )
+        }
+        val updatedShadow = SettingsNormalizer.normalizeStagedSnapshot(
+            snapshot = transform(current.editableSnapshot),
+            runtimeGeneralSource = current.general,
+        )
+        return if (current.hasSameConfigurationAs(updatedShadow)) {
+            PersistedSettingsState(
+                settings = current.copy(stagedShadow = null),
+                stagedAtBootCount = null,
+            )
+        } else {
+            val nextBootCount = if (current.stagedShadow == null) {
+                currentBootCount
+            } else {
+                promotedState.stagedAtBootCount ?: currentBootCount
+            }
+            PersistedSettingsState(
+                settings = current.copy(stagedShadow = updatedShadow),
+                stagedAtBootCount = nextBootCount,
+            )
+        }
+    }
+
+    private fun applyLiveSnapshotToSettings(
+        current: DryToastSettings,
+        updated: StagedSettingsSnapshot,
+    ): DryToastSettings {
+        val (migratedTriggers, migratedProfiles) = SettingsNormalizer.migrateAndNormalizeTriggersAndProfiles(
+            triggers = updated.savedTriggers,
+            profiles = updated.customProfiles,
+        )
+        val (reconciledLatches, prunedUsage) = SettingsNormalizer.reconcileLatchesAndUsageForTriggers(
+            nfcLatches = current.nfcLatches,
+            nfcDailyUsage = current.nfcDailyUsage,
+            savedTriggers = migratedTriggers,
+        )
+        return current.copy(
+            general = SettingsNormalizer.normalizeGeneral(updated.general)
+                .withRuntimeFlagsFrom(current.general),
+            baseProfile = SettingsNormalizer.normalizeBaseProfile(updated.baseProfile),
+            customProfiles = migratedProfiles,
+            savedTriggers = migratedTriggers,
+            nfcLatches = reconciledLatches,
+            nfcDailyUsage = prunedUsage,
+            stagedShadow = null,
+        )
+    }
+}
