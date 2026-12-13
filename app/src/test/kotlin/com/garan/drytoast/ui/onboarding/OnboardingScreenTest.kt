@@ -226,15 +226,15 @@ class OnboardingScreenTest {
                 val activity = controller.get()
 
                 // 1. Starts in Onboarding because Dry Toast is not the default launcher
-                assertThat(activity.settingsViewModel.uiState.value.general.hasCompletedOnboarding).isFalse()
+                assertThat(activity.searchViewModel.uiState.value.generalSettings.hasCompletedOnboarding).isFalse()
 
                 // 2. Simulate user dismissing system ROLE_HOME dialog without selecting Dry Toast
                 activity.handleDefaultLauncherRoleResult()
-                assertThat(activity.settingsViewModel.uiState.value.general.hasCompletedOnboarding).isFalse()
+                assertThat(activity.searchViewModel.uiState.value.generalSettings.hasCompletedOnboarding).isFalse()
 
                 // 3. Simulate reopening the app while still not default launcher -> still in Onboarding
                 controller.newIntent(Intent(context, MainActivity::class.java))
-                assertThat(activity.settingsViewModel.uiState.value.general.hasCompletedOnboarding).isFalse()
+                assertThat(activity.searchViewModel.uiState.value.generalSettings.hasCompletedOnboarding).isFalse()
 
                 // 4. Simulate user granting ROLE_HOME in system dialog -> completes onboarding!
                 container.defaultLauncherOverrideForTesting = true
@@ -295,7 +295,9 @@ class OnboardingScreenTest {
                     val homeActivity = homeController.get()
 
                     // The new CATEGORY_HOME activity immediately recognizes onboarding is complete
-                    assertThat(homeActivity.settingsViewModel.uiState.value.general.hasCompletedOnboarding).isTrue()
+                    assertThat(
+                        homeActivity.searchViewModel.uiState.value.generalSettings.hasCompletedOnboarding,
+                    ).isTrue()
                     assertThat(container.pendingOnboardingRoleRequest).isFalse()
 
                     // And the bootstrap CATEGORY_LAUNCHER task finishes and removes itself when stopped

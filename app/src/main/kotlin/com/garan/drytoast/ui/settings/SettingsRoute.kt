@@ -6,7 +6,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,9 +43,6 @@ internal fun SettingsRoute(
     onApplyPureBlackWallpaperAsync: suspend () -> Boolean,
     onSendFeedback: () -> Unit,
 ) {
-    LaunchedEffect(Unit) {
-        settingsViewModel.ensureLoaded()
-    }
     val context = LocalContext.current
     val showRateOnPlay = remember(context) { PlayStoreIntentFactory.isPlayStoreAvailable(context) }
     val resources by rememberUpdatedState(LocalResources.current)
@@ -207,6 +203,7 @@ internal fun SettingsRoute(
         onDismissImportPassphraseSheet = settingsViewModel::dismissImportPassphraseSheet,
         backupStatusMessage = backupStatusMessage,
         onClearBackupStatusMessage = { backupStatusMessage = null },
+        onOpenQuickActionPicker = settingsViewModel::ensureLoaded,
     )
 }
 

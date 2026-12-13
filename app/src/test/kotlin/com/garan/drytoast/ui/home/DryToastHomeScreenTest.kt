@@ -658,7 +658,7 @@ class DryToastHomeScreenTest {
 
             assertThat(secondActivity).isNotSameInstanceAs(firstActivity)
             assertThat(findReachableActivities(secondActivity.searchViewModel)).isEmpty()
-            assertThat(findReachableActivities(secondActivity.settingsViewModel)).isEmpty()
+            assertThat(secondActivity.activeSettingsViewModelOrNull).isNull()
         }
     }
 

@@ -93,6 +93,10 @@ class SettingsViewModel(
     @Volatile
     private var onboardingCompletedOverride: Boolean? = null
 
+    @Volatile
+    internal var isClearedForTesting: Boolean = false
+        private set
+
     init {
         viewModelScope.launch(ioDispatcher) {
             settingsRepository.observeSettings().collect { settings ->
@@ -617,6 +621,14 @@ class SettingsViewModel(
                 isImportWorking = false,
             )
         }
+    }
+
+    override fun onCleared() {
+        isClearedForTesting = true
+        releaseLoadedApps()
+        pendingExportRequest.set(null)
+        pendingEncryptedImportJson.set(null)
+        super.onCleared()
     }
 
     /**
