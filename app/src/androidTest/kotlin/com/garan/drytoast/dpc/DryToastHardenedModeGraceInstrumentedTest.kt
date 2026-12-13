@@ -9,7 +9,6 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import android.os.Process
-import android.os.SystemClock
 import android.os.UserManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -215,7 +214,7 @@ class DryToastHardenedModeGraceInstrumentedTest {
         val grantedPhaseB = runBlocking {
             container.appAccessController.grantGuardedSession(
                 component = dummyComponent,
-                graceDurationMillis = 5_000L,
+                graceDurationMillis = 30_000L,
             )
         }
         assertThat(grantedPhaseB).isTrue()
@@ -225,15 +224,15 @@ class DryToastHardenedModeGraceInstrumentedTest {
         device.sleep()
         assertThat(pollFresh(3_000L) { !powerManager.isInteractive }).isTrue()
         runBlocking {
-            pollFresh(2_000L) { container.lastBackgroundReconcileJobForTesting != null }
+            pollFresh(5_000L) { container.lastBackgroundReconcileJobForTesting != null }
             container.lastBackgroundReconcileJobForTesting?.join()
         }
 
-        // Simulate Android Doze deferring an inexact alarm by cancelling the pending alarm intent,
-        // then wait past the 5,000ms lease deadline before unlocking
+        // Simulate Android Doze deferring an inexact alarm by cancelling the pending alarm intent
+        // and advancing the clock past the 30-second lease deadline before unlocking
         cancelPendingScheduleAlarm()
-        SystemClock.sleep(5_300L)
         assertThat(dpm.isPackageSuspended(adminComponent, dummyPackage)).isFalse()
+        container.nowEpochMillisOverrideForTesting = System.currentTimeMillis() + 60_000L
 
         // Wake & dismiss keyguard -> real OS broadcasts ACTION_USER_PRESENT -> immediately re-suspends!
         wakeAndUnlockDevice()

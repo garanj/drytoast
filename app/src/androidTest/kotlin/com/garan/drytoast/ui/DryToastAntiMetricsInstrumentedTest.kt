@@ -96,13 +96,20 @@ class DryToastAntiMetricsInstrumentedTest {
     fun realOsSleepAndKeyguardDismiss_deliversUserPresentFromSystemUiAndIncrementsUnlockCount() {
         val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
         val powerManager = targetContext.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        val prefs = targetContext.getSharedPreferences("dry_toast_anti_metrics", Context.MODE_PRIVATE)
         val container = com.garan.drytoast.DryToastAppContainer.from(targetContext)
+        // Wait for any initial setUp() unlock broadcast to settle before capturing baseline
+        device.executeShellCommand("am wait-for-broadcast-idle")
         val baselineUnlocks = container.antiMetricsRepository.metrics.value.unlockCount
 
-        // Real OS sleep (ACTION_SCREEN_OFF from system_server) + real OS wake & keyguard dismiss
-        // (ACTION_USER_PRESENT from com.android.systemui, non-1000 UID requiring RECEIVER_EXPORTED)
+        // Real OS sleep: wait for both display off AND async ACTION_SCREEN_OFF delivery before waking,
+        // otherwise waking before ACTION_SCREEN_OFF arrives hits the duplicate-unlock debounce guard.
         device.sleep()
-        assertThat(pollFresh(5_000L) { !powerManager.isInteractive }).isTrue()
+        assertThat(
+            pollFresh(5_000L) {
+                !powerManager.isInteractive && prefs.contains("key_screen_off_timestamp")
+            },
+        ).isTrue()
 
         device.wakeUp()
         device.executeShellCommand("wm dismiss-keyguard")
