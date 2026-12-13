@@ -407,4 +407,7 @@
     <string name="backup_import_unsupported_version">非対応のバックアップバージョンです</string>
     <string name="backup_import_invalid_values_format">設定値が無効です: %1$s</string>
     <string name="backup_default_filename">drytoast-config.json</string>
+    <string name="trigger_schedule_all_day">終日</string>
+    <string name="trigger_schedule_all_day_supporting">1日（24時間）を通して有効</string>
+    <string name="trigger_schedule_zero_duration_error">開始時刻と終了時刻を同じにはできません — 24時間にするには「終日」をオンにしてください</string>
 </resources>

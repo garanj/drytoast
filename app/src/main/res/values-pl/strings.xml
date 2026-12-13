@@ -407,4 +407,7 @@
     <string name="backup_import_unsupported_version">Nieobsługiwana wersja pliku kopii</string>
     <string name="backup_import_invalid_values_format">Nieprawidłowa konfiguracja: %1$s</string>
     <string name="backup_default_filename">drytoast-config.json</string>
+    <string name="trigger_schedule_all_day">Cały dzień</string>
+    <string name="trigger_schedule_all_day_supporting">Aktywne przez całą dobę (24 godziny)</string>
+    <string name="trigger_schedule_zero_duration_error">Godziny początku i końca nie mogą być takie same — włącz Cały dzień dla 24 godzin</string>
 </resources>

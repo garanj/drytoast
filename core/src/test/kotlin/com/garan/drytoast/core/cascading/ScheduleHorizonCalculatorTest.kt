@@ -441,4 +441,123 @@ class ScheduleHorizonCalculatorTest {
         )
         assertThat(nextMillis).isEqualTo(exactNineAm.toInstant().toEpochMilli())
     }
+
+    @Test
+    fun findNextTransition_singleAllDaySaturday_targetsSaturdayStartThenSundayMidnightEnd() {
+        val satAllDayProfile = CustomProfile(
+            id = "sat-all-day",
+            name = "Saturday Offline",
+            enabled = true,
+            trigger = ProfileTrigger.Schedule(
+                ScheduleTrigger(
+                    days = setOf(DayOfWeek.SATURDAY),
+                    startTime = TimeOfDay(0, 0),
+                    endTime = TimeOfDay(0, 0),
+                ),
+            ),
+        )
+
+        // Friday 20:00 -> next transition is Saturday 00:00 (4h = 240 mins)
+        val beforeStart = calculator.findNextTransition(
+            customProfiles = listOf(satAllDayProfile),
+            currentDay = DayOfWeek.FRIDAY,
+            currentTime = TimeOfDay(20, 0),
+        )
+        assertThat(beforeStart).isEqualTo(
+            NextScheduleTransition(
+                targetDay = DayOfWeek.SATURDAY,
+                targetTime = TimeOfDay(0, 0),
+                minutesFromNow = 4 * 60,
+            ),
+        )
+
+        // At Saturday 00:00 -> next transition MUST be Sunday 00:00 (24h = 1,440 mins), NOT next Saturday!
+        val atStart = calculator.findNextTransition(
+            customProfiles = listOf(satAllDayProfile),
+            currentDay = DayOfWeek.SATURDAY,
+            currentTime = TimeOfDay(0, 0),
+        )
+        assertThat(atStart).isEqualTo(
+            NextScheduleTransition(
+                targetDay = DayOfWeek.SUNDAY,
+                targetTime = TimeOfDay(0, 0),
+                minutesFromNow = 24 * 60,
+            ),
+        )
+    }
+
+    @Test
+    fun findNextTransition_consecutiveWeekendAllDay_suppressesNoOpSundayMidnightWakeupAndTargetsMonday() {
+        val weekendProfile = CustomProfile(
+            id = "weekend-all-day",
+            name = "Weekend Unplug",
+            enabled = true,
+            trigger = ProfileTrigger.Schedule(
+                ScheduleTrigger(
+                    days = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY),
+                    startTime = TimeOfDay(0, 0),
+                    endTime = TimeOfDay(0, 0),
+                ),
+            ),
+        )
+
+        // Saturday 12:00 -> Sunday 00:00 is a no-op (true -> true); next real transition is Monday 00:00 (36h)
+        val midSaturday = calculator.findNextTransition(
+            customProfiles = listOf(weekendProfile),
+            currentDay = DayOfWeek.SATURDAY,
+            currentTime = TimeOfDay(12, 0),
+        )
+        assertThat(midSaturday).isEqualTo(
+            NextScheduleTransition(
+                targetDay = DayOfWeek.MONDAY,
+                targetTime = TimeOfDay(0, 0),
+                minutesFromNow = 36 * 60,
+            ),
+        )
+
+        // Verify epoch-millis DST Spring-Forward weekend (America/New_York: Sun 2026-03-08 is 23h long!)
+        // From Saturday 2026-03-07 12:00 EST -> Monday 2026-03-09 00:00 EDT is 35 real hours (12h + 23h)!
+        val nyZone = ZoneId.of("America/New_York")
+        val satNoonEst = ZonedDateTime.of(2026, 3, 7, 12, 0, 0, 0, nyZone)
+        val monMidnightEdt = ZonedDateTime.of(2026, 3, 9, 0, 0, 0, 0, nyZone)
+        val nextEpochMillis = calculator.findNextTransitionEpochMillis(
+            customProfiles = listOf(weekendProfile),
+            now = satNoonEst,
+        )
+        assertThat(nextEpochMillis).isEqualTo(monMidnightEdt.toInstant().toEpochMilli())
+        assertThat(nextEpochMillis!! - satNoonEst.toInstant().toEpochMilli()).isEqualTo(35L * 60L * 60_000L)
+    }
+
+    @Test
+    fun findNextTransition_sevenDay24x7AllDaySchedule_returnsNullToSuppressPointlessNightlyAlarms() {
+        val alwaysOnProfile = CustomProfile(
+            id = "always-on",
+            name = "24/7 Minimalist",
+            enabled = true,
+            trigger = ProfileTrigger.Schedule(
+                ScheduleTrigger(
+                    days = DayOfWeek.entries.toSet(),
+                    startTime = TimeOfDay(0, 0),
+                    endTime = TimeOfDay(0, 0),
+                ),
+            ),
+        )
+
+        assertThat(
+            calculator.findNextTransition(
+                customProfiles = listOf(alwaysOnProfile),
+                currentDay = DayOfWeek.WEDNESDAY,
+                currentTime = TimeOfDay(14, 0),
+            ),
+        ).isNull()
+
+        val londonZone = ZoneId.of("Europe/London")
+        val autumnFallbackDay = ZonedDateTime.of(2026, 10, 25, 12, 0, 0, 0, londonZone)
+        assertThat(
+            calculator.findNextTransitionEpochMillis(
+                customProfiles = listOf(alwaysOnProfile),
+                now = autumnFallbackDay,
+            ),
+        ).isNull()
+    }
 }

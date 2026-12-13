@@ -407,4 +407,7 @@
     <string name="backup_import_unsupported_version">La versión de la copia no es compatible</string>
     <string name="backup_import_invalid_values_format">Configuración no válida: %1$s</string>
     <string name="backup_default_filename">drytoast-config.json</string>
+    <string name="trigger_schedule_all_day">Todo el día</string>
+    <string name="trigger_schedule_all_day_supporting">Activo durante las 24 horas del día</string>
+    <string name="trigger_schedule_zero_duration_error">La hora de inicio y fin no pueden coincidir — activa Todo el día para 24 horas</string>
 </resources>

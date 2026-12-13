@@ -389,6 +389,8 @@ class ArchitectureAndConfigGuardTest {
             "app/src/main/kotlin/com/garan/drytoast/ui/home/HomeLandscapeSplitLayout.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/ConfigureAppsScreen.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/ConfigureAppsRow.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/ScheduleEditorFields.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/TriggerTypeEditorFields.kt",
         )
 
         val budgetViolations = mutableListOf<String>()

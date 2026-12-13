@@ -1,12 +1,12 @@
 # Current Task
 
-- **Issue:** [#315](https://github.com/garanj/drytoast/issues/315) (`refactor(settings): scope SettingsViewModel to Settings nav graph, wire Nav3 entryDecorators, and lazy-load app labels`)
-- **Branch:** `refactor/315-lazy-settings-lifecycle`
+- **Issue:** [#317](https://github.com/garanj/drytoast/issues/317) (`fix(schedule): support continuous All-Day schedule windows and suppress no-op midnight alarms`)
+- **Branch:** `fix/317-all-day-schedule-windows`
 - **Status:** Ready for Review
 
 ## Checklist
-- [x] Write TDD Red lifecycle, decorator, and lazy-app-loading tests (`NavEntryViewModelStoreAndSettingsLifecycleTest`).
-- [x] Expose `isSettingsLoaded` and `isSettingsLocked` on `SearchUiState` (already backed by `SearchViewModel`'s `settingsRepository.observeSettings()` collector) so `Home`, `Onboarding`, `DisableHardenedMode`, and `SettingsLock` require zero `SettingsViewModel`.
-- [x] Implement `NavScopeViewModelStoreHolder` and `rememberViewModelStoreNavEntryDecorator` and wire `listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator())` into `NavDisplay`.
-- [x] Scope `SettingsViewModel` lazily to the Settings navigation hierarchy (`onCleared()` clearing `pendingEncryptedImportJson`, `pendingExportRequest`, and loaded app lists upon exiting Settings) and make foreign-APK label loading strictly lazy on app-picker surfaces (`ConfigureAppsRoute` + `"Add quick action"` sheet).
-- [x] Update existing test assertions that reached into `activity.settingsViewModel` while on `Home`/`Onboarding`, run full PR gates (`./gradlew spotlessCheck verifyArchitectureGuardrails lintRelease test`), and open PR assigned to `garanj`.
+- [x] Write TDD Red `:core` tests across `ScheduleTriggerTest` (10,080-minute week sweeps), `ScheduleHorizonCalculatorTest` (single all-day, consecutive no-op midnight suppression, 7-day 24/7 `null` alarm suppression, DST weekends), and `CascadingResolutionEngineTest`.
+- [x] Implement `TimeWindow.ALL_DAY`, `isAllDay`, `isFull24Hours`, `spansToNextDay` in `ScheduleTrigger.kt` and genuine state-transition boundary filtering in `ScheduleHorizonCalculator.kt` (TDD Green for `:core`).
+- [x] Add persistence & backup wire-compatibility round-trip tests (`DataStoreSettingsWireCompatTest` & `ConfigBackupCodec`) for `TimeWindow.ALL_DAY` (`00:00 – 00:00`).
+- [x] Extract `ScheduleEditorFields.kt` (`401` LOC, shrinking `TriggerTypeEditorFields.kt` from `810` -> `549` LOC), add localized M3 `"All day"` toggles (uniform + per-day) and non-midnight zero-duration validation in `TriggerEditorSheet.kt`, update `TriggerFormatting.kt`, and add Compose UI + formatting tests (`ScheduleAllDayEditorAndFormattingTest`).
+- [x] Run full PR gates (`./gradlew spotlessCheck verifyArchitectureGuardrails lintRelease test`) and open PR assigned to `garanj`.

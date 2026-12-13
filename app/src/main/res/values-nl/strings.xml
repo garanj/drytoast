@@ -407,4 +407,7 @@
     <string name="backup_import_unsupported_version">Versie van back-upbestand niet ondersteund</string>
     <string name="backup_import_invalid_values_format">Ongeldige configuratie: %1$s</string>
     <string name="backup_default_filename">drytoast-config.json</string>
+    <string name="trigger_schedule_all_day">Hele dag</string>
+    <string name="trigger_schedule_all_day_supporting">Actief gedurende de volledige kalenderdag van 24 uur</string>
+    <string name="trigger_schedule_zero_duration_error">Start- en eindtijd mogen niet gelijk zijn — schakel Hele dag in voor 24 uur</string>
 </resources>

@@ -36,6 +36,11 @@ object ProfilesTestTags {
     const val TRIGGER_EDITOR_NFC_REGISTRATION_STATUS = "trigger_editor_nfc_registration_status"
     const val TRIGGER_EDITOR_SAVE_BUTTON = "trigger_editor_save_button"
     const val TRIGGER_EDITOR_CANCEL_BUTTON = "trigger_editor_cancel_button"
+    const val TRIGGER_EDITOR_SCHEDULE_SAME_EVERY_DAY = "trigger_editor_schedule_same_every_day"
+    const val TRIGGER_EDITOR_SCHEDULE_ALL_DAY = "trigger_editor_schedule_all_day"
+    const val TRIGGER_EDITOR_SCHEDULE_START_TIME = "trigger_editor_schedule_start_time"
+    const val TRIGGER_EDITOR_SCHEDULE_END_TIME = "trigger_editor_schedule_end_time"
+    const val TRIGGER_EDITOR_SCHEDULE_ZERO_DURATION_ERROR = "trigger_editor_schedule_zero_duration_error"
 
     const val DELETE_CONFIRM_BUTTON = "profiles_delete_confirm_button"
     const val DELETE_CANCEL_BUTTON = "profiles_delete_cancel_button"
@@ -67,6 +72,9 @@ object ProfilesTestTags {
     fun triggerPickerItem(triggerId: String): String = "trigger_picker_item_$triggerId"
 
     fun triggerEditorScheduleDay(day: DayOfWeek): String = "trigger_editor_schedule_day_${day.name}"
+    fun triggerEditorScheduleDayAllDay(day: DayOfWeek): String = "trigger_editor_schedule_day_all_day_${day.name}"
+    fun triggerEditorScheduleDayStart(day: DayOfWeek): String = "trigger_editor_schedule_day_start_${day.name}"
+    fun triggerEditorScheduleDayEnd(day: DayOfWeek): String = "trigger_editor_schedule_day_end_${day.name}"
     fun triggerEditorNfcDuration(minutes: Int): String = "trigger_editor_nfc_duration_$minutes"
     fun triggerEditorNfcTagLabel(uid: String): String = "trigger_editor_nfc_tag_label_${NfcTagEntry.normalizeUid(uid)}"
     fun triggerEditorNfcTagRemove(uid: String): String =

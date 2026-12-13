@@ -140,32 +140,33 @@ internal fun formatScheduleSummary(schedule: ScheduleTrigger): String {
         val window = distinctWindows.firstOrNull()
         val start = window?.startTime ?: schedule.startTime
         val end = window?.endTime ?: schedule.endTime
-        if (window?.isOvernight == true) {
-            if (orderedDays.size == 1) {
-                val day = orderedDays.first()
-                val dayShort = day.shortName()
-                val nextShort = day.nextDay().shortName()
-                "$dayShort ${start.formatted()} – $nextShort ${end.formatted()}"
-            } else {
-                "$daysText · ${start.formatted()} – ${end.formatted()} (+1d)"
+        when {
+            window?.isAllDay == true -> "$daysText · All day"
+            window?.spansToNextDay == true -> {
+                if (orderedDays.size == 1) {
+                    val day = orderedDays.first()
+                    val dayShort = day.shortName()
+                    val nextShort = day.nextDay().shortName()
+                    "$dayShort ${start.formatted()} – $nextShort ${end.formatted()}"
+                } else {
+                    "$daysText · ${start.formatted()} – ${end.formatted()} (+1d)"
+                }
             }
-        } else {
-            "$daysText · ${start.formatted()} – ${end.formatted()}"
+            else -> "$daysText · ${start.formatted()} – ${end.formatted()}"
         }
     } else {
         if (orderedDays.size <= 3) {
             orderedDays.joinToString(" · ") { day ->
                 val dayShort = day.shortName()
                 val w = schedule.dailyWindows[day]
-                if (w != null) {
-                    if (w.isOvernight) {
+                when {
+                    w == null -> dayShort
+                    w.isAllDay -> "$dayShort All day"
+                    w.spansToNextDay -> {
                         val nextShort = day.nextDay().shortName()
                         "$dayShort ${w.startTime.formatted()}–$nextShort ${w.endTime.formatted()}"
-                    } else {
-                        "$dayShort ${w.startTime.formatted()}–${w.endTime.formatted()}"
                     }
-                } else {
-                    dayShort
+                    else -> "$dayShort ${w.startTime.formatted()}–${w.endTime.formatted()}"
                 }
             }
         } else {
