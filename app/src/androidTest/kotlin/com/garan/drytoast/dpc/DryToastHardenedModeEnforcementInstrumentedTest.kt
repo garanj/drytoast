@@ -3,20 +3,27 @@ package com.garan.drytoast.dpc
 import android.content.ComponentName
 import android.content.Intent
 import android.provider.Settings
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.garan.drytoast.core.model.AppAccessState
 import com.garan.drytoast.core.model.AppAssignment
 import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.DayOfWeek
+import com.garan.drytoast.core.model.FrictionPolicy
 import com.garan.drytoast.core.model.ProfileDefaultRule
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.ScheduleTrigger
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.port.ClockSource
 import com.garan.drytoast.core.port.LocalDayTime
+import com.garan.drytoast.core.search.SearchItem
 import com.garan.drytoast.schedule.ScheduleAlarmReceiver
 import com.garan.drytoast.ui.launcher.DialerPackageResolver
 import com.garan.drytoast.ui.pollFresh
+import com.garan.drytoast.ui.search.SearchViewModel
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -231,5 +238,93 @@ class DryToastHardenedModeEnforcementInstrumentedTest {
         val afterBootSettings = runBlocking { env.container.settingsRepository.getSettings() }
         assertThat(afterBootSettings.stagedShadow).isNull()
         assertThat(afterBootSettings.baseProfile.appAssignments).isEmpty()
+    }
+
+    @Test
+    fun midCheckpointBlockedScheduleTransition_refusesDpcSessionLeaseAndKeepsPackageSuspendedInRealOs() {
+        val bedtimeProfile = CustomProfile(
+            id = "prof-bedtime-dpc",
+            name = "Bedtime Lockdown",
+            enabled = true,
+            priority = 0,
+            trigger = ProfileTrigger.Schedule(
+                ScheduleTrigger(
+                    days = setOf(DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY),
+                    startTime = TimeOfDay(22, 0),
+                    endTime = TimeOfDay(6, 0),
+                ),
+            ),
+            appAssignments = mapOf(env.dummyComponent to AppAssignment.Blocked),
+        )
+        env.container.clockOverrideForTesting = ClockSource {
+            LocalDayTime(DayOfWeek.WEDNESDAY, TimeOfDay(21, 59))
+        }
+        runBlocking {
+            env.container.settingsRepository.updateBaseProfile(
+                BaseProfileSettings(appAssignments = mapOf(env.dummyComponent to AppAssignment.Guarded())),
+            )
+            env.container.settingsRepository.updateCustomProfiles(listOf(bedtimeProfile))
+            env.container.reconcileDpcFromSettings()
+        }
+        assertThat(env.dpm.isPackageSuspended(env.adminComponent, env.dummyPackage)).isTrue()
+
+        val vmStore = ViewModelStore()
+        try {
+            val vm = ViewModelProvider(
+                vmStore,
+                object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T = SearchViewModel(
+                        packageIndexSource = env.container.packageIndexSource,
+                        hapticEngine = env.container.hapticEngine,
+                        dialerPackageResolver = env.container.dialerPackageResolver,
+                        settingsRepository = env.container.settingsRepository,
+                        clockSource = env.container.activeClockSource,
+                        scheduleAlarmScheduler = env.container.scheduleAlarmScheduler,
+                        capabilityChecker = env.container.capabilityChecker,
+                        locationSource = env.container.locationSource,
+                        nfcReaderSource = env.container.nfcReaderSource,
+                        appAccessController = env.container.appAccessController,
+                        nowEpochMillisProvider = env.container.activeNowEpochMillisProvider,
+                        runtimeCoordinator = env.container.profileRuntimeCoordinator,
+                    ) as T
+                },
+            )[SearchViewModel::class.java]
+
+            val policy = FrictionPolicy.TimedDelay(15)
+            vm.openFriction(
+                app = SearchItem.App(env.dummyComponent, "Dummy App", AppAccessState.Guarded(policy)),
+                policy = policy,
+            )
+            assertThat(vm.uiState.value.activeFriction).isNotNull()
+
+            // Clock crosses 22:00 Bedtime boundary BEFORE any OS schedule alarm fires (#309)
+            env.container.clockOverrideForTesting = ClockSource {
+                LocalDayTime(DayOfWeek.WEDNESDAY, TimeOfDay(22, 0))
+            }
+            var authorizedLaunchCalled = false
+            vm.confirmFrictionAndLaunch(env.dummyComponent) {
+                authorizedLaunchCalled = true
+            }
+
+            assertThat(pollFresh(3_000L) { vm.uiState.value.activeFriction == null }).isTrue()
+            assertThat(authorizedLaunchCalled).isFalse()
+            assertThat(env.dpm.isPackageSuspended(env.adminComponent, env.dummyPackage)).isTrue()
+
+            val launchIntent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+                component = ComponentName(env.dummyPackage, env.dummyActivity)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching { env.targetContext.startActivity(launchIntent) }
+            val enteredForeground = pollFresh(1_500L) {
+                env.device.currentPackageName == env.dummyPackage
+            }
+            assertThat(enteredForeground).isFalse()
+            env.device.pressBack()
+            env.device.pressHome()
+        } finally {
+            vmStore.clear()
+        }
     }
 }
