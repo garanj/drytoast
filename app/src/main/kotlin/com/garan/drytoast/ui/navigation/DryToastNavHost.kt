@@ -188,10 +188,11 @@ internal fun DryToastNavHost(
     }
 
     LaunchedEffect(settingsUiState.isSettingsLocked, topRoute) {
+        val liveTopRoute = backStack.lastOrNull()
         if (settingsUiState.isSettingsLocked &&
             backStack.size > 1 &&
-            topRoute != DryToastRoute.DisableHardenedMode &&
-            topRoute != DryToastRoute.SettingsLock
+            liveTopRoute != DryToastRoute.DisableHardenedMode &&
+            liveTopRoute != DryToastRoute.SettingsLock
         ) {
             while (backStack.size > 1) {
                 backStack.removeLastOrNull()
