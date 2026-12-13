@@ -58,7 +58,9 @@ internal fun matchesFullShortcutTyping(rawQuery: String, item: SearchItem.Shortc
 }
 
 internal fun isRemovedByPackageEvent(component: ComponentKey, event: PackageChangeEvent.Removed): Boolean {
-    val isPkgLevel = event.component.activityName == PackageChangeEvent.Removed.PACKAGE_LEVEL_ACTIVITY
+    val isPkgLevel =
+        event.isPackageRemoved &&
+            event.component.activityName == PackageChangeEvent.Removed.PACKAGE_LEVEL_ACTIVITY
     return component == event.component ||
         (
             isPkgLevel &&

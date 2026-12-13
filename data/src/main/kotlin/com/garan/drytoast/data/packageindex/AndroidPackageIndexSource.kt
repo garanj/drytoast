@@ -250,11 +250,15 @@ class AndroidPackageIndexSource internal constructor(
             onEvent = { event -> trySend(event) },
         )
 
-        launcherApps.registerCallback(callback, mainHandler)
+        synchronized(launcherApps) {
+            launcherApps.registerCallback(callback, mainHandler)
+        }
 
         awaitClose {
             workChannel.close()
-            launcherApps.unregisterCallback(callback)
+            synchronized(launcherApps) {
+                launcherApps.unregisterCallback(callback)
+            }
         }
     }.flowOn(ioDispatcher)
 
@@ -366,7 +370,12 @@ class AndroidPackageIndexSource internal constructor(
             }
             for (component in stale) {
                 knownComponents.remove(component)
-                onEvent(PackageChangeEvent.Removed(component))
+                onEvent(
+                    PackageChangeEvent.Removed(
+                        component = component,
+                        isPackageRemoved = false,
+                    ),
+                )
             }
         }
 

@@ -707,7 +707,50 @@ class AndroidPackageIndexSourceTest {
                 PackageChangeEvent.Removed(
                     component = ComponentKey("com.example.clock", "com.example.clock.ClockActivity", 0L),
                     isTemporaryUnavailable = true,
+                    isPackageRemoved = true,
                 ),
             )
+        }
+
+    @Test
+    fun `onPackageChanged when activity alias swapped marks disabled alias with isPackageRemoved false`() =
+        runTest(testDispatcher) {
+            val user = Process.myUserHandle()
+            registerUserProfile(user, 0L)
+
+            val oldAlias = ComponentName("org.telegram.messenger", "org.telegram.messenger.DefaultIcon")
+            val newAlias = ComponentName("org.telegram.messenger", "org.telegram.messenger.ClassicIcon")
+            val oldInfo = createLauncherActivityInfo(oldAlias, "Telegram", user)
+            shadowLauncherApps.addActivity(user, oldInfo)
+
+            val events = mutableListOf<PackageChangeEvent>()
+            val callback = packageIndexSource.createLauncherCallback { events.add(it) }
+            callback.onPackageAdded("org.telegram.messenger", user)
+            events.clear()
+
+            // App swaps launcher icon via setComponentEnabledSetting: DefaultIcon disabled, ClassicIcon enabled
+            val activityMultimap = ReflectionHelpers.getField<
+                com.google.common.collect.Multimap<UserHandle, LauncherActivityInfo>,
+                >(
+                shadowLauncherApps,
+                "activityList",
+            )
+            activityMultimap.remove(user, oldInfo)
+            shadowLauncherApps.addActivity(user, createLauncherActivityInfo(newAlias, "Telegram", user))
+            callback.onPackageChanged("org.telegram.messenger", user)
+
+            assertThat(events).containsExactly(
+                PackageChangeEvent.Changed(
+                    InstalledApp(
+                        ComponentKey("org.telegram.messenger", "org.telegram.messenger.ClassicIcon", 0L),
+                        "Telegram",
+                    ),
+                ),
+                PackageChangeEvent.Removed(
+                    component = ComponentKey("org.telegram.messenger", "org.telegram.messenger.DefaultIcon", 0L),
+                    isTemporaryUnavailable = false,
+                    isPackageRemoved = false,
+                ),
+            ).inOrder()
         }
 }

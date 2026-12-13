@@ -16,6 +16,7 @@ import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.model.TriggerRule
+import com.garan.drytoast.core.port.PackageChangeEvent
 import com.garan.drytoast.core.port.SettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -424,7 +425,9 @@ class FakeSettingsRepository(
         _settings.update { rawCurrent ->
             if (rawCurrent.isSettingsLocked) return@update rawCurrent
             val current = resolveForRead(rawCurrent)
-            val removedPackageUsers = keys.mapTo(hashSetOf()) { it.packageName to it.userSerial }
+            val removedPackageUsers = keys.asSequence()
+                .filter { it.activityName == PackageChangeEvent.Removed.PACKAGE_LEVEL_ACTIVITY }
+                .mapTo(hashSetOf()) { it.packageName to it.userSerial }
             fun isRemoved(comp: ComponentKey): Boolean =
                 comp in keys || (comp.packageName to comp.userSerial) in removedPackageUsers
 

@@ -38,6 +38,7 @@ import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.TimeWindow
 import com.garan.drytoast.core.model.TriggerRule
+import com.garan.drytoast.core.port.PackageChangeEvent
 import com.garan.drytoast.core.port.SettingsRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -494,8 +495,15 @@ class AndroidSettingsRepository(
         withContext(ioDispatcher) {
             dataStore.edit { prefs ->
                 if (prefs[Keys.SETTINGS_LOCKED] == true) return@edit
+                val stagedAtBootCount = prefs[Keys.STAGED_AT_BOOT_COUNT]
+                val currentBootCount = bootCountProvider()
+                if (stagedAtBootCount != null && currentBootCount != null && currentBootCount > stagedAtBootCount) {
+                    promoteStagedShadowInPrefs(prefs)
+                }
                 val currentSettings = mapToSettings(prefs)
-                val removedPackageUsers = keys.mapTo(hashSetOf()) { it.packageName to it.userSerial }
+                val removedPackageUsers = keys.asSequence()
+                    .filter { it.activityName == PackageChangeEvent.Removed.PACKAGE_LEVEL_ACTIVITY }
+                    .mapTo(hashSetOf()) { it.packageName to it.userSerial }
                 fun isRemoved(comp: ComponentKey): Boolean =
                     comp in keys || (comp.packageName to comp.userSerial) in removedPackageUsers
 

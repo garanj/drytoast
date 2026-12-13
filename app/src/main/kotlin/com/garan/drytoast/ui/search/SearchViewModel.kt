@@ -233,7 +233,7 @@ class SearchViewModel(
                 when (event) {
                     is PackageChangeEvent.Removed -> {
                         appAccessController.invalidatePackageCache(
-                            removedPackageName = if (event.isTemporaryUnavailable) {
+                            removedPackageName = if (event.isTemporaryUnavailable || !event.isPackageRemoved) {
                                 null
                             } else {
                                 event.component.packageName
@@ -248,7 +248,16 @@ class SearchViewModel(
                             }
                         }
                         if (!event.isTemporaryUnavailable) {
-                            settingsRepository?.removeApps(setOf(event.component))
+                            val keyToRemove = if (event.isPackageRemoved) {
+                                ComponentKey(
+                                    packageName = event.component.packageName,
+                                    activityName = PackageChangeEvent.Removed.PACKAGE_LEVEL_ACTIVITY,
+                                    userSerial = event.component.userSerial,
+                                )
+                            } else {
+                                event.component
+                            }
+                            settingsRepository?.removeApps(setOf(keyToRemove))
                         }
                     }
                     is PackageChangeEvent.Added,

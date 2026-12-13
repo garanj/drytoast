@@ -604,6 +604,113 @@ abstract class SettingsRepositoryContractTest {
                 afterReboot.baseProfile.resolveAccess(instagramNew, isDefaultDialer = false),
             ).isEqualTo(com.garan.drytoast.core.model.AppAccessState.Direct)
         }
+
+    @Test
+    fun removeApps_componentLevelDisable_preservesSiblingAliases_whilePackageSentinelWipesAllInUserProfile() =
+        runTest(testDispatcher) {
+            val oldAlias = ComponentKey("org.telegram.messenger", "org.telegram.messenger.DefaultIcon", 0L)
+            val newAlias = ComponentKey("org.telegram.messenger", "org.telegram.messenger.ClassicIcon", 0L)
+            val stagedSibling = ComponentKey("org.telegram.messenger", "org.telegram.messenger.NightIcon", 0L)
+            val workAlias = ComponentKey("org.telegram.messenger", "org.telegram.messenger.DefaultIcon", 10L)
+
+            val oldAliasApp = InstalledApp(oldAlias, "Telegram")
+            val newAliasApp = InstalledApp(newAlias, "Telegram")
+            val newAliasShortcut = AppShortcut(newAlias, "saved_msgs", "Saved Messages", "Telegram").toQuickActionApp()
+            val stagedSiblingApp = InstalledApp(stagedSibling, "Telegram")
+            val workAliasApp = InstalledApp(workAlias, "Telegram (Work)")
+
+            repository.updateBaseProfile(
+                com.garan.drytoast.core.model.BaseProfileSettings(
+                    quickActions = listOf(oldAliasApp, newAliasApp, newAliasShortcut, workAliasApp),
+                ),
+            )
+            repository.updateGeneralSettings(
+                GeneralSettings(requireRebootForSettingsChange = true),
+            )
+            repository.transformBaseProfile { current ->
+                current.copy(quickActions = current.quickActions + stagedSiblingApp)
+            }
+
+            // 1. Disabling only `oldAlias` (<activity-alias> icon swap) MUST keep `newAlias`, its shortcut,
+            //    `stagedSibling` in STAGED_SHADOW, and `workAlias` intact!
+            repository.removeApps(setOf(oldAlias))
+
+            val afterAliasSwap = repository.getSettings()
+            assertThat(afterAliasSwap.baseProfile.quickActions)
+                .containsExactly(newAliasApp, newAliasShortcut, workAliasApp)
+                .inOrder()
+            assertThat(afterAliasSwap.editableSnapshot.baseProfile.quickActions)
+                .containsExactly(newAliasApp, newAliasShortcut, workAliasApp, stagedSiblingApp)
+                .inOrder()
+
+            // 2. Full package uninstall via PACKAGE_LEVEL_ACTIVITY sentinel wipes all User 0 activities & shortcuts
+            //    across live and staged shadow while leaving Work Profile (userSerial = 10L) untouched!
+            repository.removeApps(
+                setOf(
+                    ComponentKey(
+                        packageName = "org.telegram.messenger",
+                        activityName = com.garan.drytoast.core.port.PackageChangeEvent.Removed.PACKAGE_LEVEL_ACTIVITY,
+                        userSerial = 0L,
+                    ),
+                ),
+            )
+
+            val afterFullUninstall = repository.getSettings()
+            assertThat(afterFullUninstall.baseProfile.quickActions).containsExactly(workAliasApp)
+            assertThat(afterFullUninstall.editableSnapshot.baseProfile.quickActions).containsExactly(workAliasApp)
+            assertThat(afterFullUninstall.hasPendingRebootChanges).isFalse()
+        }
+
+    @Test
+    fun removeApps_afterRebootBeforeBootCompleted_promotesStagedShadowAndPreventsBootResurrection() =
+        runTest(testDispatcher) {
+            val slackComp = ComponentKey("com.slack", "MainActivity", 0L)
+            val youtubeComp = ComponentKey("com.google.android.youtube", "HomeActivity", 0L)
+            val slackApp = InstalledApp(slackComp, "Slack")
+            val youtubeApp = InstalledApp(youtubeComp, "YouTube")
+
+            repository.updateBaseProfile(
+                com.garan.drytoast.core.model.BaseProfileSettings(
+                    quickActions = listOf(slackApp),
+                ),
+            )
+            repository.updateGeneralSettings(
+                GeneralSettings(
+                    requireRebootForSettingsChange = true,
+                    showUnlocks = true,
+                ),
+            )
+
+            // Stage adding YouTube to Quick Actions + flipping showUnlocks = false at bootCount = 100
+            repository.transformBaseProfile { current ->
+                current.copy(quickActions = current.quickActions + youtubeApp)
+            }
+            repository.transformGeneralSettings { current ->
+                current.copy(showUnlocks = false)
+            }
+            assertThat(repository.getSettings().hasPendingRebootChanges).isTrue()
+
+            // Device reboots (bootCount 100 -> 101) and YouTube is uninstalled BEFORE BOOT_COMPLETED runs!
+            currentBootCount = 101
+            repository.removeApps(
+                setOf(
+                    ComponentKey(
+                        packageName = youtubeComp.packageName,
+                        activityName = com.garan.drytoast.core.port.PackageChangeEvent.Removed.PACKAGE_LEVEL_ACTIVITY,
+                        userSerial = 0L,
+                    ),
+                ),
+            )
+
+            // Now BootCompletedReceiver runs promotePendingSettingsOnBoot() -> MUST NOT resurrect YouTube!
+            repository.promotePendingSettingsOnBoot()
+
+            val afterBootCompleted = repository.getSettings()
+            assertThat(afterBootCompleted.hasPendingRebootChanges).isFalse()
+            assertThat(afterBootCompleted.stagedShadow).isNull()
+            assertThat(afterBootCompleted.general.showUnlocks).isFalse()
+            assertThat(afterBootCompleted.baseProfile.quickActions).containsExactly(slackApp)
+        }
 }
 
 class FakeSettingsRepositoryContractTest : SettingsRepositoryContractTest() {

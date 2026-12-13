@@ -1,12 +1,12 @@
 # Current Task
 
-- **Issue:** [#309](https://github.com/garanj/drytoast/issues/309) (`fix(search): prevent mid-checkpoint Blocked transition bypass in SearchViewModel`)
-- **Branch:** `fix/309-mid-checkpoint-blocked-transition`
+- **Issue:** [#311](https://github.com/garanj/drytoast/issues/311) (`fix(settings): preserve sibling activity aliases & Guarded leases on component disable and promote boot shadow in removeApps`)
+- **Branch:** `fix/311-remove-apps-alias-and-boot-shadow`
 - **Status:** Ready for Review
 
 ## Checklist
-- [x] Write failing TDD unit tests (`SearchViewModelMidCheckpointBlockedTest`) covering reactive mid-checkpoint `Blocked` dismissal, delayed-alarm live-clock launch rejection (Standard + Hardened DPC + Shortcuts + timed Break-Glass/NFC expiry), mid-checkpoint package uninstall, and `ROLE_DIALER` allowlist safety.
-- [x] Extract `SearchUiState.kt` from `SearchViewModel.kt` to keep `SearchViewModel.kt` cleanly under ~600 LOC.
-- [x] Implement live reactive checkpoint dismissal + launch-time live-clock gatekeeper enforcement in `SearchViewModel.kt`.
-- [x] Add real-emulator Hardened Mode (`DevicePolicyManager`) scenario in `DryToastHardenedModeEnforcementInstrumentedTest` and verify on `ci34phone`.
+- [x] Write failing TDD tests in `SettingsRepositoryContractTest`, `AndroidPackageIndexSourceTest`, and `SearchViewModelPackageAliasTest` reproducing `<activity-alias>` sibling Quick Action wiping, Guarded lease revocation on component disable, and post-reboot pre-`BOOT_COMPLETED` `STAGED_SHADOW` Quick Action resurrection.
+- [x] Add `isPackageRemoved: Boolean = true` to `PackageChangeEvent.Removed` and emit `isPackageRemoved = false` on `onPackageChanged` component disables in `AndroidPackageIndexSource`.
+- [x] Restrict package-wide Quick Action matching in `AndroidSettingsRepository.removeApps` and `FakeSettingsRepository.removeApps` strictly to `PACKAGE_LEVEL_ACTIVITY`, and call `promoteStagedShadowInPrefs(prefs)` on post-reboot `removeApps`.
+- [x] Preserve active Guarded session leases and sibling Quick Actions on component-only `PackageChangeEvent.Removed` in `SearchViewModel`.
 - [x] Run full PR gates (`./gradlew spotlessCheck verifyArchitectureGuardrails lintRelease test`) and open PR assigned to `garanj`.
