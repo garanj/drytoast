@@ -6,12 +6,10 @@ import com.garan.drytoast.core.cascading.CascadingResolutionEngine
 import com.garan.drytoast.core.gatekeeper.IntentGatekeeper
 import com.garan.drytoast.core.model.AppAccessState
 import com.garan.drytoast.core.model.ComponentKey
-import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.FrictionPolicy
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.Profile
-import com.garan.drytoast.core.model.ProfileCapabilityIssue
 import com.garan.drytoast.core.port.AppAccessController
 import com.garan.drytoast.core.port.ClockSource
 import com.garan.drytoast.core.port.HapticEngine
@@ -35,11 +33,9 @@ import com.garan.drytoast.core.search.AppSearchCandidate
 import com.garan.drytoast.core.search.FuzzyMatcher
 import com.garan.drytoast.core.search.SearchEngine
 import com.garan.drytoast.core.search.SearchItem
-import com.garan.drytoast.core.search.SearchResult
 import com.garan.drytoast.core.search.ShortcutSearchCandidate
 import com.garan.drytoast.schedule.ScheduleTransitionNotifier
 import com.garan.drytoast.ui.launcher.DialerPackageResolver
-import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
@@ -56,32 +52,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.random.Random
-
-data class ActiveFrictionGate(val app: SearchItem.App, val policy: FrictionPolicy, val shortcutId: String? = null)
-
-data class QuickActionUiItem(
-    val slotNumber: Int,
-    val component: ComponentKey,
-    val label: String,
-    val accessState: AppAccessState,
-    val shortcutId: String? = null,
-    val parentAppLabel: String? = null,
-)
-
-data class SearchUiState(
-    val query: String = "",
-    val results: ImmutableList<SearchResult> = persistentListOf(),
-    val isSearching: Boolean = false,
-    val autoLaunchCandidate: SearchItem? = null,
-    val activeFriction: ActiveFrictionGate? = null,
-    val quickActions: ImmutableList<QuickActionUiItem> = persistentListOf(),
-    val generalSettings: GeneralSettings = GeneralSettings(),
-    val activeProfiles: ImmutableList<CustomProfile> = persistentListOf(),
-    val capabilityIssues: ImmutableList<ProfileCapabilityIssue> = persistentListOf(),
-    val breakGlassRemainingMinutes: Int = 0,
-) {
-    val isBreakGlassActive: Boolean get() = breakGlassRemainingMinutes > 0
-}
 
 class SearchViewModel(
     private val packageIndexSource: PackageIndexSource,
@@ -218,6 +188,27 @@ class SearchViewModel(
 
     private fun loadedCandidateComponents(): List<ComponentKey> = candidates.map { it.component }
 
+    private fun resolveLiveAccess(
+        component: ComponentKey,
+        dialerPkg: String = refreshDialerPackage(),
+    ): AppAccessState {
+        val isDefaultDialer = component.packageName.equals(dialerPkg, ignoreCase = true)
+        return coordinator.resolveAppAccess(component, isDefaultDialer)
+            ?: gatekeeper.resolveAccess(component, activeProfile, dialerPkg)
+    }
+
+    private fun rejectBlockedCheckpoint(component: ComponentKey) {
+        _uiState.update { current ->
+            if (current.activeFriction?.app?.component == component) {
+                current.copy(activeFriction = null)
+            } else {
+                current
+            }
+        }
+        hapticEngine.resistanceDetent()
+        refreshScheduleEvaluation()
+    }
+
     /**
      * Lazily loads the installed package index on first search interaction.
      * Must NOT be invoked eagerly during ambient home startup because [LauncherApps] label resolution
@@ -248,6 +239,14 @@ class SearchViewModel(
                                 event.component.packageName
                             },
                         )
+                        _uiState.update { current ->
+                            val activeGate = current.activeFriction
+                            if (activeGate != null && isRemovedByPackageEvent(activeGate.app.component, event)) {
+                                current.copy(activeFriction = null)
+                            } else {
+                                current
+                            }
+                        }
                         if (!event.isTemporaryUnavailable) {
                             settingsRepository?.removeApps(setOf(event.component))
                         }
@@ -265,41 +264,14 @@ class SearchViewModel(
                     is PackageChangeEvent.Removed -> null
                 }
                 candidatesMutex.withLock {
-                    candidates = when (event) {
-                        is PackageChangeEvent.Added -> {
-                            candidates.filterNot { it.component == event.component } +
-                                AppSearchCandidate(event.app.component, event.app.label)
-                        }
-                        is PackageChangeEvent.Removed -> {
-                            val isPkgLevel =
-                                event.component.activityName == PackageChangeEvent.Removed.PACKAGE_LEVEL_ACTIVITY
-                            candidates.filterNot { candidate ->
-                                candidate.component == event.component ||
-                                    (
-                                        isPkgLevel &&
-                                            candidate.component.packageName == event.component.packageName &&
-                                            candidate.component.userSerial == event.component.userSerial
-                                        )
-                            }
-                        }
-                        is PackageChangeEvent.Changed -> {
-                            candidates.filterNot { it.component == event.component } +
-                                AppSearchCandidate(event.app.component, event.app.label)
-                        }
-                    }
-                    shortcutCandidates = if (refreshedShortcuts != null) {
-                        refreshedShortcuts.map { ShortcutSearchCandidate(it) }
-                    } else {
-                        val remainingPkgUsers = candidates.mapTo(hashSetOf()) {
-                            it.component.packageName to it.component.userSerial
-                        }
-                        val removedComp = (event as PackageChangeEvent.Removed).component
-                        shortcutCandidates.filter { candidate ->
-                            val parent = candidate.shortcut.parentComponent
-                            parent != removedComp &&
-                                (parent.packageName to parent.userSerial) in remainingPkgUsers
-                        }
-                    }
+                    val updatedCandidates = updateCandidatesForPackageEvent(candidates, event)
+                    candidates = updatedCandidates
+                    shortcutCandidates = updateShortcutsForPackageEvent(
+                        shortcutCandidates = shortcutCandidates,
+                        updatedCandidates = updatedCandidates,
+                        event = event,
+                        refreshedShortcuts = refreshedShortcuts,
+                    )
                 }
                 coordinator.reconcile(
                     loadedCandidateComponents = loadedCandidateComponents(),
@@ -374,6 +346,10 @@ class SearchViewModel(
     }
 
     fun openFriction(app: SearchItem.App, policy: FrictionPolicy) {
+        if (resolveLiveAccess(app.component) is AppAccessState.Blocked) {
+            rejectBlockedCheckpoint(app.component)
+            return
+        }
         if (_uiState.value.generalSettings.requireFullTypingOfGuardedApps) {
             val query = _uiState.value.query.trim()
             if (!query.equals(app.label.trim(), ignoreCase = true)) {
@@ -385,6 +361,11 @@ class SearchViewModel(
     }
 
     fun openShortcutFriction(shortcutItem: SearchItem.Shortcut, policy: FrictionPolicy) {
+        val parentComponent = shortcutItem.shortcut.parentComponent
+        if (resolveLiveAccess(parentComponent) is AppAccessState.Blocked) {
+            rejectBlockedCheckpoint(parentComponent)
+            return
+        }
         if (_uiState.value.generalSettings.requireFullTypingOfGuardedApps &&
             !matchesFullShortcutTyping(_uiState.value.query, shortcutItem)
         ) {
@@ -396,7 +377,7 @@ class SearchViewModel(
             it.copy(
                 activeFriction = ActiveFrictionGate(
                     app = SearchItem.App(
-                        component = shortcut.parentComponent,
+                        component = parentComponent,
                         label = shortcut.parentAppLabel,
                         accessState = AppAccessState.Guarded(policy),
                     ),
@@ -407,41 +388,60 @@ class SearchViewModel(
         }
     }
 
-    private fun matchesFullShortcutTyping(rawQuery: String, item: SearchItem.Shortcut): Boolean {
-        val query = rawQuery.trim()
-        val label = item.shortcut.label.trim()
-        val composite = "${item.shortcut.parentAppLabel.trim()} $label"
-        return query.equals(label, ignoreCase = true) || query.equals(composite, ignoreCase = true)
-    }
-
     fun dismissFriction() {
         _uiState.update { it.copy(activeFriction = null) }
     }
 
     /**
      * Temporarily unsuspends a Guarded [component] in Hardened Mode for the configured
-     * [com.garan.drytoast.core.model.GeneralSettings.guardedSessionGraceMinutes] duration.
+     * [com.garan.drytoast.core.model.GeneralSettings.guardedSessionGraceMinutes] duration,
+     * refusing if [component] has transitioned to [AppAccessState.Blocked].
      */
     suspend fun authorizeGuardedLaunch(component: ComponentKey): Boolean {
+        val dialerPkg = refreshDialerPackage()
+        if (resolveLiveAccess(component, dialerPkg) is AppAccessState.Blocked) {
+            return false
+        }
         val graceMinutes = _uiState.value.generalSettings.guardedSessionGraceMinutes
         return appAccessController.grantGuardedSession(
             component = component,
             graceDurationMillis = graceMinutes * 60_000L,
-            defaultDialerPackage = refreshDialerPackage(),
+            defaultDialerPackage = dialerPkg,
         )
     }
 
     /**
-     * Unsuspends [component] when Hardened Mode is active before invoking [onAuthorizedLaunch].
+     * Verifies [component] has not transitioned to [AppAccessState.Blocked] while the friction
+     * checkpoint was open, unsuspends [component] when Hardened Mode is active, and invokes
+     * [onAuthorizedLaunch].
      */
     fun confirmFrictionAndLaunch(component: ComponentKey, onAuthorizedLaunch: () -> Unit) {
-        if (!appAccessController.isDeviceOwnerFlow.value) {
+        if (resolveLiveAccess(component) is AppAccessState.Blocked) {
+            rejectBlockedCheckpoint(component)
+            return
+        }
+        if (!appAccessController.isDeviceOwner()) {
             onAuthorizedLaunch()
             return
         }
         viewModelScope.launch {
-            withContext(ioDispatcher) {
-                authorizeGuardedLaunch(component)
+            val allowed = withContext(ioDispatcher) {
+                val dialerPkg = refreshDialerPackage()
+                if (resolveLiveAccess(component, dialerPkg) is AppAccessState.Blocked) {
+                    false
+                } else {
+                    val graceMinutes = _uiState.value.generalSettings.guardedSessionGraceMinutes
+                    appAccessController.grantGuardedSession(
+                        component = component,
+                        graceDurationMillis = graceMinutes * 60_000L,
+                        defaultDialerPackage = dialerPkg,
+                    )
+                    true
+                }
+            }
+            if (!allowed) {
+                rejectBlockedCheckpoint(component)
+                return@launch
             }
             onAuthorizedLaunch()
         }
@@ -488,83 +488,34 @@ class SearchViewModel(
         cachedDialerPackage = snapshot.defaultDialerPackage
         activeProfile = snapshot.workingSet.effectiveProfile
 
-        val effectiveSettings = snapshot.settings
-        val workingSet = snapshot.workingSet
-        val dialerPkg = snapshot.defaultDialerPackage
         val now = clockSource.now()
         val nowMillis = nowEpochMillisProvider()
-
-        val quickApps = effectiveSettings.baseProfile.quickActions
-        val quickItems = quickApps.mapIndexed { index, quickApp ->
-            val comp = quickApp.component
-            val access = if (snapshot.breakGlassActive) {
-                AppAccessState.Direct
-            } else {
-                workingSet.effectiveProfile.appRules[comp]
-                    ?: cascadingEngine.resolveAppAccess(
-                        component = comp,
-                        baseProfile = effectiveSettings.baseProfile,
-                        customProfiles = effectiveSettings.customProfiles,
-                        currentDay = now.dayOfWeek,
-                        currentTime = now.timeOfDay,
-                        isDefaultDialer = comp.packageName.equals(dialerPkg, ignoreCase = true),
-                        currentLocation = snapshot.currentLocation,
-                        previouslyActiveProfileIds = snapshot.previouslyActiveProfileIds,
-                        savedTriggers = effectiveSettings.savedTriggers,
-                        previouslyActiveTriggerIds = snapshot.previouslyActiveTriggerIds,
-                        nfcLatchStates = snapshot.activeNfcLatches,
-                        nowEpochMillis = nowMillis,
-                        random = random,
-                        isBreakGlassActive = snapshot.breakGlassActive,
-                    )
-            }
-            QuickActionUiItem(
-                slotNumber = index + 1,
-                component = comp,
-                label = quickApp.label,
-                accessState = access,
-                shortcutId = quickApp.shortcutId,
-                parentAppLabel = quickApp.parentAppLabel,
-            )
-        }.toImmutableList()
-
-        val capabilityIssues = capabilityChecker
-            .findCapabilityIssues(effectiveSettings.customProfiles, effectiveSettings.savedTriggers)
-            .toImmutableList()
-
+        val quickItems = buildQuickActionUiItems(snapshot, cascadingEngine, now, nowMillis, random)
+        val capabilityIssues = resolveCapabilityIssues(capabilityChecker, snapshot)
         val snapshotCandidates = candidates
-        val snapshotShortcuts = activeShortcutCandidates(effectiveSettings.general)
+        val snapshotShortcuts = activeShortcutCandidates(snapshot.settings.general)
+
+        var dismissedBlockedFriction = false
         _uiState.update { current ->
-            val currentQuery = current.query
-            if (currentQuery.isNotBlank()) {
-                val response = searchEngine.searchWithAutoLaunch(
-                    query = currentQuery,
-                    candidates = snapshotCandidates,
-                    actions = currentActions,
-                    profile = workingSet.effectiveProfile,
-                    defaultDialerPackage = dialerPkg,
-                    shortcuts = snapshotShortcuts,
-                )
-                current.copy(
-                    generalSettings = effectiveSettings.general,
-                    quickActions = quickItems,
-                    activeProfiles = workingSet.activeProfiles.toImmutableList(),
-                    capabilityIssues = capabilityIssues,
-                    breakGlassRemainingMinutes = snapshot.breakGlassRemainingMinutes,
-                    results = response.results.toImmutableList(),
-                    autoLaunchCandidate = response.autoLaunchCandidate,
-                )
-            } else {
-                current.copy(
-                    generalSettings = effectiveSettings.general,
-                    quickActions = quickItems,
-                    activeProfiles = workingSet.activeProfiles.toImmutableList(),
-                    capabilityIssues = capabilityIssues,
-                    breakGlassRemainingMinutes = snapshot.breakGlassRemainingMinutes,
-                    results = persistentListOf(),
-                    autoLaunchCandidate = null,
-                )
-            }
+            val (nextState, dismissed) = reduceSnapshotToSearchUiState(
+                current = current,
+                snapshot = snapshot,
+                quickItems = quickItems,
+                capabilityIssues = capabilityIssues,
+                searchEngine = searchEngine,
+                snapshotCandidates = snapshotCandidates,
+                currentActions = currentActions,
+                snapshotShortcuts = snapshotShortcuts,
+                cascadingEngine = cascadingEngine,
+                now = now,
+                nowMillis = nowMillis,
+                random = random,
+            )
+            dismissedBlockedFriction = dismissed
+            nextState
+        }
+        if (dismissedBlockedFriction) {
+            hapticEngine.resistanceDetent()
         }
     }
 
@@ -585,61 +536,34 @@ class SearchViewModel(
 
     fun setProfile(profile: Profile) {
         activeProfile = profile
+        val dialerPkg = currentDialerPackage
+        var dismissedBlockedFriction = false
+        _uiState.update { current ->
+            val currentGate = current.activeFriction
+            val shouldDismiss = currentGate != null &&
+                gatekeeper.resolveAccess(currentGate.app.component, profile, dialerPkg) is AppAccessState.Blocked
+            dismissedBlockedFriction = shouldDismiss
+            if (shouldDismiss) current.copy(activeFriction = null) else current
+        }
+        if (dismissedBlockedFriction) {
+            hapticEngine.resistanceDetent()
+        }
         val currentQuery = _uiState.value.query
         if (currentQuery.isNotBlank()) {
             performSearch(currentQuery)
         }
     }
 
-    fun evaluateLaunch(item: SearchItem): LaunchResult = when (item) {
-        is SearchItem.App -> {
-            val dialerPkg = refreshDialerPackage()
-            val isDefaultDialer = item.component.packageName.equals(dialerPkg, ignoreCase = true)
-            val effectiveAccess = coordinator.resolveAppAccess(item.component, isDefaultDialer)
-                ?: gatekeeper.resolveAccess(item.component, activeProfile, dialerPkg)
-
-            val result = when (effectiveAccess) {
-                is AppAccessState.Direct -> LaunchResult.Launched
-                is AppAccessState.Guarded -> LaunchResult.FrictionRequired(effectiveAccess.policy)
-                is AppAccessState.Blocked -> LaunchResult.Blocked
-            }
-            if (result is LaunchResult.FrictionRequired &&
-                _uiState.value.generalSettings.requireFullTypingOfGuardedApps
-            ) {
-                val query = _uiState.value.query.trim()
-                if (!query.equals(item.label.trim(), ignoreCase = true)) {
-                    hapticEngine.resistanceDetent()
-                    LaunchResult.Blocked
-                } else {
-                    result
-                }
-            } else {
-                result
-            }
+    fun evaluateLaunch(item: SearchItem): LaunchResult {
+        val (result, rejectedPartialTyping) = evaluateSearchItemLaunch(
+            item = item,
+            state = _uiState.value,
+            resolveAccess = ::resolveLiveAccess,
+        )
+        if (rejectedPartialTyping) {
+            hapticEngine.resistanceDetent()
         }
-        is SearchItem.Action -> LaunchResult.Launched
-        is SearchItem.Shortcut -> {
-            val parentComp = item.shortcut.parentComponent
-            val dialerPkg = refreshDialerPackage()
-            val isDefaultDialer = parentComp.packageName.equals(dialerPkg, ignoreCase = true)
-            val effectiveAccess = coordinator.resolveAppAccess(parentComp, isDefaultDialer)
-                ?: gatekeeper.resolveAccess(parentComp, activeProfile, dialerPkg)
-
-            val result = when (effectiveAccess) {
-                is AppAccessState.Direct -> LaunchResult.Launched
-                is AppAccessState.Guarded -> LaunchResult.FrictionRequired(effectiveAccess.policy)
-                is AppAccessState.Blocked -> LaunchResult.Blocked
-            }
-            if (result is LaunchResult.FrictionRequired &&
-                _uiState.value.generalSettings.requireFullTypingOfGuardedApps &&
-                !matchesFullShortcutTyping(_uiState.value.query, item)
-            ) {
-                hapticEngine.resistanceDetent()
-                LaunchResult.Blocked
-            } else {
-                result
-            }
-        }
+        return result
     }
 
     private fun performSearch(query: String) {
