@@ -141,6 +141,8 @@ internal fun ConfigureAppsRoute(
         onSelectedFilterChange = if (isCustomProfile) null else onBaseConfigureAppsFilterChange,
         expandedAppIdOverride = if (isCustomProfile) null else baseConfigureAppsExpandedAppId,
         onExpandedAppIdChange = if (isCustomProfile) null else onBaseConfigureAppsExpandedAppIdChange,
+        isLoading = settingsUiState.isLoading && settingsUiState.availableApps.isEmpty(),
+        defaultDialerPackage = settingsUiState.defaultDialerPackage,
     )
 }
 
@@ -164,6 +166,8 @@ fun ConfigureAppsScreen(
     onSelectedFilterChange: ((AppListFilter) -> Unit)? = null,
     expandedAppIdOverride: String? = null,
     onExpandedAppIdChange: ((String?) -> Unit)? = null,
+    isLoading: Boolean = false,
+    defaultDialerPackage: String = "",
 ) {
     val hideBackArrow = LocalHideSettingsDetailBackArrow.current
     val isDefaultSettingsDetail = LocalIsDefaultSettingsDetail.current
@@ -173,6 +177,8 @@ fun ConfigureAppsScreen(
 
     val currentAssignments by rememberUpdatedState(initialAssignments)
     val currentAvailableApps by rememberUpdatedState(availableApps)
+    val currentIsLoading by rememberUpdatedState(isLoading)
+    val currentDefaultDialerPackage by rememberUpdatedState(defaultDialerPackage)
 
     fun dispatchAssignmentDelta(
         component: ComponentKey,
@@ -221,11 +227,16 @@ fun ConfigureAppsScreen(
 
     val displayItems by remember(isCustomProfile) {
         derivedStateOf {
-            buildConfigureAppDisplayItems(
-                availableApps = currentAvailableApps,
-                assignments = currentAssignments,
-                isCustomProfile = isCustomProfile,
-            )
+            if (currentIsLoading) {
+                emptyList()
+            } else {
+                buildConfigureAppDisplayItems(
+                    availableApps = currentAvailableApps,
+                    assignments = currentAssignments,
+                    isCustomProfile = isCustomProfile,
+                    defaultDialerPackage = currentDefaultDialerPackage,
+                )
+            }
         }
     }
 
@@ -382,7 +393,16 @@ fun ConfigureAppsScreen(
                     }
                 }
 
-                if (filteredItems.isEmpty()) {
+                if (isLoading) {
+                    item(key = "loading_state") {
+                        Spacer(
+                            modifier = Modifier
+                                .fillParentMaxWidth()
+                                .height(1.dp)
+                                .testTag("configure_apps_loading_state"),
+                        )
+                    }
+                } else if (filteredItems.isEmpty()) {
                     item(key = "empty_state") {
                         Box(
                             modifier = Modifier

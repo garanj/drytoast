@@ -243,11 +243,15 @@ class ProfileRuntimeCoordinator(
                         loadedCandidateComponents = loadedCandidateComponents,
                         fromRepositorySnapshot = settingsRepository != null,
                     )
+                    hadScheduledScreenOffGuardedLeaseAlarm = hasActiveScreenOffGuardedLease()
                     scheduleAlarmScheduler.syncNextScheduleAlarm(
                         profiles = snapshot.settings.customProfiles,
                         savedTriggers = snapshot.settings.savedTriggers,
                         nfcLatches = snapshot.activeNfcLatches,
-                        extraExpiryEpochMillis = nextUntil,
+                        extraExpiryEpochMillis = resolveExtraAlarmExpiryMillis(
+                            settings = snapshot.settings,
+                            breakGlassActive = snapshot.breakGlassActive,
+                        ),
                     )
                     return@withLock snapshot
                 }
@@ -297,11 +301,15 @@ class ProfileRuntimeCoordinator(
                     loadedCandidateComponents = loadedCandidateComponents,
                     fromRepositorySnapshot = settingsRepository != null,
                 )
+                hadScheduledScreenOffGuardedLeaseAlarm = hasActiveScreenOffGuardedLease()
                 scheduleAlarmScheduler.syncNextScheduleAlarm(
                     profiles = snapshot.settings.customProfiles,
                     savedTriggers = snapshot.settings.savedTriggers,
                     nfcLatches = snapshot.activeNfcLatches,
-                    extraExpiryEpochMillis = snapshot.settings.breakGlassUntilEpochMillis?.takeIf { it > nowMillis },
+                    extraExpiryEpochMillis = resolveExtraAlarmExpiryMillis(
+                        settings = snapshot.settings,
+                        breakGlassActive = snapshot.breakGlassActive,
+                    ),
                 )
                 snapshot
             } finally {

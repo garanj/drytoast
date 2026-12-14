@@ -484,6 +484,56 @@ class AndroidLocationSourceTest {
             assertThat(nullManagerSource.currentLocation.value).isNull()
         }
 
+    @Test
+    @Config(sdk = [34], shadows = [ThrowingLocationManagerShadow::class])
+    fun refreshLocation_neverOverwritesNewerActiveListenerFixWithOlderCachedLastKnownLocation() = runTest {
+        var fakeClockMs = 1_000_000L
+        var fakeElapsedNanos = 1_000_000_000_000L
+        // Seed a stale cached lastKnownLocation (> 2 min old) at Home (51.5000, -0.1200)
+        val staleHomeFix = buildLocation(
+            provider = LocationManager.NETWORK_PROVIDER,
+            lat = 51.5000,
+            lon = -0.1200,
+            elapsedNanos = fakeElapsedNanos - 200_000_000_000L,
+            wallClockMs = fakeClockMs - 200_000L,
+        )
+        setCachedFix(LocationManager.NETWORK_PROVIDER, staleHomeFix)
+        shadowOf(locationManager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
+        ThrowingLocationManagerShadow.shouldThrow = false
+        ThrowingLocationManagerShadow.lastRegisteredListener = null
+
+        val source = AndroidLocationSource(
+            context = context,
+            clockMs = { fakeClockMs },
+        )
+
+        // 1. Initial refresh returns stale Home fix and triggers bounded one-shot listener
+        assertThat(source.refreshLocation()).isEqualTo(LocationFix(51.5000, -0.1200))
+        val listener = ThrowingLocationManagerShadow.lastRegisteredListener
+        assertThat(listener).isNotNull()
+
+        // 2. Active listener delivers a fresh Office fix WITHOUT updating LocationManager.getLastKnownLocation
+        fakeClockMs += 500L
+        fakeElapsedNanos += 500_000_000L
+        val freshOfficeLocation = buildLocation(
+            provider = LocationManager.NETWORK_PROVIDER,
+            lat = 51.5200,
+            lon = -0.0900,
+            elapsedNanos = fakeElapsedNanos,
+            wallClockMs = fakeClockMs,
+        )
+        listener!!.onLocationChanged(freshOfficeLocation)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertThat(source.currentLocation.value).isEqualTo(LocationFix(51.5200, -0.0900))
+
+        // 3. Subsequent refreshLocation() 5 seconds later must NOT revert currentLocation back to staleHomeFix!
+        fakeClockMs += 5_000L
+        fakeElapsedNanos += 5_000_000_000L
+        val afterSecondRefresh = source.refreshLocation()
+        assertThat(afterSecondRefresh).isEqualTo(LocationFix(51.5200, -0.0900))
+        assertThat(source.currentLocation.value).isEqualTo(LocationFix(51.5200, -0.0900))
+    }
+
     @Implements(LocationManager::class)
     class ThrowingLocationManagerShadow : ShadowLocationManager() {
         @Implementation

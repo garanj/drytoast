@@ -216,6 +216,79 @@ class ProfileRuntimeCoordinatorTest {
             .isEqualTo(AppAccessState.Blocked)
     }
 
+    @Test
+    fun `processNfcTagScan preserves screen-off guarded lease expiry alarm across regular and break-glass taps`() =
+        runTest {
+            val nowMs = 1_750_000_000_000L
+            val guardedLeaseExpiryMs = nowMs + 120_000L
+            val settingsState = MutableStateFlow(
+                DryToastSettings(
+                    general = GeneralSettings(
+                        breakGlassTagUid = "04:AA:BB:CC:DD",
+                        breakGlassDurationMinutes = 30,
+                    ),
+                ),
+            )
+            val fakeRepo = InMemoryCoordinatorSettingsRepository(settingsState)
+            val fakePackageIndex = object : PackageIndexSource {
+                override suspend fun getInstalledApps(): List<InstalledApp> = emptyList()
+                override fun observePackageChanges(): Flow<PackageChangeEvent> = emptyFlow()
+            }
+            var screenInteractive = false
+            val leaseAccessController = object : com.garan.drytoast.core.port.AppAccessController {
+                override val isDeviceOwnerFlow: StateFlow<Boolean> = MutableStateFlow(true)
+                override fun isDeviceOwner(): Boolean = true
+                override fun earliestActiveGuardedLeaseExpiryMillis(): Long = guardedLeaseExpiryMs
+                override suspend fun reconcileBlockedPackages(
+                    blockedComponents: Set<ComponentKey>,
+                    defaultDialerPackage: String,
+                    guardedComponents: Set<ComponentKey>,
+                    settingsSnapshot: DryToastSettings?,
+                ): Set<String> = emptySet()
+            }
+            val recordedExtraExpiries = mutableListOf<Long?>()
+            val spyScheduler = object : com.garan.drytoast.core.port.ScheduleAlarmScheduler {
+                override fun canScheduleExactAlarms(): Boolean = true
+                override fun syncNextScheduleAlarm(profiles: List<CustomProfile>) = Unit
+                override fun syncNextScheduleAlarm(
+                    profiles: List<CustomProfile>,
+                    savedTriggers: List<SavedTrigger>,
+                    nfcLatches: Map<String, NfcLatchState>,
+                    extraExpiryEpochMillis: Long?,
+                ) {
+                    recordedExtraExpiries.add(extraExpiryEpochMillis)
+                }
+            }
+
+            val coordinator = ProfileRuntimeCoordinator(
+                settingsRepository = fakeRepo,
+                packageIndexSourceProvider = { fakePackageIndex },
+                dialerPackageResolver = { "com.android.dialer" },
+                appAccessController = leaseAccessController,
+                scheduleAlarmScheduler = spyScheduler,
+                clockSource = { LocalDayTime(DayOfWeek.MONDAY, TimeOfDay(10, 0), "2026-03-02") },
+                nowEpochMillisProvider = { nowMs },
+                isScreenInteractiveProvider = { screenInteractive },
+            )
+
+            // 1. Regular/unrecognized NFC scan while screen is non-interactive must keep guardedLeaseExpiryMs
+            coordinator.processNfcTagScan("04:11:22:33:44")
+            assertThat(recordedExtraExpiries.last()).isEqualTo(guardedLeaseExpiryMs)
+
+            // 2. Break-Glass activation while non-interactive picks min(breakGlassExpiry, guardedLeaseExpiryMs)
+            coordinator.processNfcTagScan("04:AA:BB:CC:DD")
+            assertThat(recordedExtraExpiries.last()).isEqualTo(guardedLeaseExpiryMs)
+
+            // 3. Tapping Break-Glass again to deactivate Break-Glass must fall back to guardedLeaseExpiryMs (not null)
+            coordinator.processNfcTagScan("04:AA:BB:CC:DD")
+            assertThat(recordedExtraExpiries.last()).isEqualTo(guardedLeaseExpiryMs)
+
+            // 4. Subsequent reconcile after screen becomes interactive clears the pocket-expiry alarm
+            screenInteractive = true
+            coordinator.reconcile(syncAlarms = false)
+            assertThat(recordedExtraExpiries.last()).isNull()
+        }
+
     private open class InMemoryCoordinatorSettingsRepository(private val state: MutableStateFlow<DryToastSettings>) :
         SettingsRepository {
         override fun observeSettings(): Flow<DryToastSettings> = state

@@ -281,6 +281,37 @@ class HomeHelpBottomSheetTest {
             .isEqualTo("Dry Toast 1.5.0 (150) · Hardened Mode: Not enabled")
     }
 
+    @Test
+    fun homeScreen_helpSheet_survivesBackToBackMultiStageRecreationsBeforeAnimationFramesTick() {
+        val viewModel = SearchViewModel(packageIndexSource = fakePackageIndexSource)
+        val launcher = FakeAppLauncher()
+        val restorationTester = StateRestorationTester(composeTestRule)
+
+        restorationTester.setContent {
+            DryToastTheme {
+                DryToastHomeScreen(
+                    viewModel = viewModel,
+                    appLauncher = launcher,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag(HOME_HELP_BUTTON_TEST_TAG).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(HOME_HELP_SHEET_TEST_TAG).assertIsDisplayed()
+
+        composeTestRule.mainClock.autoAdvance = false
+        try {
+            restorationTester.emulateSavedInstanceStateRestore()
+            restorationTester.emulateSavedInstanceStateRestore()
+
+            composeTestRule.onNodeWithTag(HOME_HELP_SHEET_TEST_TAG).assertIsDisplayed()
+            composeTestRule.onNodeWithText("Launch & Search", substring = true).assertIsDisplayed()
+        } finally {
+            composeTestRule.mainClock.autoAdvance = true
+        }
+    }
+
     private class RecordingHapticEngine : HapticEngine {
         var rotaryDetentCount = 0
             private set

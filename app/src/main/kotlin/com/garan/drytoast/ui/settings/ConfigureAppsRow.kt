@@ -52,6 +52,7 @@ internal fun buildConfigureAppDisplayItems(
     availableApps: List<InstalledApp>,
     assignments: Map<ComponentKey, AppAssignment>,
     isCustomProfile: Boolean,
+    defaultDialerPackage: String = "",
 ): List<ConfigureAppDisplayItem> {
     if (assignments.isEmpty()) {
         val alreadySorted = availableApps.zipWithNext().all { (a, b) ->
@@ -81,6 +82,7 @@ internal fun buildConfigureAppDisplayItems(
     val uninstalledByPkgUser = LinkedHashMap<Pair<String, Long>, MutableList<Map.Entry<ComponentKey, AppAssignment>>>()
 
     for (entry in assignments.entries) {
+        if (defaultDialerPackage.isNotBlank() && entry.key.packageName == defaultDialerPackage) continue
         if (entry.key in installedComponentSet) continue
         val pkgUser = entry.key.packageName to entry.key.userSerial
         if (pkgUser in installedPkgUsers) {

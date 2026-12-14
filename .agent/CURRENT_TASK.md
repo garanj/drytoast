@@ -1,12 +1,14 @@
 # Current Task
 
-- **Issue:** [#323](https://github.com/garanj/drytoast/issues/323) (`refactor(ui): decompose Profile & Trigger editor sheets, localize Profiles/Triggers across 10 locales, and add locale/clock/shortcut polish`)
-- **Branch:** `refactor/323-sheets-split-i18n-and-locale-polish`
+- **Issue:** [#325](https://github.com/garanj/drytoast/issues/325) (`fix(stability): post-sweep regression fixes, defensive DataStore/DPC self-healing, and CI release migration gates`)
+- **Branch:** `fix/325-stability-and-migration-gates`
 - **Status:** Ready for Review
 
 ## Checklist
-- [x] Write TDD tests for warm-process locale refresh (`SearchViewModel`), `SearchItem.Shortcut` long-press App Info (`DryToastSearchSurface`), 12h/24h `DateFormat.is24HourFormat` (`DryToastTimeInputDialog`), and localized Profiles/Triggers rendering.
-- [x] `BUG-11b` & `BUG-10a` & `BUG-10b`: Enable `SearchItem.Shortcut` long-press in `DryToastSearchSurface`, add lazy-safe `onLocaleChanged` to `SearchViewModel` / `SettingsViewModel` / `MainActivity`, and respect `DateFormat.is24HourFormat` in `DryToastTimeInputDialog`.
-- [x] `DEBT-4`: Eliminate vestigial `ProfileEditorSheet` wrapper, split `TriggerEditorSheet.kt` (`909` LOC) + `DryToastTimeInputDialog.kt` and `ProfileRulesEditorSheet.kt` (`649` LOC) + `ProfileRuleComponents.kt` under `~600` LOC, and add them to `ArchitectureAndConfigGuardTest`.
-- [x] `BUG-10c`: Extract all remaining hardcoded English strings in Profiles & Triggers into `values/strings.xml` and all 9 translated `values-*/strings.xml` files (`de`, `es`, `fr`, `it`, `ja`, `nl`, `pl`, `pt-rBR`, `sv`).
-- [x] Run full PR gates (`./gradlew spotlessCheck verifyArchitectureGuardrails lintRelease test`) and open PR assigned to `garanj`.
+- [x] Write Red TDD unit tests across `:core`, `:data`, and `:app` for all 8 post-sweep regression fixes and 4 defensive DataStore/DPC self-healing hardenings.
+- [x] Implement `:core` fix (`ProfileRuntimeCoordinator.processNfcTagScan` preserving screen-off Guarded lease alarm via `resolveExtraAlarmExpiryMillis`).
+- [x] Implement `:data` fixes & persistence hardenings (`ReplaceFileCorruptionHandler`, coupled `CUSTOM_PROFILES` + `SAVED_TRIGGERS` writes and per-section `runCatching` barriers in `DataStoreSettingsMapper`, finite-`Double` validation in `DataStoreSettingsJsonCodec`, authoritative `AndroidPackageIndexSource` component cache lifecycle, `ACTION_SCREEN_ON` hook in `AndroidAntiMetricsRepository`, and `lastActiveLocationSample` retention in `AndroidLocationSource`).
+- [x] Implement `:app` fixes & DPC self-healing (cold-start orphan OS-suspension sweep in `AndroidAppAccessController` + `DpcPolicyBridge`, non-keyguard wake `lastObservedScreenInteractive` reset + loop-free `startLocationLifecycleMonitor()` in `DryToastAppContainer`, `ConfigureAppsScreen` `isLoading` + active `ROLE_DIALER` filtering, and `HomeHelpBottomSheet` `rememberRestorableModalBottomSheetState()`).
+- [x] Build Layer 1 CI Release Migration Suite (`v0.2.4`, `v0.4.0`, `v0.5.3` binary `.preferences_pb` & `.json` backup golden fixtures + `DataStoreReleaseMigrationTest`).
+- [x] Build & locally verify Layer 2 Headless Emulator CI Upgrade Gate (`scripts/test-emulator-upgrade.sh` + `.github/workflows/ci.yml` integration).
+- [x] Pass full PR acceptance gates (`./gradlew spotlessCheck verifyArchitectureGuardrails lintRelease test`) and open PR assigned to `garanj`.

@@ -107,10 +107,22 @@ class DryToastAppContainer(context: Context) {
                 }
             },
             onUnlockListener = {
-                lastObservedScreenInteractive = true
+                lastObservedScreenInteractive = null
                 lastBackgroundReconcileJobForTesting = backgroundScope.launch {
                     reconcileDpcFromSettings(syncAlarms = true)
                     ScheduleTransitionNotifier.notifyTransition()
+                }
+            },
+            onScreenOnListener = {
+                val keyguardLocked =
+                    (appContext.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager)
+                        ?.isKeyguardLocked == true
+                if (!keyguardLocked) {
+                    lastObservedScreenInteractive = null
+                    lastBackgroundReconcileJobForTesting = backgroundScope.launch {
+                        reconcileDpcFromSettings(syncAlarms = true)
+                        ScheduleTransitionNotifier.notifyTransition()
+                    }
                 }
             },
         )
@@ -476,7 +488,6 @@ class DryToastAppContainer(context: Context) {
                                 syncAlarms = true,
                                 refreshLocationOnGeo = false,
                             )
-                            ScheduleTransitionNotifier.notifyTransition()
                         }
                     }
                     lastBackgroundReconcileJobForTesting = job

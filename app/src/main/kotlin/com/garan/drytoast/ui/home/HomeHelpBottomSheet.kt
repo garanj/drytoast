@@ -25,7 +25,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -39,6 +38,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
 import com.garan.drytoast.ui.settings.DryToastIcons
+import com.garan.drytoast.ui.settings.rememberRestorableModalBottomSheetState
 
 const val HOME_HELP_SHEET_TEST_TAG = "home_help_sheet"
 const val HOME_HELP_DOCS_BUTTON_TEST_TAG = "home_help_docs_button"
@@ -54,7 +54,7 @@ const val HOME_HELP_CLOSE_BUTTON_TEST_TAG = "home_help_close_button"
 internal fun HomeHelpBottomSheet(onDismiss: () -> Unit, onOpenDocumentation: ((String) -> Unit)? = null) {
     val context = LocalContext.current
     val docsUrl = stringResource(R.string.docs_website_url)
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberRestorableModalBottomSheetState()
     val openDocsHandler: () -> Unit = {
         if (onOpenDocumentation != null) {
             onOpenDocumentation(docsUrl)

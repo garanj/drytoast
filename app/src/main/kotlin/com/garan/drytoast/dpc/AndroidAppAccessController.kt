@@ -75,6 +75,7 @@ class AndroidAppAccessController(
     private var lastOwnerName: String? = null
     private var lastLockScreenInfo: String? = null
     private var hasPendingRetry: Boolean = false
+    private var hasCompletedColdSuspensionSweep: Boolean = false
     private val consecutiveSuspendFailures = mutableMapOf<String, Int>()
     private val osRefusedSuspendPackages = mutableSetOf<String>()
 
@@ -177,6 +178,7 @@ class AndroidAppAccessController(
     ): Set<String> = mutex.withLock {
         if (!isDeviceOwner()) {
             isSelfProtectionApplied = false
+            hasCompletedColdSuspensionSweep = false
             clearOsRefusedCacheLocked()
             invalidateFastPathLocked()
             return emptySet()
@@ -253,8 +255,21 @@ class AndroidAppAccessController(
             recomputeNextLeaseExpiryLocked()
         }
 
-        val previouslySuspended = (lastSuspendedPackages + currentSettings.dpcSuspendedPackages)
-            .filterTo(linkedSetOf()) { pkg -> bridge.isPackageInstalled(pkg) }
+        val recoveredOsSuspended = if (!hasCompletedColdSuspensionSweep &&
+            lastSuspendedPackages.isEmpty() &&
+            currentSettings.dpcSuspendedPackages.isEmpty()
+        ) {
+            hasCompletedColdSuspensionSweep = true
+            bridge.resolveOsSuspendedPackages(adminComponent)
+        } else {
+            hasCompletedColdSuspensionSweep = true
+            emptySet()
+        }
+        val previouslySuspended = (
+            lastSuspendedPackages +
+                currentSettings.dpcSuspendedPackages +
+                recoveredOsSuspended
+            ).filterTo(linkedSetOf()) { pkg -> bridge.isPackageInstalled(pkg) }
 
         // Prime Invariant #2 (Universal Dialer Safety Invariant) + Active System Service Safety:
         // Never suspend the default dialer, Dry Toast itself, core system packages, active/enabled IMEs,
@@ -476,7 +491,17 @@ class AndroidAppAccessController(
                 addAll(profile.appAssignments.keys.map { it.packageName })
             }
         }
-        val packagesToUnsuspend = (lastSuspendedPackages + settings.dpcSuspendedPackages + configuredPackages)
+        val recoveredOsSuspended = if (lastSuspendedPackages.isEmpty() && settings.dpcSuspendedPackages.isEmpty()) {
+            bridge.resolveOsSuspendedPackages(adminComponent)
+        } else {
+            emptySet()
+        }
+        val packagesToUnsuspend = (
+            lastSuspendedPackages +
+                settings.dpcSuspendedPackages +
+                configuredPackages +
+                recoveredOsSuspended
+            )
             .filter { pkg -> isSuspendablePackage(pkg, defaultDialerPackage = "") && bridge.isPackageInstalled(pkg) }
             .sorted()
             .toTypedArray()
@@ -511,6 +536,7 @@ class AndroidAppAccessController(
         lastOwnerName = null
         lastLockScreenInfo = null
         isSelfProtectionApplied = false
+        hasCompletedColdSuspensionSweep = false
         if (settings.dpcSuspendedPackages.isNotEmpty()) {
             settingsRepository.updateDpcSuspendedPackages(emptySet())
         }

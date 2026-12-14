@@ -514,17 +514,24 @@ internal object DataStoreSettingsJsonCodec {
                     )
                 }
             }
-            "GEO" -> ProfileTrigger.Geo(
-                GeoTrigger(
-                    latitude = triggerObj.optDouble("latitude", 0.0).coerceIn(-90.0, 90.0),
-                    longitude = triggerObj.optDouble("longitude", 0.0).coerceIn(-180.0, 180.0),
-                    radiusMeters = triggerObj.optInt("radiusMeters", GeoTrigger.DEFAULT_RADIUS_METERS)
-                        .coerceAtLeast(1),
-                    mode = runCatching {
-                        GeoTriggerMode.valueOf(triggerObj.optString("mode", GeoTriggerMode.INSIDE.name))
-                    }.getOrDefault(GeoTriggerMode.INSIDE),
-                ),
-            )
+            "GEO" -> {
+                val rawLat = triggerObj.optDouble("latitude", Double.NaN)
+                val rawLon = triggerObj.optDouble("longitude", Double.NaN)
+                require(rawLat.isFinite() && rawLon.isFinite()) {
+                    "GeoTrigger coordinates must be finite"
+                }
+                ProfileTrigger.Geo(
+                    GeoTrigger(
+                        latitude = rawLat.coerceIn(-90.0, 90.0),
+                        longitude = rawLon.coerceIn(-180.0, 180.0),
+                        radiusMeters = triggerObj.optInt("radiusMeters", GeoTrigger.DEFAULT_RADIUS_METERS)
+                            .coerceAtLeast(1),
+                        mode = runCatching {
+                            GeoTriggerMode.valueOf(triggerObj.optString("mode", GeoTriggerMode.INSIDE.name))
+                        }.getOrDefault(GeoTriggerMode.INSIDE),
+                    ),
+                )
+            }
             "NFC" -> {
                 val mode = runCatching {
                     NfcTriggerMode.valueOf(triggerObj.optString("mode", NfcTriggerMode.TOGGLE_ON_TAP.name))

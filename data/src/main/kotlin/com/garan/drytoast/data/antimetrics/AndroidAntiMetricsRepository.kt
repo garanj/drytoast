@@ -31,6 +31,7 @@ class AndroidAntiMetricsRepository(
     registerSystemReceiver: Boolean = true,
     private val onScreenOffListener: (() -> Unit)? = null,
     private val onUnlockListener: (() -> Unit)? = null,
+    private val onScreenOnListener: (() -> Unit)? = null,
 ) : AntiMetricsRepository {
 
     private val appContext = context.applicationContext ?: context
@@ -48,6 +49,7 @@ class AndroidAntiMetricsRepository(
             synchronized(lock) {
                 val filter = IntentFilter().apply {
                     addAction(Intent.ACTION_SCREEN_OFF)
+                    addAction(Intent.ACTION_SCREEN_ON)
                     addAction(Intent.ACTION_USER_PRESENT)
                     addAction(Intent.ACTION_DATE_CHANGED)
                     addAction(Intent.ACTION_TIME_CHANGED)
@@ -57,6 +59,7 @@ class AndroidAntiMetricsRepository(
                     override fun onReceive(c: Context?, intent: Intent?) {
                         when (intent?.action) {
                             Intent.ACTION_SCREEN_OFF -> onScreenOff()
+                            Intent.ACTION_SCREEN_ON -> onScreenOnListener?.invoke()
                             Intent.ACTION_USER_PRESENT -> onUnlock()
                             Intent.ACTION_DATE_CHANGED,
                             Intent.ACTION_TIME_CHANGED,
@@ -65,7 +68,7 @@ class AndroidAntiMetricsRepository(
                         }
                     }
                 }
-                // All 5 actions in `filter` are kernel-enforced AOSP `<protected-broadcast>`s (unspoofable
+                // All 6 actions in `filter` are kernel-enforced AOSP `<protected-broadcast>`s (unspoofable
                 // by third-party apps). `RECEIVER_EXPORTED` is required on Android 14+ because
                 // `ACTION_USER_PRESENT` is broadcast by `com.android.systemui` (an app-range UID, not
                 // `SYSTEM_UID = 1000`), which `BroadcastQueue` silently drops under `RECEIVER_NOT_EXPORTED`.

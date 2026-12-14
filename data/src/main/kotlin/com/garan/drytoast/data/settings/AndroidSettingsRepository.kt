@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.provider.Settings
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -33,7 +34,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "dry_toast_settings")
+internal fun settingsCorruptionHandler(): ReplaceFileCorruptionHandler<Preferences> =
+    ReplaceFileCorruptionHandler { emptyPreferences() }
+
+val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "dry_toast_settings",
+    corruptionHandler = settingsCorruptionHandler(),
+)
 
 /**
  * Android DataStore adapter implementing [SettingsRepository] by delegating all normalization,

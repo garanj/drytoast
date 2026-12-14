@@ -91,19 +91,23 @@ internal class DataStoreSettingsMapper {
             if (stagedShadowRaw == cachedStagedShadowRaw) {
                 cachedStagedShadow
             } else {
-                val parsed = DataStoreSettingsJsonCodec.deserializeStagedSnapshot(
-                    raw = stagedShadowRaw,
-                    runtimeGeneralSource = live.general,
-                )
+                val parsed = runCatching {
+                    DataStoreSettingsJsonCodec.deserializeStagedSnapshot(
+                        raw = stagedShadowRaw,
+                        runtimeGeneralSource = live.general,
+                    )
+                }.getOrNull()
                 cachedStagedShadowRaw = stagedShadowRaw
                 cachedStagedShadow = parsed
                 parsed
             }
         } ?: return PersistedSettingsState(settings = live, stagedAtBootCount = null)
 
-        val syncedShadow = rawSnapshot.copy(
-            general = rawSnapshot.general.withRuntimeFlagsFrom(live.general),
-        )
+        val syncedShadow = runCatching {
+            rawSnapshot.copy(
+                general = rawSnapshot.general.withRuntimeFlagsFrom(live.general),
+            )
+        }.getOrNull() ?: return PersistedSettingsState(settings = live, stagedAtBootCount = null)
         return PersistedSettingsState(
             settings = live.copy(stagedShadow = syncedShadow),
             stagedAtBootCount = stagedAtBootCount,
@@ -170,8 +174,9 @@ internal class DataStoreSettingsMapper {
         if (prevGen.hardenedLockScreenInfo.trim() != nextLockInfo) {
             prefs[SettingsPreferenceKeys.HARDENED_LOCK_SCREEN_INFO] = nextLockInfo
         }
+        val prevBreakGlassUid = prevGen.normalizedBreakGlassTagUid()
         val nextBreakGlassUid = nextGen.normalizedBreakGlassTagUid()
-        if (prevGen.normalizedBreakGlassTagUid() != nextBreakGlassUid) {
+        if (prevBreakGlassUid != nextBreakGlassUid) {
             if (nextBreakGlassUid == null) {
                 prefs.remove(SettingsPreferenceKeys.BREAK_GLASS_TAG_UID)
             } else {
@@ -196,13 +201,18 @@ internal class DataStoreSettingsMapper {
             prefs[SettingsPreferenceKeys.APP_ASSIGNMENTS] =
                 DataStoreSettingsJsonCodec.serializeAppAssignments(nextSettings.baseProfile.appAssignments)
         }
-        if (prevSettings.customProfiles != nextSettings.customProfiles) {
-            prefs[SettingsPreferenceKeys.CUSTOM_PROFILES] =
-                DataStoreSettingsJsonCodec.serializeCustomProfiles(nextSettings.customProfiles)
-        }
-        if (prevSettings.savedTriggers != nextSettings.savedTriggers) {
-            prefs[SettingsPreferenceKeys.SAVED_TRIGGERS] =
-                DataStoreSettingsJsonCodec.serializeSavedTriggers(nextSettings.savedTriggers)
+        if (prevSettings.customProfiles != nextSettings.customProfiles ||
+            prevSettings.savedTriggers != nextSettings.savedTriggers ||
+            prevBreakGlassUid != nextBreakGlassUid
+        ) {
+            val serializedProfiles = DataStoreSettingsJsonCodec.serializeCustomProfiles(nextSettings.customProfiles)
+            if (prefs[SettingsPreferenceKeys.CUSTOM_PROFILES] != serializedProfiles) {
+                prefs[SettingsPreferenceKeys.CUSTOM_PROFILES] = serializedProfiles
+            }
+            val serializedTriggers = DataStoreSettingsJsonCodec.serializeSavedTriggers(nextSettings.savedTriggers)
+            if (prefs[SettingsPreferenceKeys.SAVED_TRIGGERS] != serializedTriggers) {
+                prefs[SettingsPreferenceKeys.SAVED_TRIGGERS] = serializedTriggers
+            }
         }
         if (prevSettings.nfcLatches != nextSettings.nfcLatches) {
             prefs[SettingsPreferenceKeys.NFC_LATCHES] =
@@ -253,28 +263,30 @@ internal class DataStoreSettingsMapper {
     }
 
     private fun readLiveSettingsOnly(prefs: Preferences): DryToastSettings {
-        val general = GeneralSettings(
-            showUnlocks = prefs[SettingsPreferenceKeys.SHOW_UNLOCKS] ?: true,
-            showRest = prefs[SettingsPreferenceKeys.SHOW_REST] ?: true,
-            showDialerIcon = prefs[SettingsPreferenceKeys.SHOW_DIALER_ICON] ?: true,
-            showHelpIcon = prefs[SettingsPreferenceKeys.SHOW_HELP_ICON] ?: true,
-            showAppShortcutsInSearch = prefs[SettingsPreferenceKeys.SHOW_APP_SHORTCUTS_IN_SEARCH] ?: true,
-            requireFullTypingOfGuardedApps = prefs[SettingsPreferenceKeys.REQUIRE_FULL_TYPING] ?: false,
-            requireRebootForSettingsChange = prefs[SettingsPreferenceKeys.REQUIRE_REBOOT] ?: false,
-            hasSeenFirstRunHint = prefs[SettingsPreferenceKeys.HAS_SEEN_FIRST_RUN_HINT] ?: false,
-            hasCompletedOnboarding = prefs[SettingsPreferenceKeys.HAS_COMPLETED_ONBOARDING] ?: false,
-            guardedSessionGraceMinutes = prefs[SettingsPreferenceKeys.GUARDED_SESSION_GRACE_MINUTES]
-                ?: GeneralSettings.DEFAULT_GUARDED_SESSION_GRACE_MINUTES,
-            blockNewAppInstalls = prefs[SettingsPreferenceKeys.BLOCK_NEW_APP_INSTALLS] ?: false,
-            hardenedOwnerName = prefs[SettingsPreferenceKeys.HARDENED_OWNER_NAME].orEmpty(),
-            hardenedLockScreenInfo = prefs[SettingsPreferenceKeys.HARDENED_LOCK_SCREEN_INFO].orEmpty(),
-            breakGlassTagUid = prefs[SettingsPreferenceKeys.BREAK_GLASS_TAG_UID],
-            breakGlassDurationMinutes = prefs[SettingsPreferenceKeys.BREAK_GLASS_DURATION_MINUTES]
-                ?: GeneralSettings.DEFAULT_BREAK_GLASS_DURATION_MINUTES,
-            themeMode = prefs[SettingsPreferenceKeys.THEME_MODE]?.let { raw ->
-                runCatching { ThemeMode.valueOf(raw) }.getOrNull()
-            } ?: ThemeMode.DARK,
-        ).let(SettingsNormalizer::normalizeGeneral)
+        val general = runCatching {
+            GeneralSettings(
+                showUnlocks = prefs[SettingsPreferenceKeys.SHOW_UNLOCKS] ?: true,
+                showRest = prefs[SettingsPreferenceKeys.SHOW_REST] ?: true,
+                showDialerIcon = prefs[SettingsPreferenceKeys.SHOW_DIALER_ICON] ?: true,
+                showHelpIcon = prefs[SettingsPreferenceKeys.SHOW_HELP_ICON] ?: true,
+                showAppShortcutsInSearch = prefs[SettingsPreferenceKeys.SHOW_APP_SHORTCUTS_IN_SEARCH] ?: true,
+                requireFullTypingOfGuardedApps = prefs[SettingsPreferenceKeys.REQUIRE_FULL_TYPING] ?: false,
+                requireRebootForSettingsChange = prefs[SettingsPreferenceKeys.REQUIRE_REBOOT] ?: false,
+                hasSeenFirstRunHint = prefs[SettingsPreferenceKeys.HAS_SEEN_FIRST_RUN_HINT] ?: false,
+                hasCompletedOnboarding = prefs[SettingsPreferenceKeys.HAS_COMPLETED_ONBOARDING] ?: false,
+                guardedSessionGraceMinutes = prefs[SettingsPreferenceKeys.GUARDED_SESSION_GRACE_MINUTES]
+                    ?: GeneralSettings.DEFAULT_GUARDED_SESSION_GRACE_MINUTES,
+                blockNewAppInstalls = prefs[SettingsPreferenceKeys.BLOCK_NEW_APP_INSTALLS] ?: false,
+                hardenedOwnerName = prefs[SettingsPreferenceKeys.HARDENED_OWNER_NAME].orEmpty(),
+                hardenedLockScreenInfo = prefs[SettingsPreferenceKeys.HARDENED_LOCK_SCREEN_INFO].orEmpty(),
+                breakGlassTagUid = prefs[SettingsPreferenceKeys.BREAK_GLASS_TAG_UID],
+                breakGlassDurationMinutes = prefs[SettingsPreferenceKeys.BREAK_GLASS_DURATION_MINUTES]
+                    ?: GeneralSettings.DEFAULT_BREAK_GLASS_DURATION_MINUTES,
+                themeMode = prefs[SettingsPreferenceKeys.THEME_MODE]?.let { raw ->
+                    runCatching { ThemeMode.valueOf(raw) }.getOrNull()
+                } ?: ThemeMode.DARK,
+            ).let(SettingsNormalizer::normalizeGeneral)
+        }.getOrElse { GeneralSettings() }
 
         val breakGlassUntilEpochMillis =
             prefs[SettingsPreferenceKeys.BREAK_GLASS_UNTIL_EPOCH_MILLIS]?.takeIf { it > 0L }
@@ -283,7 +295,9 @@ internal class DataStoreSettingsMapper {
         val dpcSuspendedPackages = if (dpcSuspendedPackagesRaw.isBlank()) {
             emptySet()
         } else {
-            SettingsNormalizer.normalizeDpcSuspendedPackages(dpcSuspendedPackagesRaw.split(";").toSet())
+            runCatching {
+                SettingsNormalizer.normalizeDpcSuspendedPackages(dpcSuspendedPackagesRaw.split(";").toSet())
+            }.getOrDefault(emptySet())
         }
 
         val defaultFriction = prefs[SettingsPreferenceKeys.DEFAULT_FRICTION]?.let { raw ->
@@ -308,7 +322,11 @@ internal class DataStoreSettingsMapper {
             quickActions = if (quickActionsRaw == cachedQuickActionsRaw) {
                 cachedQuickActions
             } else {
-                val parsed = DataStoreSettingsJsonCodec.deserializeQuickActions(quickActionsRaw)
+                val parsed = runCatching {
+                    SettingsNormalizer.normalizeQuickActions(
+                        DataStoreSettingsJsonCodec.deserializeQuickActions(quickActionsRaw),
+                    )
+                }.getOrDefault(emptyList())
                 cachedQuickActionsRaw = quickActionsRaw
                 cachedQuickActions = parsed
                 parsed
@@ -317,7 +335,9 @@ internal class DataStoreSettingsMapper {
             appAssignments = if (appAssignmentsRaw == cachedAppAssignmentsRaw) {
                 cachedAppAssignments
             } else {
-                val parsed = DataStoreSettingsJsonCodec.deserializeAppAssignments(appAssignmentsRaw)
+                val parsed = runCatching {
+                    DataStoreSettingsJsonCodec.deserializeAppAssignments(appAssignmentsRaw)
+                }.getOrDefault(emptyMap())
                 cachedAppAssignmentsRaw = appAssignmentsRaw
                 cachedAppAssignments = parsed
                 parsed
@@ -331,11 +351,13 @@ internal class DataStoreSettingsMapper {
                 migratedTriggers = cachedMigratedTriggers
                 migratedProfiles = cachedMigratedProfiles
             } else {
-                val (triggersList, profilesList) = SettingsNormalizer.migrateAndNormalizeTriggersAndProfiles(
-                    triggers = DataStoreSettingsJsonCodec.deserializeSavedTriggers(savedTriggersRaw),
-                    profiles = DataStoreSettingsJsonCodec.deserializeCustomProfiles(customProfilesRaw),
-                    reservedBreakGlassTagUid = reservedBreakGlassUid,
-                )
+                val (triggersList, profilesList) = runCatching {
+                    SettingsNormalizer.migrateAndNormalizeTriggersAndProfiles(
+                        triggers = DataStoreSettingsJsonCodec.deserializeSavedTriggers(savedTriggersRaw),
+                        profiles = DataStoreSettingsJsonCodec.deserializeCustomProfiles(customProfilesRaw),
+                        reservedBreakGlassTagUid = reservedBreakGlassUid,
+                    )
+                }.getOrElse { emptyList<SavedTrigger>() to emptyList<CustomProfile>() }
                 cachedSavedTriggersRaw = savedTriggersRaw
                 cachedCustomProfilesRaw = customProfilesRaw
                 cachedBreakGlassUid = reservedBreakGlassUid
@@ -348,7 +370,9 @@ internal class DataStoreSettingsMapper {
             nfcLatches = if (nfcLatchesRaw == cachedNfcLatchesRaw) {
                 cachedNfcLatches
             } else {
-                val parsed = DataStoreSettingsJsonCodec.deserializeNfcLatches(nfcLatchesRaw)
+                val parsed = runCatching {
+                    DataStoreSettingsJsonCodec.deserializeNfcLatches(nfcLatchesRaw)
+                }.getOrDefault(emptyMap())
                 cachedNfcLatchesRaw = nfcLatchesRaw
                 cachedNfcLatches = parsed
                 parsed
@@ -357,27 +381,37 @@ internal class DataStoreSettingsMapper {
             nfcDailyUsage = if (nfcDailyUsageRaw == cachedNfcDailyUsageRaw) {
                 cachedNfcDailyUsage
             } else {
-                val parsed = DataStoreSettingsJsonCodec.deserializeNfcDailyUsage(nfcDailyUsageRaw)
+                val parsed = runCatching {
+                    DataStoreSettingsJsonCodec.deserializeNfcDailyUsage(nfcDailyUsageRaw)
+                }.getOrDefault(emptyMap())
                 cachedNfcDailyUsageRaw = nfcDailyUsageRaw
                 cachedNfcDailyUsage = parsed
                 parsed
             }
         }
 
-        return DryToastSettings(
-            general = general,
-            baseProfile = BaseProfileSettings(
+        val baseProfile = runCatching {
+            BaseProfileSettings(
                 defaultFriction = defaultFriction,
                 appAssignments = appAssignments,
                 quickActions = quickActions,
-            ),
-            customProfiles = migratedProfiles,
-            savedTriggers = migratedTriggers,
-            nfcLatches = nfcLatches,
-            nfcDailyUsage = nfcDailyUsage,
-            isSettingsLocked = isSettingsLocked,
-            dpcSuspendedPackages = dpcSuspendedPackages,
-            breakGlassUntilEpochMillis = breakGlassUntilEpochMillis,
-        )
+            )
+        }.getOrElse { BaseProfileSettings(defaultFriction = defaultFriction, appAssignments = appAssignments) }
+
+        return runCatching {
+            DryToastSettings(
+                general = general,
+                baseProfile = baseProfile,
+                customProfiles = migratedProfiles,
+                savedTriggers = migratedTriggers,
+                nfcLatches = nfcLatches,
+                nfcDailyUsage = nfcDailyUsage,
+                isSettingsLocked = isSettingsLocked,
+                dpcSuspendedPackages = dpcSuspendedPackages,
+                breakGlassUntilEpochMillis = breakGlassUntilEpochMillis,
+            )
+        }.getOrElse {
+            DryToastSettings(general = general, baseProfile = baseProfile, isSettingsLocked = isSettingsLocked)
+        }
     }
 }

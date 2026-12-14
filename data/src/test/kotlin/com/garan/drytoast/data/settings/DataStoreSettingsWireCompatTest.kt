@@ -457,4 +457,200 @@ class DataStoreSettingsWireCompatTest {
         assertThat(decodedTriggers.getValue("trig-weekend-all-day")).isEqualTo(uniformWeekendAllDay)
         assertThat(decodedTriggers.getValue("trig-mixed-all-day")).isEqualTo(mixedPerDayAllDay)
     }
+
+    @Test
+    fun legacyInlineProfileTrigger_mutatingProfileWithoutTouchingTriggers_persistsSynthesizedSavedTriggerToDisk() =
+        runTest(testDispatcher) {
+            // Seed v0.2.x legacy inline profile trigger with NO saved_triggers key on disk
+            dataStore.edit { prefs ->
+                prefs.remove(stringPreferencesKey("saved_triggers"))
+                prefs[stringPreferencesKey("custom_profiles")] = """
+                    [
+                      {
+                        "id": "legacy-focus",
+                        "name": "Deep Work",
+                        "enabled": true,
+                        "priority": 0,
+                        "defaultRule": "BLOCK_ALL",
+                        "activationRules": [],
+                        "trigger": {
+                          "type": "SCHEDULE",
+                          "days": ["MONDAY", "WEDNESDAY"],
+                          "startHour": 9,
+                          "startMinute": 0,
+                          "endHour": 12,
+                          "endMinute": 0,
+                          "sameScheduleEveryDay": true
+                        },
+                        "appAssignments": ""
+                      }
+                    ]
+                """.trimIndent()
+            }
+
+            val firstRead = repository.getSettings()
+            assertThat(firstRead.savedTriggers.map { it.id }).containsExactly("trigger-legacy-focus")
+
+            // Mutate ONLY customProfiles (e.g., user toggles profile disabled, then re-enables)
+            repository.saveCustomProfile(firstRead.customProfiles.single().copy(enabled = false))
+
+            // Cold-reload from the same DataStore -> synthesized savedTrigger MUST exist on disk!
+            val coldRepo = AndroidSettingsRepository(
+                dataStore = dataStore,
+                ioDispatcher = testDispatcher,
+                bootCountProvider = { currentBootCount },
+            )
+            val afterColdReload = coldRepo.getSettings()
+            assertThat(afterColdReload.savedTriggers).hasSize(1)
+            assertThat(afterColdReload.savedTriggers.single().id).isEqualTo("trigger-legacy-focus")
+            assertThat(afterColdReload.customProfiles.single().activationRules)
+                .containsExactly(TriggerRule(listOf("trigger-legacy-focus")))
+        }
+
+    @Test
+    fun collidingBreakGlassNfcTrigger_clearingBreakGlassUid_doesNotResurrectStrippedTriggerFromRawDisk() =
+        runTest(testDispatcher) {
+            dataStore.edit { prefs ->
+                prefs[stringPreferencesKey("break_glass_tag_uid")] = "04:A1:B2:C3"
+                prefs[stringPreferencesKey("saved_triggers")] = """
+                    [
+                      {
+                        "id": "colliding-nfc",
+                        "name": "Zombie Desk Tag",
+                        "trigger": {
+                          "type": "NFC",
+                          "mode": "TOGGLE_ON_TAP",
+                          "durationMinutes": 30,
+                          "tags": [{"uid": "04:A1:B2:C3", "label": "Emergency"}]
+                        }
+                      },
+                      {
+                        "id": "valid-nfc",
+                        "name": "Valid Desk Tag",
+                        "trigger": {
+                          "type": "NFC",
+                          "mode": "TOGGLE_ON_TAP",
+                          "durationMinutes": 30,
+                          "tags": [{"uid": "04:FF:EE:DD", "label": "Office"}]
+                        }
+                      }
+                    ]
+                """.trimIndent()
+            }
+
+            val firstReadTriggers = repository.getSettings().savedTriggersById
+            assertThat((firstReadTriggers.getValue("colliding-nfc").trigger as ProfileTrigger.Nfc).nfc.tags)
+                .isEmpty()
+            assertThat(
+                (firstReadTriggers.getValue("valid-nfc").trigger as ProfileTrigger.Nfc).nfc.tags.map {
+                    it.normalizedUid
+                },
+            ).containsExactly("04:FF:EE:DD")
+
+            // User clears Break-Glass NFC UID -> stripped zombie tag UID must NOT resurrect from raw disk!
+            repository.transformGeneralSettings { it.copy(breakGlassTagUid = null) }
+
+            val coldRepo = AndroidSettingsRepository(
+                dataStore = dataStore,
+                ioDispatcher = testDispatcher,
+                bootCountProvider = { currentBootCount },
+            )
+            val afterClearTriggers = coldRepo.getSettings().savedTriggersById
+            assertThat((afterClearTriggers.getValue("colliding-nfc").trigger as ProfileTrigger.Nfc).nfc.tags)
+                .isEmpty()
+            assertThat(
+                (afterClearTriggers.getValue("valid-nfc").trigger as ProfileTrigger.Nfc).nfc.tags.map {
+                    it.normalizedUid
+                },
+            ).containsExactly("04:FF:EE:DD")
+        }
+
+    @Test
+    fun outOfRangeScheduleHoursAndNonFiniteGeoCoordinates_skipMalformedTriggersAndIsolateSectionsWithoutCrashing() =
+        runTest(testDispatcher) {
+            dataStore.edit { prefs ->
+                prefs[booleanPreferencesKey("show_unlocks")] = false
+                prefs[stringPreferencesKey("app_assignments")] = "com.notes/com.notes.Main#0=B"
+                prefs[stringPreferencesKey("staged_shadow_settings")] = "{{not-valid-json"
+                prefs[stringPreferencesKey("saved_triggers")] = """
+                    [
+                      {
+                        "id": "bad-sched",
+                        "name": "Out Of Range Hours",
+                        "trigger": {
+                          "type": "SCHEDULE",
+                          "days": ["MONDAY"],
+                          "startHour": 99,
+                          "startMinute": -15,
+                          "endHour": -3,
+                          "endMinute": 88,
+                          "sameScheduleEveryDay": true
+                        }
+                      },
+                      {
+                        "id": "nan-geo",
+                        "name": "NaN Coordinates",
+                        "trigger": {
+                          "type": "GEO",
+                          "latitude": "NaN",
+                          "longitude": "Infinity",
+                          "radiusMeters": 200,
+                          "mode": "INSIDE"
+                        }
+                      },
+                      {
+                        "id": "valid-geo",
+                        "name": "Clamped Valid Coordinates",
+                        "trigger": {
+                          "type": "GEO",
+                          "latitude": 95.0,
+                          "longitude": -195.0,
+                          "radiusMeters": 200,
+                          "mode": "INSIDE"
+                        }
+                      }
+                    ]
+                """.trimIndent()
+            }
+
+            val loaded = repository.getSettings()
+            assertThat(loaded.general.showUnlocks).isFalse()
+            assertThat(loaded.hasPendingRebootChanges).isFalse()
+            assertThat(loaded.baseProfile.appAssignments)
+                .containsKey(ComponentKey("com.notes", "com.notes.Main", 0L))
+            assertThat(loaded.savedTriggers.map { it.id }).containsExactly("valid-geo")
+
+            val clampedGeo = (loaded.savedTriggersById.getValue("valid-geo").trigger as ProfileTrigger.Geo).geo
+            assertThat(clampedGeo.latitude).isEqualTo(90.0)
+            assertThat(clampedGeo.longitude).isEqualTo(-180.0)
+        }
+
+    @Test
+    fun truncatedOrGarbagePreferencesProtobufFile_selfHealsViaReplaceFileCorruptionHandlerOnReadAndEdit() =
+        runTest(testDispatcher) {
+            val corruptPbFile = tmpFolder.newFile("corrupt_${System.nanoTime()}.preferences_pb")
+            corruptPbFile.writeBytes(byteArrayOf(0xFF.toByte(), 0x01, 0x7F, 0x3A, 0x00, 0x99.toByte()))
+
+            val guardedStore = PreferenceDataStoreFactory.create(
+                corruptionHandler = settingsCorruptionHandler(),
+                scope = testScope,
+                produceFile = { corruptPbFile },
+            )
+            val guardedRepo = AndroidSettingsRepository(
+                dataStore = guardedStore,
+                ioDispatcher = testDispatcher,
+                bootCountProvider = { currentBootCount },
+            )
+
+            // 1. Read self-heals to default DryToastSettings instead of crashing
+            val recovered = guardedRepo.getSettings()
+            assertThat(recovered.general.showUnlocks).isTrue()
+
+            // 2. Subsequent atomic RMW edit succeeds instead of throwing CorruptionException forever!
+            guardedRepo.transformGeneralSettings { it.copy(showUnlocks = false, hardenedOwnerName = "Recovered") }
+
+            val afterWrite = guardedRepo.getSettings()
+            assertThat(afterWrite.general.showUnlocks).isFalse()
+            assertThat(afterWrite.general.hardenedOwnerName).isEqualTo("Recovered")
+        }
 }

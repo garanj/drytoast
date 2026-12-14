@@ -1,0 +1,73 @@
+{
+  "format": "drytoast-config",
+  "version": 1,
+  "encrypted": false,
+  "config": {
+    "general": {
+      "showUnlocks": false,
+      "showRest": true,
+      "showDialerIcon": false,
+      "requireFullTypingOfGuardedApps": true,
+      "requireRebootForSettingsChange": false,
+      "guardedSessionGraceMinutes": 15,
+      "blockNewAppInstalls": true,
+      "hardenedOwnerName": "Early Adopter Desk",
+      "hardenedLockScreenInfo": "Found? Email desk@example.com",
+      "breakGlassTagUid": "04:AA:11:22",
+      "breakGlassDurationMinutes": 30
+    },
+    "baseProfile": {
+      "defaultFriction": "CARET_TRACING",
+      "appAssignments": {
+        "com.instagram.android/com.instagram.mainactivity.InstagramMainActivity": {
+          "type": "BLOCKED"
+        },
+        "com.google.android.youtube/com.google.android.youtube.HomeActivity": {
+          "type": "GUARDED",
+          "frictionOverride": "DRAG_SORT"
+        }
+      },
+      "quickActions": [
+        {
+          "component": "com.simplemobiletools.notes.pro/com.simplemobiletools.notes.pro.activities.MainActivity",
+          "label": "Notes"
+        }
+      ]
+    },
+    "customProfiles": [
+      {
+        "id": "v024-inline-bedtime",
+        "name": "Night Shutdown",
+        "enabled": true,
+        "priority": 0,
+        "trigger": {
+          "type": "SCHEDULE",
+          "dailyWindows": {
+            "MONDAY": {
+              "startHour": 22,
+              "startMinute": 30,
+              "endHour": 6,
+              "endMinute": 30
+            },
+            "TUESDAY": {
+              "startHour": 22,
+              "startMinute": 30,
+              "endHour": 6,
+              "endMinute": 30
+            }
+          },
+          "sameScheduleEveryDay": true
+        },
+        "activationRules": [],
+        "appAssignments": {
+          "com.simplemobiletools.notes.pro/com.simplemobiletools.notes.pro.activities.MainActivity": {
+            "type": "STANDARD"
+          }
+        },
+        "defaultRule": "BLOCK_ALL",
+        "colorIndex": 1
+      }
+    ],
+    "savedTriggers": []
+  }
+}

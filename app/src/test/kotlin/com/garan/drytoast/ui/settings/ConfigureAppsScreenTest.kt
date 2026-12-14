@@ -626,4 +626,86 @@ class ConfigureAppsScreenTest {
             vmStore.clear()
         }
     }
+
+    @Test
+    fun configureAppsRoute_whileDeferredEnsureLoadedInFlight_neverFlashesNotInstalledAndExcludesActiveDialer() {
+        val launcherA = ComponentKey("com.multi.app", "com.multi.app.LauncherA", 0L)
+        val launcherB = ComponentKey("com.multi.app", "com.multi.app.LauncherB", 0L)
+        val activeDialerKey = ComponentKey("com.alt.dialer", "com.alt.dialer.DialtactsActivity", 0L)
+        val repo = FakeSettingsRepository(
+            com.garan.drytoast.core.model.DryToastSettings(
+                baseProfile = com.garan.drytoast.core.model.BaseProfileSettings(
+                    appAssignments = mapOf(
+                        launcherA to AppAssignment.Blocked,
+                        launcherB to AppAssignment.Guarded(),
+                        activeDialerKey to AppAssignment.Blocked,
+                    ),
+                ),
+            ),
+        )
+        val appsGate = kotlinx.coroutines.CompletableDeferred<List<InstalledApp>>()
+        val delayedIndexSource = object : com.garan.drytoast.core.port.PackageIndexSource {
+            override suspend fun getInstalledApps(): List<InstalledApp> = appsGate.await()
+            override fun observePackageChanges(): kotlinx.coroutines.flow.Flow<
+                com.garan.drytoast.core.port.PackageChangeEvent,
+                > =
+                kotlinx.coroutines.flow.emptyFlow()
+        }
+        val vmStore = androidx.lifecycle.ViewModelStore()
+        val vm = androidx.lifecycle.ViewModelProvider(
+            vmStore,
+            object : androidx.lifecycle.ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T = SettingsViewModel(
+                    packageIndexSource = delayedIndexSource,
+                    settingsRepository = repo,
+                    dialerPackageResolver = { "com.alt.dialer" },
+                    ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
+                ) as T
+            },
+        )[SettingsViewModel::class.java]
+
+        try {
+            composeTestRule.setContent {
+                val state = vm.uiState.collectAsState().value
+                DryToastTheme {
+                    ConfigureAppsRoute(
+                        profileId = null,
+                        settingsUiState = state,
+                        settingsViewModel = vm,
+                        hapticEngine = com.garan.drytoast.core.port.NoOpHapticEngine,
+                        baseConfigureAppsFilter = AppListFilter.ALL,
+                        onBaseConfigureAppsFilterChange = {},
+                        baseConfigureAppsExpandedAppId = null,
+                        onBaseConfigureAppsExpandedAppIdChange = {},
+                        onBack = {},
+                    )
+                }
+            }
+            composeTestRule.waitForIdle()
+
+            // 1. While package resolution is in flight, configured apps MUST NOT flash as "Not installed"!
+            composeTestRule.onNodeWithText("Not installed").assertDoesNotExist()
+            composeTestRule.onNodeWithText("NO APPS INSTALLED").assertDoesNotExist()
+
+            // 2. Complete package resolution: both installed sibling activities appear, while active ROLE_DIALER
+            //    ("com.alt.dialer") MUST NOT appear as "Not installed"!
+            appsGate.complete(
+                listOf(
+                    InstalledApp(launcherA, "Multi App A"),
+                    InstalledApp(launcherB, "Multi App B"),
+                    InstalledApp(activeDialerKey, "Alt Phone"),
+                ),
+            )
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithText("Multi App A").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Multi App B").assertIsDisplayed()
+            composeTestRule.onNodeWithText("com.alt.dialer").assertDoesNotExist()
+            composeTestRule.onNodeWithText("Alt Phone").assertDoesNotExist()
+            composeTestRule.onNodeWithText("Not installed").assertDoesNotExist()
+        } finally {
+            vmStore.clear()
+        }
+    }
 }

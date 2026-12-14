@@ -58,6 +58,9 @@ class AndroidLocationSource(context: Context, private val clockMs: () -> Long = 
     private val _currentLocation = MutableStateFlow<LocationFix?>(null)
     override val currentLocation: StateFlow<LocationFix?> = _currentLocation.asStateFlow()
 
+    @Volatile
+    private var lastActiveLocationSample: Location? = null
+
     private val _telemetry = MutableStateFlow(LocationTelemetry())
     override val telemetry: StateFlow<LocationTelemetry> = _telemetry.asStateFlow()
 
@@ -118,11 +121,13 @@ class AndroidLocationSource(context: Context, private val clockMs: () -> Long = 
     @SuppressLint("MissingPermission")
     override suspend fun refreshLocation(): LocationFix? {
         if (!hasLocationPermission() || !isLocationServicesEnabled()) {
+            lastActiveLocationSample = null
             _currentLocation.value = null
             return null
         }
 
         val manager = locationManager ?: run {
+            lastActiveLocationSample = null
             _currentLocation.value = null
             return null
         }
@@ -137,7 +142,7 @@ class AndroidLocationSource(context: Context, private val clockMs: () -> Long = 
             runCatching { addAll(manager.allProviders) }
         }.distinct()
 
-        var bestLocation: Location? = null
+        var bestLocation: Location? = lastActiveLocationSample?.takeIf(::isValidCoordinate)
         for (provider in candidateProviders) {
             val candidate = runCatching { manager.getLastKnownLocation(provider) }.getOrNull() ?: continue
             if (isValidCoordinate(candidate)) {
@@ -234,10 +239,12 @@ class AndroidLocationSource(context: Context, private val clockMs: () -> Long = 
                     recordFixResolved(provider, latencyMs)
 
                     if (hasLocationPermission() && isLocationServicesEnabled()) {
+                        lastActiveLocationSample = Location(location)
                         val fix = LocationFix(location.latitude, location.longitude)
                         _currentLocation.value = fix
                         onFixResolved?.invoke(fix)
                     } else {
+                        lastActiveLocationSample = null
                         onFixResolved?.invoke(null)
                     }
                 }
