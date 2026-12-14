@@ -8,6 +8,7 @@ Dry Toast (`com.garan.drytoast`) is a quiet, text-only Android launcher designed
 - **Guides (DIY NFC Blocker & Zero-Accessibility Blocking):** https://drytoast.app/guides
 - **2-Minute Walkthrough Video:** https://youtu.be/Q0iMEhKauEY
 - **Settings Lock & Hardened Mode Console:** https://drytoast.app/console
+- **Architecture & Systems Onboarding Guide:** [`ARCHITECTURE.md`](ARCHITECTURE.md)
 - **Google Play:** https://play.google.com/store/apps/details?id=com.garan.drytoast
 - **Direct APK Releases:** https://github.com/garanj/drytoast/releases/latest · [Add to Obtainium](obtainium://add/https://github.com/garanj/drytoast)
 
