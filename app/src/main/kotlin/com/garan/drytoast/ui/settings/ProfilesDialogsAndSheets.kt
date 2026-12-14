@@ -77,6 +77,7 @@ internal fun ProfilesDialogsAndSheets(
     onOpenMapApp: (LocationFix?) -> Unit,
     onRegisterNfcScanListener: (((String) -> Unit)?) -> Unit,
     onRegisterNfcRegistrationListener: (((NfcTagRegistrationResult) -> Unit)?) -> Unit,
+    reservedBreakGlassTagUid: String? = null,
 ) {
     // Edit Existing Profile (Name + AND/OR Trigger Rules)
     editingProfile?.let { profile ->
@@ -98,6 +99,7 @@ internal fun ProfilesDialogsAndSheets(
             onOpenMapApp = onOpenMapApp,
             onRegisterNfcScanListener = onRegisterNfcScanListener,
             onRegisterNfcRegistrationListener = onRegisterNfcRegistrationListener,
+            reservedBreakGlassTagUid = reservedBreakGlassTagUid,
             onSaveTrigger = { trigger ->
                 onPersistTrigger(trigger)
                 onCheckPermissionsForTriggers(listOf(trigger.trigger))
@@ -133,6 +135,7 @@ internal fun ProfilesDialogsAndSheets(
             onOpenMapApp = onOpenMapApp,
             onRegisterNfcScanListener = onRegisterNfcScanListener,
             onRegisterNfcRegistrationListener = onRegisterNfcRegistrationListener,
+            reservedBreakGlassTagUid = reservedBreakGlassTagUid,
             onSaveTrigger = { trigger ->
                 onPersistTrigger(trigger)
                 onCheckPermissionsForTriggers(listOf(trigger.trigger))
@@ -169,6 +172,7 @@ internal fun ProfilesDialogsAndSheets(
             onOpenMapApp = onOpenMapApp,
             onRegisterNfcScanListener = onRegisterNfcScanListener,
             onRegisterNfcRegistrationListener = onRegisterNfcRegistrationListener,
+            reservedBreakGlassTagUid = reservedBreakGlassTagUid,
             hapticEngine = hapticEngine,
             onSaveTrigger = { updatedName, updatedTrigger ->
                 onPersistTrigger(
@@ -194,6 +198,7 @@ internal fun ProfilesDialogsAndSheets(
             onOpenMapApp = onOpenMapApp,
             onRegisterNfcScanListener = onRegisterNfcScanListener,
             onRegisterNfcRegistrationListener = onRegisterNfcRegistrationListener,
+            reservedBreakGlassTagUid = reservedBreakGlassTagUid,
             hapticEngine = hapticEngine,
             onSaveTrigger = { name, trigger ->
                 val created = SavedTrigger(

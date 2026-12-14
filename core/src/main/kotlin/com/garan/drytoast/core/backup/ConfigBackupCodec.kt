@@ -676,6 +676,28 @@ private fun ConfigPayloadDto.toDomain(): StagedSettingsSnapshot {
         )
     }
 
+    val reservedBreakGlassUid = domainGeneral.normalizedBreakGlassTagUid()
+    if (reservedBreakGlassUid != null) {
+        for (saved in domainTriggers) {
+            val nfc = (saved.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
+            if (nfc.matchesTagUid(reservedBreakGlassUid)) {
+                throw ConfigValidationException(
+                    "general.breakGlassTagUid '$reservedBreakGlassUid' collides with NFC tag in " +
+                        "savedTrigger '${saved.id}'.",
+                )
+            }
+        }
+        for (profile in domainProfiles) {
+            val nfc = (profile.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
+            if (nfc.matchesTagUid(reservedBreakGlassUid)) {
+                throw ConfigValidationException(
+                    "general.breakGlassTagUid '$reservedBreakGlassUid' collides with NFC tag in " +
+                        "profile '${profile.id}'.",
+                )
+            }
+        }
+    }
+
     return StagedSettingsSnapshot(
         general = domainGeneral,
         baseProfile = domainBase,

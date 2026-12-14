@@ -445,6 +445,48 @@ class TypedIntentionSurfaceTest {
         assertThat(haptic.targetSnapCount).isEqualTo(1)
     }
 
+    @Test
+    fun nfdDecomposedAppLabel_completesAndUnlocksOpenButtonAndSurvivesStateRestoration() {
+        val haptic = TestHapticEngine()
+        var confirmed = false
+        val restorationTester = StateRestorationTester(composeTestRule)
+        // NFD decomposed "Poke\u0301mon" (UTF-16 length = 8; NFC "Pok\u00e9mon" length = 7)
+        val nfdLabel = "Poke\u0301mon"
+        val nfdPhrase = "Open $nfdLabel"
+
+        restorationTester.setContent {
+            DryToastTheme {
+                TypedIntentionSurface(
+                    appLabel = nfdLabel,
+                    overridePhrase = nfdPhrase,
+                    onConfirmOpen = { confirmed = true },
+                    onDismiss = {},
+                    hapticEngine = haptic,
+                )
+            }
+        }
+
+        // Type each NFC grapheme one by one (as standard Android keyboards emit precomposed 'é')
+        for (grapheme in listOf("O", "p", "e", "n", " ", "P", "o", "k", "\u00e9", "m", "o", "n")) {
+            composeTestRule.onNode(hasSetTextAction()).performTextInput(grapheme)
+            composeTestRule.waitForIdle()
+        }
+
+        assertThat(haptic.targetSnapCount).isEqualTo(1)
+        composeTestRule.onNodeWithText("Open").assertIsDisplayed()
+        val stateDesc = composeTestRule.onNodeWithTag("typed_intention_input")
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.StateDescription]
+        assertThat(stateDesc).isEqualTo("Phrase complete")
+
+        // Verify completion also survives saved-instance-state restoration without reverting to "Go back"
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Open").assertIsDisplayed().performClick()
+        assertThat(confirmed).isTrue()
+    }
+
     private class TestHapticEngine : HapticEngine {
         var rotaryDetentCount = 0
             private set

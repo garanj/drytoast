@@ -238,4 +238,28 @@ class SettingsNormalizerTest {
             .isEqualTo(1_000L + 15 * 60_000L)
         assertThat(prunedUsage.keys).containsExactly("kept-nfc")
     }
+
+    @Test
+    fun `normalizeSettings and normalizeStagedSnapshot strip reserved Break-Glass UID from profile NFC tags`() {
+        val raw = DryToastSettings(
+            general = GeneralSettings(breakGlassTagUid = "04aabbcc"),
+            savedTriggers = listOf(
+                SavedTrigger(
+                    id = "t-nfc",
+                    name = "Desk",
+                    trigger = ProfileTrigger.Nfc(
+                        NfcTrigger(
+                            tags = listOf(
+                                NfcTagEntry("04:AA:BB:CC", "Colliding"),
+                                NfcTagEntry("04:11:22:33", "Distinct"),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val normalized = SettingsNormalizer.normalizeSettings(raw)
+        val normalizedNfc = (normalized.savedTriggers.single().trigger as ProfileTrigger.Nfc).nfc
+        assertThat(normalizedNfc.tags.map { it.normalizedUid }).containsExactly("04:11:22:33")
+    }
 }

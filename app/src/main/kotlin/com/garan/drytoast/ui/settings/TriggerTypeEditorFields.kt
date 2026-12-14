@@ -243,6 +243,7 @@ internal fun NfcEditorFields(
     onTagLabelChange: (uid: String, label: String) -> Unit,
     onRemoveTag: (uid: String) -> Unit,
     lastRegistrationResult: NfcTagRegistrationResult? = null,
+    breakGlassCollisionUid: String? = null,
 ) {
     Text(
         text = "ACTIVATION MODE",
@@ -437,19 +438,25 @@ internal fun NfcEditorFields(
 
     Spacer(modifier = Modifier.height(8.dp))
 
-    val errorMessage = when (lastRegistrationResult) {
-        is NfcTagRegistrationResult.UnsupportedCard ->
-            "Unsupported card (${lastRegistrationResult.uid}) — this card does not support NDEF storage. " +
-                "Use a writable NFC tag (e.g. NTAG213/215/216)."
-        is NfcTagRegistrationResult.ReadOnlyTag ->
-            "Read-only tag (${lastRegistrationResult.uid}) — this tag is write-locked and cannot be configured for Dry Toast."
-        is NfcTagRegistrationResult.InsufficientCapacity ->
-            "Tag capacity too small (${lastRegistrationResult.maxSizeBytes} bytes) — " +
-                "Dry Toast requires at least ${lastRegistrationResult.requiredBytes} bytes."
-        is NfcTagRegistrationResult.WriteInterrupted ->
-            "Write interrupted (${lastRegistrationResult.uid}) — " +
-                "hold the tag steady against your phone for a moment to finish formatting."
-        is NfcTagRegistrationResult.Success, null -> null
+    val errorMessage = if (breakGlassCollisionUid != null) {
+        "Reserved for Break-Glass ($breakGlassCollisionUid) — this card is already assigned to Break-Glass. " +
+            "Use a separate NFC tag."
+    } else {
+        when (lastRegistrationResult) {
+            is NfcTagRegistrationResult.UnsupportedCard ->
+                "Unsupported card (${lastRegistrationResult.uid}) — this card does not support NDEF storage. " +
+                    "Use a writable NFC tag (e.g. NTAG213/215/216)."
+            is NfcTagRegistrationResult.ReadOnlyTag ->
+                "Read-only tag (${lastRegistrationResult.uid}) — this tag is write-locked and cannot be " +
+                    "configured for Dry Toast."
+            is NfcTagRegistrationResult.InsufficientCapacity ->
+                "Tag capacity too small (${lastRegistrationResult.maxSizeBytes} bytes) — " +
+                    "Dry Toast requires at least ${lastRegistrationResult.requiredBytes} bytes."
+            is NfcTagRegistrationResult.WriteInterrupted ->
+                "Write interrupted (${lastRegistrationResult.uid}) — " +
+                    "hold the tag steady against your phone for a moment to finish formatting."
+            is NfcTagRegistrationResult.Success, null -> null
+        }
     }
     val isRegistrationError = errorMessage != null
 

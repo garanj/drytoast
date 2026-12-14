@@ -824,6 +824,68 @@ class ConfigBackupCodecTest {
         assertError(fastCodec.decode(invalidJson), ConfigImportError.INVALID_CONFIG_VALUES)
     }
 
+    @Test
+    fun `breakGlassTagUid colliding with savedTrigger or profile NFC tag returns INVALID_CONFIG_VALUES`() {
+        val savedTriggerCollisionJson = wrapConfig(
+            """
+            "general": {
+              "breakGlassTagUid": "04aabbcc"
+            },
+            "savedTriggers": [
+              {
+                "id": "t-desk",
+                "name": "Desk NFC",
+                "trigger": {
+                  "type": "NFC",
+                  "tags": [{ "uid": "04:AA:BB:CC", "label": "Desk" }],
+                  "nfcMode": "TOGGLE_ON_TAP"
+                }
+              }
+            ]
+            """.trimIndent(),
+        )
+        assertError(fastCodec.decode(savedTriggerCollisionJson), ConfigImportError.INVALID_CONFIG_VALUES)
+
+        val inlineProfileCollisionJson = wrapConfig(
+            """
+            "general": {
+              "breakGlassTagUid": "04:11:22:33"
+            },
+            "customProfiles": [
+              {
+                "id": "p-focus",
+                "name": "Focus",
+                "trigger": {
+                  "type": "NFC",
+                  "tags": [{ "uid": "04-11-22-33" }],
+                  "nfcMode": "TIMED_SESSION",
+                  "durationMinutes": 30
+                }
+              }
+            ]
+            """.trimIndent(),
+        )
+        assertError(fastCodec.decode(inlineProfileCollisionJson), ConfigImportError.INVALID_CONFIG_VALUES)
+
+        val collidingSnapshot = StagedSettingsSnapshot(
+            general = GeneralSettings(breakGlassTagUid = "04:DE:AD:BE:EF"),
+            savedTriggers = listOf(
+                SavedTrigger(
+                    id = "t-bedside",
+                    name = "Bedside",
+                    trigger = ProfileTrigger.Nfc(
+                        NfcTrigger(tags = listOf(NfcTagEntry(uid = "04:de:ad:be:ef"))),
+                    ),
+                ),
+            ),
+        )
+        val encryptedCollision = fastCodec.encode(collidingSnapshot, passphrase = "secret")
+        assertError(
+            fastCodec.decode(encryptedCollision, passphrase = "secret"),
+            ConfigImportError.INVALID_CONFIG_VALUES,
+        )
+    }
+
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
