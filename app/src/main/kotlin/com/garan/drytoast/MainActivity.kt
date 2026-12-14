@@ -481,8 +481,11 @@ class MainActivity : ComponentActivity() {
                 ) as T
             },
         )[SearchViewModel::class.java]
+        val localeTags = resources.configuration.locales.toLanguageTags()
         searchViewModel.updateActions(buildLauncherActions(this))
+        searchViewModel.onLocaleChanged(localeTags)
         settingsViewModelFactory = createSettingsViewModelFactory(container)
+        activeSettingsViewModelOrNull?.onLocaleChanged(localeTags)
 
         if (container.launcherRoleController.isDefaultLauncher() && container.pendingOnboardingRoleRequest) {
             container.pendingOnboardingRoleRequest = false

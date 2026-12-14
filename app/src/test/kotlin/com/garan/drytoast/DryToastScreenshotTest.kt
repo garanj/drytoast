@@ -39,6 +39,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSettings
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
@@ -887,6 +888,7 @@ class DryToastScreenshotTest {
     @Test
     @Config(sdk = [34], qualifiers = "w891dp-h390dp-land-mdpi")
     fun snapshotTriggerTimePickerPhoneLandscape() {
+        ShadowSettings.set24HourTimeFormat(true)
         composeTestRule.setContent {
             DryToastTheme {
                 com.garan.drytoast.ui.settings.DryToastTimeInputDialog(

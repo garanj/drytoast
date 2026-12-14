@@ -40,9 +40,11 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
+import com.garan.drytoast.R
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.LocationFix
 import com.garan.drytoast.core.model.NfcTagRegistrationResult
@@ -219,14 +221,14 @@ fun ProfilesScreen(
                         title = {
                             Column {
                                 Text(
-                                    text = "Profiles",
+                                    text = stringResource(R.string.profiles_title),
                                     style = MaterialTheme.typography.titleLarge,
                                 )
                                 Text(
                                     text = if (selectedTab == ProfilesTab.PROFILES) {
-                                        "Top active profile takes precedence"
+                                        stringResource(R.string.profiles_subtitle_precedence)
                                     } else {
-                                        "Reusable conditions for activating profiles"
+                                        stringResource(R.string.triggers_subtitle_reusable)
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -238,7 +240,7 @@ fun ProfilesScreen(
                                 IconButton(onClick = onBack) {
                                     Icon(
                                         imageVector = DryToastIcons.ArrowBack,
-                                        contentDescription = "Back",
+                                        contentDescription = stringResource(R.string.onboarding_back),
                                     )
                                 }
                             }
@@ -258,9 +260,9 @@ fun ProfilesScreen(
                                 Icon(
                                     imageVector = DryToastIcons.Add,
                                     contentDescription = if (selectedTab == ProfilesTab.PROFILES) {
-                                        "Add Profile"
+                                        stringResource(R.string.profiles_action_add_profile)
                                     } else {
-                                        "Add Trigger"
+                                        stringResource(R.string.profiles_action_add_trigger)
                                     },
                                 )
                             }
@@ -289,7 +291,7 @@ fun ProfilesScreen(
                             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                             modifier = Modifier.testTag(ProfilesTestTags.TAB_PROFILES),
                         ) {
-                            Text("Profiles")
+                            Text(stringResource(R.string.profiles_title))
                         }
                         SegmentedButton(
                             selected = selectedTab == ProfilesTab.TRIGGERS,
@@ -302,7 +304,7 @@ fun ProfilesScreen(
                             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                             modifier = Modifier.testTag(ProfilesTestTags.TAB_TRIGGERS),
                         ) {
-                            Text("Triggers")
+                            Text(stringResource(R.string.triggers_tab_title))
                         }
                     }
                 }
@@ -332,6 +334,7 @@ fun ProfilesScreen(
 
             when (selectedTab) {
                 ProfilesTab.PROFILES -> {
+                    val addProfileLabel = stringResource(R.string.profiles_action_add_profile)
                     if (useTwoColumnGrid) {
                         LazyVerticalStaggeredGrid(
                             columns = StaggeredGridCells.Fixed(2),
@@ -374,7 +377,7 @@ fun ProfilesScreen(
 
                             item(key = "add_profile_row", span = StaggeredGridItemSpan.FullLine) {
                                 AddEntityOutlinedButton(
-                                    label = "Add Profile",
+                                    label = addProfileLabel,
                                     testTag = ProfilesTestTags.ADD_PROFILE_BUTTON,
                                     onClick = {
                                         hapticEngine.rotaryDetent()
@@ -429,7 +432,7 @@ fun ProfilesScreen(
 
                             item(key = "add_profile_row") {
                                 AddEntityOutlinedButton(
-                                    label = "Add Profile",
+                                    label = addProfileLabel,
                                     testTag = ProfilesTestTags.ADD_PROFILE_BUTTON,
                                     onClick = {
                                         hapticEngine.rotaryDetent()
@@ -448,6 +451,7 @@ fun ProfilesScreen(
                 }
 
                 ProfilesTab.TRIGGERS -> {
+                    val addTriggerLabel = stringResource(R.string.profiles_action_add_trigger)
                     if (useTwoColumnGrid) {
                         LazyVerticalStaggeredGrid(
                             columns = StaggeredGridCells.Fixed(2),
@@ -484,7 +488,7 @@ fun ProfilesScreen(
 
                             item(key = "add_trigger_row", span = StaggeredGridItemSpan.FullLine) {
                                 AddEntityOutlinedButton(
-                                    label = "Add Trigger",
+                                    label = addTriggerLabel,
                                     testTag = ProfilesTestTags.ADD_TRIGGER_BUTTON,
                                     onClick = {
                                         hapticEngine.rotaryDetent()
@@ -527,7 +531,7 @@ fun ProfilesScreen(
 
                             item(key = "add_trigger_row") {
                                 AddEntityOutlinedButton(
-                                    label = "Add Trigger",
+                                    label = addTriggerLabel,
                                     testTag = ProfilesTestTags.ADD_TRIGGER_BUTTON,
                                     onClick = {
                                         hapticEngine.rotaryDetent()

@@ -389,6 +389,10 @@ class ArchitectureAndConfigGuardTest {
             "app/src/main/kotlin/com/garan/drytoast/ui/home/HomeLandscapeSplitLayout.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/ConfigureAppsScreen.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/ConfigureAppsRow.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/TriggerEditorSheet.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/DryToastTimeInputDialog.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/ProfileRulesEditorSheet.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/ProfileRuleComponents.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/ScheduleEditorFields.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/TriggerTypeEditorFields.kt",
         )

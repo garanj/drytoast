@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -34,16 +35,6 @@ import com.garan.drytoast.R
 import com.garan.drytoast.core.model.DayOfWeek
 import com.garan.drytoast.core.model.TimeWindow
 import com.garan.drytoast.core.port.HapticEngine
-
-private val DAY_ABBREVIATIONS = listOf(
-    DayOfWeek.MONDAY to "M",
-    DayOfWeek.TUESDAY to "T",
-    DayOfWeek.WEDNESDAY to "W",
-    DayOfWeek.THURSDAY to "T",
-    DayOfWeek.FRIDAY to "F",
-    DayOfWeek.SATURDAY to "S",
-    DayOfWeek.SUNDAY to "S",
-)
 
 @Composable
 internal fun ScheduleEditorFields(
@@ -60,8 +51,9 @@ internal fun ScheduleEditorFields(
     onSelectTimeEdit: (TimeEditTarget) -> Unit,
     hapticEngine: HapticEngine,
 ) {
+    val currentLocale = LocalLocale.current.platformLocale
     Text(
-        text = "ACTIVE DAYS",
+        text = stringResource(R.string.trigger_schedule_section_active_days),
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -73,7 +65,8 @@ internal fun ScheduleEditorFields(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        DAY_ABBREVIATIONS.forEach { (day, label) ->
+        DayOfWeek.entries.forEach { day ->
+            val label = day.narrowName(currentLocale)
             val isSelected = day in selectedDays
             FilterChip(
                 selected = isSelected,
@@ -114,8 +107,8 @@ internal fun ScheduleEditorFields(
     Spacer(modifier = Modifier.height(12.dp))
 
     ListItem(
-        headlineContent = { Text("Same schedule every day") },
-        supportingContent = { Text("Use the same start and end time across all active days") },
+        headlineContent = { Text(stringResource(R.string.trigger_schedule_same_every_day)) },
+        supportingContent = { Text(stringResource(R.string.trigger_schedule_same_every_day_supporting)) },
         trailingContent = {
             Switch(
                 checked = sameScheduleEveryDay,
@@ -182,7 +175,7 @@ internal fun ScheduleEditorFields(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 },
-                headlineContent = { Text("Start time") },
+                headlineContent = { Text(stringResource(R.string.trigger_schedule_start_time)) },
                 trailingContent = {
                     Text(
                         text = startFormatted,
@@ -208,7 +201,7 @@ internal fun ScheduleEditorFields(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 },
-                headlineContent = { Text("End time") },
+                headlineContent = { Text(stringResource(R.string.trigger_schedule_end_time)) },
                 supportingContent = when {
                     hasZeroDuration -> {
                         {
@@ -222,7 +215,7 @@ internal fun ScheduleEditorFields(
                         }
                     }
                     uniformWindow.isOvernight -> {
-                        { Text("Ends at $endFormatted the following day") }
+                        { Text(stringResource(R.string.trigger_schedule_ends_next_day_format, endFormatted)) }
                     }
                     else -> null
                 },
@@ -251,7 +244,7 @@ internal fun ScheduleEditorFields(
         val orderedSelectedDays = DayOfWeek.entries.filter { it in selectedDays }
         if (orderedSelectedDays.isEmpty()) {
             Text(
-                text = "Select at least one active day above to configure daily times.",
+                text = stringResource(R.string.trigger_schedule_select_day_prompt),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 16.dp),
@@ -261,13 +254,13 @@ internal fun ScheduleEditorFields(
                 val isDayAllDay = day in perDayAllDayDays
                 val dayWindow = perDayWindows[day] ?: uniformWindow
                 val hasZeroDuration = !isDayAllDay && dayWindow.startTime == dayWindow.endTime
-                val nextDayShort = day.nextDay().shortName()
-                val dayShort = day.shortName()
+                val nextDayShort = day.nextDay().shortName(currentLocale)
+                val dayShort = day.shortName(currentLocale)
 
                 ListItem(
                     headlineContent = {
                         Text(
-                            text = day.displayName(),
+                            text = day.displayName(currentLocale),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium,
                         )
@@ -287,8 +280,13 @@ internal fun ScheduleEditorFields(
                         }
                         !isDayAllDay && dayWindow.isOvernight -> {
                             {
-                                val spanText = "${dayWindow.startTime.formatted()} $dayShort – " +
-                                    "${dayWindow.endTime.formatted()} $nextDayShort (next day)"
+                                val spanText = stringResource(
+                                    R.string.trigger_schedule_per_day_overnight_format,
+                                    dayWindow.startTime.formatted(),
+                                    dayShort,
+                                    dayWindow.endTime.formatted(),
+                                    nextDayShort,
+                                )
                                 Text(
                                     text = spanText,
                                     style = MaterialTheme.typography.bodySmall,

@@ -440,7 +440,10 @@ internal fun DryToastSearchListPane(
                             SearchResultRow(
                                 result = result,
                                 onClick = { onItemClick(item) },
-                                onLongClick = if (item is SearchItem.App && onItemLongClick != null) {
+                                onLongClick = if (
+                                    (item is SearchItem.App || item is SearchItem.Shortcut) &&
+                                    onItemLongClick != null
+                                ) {
                                     { onItemLongClick(item) }
                                 } else {
                                     null

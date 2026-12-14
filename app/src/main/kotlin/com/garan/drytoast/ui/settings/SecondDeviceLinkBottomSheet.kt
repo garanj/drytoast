@@ -25,7 +25,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -63,7 +62,7 @@ internal fun SecondDeviceLinkBottomSheet(
     onShowMessage: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberRestorableModalBottomSheetState()
     val displayUrl = url.removePrefix("https://").removePrefix("http://")
     val copiedToastText = stringResource(R.string.toast_link_copied)
 

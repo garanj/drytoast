@@ -180,6 +180,10 @@ class SearchViewModel(
     }
 
     private val isIndexInitialized = AtomicBoolean(false)
+
+    @Volatile
+    private var lastObservedLocaleTags: String? = null
+
     private var lastDecisiveCandidateKey: String? = null
 
     private val coordinator: ProfileRuntimeCoordinator = runtimeCoordinator
@@ -265,6 +269,34 @@ class SearchViewModel(
     }
 
     /**
+     * Refreshes resolved application and static shortcut labels after a warm-process OS or
+     * Per-App locale change, strictly skipping any work when the package index has not yet
+     * been lazily loaded so ambient Home memory stays below 25 MB PSS.
+     */
+    fun onLocaleChanged(localeTags: String) {
+        if (localeTags.isBlank()) return
+        val previous = lastObservedLocaleTags
+        lastObservedLocaleTags = localeTags
+        if (previous == localeTags || !isIndexInitialized.get()) return
+        viewModelScope.launch(ioDispatcher) {
+            refreshLoadedCandidates()
+        }
+    }
+
+    private suspend fun refreshLoadedCandidates() {
+        val apps = packageIndexSource.getInstalledApps()
+        val shortcuts = packageIndexSource.getStaticShortcuts()
+        candidatesMutex.withLock {
+            candidates = apps.map { AppSearchCandidate(it.component, it.label) }
+            shortcutCandidates = shortcuts.map { ShortcutSearchCandidate(it) }
+            val currentQuery = _uiState.value.query
+            if (currentQuery.isNotBlank()) {
+                performSearch(currentQuery)
+            }
+        }
+    }
+
+    /**
      * Lazily loads the installed package index on first search interaction.
      * Must NOT be invoked eagerly during ambient home startup because [LauncherApps] label resolution
      * mmaps foreign APK resource tables into the process via Android's `ResourcesManager`.
@@ -273,16 +305,7 @@ class SearchViewModel(
         if (!isIndexInitialized.compareAndSet(false, true)) return
 
         viewModelScope.launch(ioDispatcher) {
-            val apps = packageIndexSource.getInstalledApps()
-            val shortcuts = packageIndexSource.getStaticShortcuts()
-            candidatesMutex.withLock {
-                candidates = apps.map { AppSearchCandidate(it.component, it.label) }
-                shortcutCandidates = shortcuts.map { ShortcutSearchCandidate(it) }
-                val currentQuery = _uiState.value.query
-                if (currentQuery.isNotBlank()) {
-                    performSearch(currentQuery)
-                }
-            }
+            refreshLoadedCandidates()
 
             packageIndexSource.observePackageChanges().collect { event ->
                 when (event) {

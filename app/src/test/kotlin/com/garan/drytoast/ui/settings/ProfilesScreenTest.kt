@@ -32,11 +32,13 @@ import com.garan.drytoast.core.port.LocationTelemetry
 import com.garan.drytoast.core.port.NoOpHapticEngine
 import com.garan.drytoast.ui.theme.DryToastTheme
 import com.google.common.truth.Truth.assertThat
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSettings
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h1200dp")
@@ -45,8 +47,13 @@ class ProfilesScreenTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    @Before
+    fun setUp() {
+        ShadowSettings.set24HourTimeFormat(true)
+    }
+
     @Test
-    fun profileEditorSheet_togglingSameScheduleEveryDayOff_displaysPerDayRowsAndOvernightLabel() {
+    fun triggerEditorSheet_togglingSameScheduleEveryDayOff_displaysPerDayRowsAndOvernightLabel() {
         var savedSchedule: ScheduleTrigger? = null
         val initialSchedule = ScheduleTrigger(
             dailyWindows = mapOf(
@@ -58,11 +65,13 @@ class ProfilesScreenTest {
 
         composeTestRule.setContent {
             DryToastTheme {
-                ProfileEditorSheet(
+                TriggerEditorSheet(
                     initialName = "Deep Work",
-                    initialSchedule = initialSchedule,
-                    isNewProfile = false,
-                    onSave = { _, schedule -> savedSchedule = schedule },
+                    initialTrigger = ProfileTrigger.Schedule(initialSchedule),
+                    isNewTrigger = false,
+                    onSaveTrigger = { _, trigger ->
+                        savedSchedule = (trigger as ProfileTrigger.Schedule).schedule
+                    },
                     onDismiss = {},
                 )
             }
@@ -1068,5 +1077,52 @@ class ProfilesScreenTest {
         composeTestRule.onNodeWithText("Default: Block all").assertIsDisplayed()
         composeTestRule.onNodeWithText("Default: Allow all · 1 Blocked · 0 Guarded · 0 Allow").assertIsDisplayed()
         composeTestRule.onNodeWithText("All apps inherit default behavior").assertIsDisplayed()
+    }
+
+    @Test
+    fun triggerEditorSheet_survivesBackToBackMultiStageRecreationsBeforeAnimationFramesTick() {
+        val restorationTester = StateRestorationTester(composeTestRule)
+
+        restorationTester.setContent {
+            DryToastTheme {
+                ProfilesScreen(
+                    profiles = emptyList(),
+                    onSaveProfile = {},
+                    onDeleteProfile = {},
+                    onReorderProfiles = {},
+                    onConfigureProfileApps = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        // Open Triggers -> Add Trigger -> enter draft text and switch to Geo trigger kind
+        composeTestRule.onNodeWithTag(ProfilesTestTags.TAB_TRIGGERS)
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(ProfilesTestTags.ADD_TRIGGER_BUTTON)
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(ProfilesTestTags.TRIGGER_EDITOR_NAME_INPUT)
+            .performTextInput("Studio Fold")
+        composeTestRule.onNodeWithTag(ProfilesTestTags.TRIGGER_EDITOR_TYPE_GEO)
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
+
+        // Freeze the animation clock to emulate back-to-back foldable size + density recreations
+        // where an intermediate recreated dialog sub-window is saved before any animation frame ticks.
+        composeTestRule.mainClock.autoAdvance = false
+        try {
+            restorationTester.emulateSavedInstanceStateRestore()
+            restorationTester.emulateSavedInstanceStateRestore()
+
+            composeTestRule.onNodeWithTag(ProfilesTestTags.TRIGGER_EDITOR_NAME_INPUT)
+                .assertIsDisplayed()
+                .assertTextContains("Studio Fold")
+            composeTestRule.onNodeWithText("Inside zone")
+                .assertIsDisplayed()
+        } finally {
+            composeTestRule.mainClock.autoAdvance = true
+        }
     }
 }
