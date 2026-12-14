@@ -69,47 +69,54 @@ object SettingsNormalizer {
         quickActions = normalizeQuickActions(baseProfile.quickActions),
     )
 
-    fun normalizeProfileTrigger(trigger: ProfileTrigger): ProfileTrigger = when (trigger) {
-        is ProfileTrigger.Schedule -> trigger
-        is ProfileTrigger.Geo -> ProfileTrigger.Geo(
-            GeoTrigger(
-                latitude = trigger.geo.latitude.coerceIn(-90.0, 90.0),
-                longitude = trigger.geo.longitude.coerceIn(-180.0, 180.0),
-                radiusMeters = trigger.geo.radiusMeters.coerceAtLeast(1),
-                mode = trigger.geo.mode,
-            ),
-        )
-        is ProfileTrigger.Nfc -> {
-            val normalizedTags = trigger.nfc.tags.mapNotNull { tag ->
-                val normalizedUid = NfcTagEntry.normalizeUid(tag.uid)
-                if (normalizedUid.isNotBlank()) {
-                    NfcTagEntry(uid = normalizedUid, label = tag.label)
-                } else {
-                    null
-                }
-            }
-            ProfileTrigger.Nfc(
-                NfcTrigger(
-                    tags = normalizedTags,
-                    mode = trigger.nfc.mode,
-                    durationMinutes = trigger.nfc.durationMinutes.coerceIn(
-                        NfcTrigger.MIN_DURATION_MINUTES,
-                        NfcTrigger.MAX_DURATION_MINUTES,
-                    ),
-                    maxDailyUses = trigger.nfc.maxDailyUses
-                        ?.takeIf { it >= NfcTrigger.MIN_DAILY_USES }
-                        ?.coerceIn(NfcTrigger.MIN_DAILY_USES, NfcTrigger.MAX_DAILY_USES),
+    fun normalizeProfileTrigger(trigger: ProfileTrigger, reservedBreakGlassTagUid: String? = null): ProfileTrigger =
+        when (trigger) {
+            is ProfileTrigger.Schedule -> trigger
+            is ProfileTrigger.Geo -> ProfileTrigger.Geo(
+                GeoTrigger(
+                    latitude = trigger.geo.latitude.coerceIn(-90.0, 90.0),
+                    longitude = trigger.geo.longitude.coerceIn(-180.0, 180.0),
+                    radiusMeters = trigger.geo.radiusMeters.coerceAtLeast(1),
+                    mode = trigger.geo.mode,
                 ),
             )
+            is ProfileTrigger.Nfc -> {
+                val normalizedReserved = reservedBreakGlassTagUid
+                    ?.let(NfcTagEntry::normalizeUid)
+                    ?.ifBlank { null }
+                val normalizedTags = trigger.nfc.tags.mapNotNull { tag ->
+                    val normalizedUid = NfcTagEntry.normalizeUid(tag.uid)
+                    if (normalizedUid.isNotBlank() && normalizedUid != normalizedReserved) {
+                        NfcTagEntry(uid = normalizedUid, label = tag.label)
+                    } else {
+                        null
+                    }
+                }
+                ProfileTrigger.Nfc(
+                    NfcTrigger(
+                        tags = normalizedTags,
+                        mode = trigger.nfc.mode,
+                        durationMinutes = trigger.nfc.durationMinutes.coerceIn(
+                            NfcTrigger.MIN_DURATION_MINUTES,
+                            NfcTrigger.MAX_DURATION_MINUTES,
+                        ),
+                        maxDailyUses = trigger.nfc.maxDailyUses
+                            ?.takeIf { it >= NfcTrigger.MIN_DAILY_USES }
+                            ?.coerceIn(NfcTrigger.MIN_DAILY_USES, NfcTrigger.MAX_DAILY_USES),
+                    ),
+                )
+            }
         }
-    }
 
     /**
      * Trims trigger IDs and names, drops blank entries, normalizes trigger parameters, and
      * deduplicates colliding trimmed IDs in-place (preserving initial slot position while keeping
      * the latest definition).
      */
-    fun normalizeTriggersOnly(triggers: List<SavedTrigger>): List<SavedTrigger> {
+    fun normalizeTriggersOnly(
+        triggers: List<SavedTrigger>,
+        reservedBreakGlassTagUid: String? = null,
+    ): List<SavedTrigger> {
         if (triggers.isEmpty()) return emptyList()
         val byId = LinkedHashMap<String, SavedTrigger>(triggers.size)
         for (saved in triggers) {
@@ -119,7 +126,10 @@ object SettingsNormalizer {
             byId[id] = SavedTrigger(
                 id = id,
                 name = name,
-                trigger = normalizeProfileTrigger(saved.trigger),
+                trigger = normalizeProfileTrigger(
+                    trigger = saved.trigger,
+                    reservedBreakGlassTagUid = reservedBreakGlassTagUid,
+                ),
             )
         }
         return byId.values.toList()
@@ -129,7 +139,10 @@ object SettingsNormalizer {
      * Trims profile IDs, names, and referenced trigger IDs, drops blank entries, deduplicates
      * colliding trimmed IDs in-place, and orders by ascending [CustomProfile.priority].
      */
-    fun normalizeProfilesOnly(profiles: List<CustomProfile>): List<CustomProfile> {
+    fun normalizeProfilesOnly(
+        profiles: List<CustomProfile>,
+        reservedBreakGlassTagUid: String? = null,
+    ): List<CustomProfile> {
         if (profiles.isEmpty()) return emptyList()
         val byId = LinkedHashMap<String, CustomProfile>(profiles.size)
         for (profile in profiles) {
@@ -144,7 +157,12 @@ object SettingsNormalizer {
                 id = id,
                 name = name,
                 activationRules = cleanedRules,
-                trigger = profile.trigger?.let(::normalizeProfileTrigger),
+                trigger = profile.trigger?.let {
+                    normalizeProfileTrigger(
+                        trigger = it,
+                        reservedBreakGlassTagUid = reservedBreakGlassTagUid,
+                    )
+                },
             )
         }
         return byId.values.sortedBy { it.priority }
@@ -158,10 +176,17 @@ object SettingsNormalizer {
     fun migrateAndNormalizeTriggersAndProfiles(
         triggers: List<SavedTrigger>,
         profiles: List<CustomProfile>,
+        reservedBreakGlassTagUid: String? = null,
     ): Pair<List<SavedTrigger>, List<CustomProfile>> {
-        val triggersList = normalizeTriggersOnly(triggers).toMutableList()
+        val triggersList = normalizeTriggersOnly(
+            triggers = triggers,
+            reservedBreakGlassTagUid = reservedBreakGlassTagUid,
+        ).toMutableList()
         val existingTriggerIds = triggersList.mapTo(HashSet()) { it.id }
-        val sortedProfiles = normalizeProfilesOnly(profiles)
+        val sortedProfiles = normalizeProfilesOnly(
+            profiles = profiles,
+            reservedBreakGlassTagUid = reservedBreakGlassTagUid,
+        )
         val migratedProfiles = sortedProfiles.map { profile ->
             val inlineTrigger = profile.trigger
             if (profile.activationRules.isEmpty() && inlineTrigger != null) {
@@ -194,12 +219,14 @@ object SettingsNormalizer {
         snapshot: StagedSettingsSnapshot,
         runtimeGeneralSource: GeneralSettings = snapshot.general,
     ): StagedSettingsSnapshot {
+        val normalizedGen = normalizeGeneral(snapshot.general).withRuntimeFlagsFrom(runtimeGeneralSource)
         val (migratedTriggers, migratedProfiles) = migrateAndNormalizeTriggersAndProfiles(
             triggers = snapshot.savedTriggers,
             profiles = snapshot.customProfiles,
+            reservedBreakGlassTagUid = normalizedGen.normalizedBreakGlassTagUid(),
         )
         return StagedSettingsSnapshot(
-            general = normalizeGeneral(snapshot.general).withRuntimeFlagsFrom(runtimeGeneralSource),
+            general = normalizedGen,
             baseProfile = normalizeBaseProfile(snapshot.baseProfile),
             customProfiles = migratedProfiles,
             savedTriggers = migratedTriggers,
@@ -245,6 +272,7 @@ object SettingsNormalizer {
         val (migratedTriggers, migratedProfiles) = migrateAndNormalizeTriggersAndProfiles(
             triggers = raw.savedTriggers,
             profiles = raw.customProfiles,
+            reservedBreakGlassTagUid = normalizedGen.normalizedBreakGlassTagUid(),
         )
         val normalizedShadow = raw.stagedShadow?.let { shadow ->
             normalizeStagedSnapshot(

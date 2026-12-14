@@ -230,7 +230,7 @@ fun TypedIntentionSurface(
     val session = remember(targetPhrase) {
         TypedIntentionSession(targetPhrase = targetPhrase, initialMatchedCount = matchedCount)
     }
-    val isComplete = matchedCount >= targetPhrase.length
+    val isComplete = matchedCount >= session.targetPhrase.length && session.isComplete
 
     val keyboardController = LocalSoftwareKeyboardController.current
     val compactHeight = !embedded && LocalConfiguration.current.screenHeightDp < 440
@@ -314,16 +314,17 @@ fun TypedIntentionSurface(
             Spacer(modifier = Modifier.height(if (compactHeight) 6.dp else 16.dp))
 
             // Dual-tone illuminated phrase: matched text is onSurface, remaining is onSurfaceVariant
-            val annotatedPhrase = remember(matchedCount, targetPhrase, onSurfaceColor, onSurfaceVariantColor) {
-                buildAnnotatedString {
-                    withStyle(SpanStyle(color = onSurfaceColor)) {
-                        append(session.matchedText)
-                    }
-                    withStyle(SpanStyle(color = onSurfaceVariantColor)) {
-                        append(session.remainingText)
+            val annotatedPhrase =
+                remember(matchedCount, session.targetPhrase, onSurfaceColor, onSurfaceVariantColor) {
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = onSurfaceColor)) {
+                            append(session.matchedText)
+                        }
+                        withStyle(SpanStyle(color = onSurfaceVariantColor)) {
+                            append(session.remainingText)
+                        }
                     }
                 }
-            }
 
             Text(
                 text = annotatedPhrase,
@@ -368,7 +369,7 @@ fun TypedIntentionSurface(
         }
 
         val matchedGraphemes = remember(matchedCount, session) { session.matchedGraphemeCount }
-        val inputLabel = stringResource(R.string.friction_typed_intention_input_label, targetPhrase)
+        val inputLabel = stringResource(R.string.friction_typed_intention_input_label, session.targetPhrase)
         val progressDescription = if (isComplete) {
             stringResource(R.string.friction_typed_intention_complete)
         } else {

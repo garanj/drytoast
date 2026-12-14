@@ -69,6 +69,7 @@ internal class DataStoreSettingsMapper {
     private var cachedAppAssignments: Map<ComponentKey, AppAssignment> = emptyMap()
     private var cachedSavedTriggersRaw: String? = null
     private var cachedCustomProfilesRaw: String? = null
+    private var cachedBreakGlassUid: String? = null
     private var cachedMigratedTriggers: List<SavedTrigger> = emptyList()
     private var cachedMigratedProfiles: List<CustomProfile> = emptyList()
     private var cachedNfcLatchesRaw: String? = null
@@ -322,16 +323,22 @@ internal class DataStoreSettingsMapper {
                 parsed
             }
 
-            if (savedTriggersRaw == cachedSavedTriggersRaw && customProfilesRaw == cachedCustomProfilesRaw) {
+            val reservedBreakGlassUid = general.normalizedBreakGlassTagUid()
+            if (savedTriggersRaw == cachedSavedTriggersRaw &&
+                customProfilesRaw == cachedCustomProfilesRaw &&
+                reservedBreakGlassUid == cachedBreakGlassUid
+            ) {
                 migratedTriggers = cachedMigratedTriggers
                 migratedProfiles = cachedMigratedProfiles
             } else {
                 val (triggersList, profilesList) = SettingsNormalizer.migrateAndNormalizeTriggersAndProfiles(
                     triggers = DataStoreSettingsJsonCodec.deserializeSavedTriggers(savedTriggersRaw),
                     profiles = DataStoreSettingsJsonCodec.deserializeCustomProfiles(customProfilesRaw),
+                    reservedBreakGlassTagUid = reservedBreakGlassUid,
                 )
                 cachedSavedTriggersRaw = savedTriggersRaw
                 cachedCustomProfilesRaw = customProfilesRaw
+                cachedBreakGlassUid = reservedBreakGlassUid
                 cachedMigratedTriggers = triggersList
                 cachedMigratedProfiles = profilesList
                 migratedTriggers = triggersList

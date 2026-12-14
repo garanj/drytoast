@@ -112,6 +112,7 @@ fun ProfileRulesEditorSheet(
     modifier: Modifier = Modifier,
     onRegisterNfcScanListener: (((String) -> Unit)?) -> Unit = {},
     onRegisterNfcRegistrationListener: (((NfcTagRegistrationResult) -> Unit)?) -> Unit = {},
+    reservedBreakGlassTagUid: String? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var profileName by rememberSaveable { mutableStateOf(initialName) }
@@ -603,6 +604,7 @@ fun ProfileRulesEditorSheet(
             onRegisterNfcScanListener = onRegisterNfcScanListener,
             onRegisterNfcRegistrationListener = onRegisterNfcRegistrationListener,
             allowNfcTriggerType = !targetRuleAlreadyHasNfc(target),
+            reservedBreakGlassTagUid = reservedBreakGlassTagUid,
             hapticEngine = hapticEngine,
             onSaveTrigger = { triggerName, profileTrigger ->
                 val created = SavedTrigger(
@@ -630,6 +632,7 @@ fun ProfileRulesEditorSheet(
             onOpenMapApp = onOpenMapApp,
             onRegisterNfcScanListener = onRegisterNfcScanListener,
             onRegisterNfcRegistrationListener = onRegisterNfcRegistrationListener,
+            reservedBreakGlassTagUid = reservedBreakGlassTagUid,
             hapticEngine = hapticEngine,
             onSaveTrigger = { updatedName, updatedTrigger ->
                 val updated = existing.copy(

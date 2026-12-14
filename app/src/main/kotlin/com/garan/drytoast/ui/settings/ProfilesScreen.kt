@@ -87,6 +87,7 @@ fun ProfilesScreen(
     onDeleteTrigger: ((String) -> Unit)? = null,
     onRegisterNfcScanListener: (((String) -> Unit)?) -> Unit = {},
     onRegisterNfcRegistrationListener: (((NfcTagRegistrationResult) -> Unit)?) -> Unit = {},
+    reservedBreakGlassTagUid: String? = null,
 ) {
     val hideBackArrow = LocalHideSettingsDetailBackArrow.current
     BackHandler(onBack = onBack)
@@ -570,5 +571,6 @@ fun ProfilesScreen(
         onOpenMapApp = onOpenMapApp,
         onRegisterNfcScanListener = onRegisterNfcScanListener,
         onRegisterNfcRegistrationListener = onRegisterNfcRegistrationListener,
+        reservedBreakGlassTagUid = reservedBreakGlassTagUid,
     )
 }

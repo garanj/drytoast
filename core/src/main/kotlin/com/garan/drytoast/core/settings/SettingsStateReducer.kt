@@ -437,9 +437,12 @@ object SettingsStateReducer {
         current: DryToastSettings,
         updated: StagedSettingsSnapshot,
     ): DryToastSettings {
+        val normalizedGeneral = SettingsNormalizer.normalizeGeneral(updated.general)
+            .withRuntimeFlagsFrom(current.general)
         val (migratedTriggers, migratedProfiles) = SettingsNormalizer.migrateAndNormalizeTriggersAndProfiles(
             triggers = updated.savedTriggers,
             profiles = updated.customProfiles,
+            reservedBreakGlassTagUid = normalizedGeneral.normalizedBreakGlassTagUid(),
         )
         val (reconciledLatches, prunedUsage) = SettingsNormalizer.reconcileLatchesAndUsageForTriggers(
             nfcLatches = current.nfcLatches,
@@ -447,8 +450,7 @@ object SettingsStateReducer {
             savedTriggers = migratedTriggers,
         )
         return current.copy(
-            general = SettingsNormalizer.normalizeGeneral(updated.general)
-                .withRuntimeFlagsFrom(current.general),
+            general = normalizedGeneral,
             baseProfile = SettingsNormalizer.normalizeBaseProfile(updated.baseProfile),
             customProfiles = migratedProfiles,
             savedTriggers = migratedTriggers,

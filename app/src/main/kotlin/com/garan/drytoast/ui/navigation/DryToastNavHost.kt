@@ -523,6 +523,7 @@ internal fun DryToastNavHost(
                         onDeleteTrigger = activeSettingsVm::deleteTrigger,
                         onRegisterNfcScanListener = hostActions.onBindNfcScanListener,
                         onRegisterNfcRegistrationListener = hostActions.onBindNfcRegistrationListener,
+                        reservedBreakGlassTagUid = settingsUiState.general.normalizedBreakGlassTagUid(),
                     )
                 }
 

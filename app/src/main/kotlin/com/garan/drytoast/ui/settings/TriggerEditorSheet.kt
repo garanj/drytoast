@@ -205,6 +205,7 @@ fun TriggerEditorSheet(
     onRegisterNfcScanListener: (((String) -> Unit)?) -> Unit = {},
     onRegisterNfcRegistrationListener: (((NfcTagRegistrationResult) -> Unit)?) -> Unit = {},
     allowNfcTriggerType: Boolean = true,
+    reservedBreakGlassTagUid: String? = null,
 ) {
     ProfileEditorSheet(
         initialName = initialName,
@@ -220,6 +221,7 @@ fun TriggerEditorSheet(
         onRegisterNfcScanListener = onRegisterNfcScanListener,
         onRegisterNfcRegistrationListener = onRegisterNfcRegistrationListener,
         allowNfcTriggerType = allowNfcTriggerType,
+        reservedBreakGlassTagUid = reservedBreakGlassTagUid,
         nameFieldLabel = "Trigger name",
         newTitle = "New Trigger",
         editTitle = "Edit Trigger",
@@ -268,6 +270,7 @@ fun ProfileEditorSheet(
     onRegisterNfcRegistrationListener: (((NfcTagRegistrationResult) -> Unit)?) -> Unit = {},
     onSaveTrigger: ((name: String, trigger: ProfileTrigger) -> Unit)? = null,
     allowNfcTriggerType: Boolean = true,
+    reservedBreakGlassTagUid: String? = null,
     nameFieldLabel: String = "Profile name",
     newTitle: String = "New Profile",
     editTitle: String = "Edit Profile",
@@ -357,15 +360,36 @@ fun ProfileEditorSheet(
         mutableStateOf(seedNfc?.tags ?: emptyList())
     }
     var lastNfcRegistrationResult by remember { mutableStateOf<NfcTagRegistrationResult?>(null) }
+    var nfcBreakGlassCollisionUid by rememberSaveable { mutableStateOf<String?>(null) }
+    val normalizedReservedBreakGlassUid = remember(reservedBreakGlassTagUid) {
+        reservedBreakGlassTagUid?.let(NfcTagEntry::normalizeUid)?.takeIf { it.isNotEmpty() }
+    }
+    val hasBreakGlassTagCollision = normalizedReservedBreakGlassUid != null &&
+        nfcTags.any { it.normalizedUid == normalizedReservedBreakGlassUid }
 
-    DisposableEffect(selectedKind, onRegisterNfcScanListener, onRegisterNfcRegistrationListener) {
+    DisposableEffect(
+        selectedKind,
+        normalizedReservedBreakGlassUid,
+        onRegisterNfcScanListener,
+        onRegisterNfcRegistrationListener,
+    ) {
         val handleResult: (NfcTagRegistrationResult) -> Unit = { result ->
-            lastNfcRegistrationResult = result
             if (result is NfcTagRegistrationResult.Success) {
                 val normalized = NfcTagEntry.normalizeUid(result.uid)
-                if (normalized.isNotEmpty() && nfcTags.none { it.uid == normalized }) {
-                    nfcTags = nfcTags + NfcTagEntry(uid = normalized)
+                if (normalized.isNotEmpty() && normalized == normalizedReservedBreakGlassUid) {
+                    hapticEngine.resistanceDetent()
+                    lastNfcRegistrationResult = null
+                    nfcBreakGlassCollisionUid = normalized
+                } else {
+                    nfcBreakGlassCollisionUid = null
+                    lastNfcRegistrationResult = result
+                    if (normalized.isNotEmpty() && nfcTags.none { it.normalizedUid == normalized }) {
+                        nfcTags = nfcTags + NfcTagEntry(uid = normalized)
+                    }
                 }
+            } else {
+                nfcBreakGlassCollisionUid = null
+                lastNfcRegistrationResult = result
             }
         }
         if (selectedKind == EditorTriggerKind.NFC) {
@@ -622,9 +646,15 @@ fun ProfileEditorSheet(
                         },
                         onRemoveTag = { uid ->
                             hapticEngine.rotaryDetent()
+                            val normalizedRemoved = NfcTagEntry.normalizeUid(uid)
+                            if (nfcBreakGlassCollisionUid == normalizedRemoved) {
+                                nfcBreakGlassCollisionUid = null
+                            }
                             nfcTags = nfcTags.filterNot { it.uid == uid }
                         },
                         lastRegistrationResult = lastNfcRegistrationResult,
+                        breakGlassCollisionUid = nfcBreakGlassCollisionUid
+                            ?: normalizedReservedBreakGlassUid?.takeIf { hasBreakGlassTagCollision },
                     )
                 }
             }
@@ -642,7 +672,7 @@ fun ProfileEditorSheet(
             val canSubmit = when (selectedKind) {
                 EditorTriggerKind.SCHEDULE -> selectedDays.isNotEmpty() && !hasZeroDurationSchedule
                 EditorTriggerKind.GEO -> parsedFix != null
-                EditorTriggerKind.NFC -> nfcTags.isNotEmpty()
+                EditorTriggerKind.NFC -> nfcTags.isNotEmpty() && !hasBreakGlassTagCollision
             }
 
             Row(
@@ -702,7 +732,7 @@ fun ProfileEditorSheet(
                             }
 
                             EditorTriggerKind.NFC -> {
-                                if (nfcTags.isEmpty()) return@Button
+                                if (nfcTags.isEmpty() || hasBreakGlassTagCollision) return@Button
                                 val newNfc = NfcTrigger(
                                     tags = nfcTags.map { it.copy(label = it.label.trim()) },
                                     mode = nfcMode,
