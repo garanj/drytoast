@@ -12,22 +12,28 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.DayOfWeek
 import com.garan.drytoast.core.model.ProfileTrigger
+import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.ScheduleTrigger
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.TimeWindow
+import com.garan.drytoast.core.model.TriggerRule
 import com.garan.drytoast.ui.theme.DryToastTheme
 import com.google.common.truth.Truth.assertThat
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSettings
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-mdpi")
@@ -35,6 +41,11 @@ class ScheduleAllDayEditorAndFormattingTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Before
+    fun setUp() {
+        ShadowSettings.set24HourTimeFormat(true)
+    }
 
     @Test
     fun formatScheduleSummary_rendersAllDayAndLegacyFull24HourWindowsCleanly() {
@@ -234,5 +245,87 @@ class ScheduleAllDayEditorAndFormattingTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(ProfilesTestTags.TRIGGER_EDITOR_SAVE_BUTTON)
             .assertIsEnabled()
+    }
+
+    @Test
+    fun triggerEditorSheet_timePickerRespectsSystem12HourFormatPreference() {
+        ShadowSettings.set24HourTimeFormat(false)
+
+        composeRule.setContent {
+            DryToastTheme {
+                TriggerEditorSheet(
+                    initialName = "Afternoon Focus",
+                    initialTrigger = ProfileTrigger.Schedule(
+                        ScheduleTrigger(
+                            days = setOf(DayOfWeek.MONDAY),
+                            startTime = TimeOfDay(14, 30),
+                            endTime = TimeOfDay(17, 0),
+                        ),
+                    ),
+                    isNewTrigger = false,
+                    onSaveTrigger = { _, _ -> },
+                    onDismiss = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(ProfilesTestTags.TRIGGER_EDITOR_SCHEDULE_START_TIME)
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+
+        // 12-hour system preference must render AM/PM period selector on the TimePicker
+        composeRule.onNodeWithText("AM").assertIsDisplayed()
+        composeRule.onNodeWithText("PM").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "de-w411dp-h891dp-mdpi")
+    fun profilesAndTriggerEditor_renderLocalizedGermanStrings() {
+        val trigger = SavedTrigger(
+            id = "t-work",
+            name = "Arbeit",
+            trigger = ProfileTrigger.Schedule(
+                ScheduleTrigger(
+                    days = setOf(
+                        DayOfWeek.MONDAY,
+                        DayOfWeek.TUESDAY,
+                        DayOfWeek.WEDNESDAY,
+                        DayOfWeek.THURSDAY,
+                        DayOfWeek.FRIDAY,
+                    ),
+                    startTime = TimeOfDay(9, 0),
+                    endTime = TimeOfDay(17, 0),
+                ),
+            ),
+        )
+        val profile = CustomProfile(
+            id = "p-work",
+            name = "Fokus",
+            priority = 0,
+            enabled = true,
+            activationRules = listOf(TriggerRule(listOf(trigger.id))),
+        )
+
+        composeRule.setContent {
+            DryToastTheme {
+                ProfilesScreen(
+                    profiles = listOf(profile),
+                    savedTriggers = listOf(trigger),
+                    onSaveProfile = {},
+                    onDeleteProfile = {},
+                    onReorderProfiles = {},
+                    onConfigureProfileApps = {},
+                    onBack = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Auslöser").assertIsDisplayed()
+        composeRule.onNodeWithText("Apps anpassen").assertIsDisplayed()
+        composeRule.onNodeWithText("Profil hinzufügen").assertIsDisplayed()
+        composeRule.onNodeWithText("Arbeit · Werktags · 09:00 – 17:00").assertIsDisplayed()
     }
 }

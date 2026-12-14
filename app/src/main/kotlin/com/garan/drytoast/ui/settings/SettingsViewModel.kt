@@ -136,6 +136,20 @@ class SettingsViewModel(
         appAccessController.isDeviceOwner()
     }
 
+    @Volatile
+    private var lastObservedLocaleTags: String? = null
+
+    fun onLocaleChanged(localeTags: String) {
+        if (localeTags.isBlank()) return
+        val previous = lastObservedLocaleTags
+        lastObservedLocaleTags = localeTags
+        if (previous == localeTags || !isIndexLoaded.get()) return
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch(ioDispatcher) {
+            refreshLoadedAppsSnapshot()
+        }
+    }
+
     /**
      * Lazily resolves installed applications when entering Settings or Configuration screens,
      * and keeps the list refreshed while Settings remains open.

@@ -1,7 +1,6 @@
 package com.garan.drytoast.ui.settings
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
@@ -23,16 +21,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -40,20 +33,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.garan.drytoast.R
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.LocationFix
 import com.garan.drytoast.core.model.NfcTagRegistrationResult
@@ -62,34 +55,6 @@ import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.TriggerRule
 import com.garan.drytoast.core.port.HapticEngine
 import java.util.UUID
-
-internal sealed interface TriggerAttachTarget {
-    data object NewOrRule : TriggerAttachTarget
-    data class AndInRule(val ruleIndex: Int) : TriggerAttachTarget
-}
-
-private val TriggerRuleListSaver: Saver<List<TriggerRule>, Any> = listSaver(
-    save = { ruleList -> ruleList.map { ArrayList(it.triggerIds) } },
-    restore = { saved -> saved.map { TriggerRule(it) } },
-)
-
-private val TriggerAttachTargetSaver = Saver<TriggerAttachTarget?, Int>(
-    save = { target ->
-        when (target) {
-            null -> -2
-            is TriggerAttachTarget.NewOrRule -> -1
-            is TriggerAttachTarget.AndInRule -> target.ruleIndex
-        }
-    },
-    restore = { encoded ->
-        when {
-            encoded == -2 -> null
-            encoded == -1 -> TriggerAttachTarget.NewOrRule
-            encoded >= 0 -> TriggerAttachTarget.AndInRule(encoded)
-            else -> null
-        }
-    },
-)
 
 /**
  * Material 3 [ModalBottomSheet] for editing a [CustomProfile]'s name and its `AND` / `OR`
@@ -118,7 +83,6 @@ fun ProfileRulesEditorSheet(
     var profileName by rememberSaveable { mutableStateOf(initialName) }
     var rules by rememberSaveable(stateSaver = TriggerRuleListSaver) { mutableStateOf(initialRules) }
 
-    // Ephemeral map of newly-created/edited triggers within this sheet session so UI updates immediately
     var sessionTriggers by remember { mutableStateOf<Map<String, SavedTrigger>>(emptyMap()) }
     val triggersById = remember(savedTriggers, sessionTriggers) {
         val map = LinkedHashMap<String, SavedTrigger>()
@@ -155,33 +119,34 @@ fun ProfileRulesEditorSheet(
 
     fun targetRuleAlreadyHasNfc(target: TriggerAttachTarget): Boolean = when (target) {
         is TriggerAttachTarget.NewOrRule -> false
-        is TriggerAttachTarget.AndInRule ->
-            rules.getOrNull(target.ruleIndex)?.triggerIds?.any { id ->
-                triggersById[id]?.trigger is ProfileTrigger.Nfc
-            } == true
+        is TriggerAttachTarget.AndInRule -> {
+            val existingIds = rules.getOrNull(target.ruleIndex)?.triggerIds.orEmpty()
+            existingIds.any { id -> triggersById[id]?.trigger is ProfileTrigger.Nfc }
+        }
     }
 
     fun availableTriggersForTarget(target: TriggerAttachTarget): List<SavedTrigger> {
-        val alreadyInTargetRow = when (target) {
+        val ruleAlreadyHasNfc = targetRuleAlreadyHasNfc(target)
+        val existingIdsInRule = when (target) {
+            is TriggerAttachTarget.AndInRule -> rules.getOrNull(target.ruleIndex)?.triggerIds?.toSet().orEmpty()
             is TriggerAttachTarget.NewOrRule -> emptySet()
-            is TriggerAttachTarget.AndInRule ->
-                rules.getOrNull(target.ruleIndex)?.triggerIds?.toSet().orEmpty()
         }
-        val disallowNfc = targetRuleAlreadyHasNfc(target)
         return triggersById.values.filter { candidate ->
-            candidate.id !in alreadyInTargetRow &&
-                (!disallowNfc || candidate.trigger !is ProfileTrigger.Nfc)
+            candidate.id !in existingIdsInRule &&
+                !(ruleAlreadyHasNfc && candidate.trigger is ProfileTrigger.Nfc)
         }
     }
 
     fun requestAttach(target: TriggerAttachTarget) {
-        val availableExisting = availableTriggersForTarget(target)
-        if (availableExisting.isEmpty()) {
+        val candidates = availableTriggersForTarget(target)
+        if (candidates.isEmpty()) {
             isCreatingTriggerForTarget = target
         } else {
             attachTarget = target
         }
     }
+
+    val defaultProfileName = stringResource(R.string.profile_editor_default_name)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -199,7 +164,9 @@ fun ProfileRulesEditorSheet(
                 .padding(bottom = 24.dp),
         ) {
             Text(
-                text = if (isNewProfile) "New Profile" else "Edit Profile",
+                text = stringResource(
+                    if (isNewProfile) R.string.profile_editor_new_title else R.string.profile_editor_edit_title,
+                ),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -209,8 +176,8 @@ fun ProfileRulesEditorSheet(
             OutlinedTextField(
                 value = profileName,
                 onValueChange = { profileName = it },
-                label = { Text("Profile name") },
-                placeholder = { Text("e.g. Deep Work, Bedtime") },
+                label = { Text(stringResource(R.string.profile_editor_name_label)) },
+                placeholder = { Text(stringResource(R.string.profile_editor_name_placeholder)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Words,
@@ -224,7 +191,7 @@ fun ProfileRulesEditorSheet(
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
-                text = "ACTIVATE WHEN",
+                text = stringResource(R.string.profile_editor_section_activate_when),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -234,7 +201,7 @@ fun ProfileRulesEditorSheet(
 
             if (rules.isEmpty()) {
                 Text(
-                    text = "No triggers attached. Add a trigger to activate this profile automatically.",
+                    text = stringResource(R.string.profile_editor_no_triggers_attached),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 8.dp),
@@ -259,174 +226,35 @@ fun ProfileRulesEditorSheet(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Add Trigger",
+                        text = stringResource(R.string.profiles_action_add_trigger),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
             } else {
                 rules.forEachIndexed { ruleIndex, rule ->
-                    if (ruleIndex > 0) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            HorizontalDivider(
-                                modifier = Modifier.weight(1f),
-                                color = MaterialTheme.colorScheme.outlineVariant,
-                                thickness = 1.dp,
-                            )
-                            Text(
-                                text = "OR",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            HorizontalDivider(
-                                modifier = Modifier.weight(1f),
-                                color = MaterialTheme.colorScheme.outlineVariant,
-                                thickness = 1.dp,
-                            )
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag(ProfilesTestTags.profileRuleCard(ruleIndex)),
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            rule.triggerIds.forEachIndexed { triggerIndex, triggerId ->
-                                if (triggerIndex > 0) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 2.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Text(
-                                            text = "AND",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                        HorizontalDivider(
-                                            modifier = Modifier.weight(1f),
-                                            color = MaterialTheme.colorScheme.outlineVariant,
-                                            thickness = 0.5.dp,
-                                        )
-                                    }
+                    ProfileRuleCard(
+                        ruleIndex = ruleIndex,
+                        rule = rule,
+                        triggersById = triggersById,
+                        currentLocation = currentLocation,
+                        onRemoveTriggerFromRule = { triggerId ->
+                            hapticEngine.rotaryDetent()
+                            val remaining = rule.triggerIds.filterNot { it == triggerId }
+                            rules = if (remaining.isEmpty()) {
+                                rules.filterIndexed { idx, _ -> idx != ruleIndex }
+                            } else {
+                                rules.mapIndexed { idx, r ->
+                                    if (idx == ruleIndex) TriggerRule(remaining) else r
                                 }
-
-                                val saved = triggersById[triggerId]
-                                val triggerName = saved?.name ?: triggerId
-                                val triggerDetail = saved?.let {
-                                    formatTriggerDetail(it.trigger, currentLocation)
-                                } ?: "Trigger unavailable"
-
-                                ListItem(
-                                    leadingContent = {
-                                        Icon(
-                                            imageVector = when (saved?.trigger) {
-                                                is ProfileTrigger.Geo -> DryToastIcons.LocationOn
-                                                is ProfileTrigger.Nfc -> DryToastIcons.Nfc
-                                                is ProfileTrigger.Schedule, null -> DryToastIcons.Schedule
-                                            },
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    },
-                                    headlineContent = {
-                                        Text(
-                                            text = triggerName,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                    },
-                                    supportingContent = {
-                                        Text(
-                                            text = triggerDetail,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    },
-                                    trailingContent = {
-                                        IconButton(
-                                            onClick = {
-                                                hapticEngine.rotaryDetent()
-                                                val remaining = rule.triggerIds.filterNot { it == triggerId }
-                                                rules = if (remaining.isEmpty()) {
-                                                    rules.filterIndexed { idx, _ -> idx != ruleIndex }
-                                                } else {
-                                                    rules.mapIndexed { idx, r ->
-                                                        if (idx == ruleIndex) TriggerRule(remaining) else r
-                                                    }
-                                                }
-                                            },
-                                            modifier = Modifier.testTag(
-                                                ProfilesTestTags.profileRuleRemoveTrigger(ruleIndex, triggerId),
-                                            ),
-                                        ) {
-                                            Icon(
-                                                imageVector = DryToastIcons.Close,
-                                                contentDescription = "Remove trigger $triggerName",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(18.dp),
-                                            )
-                                        }
-                                    },
-                                    colors = ListItemDefaults.colors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    ),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag(ProfilesTestTags.profileRuleTriggerRow(ruleIndex, triggerId))
-                                        .clickable(enabled = saved != null) {
-                                            if (saved != null) {
-                                                editingInlineTriggerId = saved.id
-                                            }
-                                        },
-                                )
                             }
-
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant,
-                                thickness = 0.5.dp,
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                            )
-
-                            TextButton(
-                                onClick = {
-                                    hapticEngine.rotaryDetent()
-                                    requestAttach(TriggerAttachTarget.AndInRule(ruleIndex))
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 8.dp)
-                                    .testTag(ProfilesTestTags.profileRuleAddAnd(ruleIndex)),
-                            ) {
-                                Icon(
-                                    imageVector = DryToastIcons.Add,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Add AND trigger",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-                        }
-                    }
+                        },
+                        onEditInlineTrigger = { triggerId -> editingInlineTriggerId = triggerId },
+                        onAddAndTrigger = {
+                            hapticEngine.rotaryDetent()
+                            requestAttach(TriggerAttachTarget.AndInRule(ruleIndex))
+                        },
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -450,7 +278,7 @@ fun ProfileRulesEditorSheet(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Add OR condition",
+                        text = stringResource(R.string.profile_editor_add_or_condition),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -468,14 +296,14 @@ fun ProfileRulesEditorSheet(
                     onClick = onDismiss,
                     modifier = Modifier.testTag(ProfilesTestTags.PROFILE_EDITOR_CANCEL_BUTTON),
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
                     onClick = {
                         val fallbackName = rules.firstOrNull()?.triggerIds?.firstOrNull()
                             ?.let { triggersById[it]?.name }
-                            ?: "Custom Profile"
+                            ?: defaultProfileName
                         val resolvedName = profileName.trim().ifBlank { fallbackName }
                         onSaveProfileRules(resolvedName, rules)
                     },
@@ -483,7 +311,7 @@ fun ProfileRulesEditorSheet(
                     modifier = Modifier.testTag(ProfilesTestTags.PROFILE_EDITOR_SAVE_BUTTON),
                 ) {
                     Text(
-                        text = if (isNewProfile) "Create" else "Save",
+                        text = stringResource(if (isNewProfile) R.string.action_create else R.string.action_save),
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
@@ -491,109 +319,25 @@ fun ProfileRulesEditorSheet(
         }
     }
 
-    // Picker sheet for selecting an existing SavedTrigger or creating a new one
     attachTarget?.let { target ->
-        val availableExisting = availableTriggersForTarget(target)
-
-        ModalBottomSheet(
-            onDismissRequest = { attachTarget = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-            modifier = Modifier.semantics { testTagsAsResourceId = true },
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 24.dp),
-            ) {
-                Text(
-                    text = when (target) {
-                        is TriggerAttachTarget.AndInRule -> "Add AND Trigger"
-                        is TriggerAttachTarget.NewOrRule -> "Add Trigger"
-                    },
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                availableExisting.forEach { existing ->
-                    ListItem(
-                        leadingContent = {
-                            Icon(
-                                imageVector = when (existing.trigger) {
-                                    is ProfileTrigger.Schedule -> DryToastIcons.Schedule
-                                    is ProfileTrigger.Geo -> DryToastIcons.LocationOn
-                                    is ProfileTrigger.Nfc -> DryToastIcons.Nfc
-                                },
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        },
-                        headlineContent = {
-                            Text(
-                                text = existing.name,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        },
-                        supportingContent = {
-                            Text(
-                                text = formatTriggerDetail(existing.trigger, currentLocation),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                        colors = ListItemDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag(ProfilesTestTags.triggerPickerItem(existing.id))
-                            .clickable {
-                                hapticEngine.rotaryDetent()
-                                attachTriggerIdToTarget(existing.id, target)
-                                attachTarget = null
-                            },
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                OutlinedButton(
-                    onClick = {
-                        hapticEngine.rotaryDetent()
-                        attachTarget = null
-                        isCreatingTriggerForTarget = target
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag(ProfilesTestTags.TRIGGER_PICKER_CREATE_NEW),
-                    shape = RoundedCornerShape(4.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Icon(
-                        imageVector = DryToastIcons.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Create New Trigger",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-        }
+        ExistingTriggerPickerSheet(
+            target = target,
+            availableExisting = availableTriggersForTarget(target),
+            currentLocation = currentLocation,
+            onSelectExisting = { existing ->
+                hapticEngine.rotaryDetent()
+                attachTriggerIdToTarget(existing.id, target)
+                attachTarget = null
+            },
+            onCreateNew = {
+                hapticEngine.rotaryDetent()
+                attachTarget = null
+                isCreatingTriggerForTarget = target
+            },
+            onDismiss = { attachTarget = null },
+        )
     }
 
-    // Inline creation of a new SavedTrigger for the target rule
     isCreatingTriggerForTarget?.let { target ->
         TriggerEditorSheet(
             initialName = profileName.trim(),
@@ -621,7 +365,6 @@ fun ProfileRulesEditorSheet(
         )
     }
 
-    // Inline editing of an already-attached SavedTrigger
     editingInlineTrigger?.let { existing ->
         TriggerEditorSheet(
             initialName = existing.name,

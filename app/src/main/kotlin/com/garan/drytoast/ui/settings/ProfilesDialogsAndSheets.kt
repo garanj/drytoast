@@ -30,12 +30,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.garan.drytoast.R
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.LocationFix
 import com.garan.drytoast.core.model.NfcTagRegistrationResult
@@ -231,14 +234,13 @@ internal fun ProfilesDialogsAndSheets(
                     .padding(bottom = 24.dp),
             ) {
                 Text(
-                    text = "Allow exact schedule alarms",
+                    text = stringResource(R.string.exact_alarm_sheet_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "To activate and end scheduled profiles at the exact time you set, " +
-                        "grant Dry Toast the Alarms & reminders permission in system settings.",
+                    text = stringResource(R.string.exact_alarm_sheet_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -249,7 +251,7 @@ internal fun ProfilesDialogsAndSheets(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TextButton(onClick = onDismissExactAlarmPermissionSheet) {
-                        Text("Not now")
+                        Text(stringResource(R.string.action_not_now))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -259,7 +261,10 @@ internal fun ProfilesDialogsAndSheets(
                         },
                         shape = RoundedCornerShape(4.dp),
                     ) {
-                        Text("Open Settings", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = stringResource(R.string.action_open_system_settings),
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
                 }
             }
@@ -272,13 +277,13 @@ internal fun ProfilesDialogsAndSheets(
             modifier = Modifier.semantics { testTagsAsResourceId = true },
             title = {
                 Text(
-                    text = "Delete profile?",
+                    text = stringResource(R.string.dialog_delete_profile_title),
                     style = MaterialTheme.typography.titleLarge,
                 )
             },
             text = {
                 Text(
-                    text = "“${targetProfile.name}” and its app rules will be permanently removed.",
+                    text = stringResource(R.string.dialog_delete_profile_body_format, targetProfile.name),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -292,7 +297,7 @@ internal fun ProfilesDialogsAndSheets(
                     modifier = Modifier.testTag(ProfilesTestTags.DELETE_CONFIRM_BUTTON),
                 ) {
                     Text(
-                        text = "Delete",
+                        text = stringResource(R.string.action_delete),
                         color = MaterialTheme.colorScheme.error,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -303,7 +308,7 @@ internal fun ProfilesDialogsAndSheets(
                     onClick = onDismissDeleteProfile,
                     modifier = Modifier.testTag(ProfilesTestTags.DELETE_CANCEL_BUTTON),
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             },
         )
@@ -315,18 +320,17 @@ internal fun ProfilesDialogsAndSheets(
                 (profile.activationRules.isEmpty() && "trigger-${profile.id}" == targetTrigger.id)
         }
         val warningText = if (referencingProfiles.isEmpty()) {
-            "“${targetTrigger.name}” will be permanently removed."
+            stringResource(R.string.dialog_delete_trigger_unused_body_format, targetTrigger.name)
         } else {
             val names = referencingProfiles.joinToString(", ") { "“${it.name}”" }
-            "“${targetTrigger.name}” is used by $names. Deleting it will remove it from those profiles " +
-                "and disable any profile left with no triggers."
+            stringResource(R.string.dialog_delete_trigger_used_body_format, targetTrigger.name, names)
         }
         AlertDialog(
             onDismissRequest = onDismissDeleteTrigger,
             modifier = Modifier.semantics { testTagsAsResourceId = true },
             title = {
                 Text(
-                    text = "Delete trigger?",
+                    text = stringResource(R.string.dialog_delete_trigger_title),
                     style = MaterialTheme.typography.titleLarge,
                 )
             },
@@ -346,7 +350,7 @@ internal fun ProfilesDialogsAndSheets(
                     modifier = Modifier.testTag(ProfilesTestTags.DELETE_CONFIRM_BUTTON),
                 ) {
                     Text(
-                        text = "Delete",
+                        text = stringResource(R.string.action_delete),
                         color = MaterialTheme.colorScheme.error,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -357,7 +361,7 @@ internal fun ProfilesDialogsAndSheets(
                     onClick = onDismissDeleteTrigger,
                     modifier = Modifier.testTag(ProfilesTestTags.DELETE_CANCEL_BUTTON),
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             },
         )
@@ -373,7 +377,7 @@ internal fun EmptyProfilesNotice() {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "No custom profiles yet.\nAdd one to schedule focused app restrictions.",
+            text = stringResource(R.string.profiles_empty_notice),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -390,7 +394,7 @@ internal fun EmptyTriggersNotice() {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "No triggers yet.\nCreate reusable schedule or location triggers for your profiles.",
+            text = stringResource(R.string.triggers_empty_notice),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -425,8 +429,9 @@ internal fun AddEntityOutlinedButton(label: String, testTag: String, onClick: ()
 
 @Composable
 internal fun LocationTelemetryFooterText(locationTelemetry: LocationTelemetry) {
+    val resources = LocalContext.current.resources
     Text(
-        text = formatLocationTelemetryFooter(locationTelemetry),
+        text = formatLocationTelemetryFooter(locationTelemetry, resources),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,

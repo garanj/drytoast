@@ -27,7 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -54,11 +54,15 @@ internal fun TriggerCard(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val detailSummary = formatTriggerDetail(savedTrigger.trigger, currentLocation)
+    val resources = LocalContext.current.resources
+    val detailSummary = formatTriggerDetail(savedTrigger.trigger, currentLocation, resources)
     val usageSummary = if (referencingProfiles.isEmpty()) {
-        "Not used by any profile"
+        stringResource(R.string.trigger_card_unused)
     } else {
-        "Used by: ${referencingProfiles.joinToString(", ") { it.name }}"
+        stringResource(
+            R.string.trigger_card_used_by_format,
+            referencingProfiles.joinToString(", ") { it.name },
+        )
     }
 
     Surface(
@@ -76,9 +80,9 @@ internal fun TriggerCard(
                         is ProfileTrigger.Nfc -> DryToastIcons.Nfc
                     },
                     contentDescription = when (savedTrigger.trigger) {
-                        is ProfileTrigger.Schedule -> "Schedule trigger"
-                        is ProfileTrigger.Geo -> "Geo trigger"
-                        is ProfileTrigger.Nfc -> "NFC trigger"
+                        is ProfileTrigger.Schedule -> stringResource(R.string.cd_schedule_trigger)
+                        is ProfileTrigger.Geo -> stringResource(R.string.cd_geo_trigger)
+                        is ProfileTrigger.Nfc -> stringResource(R.string.cd_nfc_trigger)
                     },
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp),
@@ -112,7 +116,7 @@ internal fun TriggerCard(
                 ) {
                     Icon(
                         imageVector = DryToastIcons.Delete,
-                        contentDescription = "Delete Trigger",
+                        contentDescription = stringResource(R.string.cd_delete_trigger),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -146,6 +150,7 @@ internal fun ProfileCard(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val resources = LocalContext.current.resources
     val resolvedTriggers = profile.resolvedTriggers(savedTriggersById)
     val hasSchedule = resolvedTriggers.any { it is ProfileTrigger.Schedule }
     val hasGeo = resolvedTriggers.any { it is ProfileTrigger.Geo }
@@ -155,6 +160,7 @@ internal fun ProfileCard(
         profile = profile,
         savedTriggersById = savedTriggersById,
         currentLocation = currentLocation,
+        resources = resources,
     )
 
     val editButtonLabel = when {
@@ -222,7 +228,7 @@ internal fun ProfileCard(
                         if (hasSchedule || (!hasSchedule && !hasGeo && !hasNfc)) {
                             Icon(
                                 imageVector = DryToastIcons.Schedule,
-                                contentDescription = "Schedule profile",
+                                contentDescription = stringResource(R.string.cd_schedule_profile),
                                 modifier = Modifier.size(22.dp),
                                 tint = iconTint,
                             )
@@ -230,7 +236,7 @@ internal fun ProfileCard(
                         if (hasGeo) {
                             Icon(
                                 imageVector = DryToastIcons.LocationOn,
-                                contentDescription = "Geo profile",
+                                contentDescription = stringResource(R.string.cd_geo_profile),
                                 modifier = Modifier.size(22.dp),
                                 tint = iconTint,
                             )
@@ -238,7 +244,7 @@ internal fun ProfileCard(
                         if (hasNfc) {
                             Icon(
                                 imageVector = DryToastIcons.Nfc,
-                                contentDescription = "NFC profile",
+                                contentDescription = stringResource(R.string.cd_nfc_profile),
                                 modifier = Modifier.size(22.dp),
                                 tint = iconTint,
                             )
@@ -258,7 +264,7 @@ internal fun ProfileCard(
                                 ) {
                                     Icon(
                                         imageVector = DryToastIcons.KeyboardArrowUp,
-                                        contentDescription = "Move profile up",
+                                        contentDescription = stringResource(R.string.cd_move_profile_up),
                                         modifier = Modifier.size(18.dp),
                                         tint = if (index > 0) {
                                             MaterialTheme.colorScheme.onSurface
@@ -276,7 +282,7 @@ internal fun ProfileCard(
                                 ) {
                                     Icon(
                                         imageVector = DryToastIcons.KeyboardArrowDown,
-                                        contentDescription = "Move profile down",
+                                        contentDescription = stringResource(R.string.cd_move_profile_down),
                                         modifier = Modifier.size(18.dp),
                                         tint = if (index < totalProfiles - 1) {
                                             MaterialTheme.colorScheme.onSurface
@@ -348,7 +354,6 @@ internal fun ProfileCard(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
 
-            val actionButtonMaxLines = if (LocalDensity.current.fontScale >= 1.3f) 2 else 1
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -369,7 +374,7 @@ internal fun ProfileCard(
                         text = editButtonLabel,
                         style = MaterialTheme.typography.labelMedium,
                         textAlign = TextAlign.Center,
-                        maxLines = actionButtonMaxLines,
+                        maxLines = 2,
                     )
                 }
 
@@ -383,10 +388,10 @@ internal fun ProfileCard(
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                 ) {
                     Text(
-                        text = "Configure Apps",
+                        text = stringResource(R.string.profiles_action_configure_apps),
                         style = MaterialTheme.typography.labelMedium,
                         textAlign = TextAlign.Center,
-                        maxLines = actionButtonMaxLines,
+                        maxLines = 2,
                     )
                 }
 
@@ -396,7 +401,7 @@ internal fun ProfileCard(
                 ) {
                     Icon(
                         imageVector = DryToastIcons.Delete,
-                        contentDescription = "Delete Profile",
+                        contentDescription = stringResource(R.string.cd_delete_profile),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

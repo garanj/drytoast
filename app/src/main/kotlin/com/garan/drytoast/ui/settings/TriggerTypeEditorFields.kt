@@ -29,10 +29,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.garan.drytoast.R
 import com.garan.drytoast.core.model.CoordinateParseResult
 import com.garan.drytoast.core.model.GeoTrigger
 import com.garan.drytoast.core.model.GeoTriggerMode
@@ -57,7 +59,7 @@ internal fun GeoEditorFields(
     onOpenMapAppClick: () -> Unit,
 ) {
     Text(
-        text = "TRIGGER MODE",
+        text = stringResource(R.string.trigger_geo_section_mode),
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -71,7 +73,7 @@ internal fun GeoEditorFields(
             onClick = { onGeoModeChange(GeoTriggerMode.INSIDE) },
             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
         ) {
-            Text("Inside zone")
+            Text(stringResource(R.string.trigger_geo_mode_inside))
         }
 
         SegmentedButton(
@@ -79,14 +81,14 @@ internal fun GeoEditorFields(
             onClick = { onGeoModeChange(GeoTriggerMode.OUTSIDE) },
             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
         ) {
-            Text("Outside zone")
+            Text(stringResource(R.string.trigger_geo_mode_outside))
         }
     }
 
     Spacer(modifier = Modifier.height(16.dp))
 
     Text(
-        text = "ZONE RADIUS",
+        text = stringResource(R.string.trigger_geo_section_radius),
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -131,7 +133,7 @@ internal fun GeoEditorFields(
     Spacer(modifier = Modifier.height(16.dp))
 
     Text(
-        text = "CENTER POINT",
+        text = stringResource(R.string.trigger_geo_section_center),
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -159,7 +161,7 @@ internal fun GeoEditorFields(
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = "Use Current Location",
+                text = stringResource(R.string.trigger_geo_use_current_location),
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
             )
@@ -181,7 +183,7 @@ internal fun GeoEditorFields(
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = "Open Map",
+                text = stringResource(R.string.trigger_geo_open_map),
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
             )
@@ -193,20 +195,26 @@ internal fun GeoEditorFields(
     val isError = coordinateInput.isNotBlank() && parseResult !is CoordinateParseResult.Success
     val supportingMessage = when (parseResult) {
         is CoordinateParseResult.UrlNotSupported ->
-            "Short links require internet. Long-press a pin in your map app to copy coordinates (lat, lng)."
+            stringResource(R.string.trigger_geo_short_url_unsupported)
         is CoordinateParseResult.Invalid -> {
             if (coordinateInput.isBlank()) {
-                "Tip: Long-press any spot in your map app and tap the coordinates to copy"
+                stringResource(R.string.trigger_geo_coordinates_tip)
             } else {
-                "Enter valid coordinates (e.g. 51.5074, -0.1278)"
+                stringResource(R.string.trigger_geo_coordinates_invalid)
             }
         }
         is CoordinateParseResult.Success -> {
             if (currentLocation != null) {
                 val dist = parseResult.location.distanceMetersTo(currentLocation)
-                "Valid coordinates · ${GeoTrigger.formatDistance(dist)} from current location"
+                stringResource(
+                    R.string.trigger_geo_coordinates_valid_distance_format,
+                    GeoTrigger.formatDistance(dist),
+                )
             } else {
-                "Valid coordinates (${parseResult.location.formattedCoordinates()})"
+                stringResource(
+                    R.string.trigger_geo_coordinates_valid_format,
+                    parseResult.location.formattedCoordinates(),
+                )
             }
         }
     }
@@ -214,8 +222,8 @@ internal fun GeoEditorFields(
     OutlinedTextField(
         value = coordinateInput,
         onValueChange = onCoordinateInputChange,
-        label = { Text("Coordinates (lat, lng)") },
-        placeholder = { Text("e.g. 51.50740, -0.12780") },
+        label = { Text(stringResource(R.string.trigger_geo_coordinates_label)) },
+        placeholder = { Text(stringResource(R.string.trigger_geo_coordinates_placeholder)) },
         singleLine = true,
         isError = isError,
         supportingText = {
@@ -246,7 +254,7 @@ internal fun NfcEditorFields(
     breakGlassCollisionUid: String? = null,
 ) {
     Text(
-        text = "ACTIVATION MODE",
+        text = stringResource(R.string.trigger_nfc_section_mode),
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -261,7 +269,7 @@ internal fun NfcEditorFields(
             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
             modifier = Modifier.testTag(ProfilesTestTags.TRIGGER_EDITOR_NFC_MODE_TOGGLE),
         ) {
-            Text("Toggle on tap")
+            Text(stringResource(R.string.trigger_nfc_mode_toggle))
         }
 
         SegmentedButton(
@@ -270,19 +278,19 @@ internal fun NfcEditorFields(
             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
             modifier = Modifier.testTag(ProfilesTestTags.TRIGGER_EDITOR_NFC_MODE_TIMED),
         ) {
-            Text("Timed session")
+            Text(stringResource(R.string.trigger_nfc_mode_timed))
         }
     }
 
     Spacer(modifier = Modifier.height(6.dp))
 
     Text(
-        text = when (nfcMode) {
-            NfcTriggerMode.TOGGLE_ON_TAP ->
-                "Tap a registered tag to latch this trigger ON; tap again to turn OFF."
-            NfcTriggerMode.TIMED_SESSION ->
-                "Tap a registered tag to activate for the selected duration, or tap again early to turn OFF."
-        },
+        text = stringResource(
+            when (nfcMode) {
+                NfcTriggerMode.TOGGLE_ON_TAP -> R.string.trigger_nfc_mode_toggle_desc
+                NfcTriggerMode.TIMED_SESSION -> R.string.trigger_nfc_mode_timed_desc
+            },
+        ),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -291,7 +299,7 @@ internal fun NfcEditorFields(
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "SESSION DURATION",
+            text = stringResource(R.string.trigger_nfc_section_duration),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -338,7 +346,7 @@ internal fun NfcEditorFields(
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "MAXIMUM USES PER DAY",
+            text = stringResource(R.string.trigger_nfc_section_max_uses),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -347,9 +355,9 @@ internal fun NfcEditorFields(
         Spacer(modifier = Modifier.height(8.dp))
 
         val maxUsesLabel = when (nfcMaxDailyUses) {
-            null -> "Unlimited"
-            1 -> "1 activation per day"
-            else -> "$nfcMaxDailyUses activations per day"
+            null -> stringResource(R.string.trigger_nfc_max_uses_unlimited)
+            1 -> stringResource(R.string.trigger_nfc_max_uses_one)
+            else -> stringResource(R.string.trigger_nfc_max_uses_format, nfcMaxDailyUses)
         }
         val canDecrement = nfcMaxDailyUses != null
         val canIncrement = nfcMaxDailyUses == null || nfcMaxDailyUses < NfcTrigger.MAX_DAILY_USES
@@ -365,7 +373,7 @@ internal fun NfcEditorFields(
             },
             supportingContent = {
                 Text(
-                    text = "Only taps that start an active session count; resets at midnight",
+                    text = stringResource(R.string.trigger_nfc_max_uses_supporting),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -386,7 +394,7 @@ internal fun NfcEditorFields(
                     ) {
                         Icon(
                             imageVector = DryToastIcons.Remove,
-                            contentDescription = "Decrease maximum daily uses",
+                            contentDescription = stringResource(R.string.cd_decrease_max_daily_uses),
                             tint = if (canDecrement) {
                                 MaterialTheme.colorScheme.onSurface
                             } else {
@@ -410,7 +418,7 @@ internal fun NfcEditorFields(
                     ) {
                         Icon(
                             imageVector = DryToastIcons.Add,
-                            contentDescription = "Increase maximum daily uses",
+                            contentDescription = stringResource(R.string.cd_increase_max_daily_uses),
                             tint = if (canIncrement) {
                                 MaterialTheme.colorScheme.onSurface
                             } else {
@@ -430,7 +438,7 @@ internal fun NfcEditorFields(
     Spacer(modifier = Modifier.height(16.dp))
 
     Text(
-        text = "REGISTERED TAGS",
+        text = stringResource(R.string.trigger_nfc_section_registered_tags),
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -439,22 +447,21 @@ internal fun NfcEditorFields(
     Spacer(modifier = Modifier.height(8.dp))
 
     val errorMessage = if (breakGlassCollisionUid != null) {
-        "Reserved for Break-Glass ($breakGlassCollisionUid) — this card is already assigned to Break-Glass. " +
-            "Use a separate NFC tag."
+        stringResource(R.string.trigger_nfc_error_break_glass_format, breakGlassCollisionUid)
     } else {
         when (lastRegistrationResult) {
             is NfcTagRegistrationResult.UnsupportedCard ->
-                "Unsupported card (${lastRegistrationResult.uid}) — this card does not support NDEF storage. " +
-                    "Use a writable NFC tag (e.g. NTAG213/215/216)."
+                stringResource(R.string.trigger_nfc_error_unsupported_format, lastRegistrationResult.uid)
             is NfcTagRegistrationResult.ReadOnlyTag ->
-                "Read-only tag (${lastRegistrationResult.uid}) — this tag is write-locked and cannot be " +
-                    "configured for Dry Toast."
+                stringResource(R.string.trigger_nfc_error_read_only_format, lastRegistrationResult.uid)
             is NfcTagRegistrationResult.InsufficientCapacity ->
-                "Tag capacity too small (${lastRegistrationResult.maxSizeBytes} bytes) — " +
-                    "Dry Toast requires at least ${lastRegistrationResult.requiredBytes} bytes."
+                stringResource(
+                    R.string.trigger_nfc_error_insufficient_capacity_format,
+                    lastRegistrationResult.maxSizeBytes,
+                    lastRegistrationResult.requiredBytes,
+                )
             is NfcTagRegistrationResult.WriteInterrupted ->
-                "Write interrupted (${lastRegistrationResult.uid}) — " +
-                    "hold the tag steady against your phone for a moment to finish formatting."
+                stringResource(R.string.trigger_nfc_error_write_interrupted_format, lastRegistrationResult.uid)
             is NfcTagRegistrationResult.Success, null -> null
         }
     }
@@ -475,7 +482,7 @@ internal fun NfcEditorFields(
         },
         headlineContent = {
             Text(
-                text = "Hold an NFC tag against your phone",
+                text = stringResource(R.string.trigger_nfc_scan_headline),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = if (isRegistrationError) {
@@ -487,11 +494,13 @@ internal fun NfcEditorFields(
         },
         supportingContent = {
             Text(
-                text = errorMessage ?: if (nfcTags.isEmpty()) {
-                    "Scan at least one writable NFC tag to format and bind it to this trigger."
-                } else {
-                    "Scan additional writable NFC tags to format and bind them to this same trigger."
-                },
+                text = errorMessage ?: stringResource(
+                    if (nfcTags.isEmpty()) {
+                        R.string.trigger_nfc_scan_supporting_empty
+                    } else {
+                        R.string.trigger_nfc_scan_supporting_additional
+                    },
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (isRegistrationError) {
                     MaterialTheme.colorScheme.onErrorContainer
@@ -527,8 +536,8 @@ internal fun NfcEditorFields(
                 OutlinedTextField(
                     value = tagEntry.label,
                     onValueChange = { onTagLabelChange(tagEntry.uid, it) },
-                    label = { Text("Tag ${tagEntry.uid}") },
-                    placeholder = { Text("Optional label (e.g. Bedside)") },
+                    label = { Text(stringResource(R.string.trigger_nfc_tag_field_label_format, tagEntry.uid)) },
+                    placeholder = { Text(stringResource(R.string.trigger_nfc_tag_field_placeholder)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Words,
@@ -545,7 +554,7 @@ internal fun NfcEditorFields(
                 ) {
                     Icon(
                         imageVector = DryToastIcons.Delete,
-                        contentDescription = "Remove NFC tag ${tagEntry.uid}",
+                        contentDescription = stringResource(R.string.cd_remove_nfc_tag_format, tagEntry.uid),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

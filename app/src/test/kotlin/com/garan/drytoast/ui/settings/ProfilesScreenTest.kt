@@ -32,11 +32,13 @@ import com.garan.drytoast.core.port.LocationTelemetry
 import com.garan.drytoast.core.port.NoOpHapticEngine
 import com.garan.drytoast.ui.theme.DryToastTheme
 import com.google.common.truth.Truth.assertThat
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSettings
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h1200dp")
@@ -45,8 +47,13 @@ class ProfilesScreenTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    @Before
+    fun setUp() {
+        ShadowSettings.set24HourTimeFormat(true)
+    }
+
     @Test
-    fun profileEditorSheet_togglingSameScheduleEveryDayOff_displaysPerDayRowsAndOvernightLabel() {
+    fun triggerEditorSheet_togglingSameScheduleEveryDayOff_displaysPerDayRowsAndOvernightLabel() {
         var savedSchedule: ScheduleTrigger? = null
         val initialSchedule = ScheduleTrigger(
             dailyWindows = mapOf(
@@ -58,11 +65,13 @@ class ProfilesScreenTest {
 
         composeTestRule.setContent {
             DryToastTheme {
-                ProfileEditorSheet(
+                TriggerEditorSheet(
                     initialName = "Deep Work",
-                    initialSchedule = initialSchedule,
-                    isNewProfile = false,
-                    onSave = { _, schedule -> savedSchedule = schedule },
+                    initialTrigger = ProfileTrigger.Schedule(initialSchedule),
+                    isNewTrigger = false,
+                    onSaveTrigger = { _, trigger ->
+                        savedSchedule = (trigger as ProfileTrigger.Schedule).schedule
+                    },
                     onDismiss = {},
                 )
             }

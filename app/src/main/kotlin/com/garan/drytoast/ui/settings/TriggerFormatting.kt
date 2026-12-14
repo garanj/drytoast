@@ -1,5 +1,7 @@
 package com.garan.drytoast.ui.settings
 
+import android.content.res.Resources
+import com.garan.drytoast.R
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.DayOfWeek
 import com.garan.drytoast.core.model.GeoTrigger
@@ -11,22 +13,59 @@ import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.ScheduleTrigger
 import com.garan.drytoast.core.port.LocationTelemetry
+import java.time.format.TextStyle
+import java.util.Locale
 
-internal fun DayOfWeek.displayName(): String = name.lowercase().replaceFirstChar { it.uppercase() }
+internal fun DayOfWeek.displayName(locale: Locale = Locale.ENGLISH): String {
+    if (locale.language == "en") {
+        return name.lowercase().replaceFirstChar { it.uppercase() }
+    }
+    return java.time.DayOfWeek.of(ordinal + 1)
+        .getDisplayName(TextStyle.FULL, locale)
+        .replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
+}
 
-internal fun DayOfWeek.shortName(): String = name.take(3).lowercase().replaceFirstChar { it.uppercase() }
+internal fun DayOfWeek.shortName(locale: Locale = Locale.ENGLISH): String {
+    if (locale.language == "en") {
+        return name.take(3).lowercase().replaceFirstChar { it.uppercase() }
+    }
+    return java.time.DayOfWeek.of(ordinal + 1)
+        .getDisplayName(TextStyle.SHORT, locale)
+        .trimEnd('.')
+}
+
+internal fun DayOfWeek.narrowName(locale: Locale = Locale.ENGLISH): String {
+    if (locale.language == "en") {
+        return when (this) {
+            DayOfWeek.MONDAY -> "M"
+            DayOfWeek.TUESDAY -> "T"
+            DayOfWeek.WEDNESDAY -> "W"
+            DayOfWeek.THURSDAY -> "T"
+            DayOfWeek.FRIDAY -> "F"
+            DayOfWeek.SATURDAY -> "S"
+            DayOfWeek.SUNDAY -> "S"
+        }
+    }
+    return java.time.DayOfWeek.of(ordinal + 1).getDisplayName(TextStyle.NARROW, locale)
+}
+
+private fun Resources?.activeLocale(): Locale =
+    this?.configuration?.locales?.takeIf { !it.isEmpty }?.get(0) ?: Locale.ENGLISH
 
 internal fun formatProfileRulesSummary(
     profile: CustomProfile,
     savedTriggersById: Map<String, SavedTrigger>,
     currentLocation: LocationFix?,
+    resources: Resources? = null,
 ): String {
+    val noneAssigned = resources?.getString(R.string.trigger_summary_none_assigned) ?: "No triggers assigned"
+    val orOperator = resources?.getString(R.string.profile_editor_operator_or) ?: "OR"
     if (profile.activationRules.isNotEmpty()) {
         if (profile.activationRules.size == 1 && profile.activationRules[0].triggerIds.size == 1) {
             val singleId = profile.activationRules[0].triggerIds[0]
             val saved = savedTriggersById[singleId]
             if (saved != null) {
-                val detail = formatTriggerDetail(saved.trigger, currentLocation)
+                val detail = formatTriggerDetail(saved.trigger, currentLocation, resources)
                 return if (saved.name.equals(profile.name, ignoreCase = true) || saved.id == "trigger-${profile.id}") {
                     detail
                 } else {
@@ -39,37 +78,46 @@ internal fun formatProfileRulesSummary(
             if (names.isEmpty()) null else names.joinToString(" + ")
         }
         return if (formattedRules.isEmpty()) {
-            "No triggers assigned"
+            noneAssigned
         } else {
-            formattedRules.joinToString(" OR ")
+            formattedRules.joinToString(" $orOperator ")
         }
     }
 
-    val legacyTrigger = profile.trigger ?: return "No triggers assigned"
-    return formatTriggerDetail(legacyTrigger, currentLocation)
+    val legacyTrigger = profile.trigger ?: return noneAssigned
+    return formatTriggerDetail(legacyTrigger, currentLocation, resources)
 }
 
-internal fun formatTriggerDetail(trigger: ProfileTrigger, currentLocation: LocationFix?): String = when (trigger) {
-    is ProfileTrigger.Schedule -> formatScheduleSummary(trigger.schedule)
-    is ProfileTrigger.Geo -> formatGeoSummary(trigger.geo, currentLocation)
-    is ProfileTrigger.Nfc -> formatNfcSummary(trigger.nfc)
+internal fun formatTriggerDetail(
+    trigger: ProfileTrigger,
+    currentLocation: LocationFix?,
+    resources: Resources? = null,
+): String = when (trigger) {
+    is ProfileTrigger.Schedule -> formatScheduleSummary(trigger.schedule, resources)
+    is ProfileTrigger.Geo -> formatGeoSummary(trigger.geo, currentLocation, resources)
+    is ProfileTrigger.Nfc -> formatNfcSummary(trigger.nfc, resources)
 }
 
-internal fun formatNfcSummary(nfc: NfcTrigger): String {
+internal fun formatNfcSummary(nfc: NfcTrigger, resources: Resources? = null): String {
     val modeText = when (nfc.mode) {
-        NfcTriggerMode.TOGGLE_ON_TAP -> "Toggle on tap"
+        NfcTriggerMode.TOGGLE_ON_TAP ->
+            resources?.getString(R.string.trigger_nfc_mode_toggle) ?: "Toggle on tap"
         NfcTriggerMode.TIMED_SESSION -> {
             val durationText = NfcTrigger.formatDuration(nfc.durationMinutes)
             val limit = nfc.effectiveMaxDailyUses
             if (limit != null) {
-                "Timed session ($durationText, max $limit/day)"
+                resources?.getString(R.string.trigger_summary_nfc_timed_limit_format, durationText, limit)
+                    ?: "Timed session ($durationText, max $limit/day)"
             } else {
-                "Timed session ($durationText)"
+                resources?.getString(R.string.trigger_summary_nfc_timed_format, durationText)
+                    ?: "Timed session ($durationText)"
             }
         }
     }
     return when {
-        nfc.tags.isEmpty() -> "$modeText · No tags registered"
+        nfc.tags.isEmpty() ->
+            resources?.getString(R.string.trigger_summary_nfc_no_tags_format, modeText)
+                ?: "$modeText · No tags registered"
         nfc.tags.size == 1 -> {
             val single = nfc.tags.first()
             val tagDesc = if (single.label.isNotBlank()) "${single.label} (${single.uid})" else single.uid
@@ -78,18 +126,26 @@ internal fun formatNfcSummary(nfc: NfcTrigger): String {
         else -> {
             val labeled = nfc.tags.mapNotNull { it.label.takeIf { l -> l.isNotBlank() } }
             if (labeled.isNotEmpty()) {
-                "$modeText · ${nfc.tags.size} tags (${labeled.joinToString(", ")})"
+                val joined = labeled.joinToString(", ")
+                resources?.getString(
+                    R.string.trigger_summary_nfc_multi_tags_labeled_format,
+                    modeText,
+                    nfc.tags.size,
+                    joined,
+                )
+                    ?: "$modeText · ${nfc.tags.size} tags ($joined)"
             } else {
-                "$modeText · ${nfc.tags.size} tags"
+                resources?.getString(R.string.trigger_summary_nfc_multi_tags_format, modeText, nfc.tags.size)
+                    ?: "$modeText · ${nfc.tags.size} tags"
             }
         }
     }
 }
 
-internal fun formatGeoSummary(geo: GeoTrigger, currentLocation: LocationFix?): String {
+internal fun formatGeoSummary(geo: GeoTrigger, currentLocation: LocationFix?, resources: Resources? = null): String {
     val modeLabel = when (geo.mode) {
-        GeoTriggerMode.INSIDE -> "Inside"
-        GeoTriggerMode.OUTSIDE -> "Outside"
+        GeoTriggerMode.INSIDE -> resources?.getString(R.string.trigger_summary_geo_inside) ?: "Inside"
+        GeoTriggerMode.OUTSIDE -> resources?.getString(R.string.trigger_summary_geo_outside) ?: "Outside"
     }
     val radiusLabel = GeoTrigger.formatRadius(geo.radiusMeters)
     val prefix = "$modeLabel $radiusLabel"
@@ -101,15 +157,24 @@ internal fun formatGeoSummary(geo: GeoTrigger, currentLocation: LocationFix?): S
     val distanceMeters = geo.distanceMetersFrom(currentLocation)
     val distanceLabel = GeoTrigger.formatDistance(distanceMeters)
     return if (distanceMeters <= geo.radiusMeters) {
-        "$prefix · Currently inside ($distanceLabel away)"
+        resources?.getString(R.string.trigger_summary_geo_currently_inside_format, prefix, distanceLabel)
+            ?: "$prefix · Currently inside ($distanceLabel away)"
     } else {
-        "$prefix · $distanceLabel away"
+        resources?.getString(R.string.trigger_summary_geo_distance_away_format, prefix, distanceLabel)
+            ?: "$prefix · $distanceLabel away"
     }
 }
 
-internal fun formatLocationTelemetryFooter(telemetry: LocationTelemetry): String {
-    val base = "Location checks: ${telemetry.activeChecksLastHour}/hr · " +
-        "${telemetry.activeChecksLast24h}/24h (${telemetry.cacheHitsLast24h} cached)"
+internal fun formatLocationTelemetryFooter(telemetry: LocationTelemetry, resources: Resources? = null): String {
+    val base = resources?.getString(
+        R.string.trigger_summary_location_telemetry_base_format,
+        telemetry.activeChecksLastHour,
+        telemetry.activeChecksLast24h,
+        telemetry.cacheHitsLast24h,
+    ) ?: (
+        "Location checks: ${telemetry.activeChecksLastHour}/hr · " +
+            "${telemetry.activeChecksLast24h}/24h (${telemetry.cacheHitsLast24h} cached)"
+        )
     val provider = telemetry.lastProviderUsed ?: return base
     val latency = telemetry.lastFixLatencyMs
     return if (latency != null) {
@@ -119,20 +184,25 @@ internal fun formatLocationTelemetryFooter(telemetry: LocationTelemetry): String
     }
 }
 
-internal fun formatScheduleSummary(schedule: ScheduleTrigger): String {
+internal fun formatScheduleSummary(schedule: ScheduleTrigger, resources: Resources? = null): String {
+    val locale = resources.activeLocale()
     val orderedDays = DayOfWeek.entries.filter { it in schedule.days }
-    if (orderedDays.isEmpty()) return "Inactive (No days selected)"
+    if (orderedDays.isEmpty()) {
+        return resources?.getString(R.string.trigger_summary_schedule_inactive)
+            ?: "Inactive (No days selected)"
+    }
 
+    val allDayText = resources?.getString(R.string.trigger_schedule_all_day) ?: "All day"
     val daysText = if (orderedDays.size == 7) {
-        "Every day"
+        resources?.getString(R.string.trigger_summary_schedule_every_day) ?: "Every day"
     } else if (orderedDays.toSet() ==
         setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)
     ) {
-        "Weekdays"
+        resources?.getString(R.string.trigger_summary_schedule_weekdays) ?: "Weekdays"
     } else if (orderedDays.toSet() == setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)) {
-        "Weekends"
+        resources?.getString(R.string.trigger_summary_schedule_weekends) ?: "Weekends"
     } else {
-        orderedDays.joinToString(", ") { it.shortName() }
+        orderedDays.joinToString(", ") { it.shortName(locale) }
     }
 
     val distinctWindows = orderedDays.mapNotNull { schedule.dailyWindows[it] }.distinct()
@@ -141,12 +211,12 @@ internal fun formatScheduleSummary(schedule: ScheduleTrigger): String {
         val start = window?.startTime ?: schedule.startTime
         val end = window?.endTime ?: schedule.endTime
         when {
-            window?.isAllDay == true -> "$daysText · All day"
+            window?.isAllDay == true -> "$daysText · $allDayText"
             window?.spansToNextDay == true -> {
                 if (orderedDays.size == 1) {
                     val day = orderedDays.first()
-                    val dayShort = day.shortName()
-                    val nextShort = day.nextDay().shortName()
+                    val dayShort = day.shortName(locale)
+                    val nextShort = day.nextDay().shortName(locale)
                     "$dayShort ${start.formatted()} – $nextShort ${end.formatted()}"
                 } else {
                     "$daysText · ${start.formatted()} – ${end.formatted()} (+1d)"
@@ -157,20 +227,21 @@ internal fun formatScheduleSummary(schedule: ScheduleTrigger): String {
     } else {
         if (orderedDays.size <= 3) {
             orderedDays.joinToString(" · ") { day ->
-                val dayShort = day.shortName()
+                val dayShort = day.shortName(locale)
                 val w = schedule.dailyWindows[day]
                 when {
                     w == null -> dayShort
-                    w.isAllDay -> "$dayShort All day"
+                    w.isAllDay -> "$dayShort $allDayText"
                     w.spansToNextDay -> {
-                        val nextShort = day.nextDay().shortName()
+                        val nextShort = day.nextDay().shortName(locale)
                         "$dayShort ${w.startTime.formatted()}–$nextShort ${w.endTime.formatted()}"
                     }
                     else -> "$dayShort ${w.startTime.formatted()}–${w.endTime.formatted()}"
                 }
             }
         } else {
-            "$daysText · Custom daily times"
+            resources?.getString(R.string.trigger_summary_schedule_custom_daily_format, daysText)
+                ?: "$daysText · Custom daily times"
         }
     }
 }
