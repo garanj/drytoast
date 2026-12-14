@@ -1,0 +1,94 @@
+{
+  "format": "drytoast-config",
+  "version": 1,
+  "encrypted": false,
+  "config": {
+    "general": {
+      "showUnlocks": false,
+      "showRest": false,
+      "showDialerIcon": true,
+      "showHelpIcon": false,
+      "showAppShortcutsInSearch": false,
+      "requireFullTypingOfGuardedApps": true,
+      "requireRebootForSettingsChange": false,
+      "guardedSessionGraceMinutes": 15,
+      "blockNewAppInstalls": true,
+      "hardenedOwnerName": "Dry Toast v0.5.3",
+      "hardenedLockScreenInfo": "Return to owner",
+      "breakGlassTagUid": "04:DE:AD:FA:CE",
+      "breakGlassDurationMinutes": 60,
+      "themeMode": "LIGHT"
+    },
+    "baseProfile": {
+      "defaultFriction": "DRAG_SORT",
+      "appAssignments": {
+        "com.reddit.frontpage/com.reddit.frontpage.MainActivity#0": {
+          "type": "BLOCKED"
+        },
+        "com.zhiliaoapp.musically/com.ss.android.ugc.aweme.splash.SplashActivity#0": {
+          "type": "BLOCKED"
+        },
+        "com.discord/com.discord.main.MainActivity#0": {
+          "type": "GUARDED",
+          "frictionOverride": "TYPED_INTENTION"
+        }
+      },
+      "quickActions": [
+        {
+          "component": "md.obsidian/md.obsidian.MainActivity#0",
+          "label": "Obsidian"
+        },
+        {
+          "component": "md.obsidian/md.obsidian.MainActivity#0",
+          "label": "Daily Note",
+          "shortcutId": "daily_note",
+          "parentAppLabel": "Obsidian"
+        }
+      ]
+    },
+    "customProfiles": [
+      {
+        "id": "v053-weekend-detox",
+        "name": "Weekend Sabbath",
+        "enabled": true,
+        "priority": 0,
+        "activationRules": [
+          [
+            "trig-v053-weekend-allday"
+          ]
+        ],
+        "appAssignments": {
+          "md.obsidian/md.obsidian.MainActivity#0": {
+            "type": "STANDARD"
+          }
+        },
+        "defaultRule": "BLOCK_ALL",
+        "colorIndex": 4
+      }
+    ],
+    "savedTriggers": [
+      {
+        "id": "trig-v053-weekend-allday",
+        "name": "Saturday All Day",
+        "trigger": {
+          "type": "SCHEDULE",
+          "dailyWindows": {
+            "SATURDAY": {
+              "startHour": 0,
+              "startMinute": 0,
+              "endHour": 0,
+              "endMinute": 0
+            },
+            "SUNDAY": {
+              "startHour": 0,
+              "startMinute": 0,
+              "endHour": 20,
+              "endMinute": 0
+            }
+          },
+          "sameScheduleEveryDay": false
+        }
+      }
+    ]
+  }
+}

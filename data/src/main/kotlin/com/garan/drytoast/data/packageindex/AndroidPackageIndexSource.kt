@@ -107,6 +107,7 @@ class AndroidPackageIndexSource internal constructor(
             workChannel.close()
             synchronized(launcherApps) {
                 launcherApps.unregisterCallback(callback)
+                knownComponents.clear()
             }
         }
     }
@@ -119,6 +120,7 @@ class AndroidPackageIndexSource internal constructor(
 
     override suspend fun getInstalledApps(): List<InstalledApp> = withContext(ioDispatcher) {
         val apps = mutableListOf<InstalledApp>()
+        val freshKnown = LinkedHashMap<ComponentKey, String>()
         val profiles = launcherApps.profiles
 
         for (user in profiles) {
@@ -137,9 +139,11 @@ class AndroidPackageIndexSource internal constructor(
                 val label = info.label?.toString()?.ifBlank { null } ?: pkg
                 val installedApp = InstalledApp(component = component, label = label)
                 apps.add(installedApp)
-                knownComponents[component] = label
+                freshKnown[component] = label
             }
         }
+        knownComponents.keys.retainAll(freshKnown.keys)
+        knownComponents.putAll(freshKnown)
 
         apps
     }
@@ -171,11 +175,7 @@ class AndroidPackageIndexSource internal constructor(
     }
 
     override suspend fun getApp(component: ComponentKey): InstalledApp? = withContext(ioDispatcher) {
-        val cachedLabel = knownComponents[component]
-        if (cachedLabel != null) {
-            return@withContext InstalledApp(component, cachedLabel)
-        }
-
+        if (component.packageName == selfPackageName) return@withContext null
         val profiles = launcherApps.profiles
         for (user in profiles) {
             val serial = userManager.getSerialNumberForUser(user)
@@ -190,6 +190,7 @@ class AndroidPackageIndexSource internal constructor(
                 }
             }
         }
+        knownComponents.remove(component)
         return@withContext null
     }
 

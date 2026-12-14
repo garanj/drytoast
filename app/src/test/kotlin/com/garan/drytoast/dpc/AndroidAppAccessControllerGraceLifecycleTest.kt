@@ -261,4 +261,43 @@ class AndroidAppAccessControllerGraceLifecycleTest {
         assertThat(deactivated).isTrue()
         assertThat(dpm.isAdminActive(admin)).isFalse()
     }
+
+    @Test
+    fun fiveMinuteGrace_screenOffThenNonKeyguardScreenOnWake_cancelsPocketAlarmAndNeverSchedulesForegroundKillAlarm() =
+        runTest {
+            val keyguardManager = context.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+            shadowOf(keyguardManager).setKeyguardLocked(false)
+            shadowOf(alarmManager).scheduledAlarms.clear()
+
+            container.settingsRepository.updateBaseProfile(
+                BaseProfileSettings(appAssignments = mapOf(instagramKey to AppAssignment.Guarded())),
+            )
+            container.reconcileDpcFromSettings(syncAlarms = true)
+
+            // 1. Grant 5-minute lease at t = 1_000_000ms, then screen times out (keyguard NOT yet locked!)
+            assertThat(
+                container.appAccessController.grantGuardedSession(
+                    component = instagramKey,
+                    graceDurationMillis = 5 * 60_000L,
+                ),
+            ).isTrue()
+            container.nowEpochMillisOverrideForTesting = 1_002_000L
+            container.lastBackgroundReconcileJobForTesting = null
+            container.antiMetricsRepository.onScreenOff(1_002_000L)
+            container.lastBackgroundReconcileJobForTesting?.join()
+            assertThat(shadowOf(alarmManager).scheduledAlarms).hasSize(1)
+
+            // 2. Within 3s (before Android's 5s lock-after-timeout), user wakes display -> ACTION_SCREEN_ON
+            //    fires WITHOUT ACTION_USER_PRESENT because keyguard was never engaged!
+            container.nowEpochMillisOverrideForTesting = 1_005_000L
+            container.lastBackgroundReconcileJobForTesting = null
+            context.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON))
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            container.lastBackgroundReconcileJobForTesting?.join()
+
+            // Pocket-expiry alarm MUST be cancelled immediately and subsequent reconciles must NOT re-arm it!
+            assertThat(shadowOf(alarmManager).scheduledAlarms).isEmpty()
+            container.reconcileDpcFromSettings(syncAlarms = true)
+            assertThat(shadowOf(alarmManager).scheduledAlarms).isEmpty()
+        }
 }

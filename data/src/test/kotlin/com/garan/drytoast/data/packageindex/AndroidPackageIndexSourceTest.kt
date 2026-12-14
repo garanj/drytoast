@@ -819,4 +819,37 @@ class AndroidPackageIndexSourceTest {
             testScheduler.runCurrent()
             assertThat(callbacksList).isEmpty()
         }
+
+    @Test
+    fun `getApp does not return stale cached app after uninstall or label change while unsubscribed`() =
+        runTest(testDispatcher) {
+            val user = Process.myUserHandle()
+            registerUserProfile(user, 0L)
+
+            val clockComp = ComponentName("com.example.clock", "com.example.clock.ClockActivity")
+            val clockKey = ComponentKey("com.example.clock", "com.example.clock.ClockActivity", 0L)
+            val initialInfo = createLauncherActivityInfo(clockComp, "Clock EN", user)
+            shadowLauncherApps.addActivity(user, initialInfo)
+
+            // Populate knownComponents without any active observePackageChanges() subscriber
+            assertThat(packageIndexSource.getInstalledApps().map { it.label }).containsExactly("Clock EN")
+            assertThat(packageIndexSource.getApp(clockKey)?.label).isEqualTo("Clock EN")
+
+            val activityMultimap = ReflectionHelpers.getField<
+                com.google.common.collect.Multimap<UserHandle, LauncherActivityInfo>,
+                >(
+                shadowLauncherApps,
+                "activityList",
+            )
+
+            // 1. Warm-process locale change updates OS label while unsubscribed -> getApp returns fresh label
+            activityMultimap.remove(user, initialInfo)
+            val localizedInfo = createLauncherActivityInfo(clockComp, "Horloge FR", user)
+            shadowLauncherApps.addActivity(user, localizedInfo)
+            assertThat(packageIndexSource.getApp(clockKey)?.label).isEqualTo("Horloge FR")
+
+            // 2. Package uninstalled while unsubscribed -> getApp MUST return null (not stale cached entry)
+            activityMultimap.remove(user, localizedInfo)
+            assertThat(packageIndexSource.getApp(clockKey)).isNull()
+        }
 }

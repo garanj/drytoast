@@ -22,6 +22,7 @@ interface DpcPolicyBridge {
     fun isDeviceOwnerApp(packageName: String): Boolean
     fun isPackageInstalled(packageName: String): Boolean = true
     fun isPackageSuspended(admin: ComponentName, packageName: String): Boolean = false
+    fun resolveOsSuspendedPackages(admin: ComponentName): Set<String> = emptySet()
     fun resolveProtectedSystemPackages(): Set<String> = emptySet()
     fun setPackagesSuspended(admin: ComponentName, packageNames: Array<String>, suspended: Boolean): Array<String>
     fun setUninstallBlocked(admin: ComponentName, packageName: String, uninstallBlocked: Boolean)
@@ -60,6 +61,24 @@ internal class AndroidDpcPolicyBridge(context: Context) : DpcPolicyBridge {
 
     override fun isPackageSuspended(admin: ComponentName, packageName: String): Boolean =
         runCatching { dpm?.isPackageSuspended(admin, packageName) == true }.getOrDefault(false)
+
+    override fun resolveOsSuspendedPackages(admin: ComponentName): Set<String> = runCatching {
+        val pm = appContext.packageManager
+        val installed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getInstalledApplications(0)
+        }
+        buildSet {
+            for (appInfo in installed) {
+                val pkg = appInfo.packageName?.takeIf { it.isNotBlank() } ?: continue
+                if (pkg != appContext.packageName && isPackageSuspended(admin, pkg)) {
+                    add(pkg)
+                }
+            }
+        }
+    }.getOrDefault(emptySet())
 
     override fun resolveProtectedSystemPackages(): Set<String> = buildSet {
         // 1. Active & enabled Input Methods (IMEs) so soft keyboards are never killed by BLOCK_ALL / GUARD_ALL

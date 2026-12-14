@@ -604,4 +604,51 @@ class DryToastRuntimeCoordinationTest {
             collector.cancel()
         }
     }
+
+    @Test
+    fun startLocationLifecycleMonitor_reconcilesOnLocationChangeWithoutEmittingReentrantScheduleTransition() = runTest {
+        val container = DryToastAppContainer.from(context)
+        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        shadowOf(context).grantPermissions(
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+            android.Manifest.permission.ACCESS_COARSE_LOCATION,
+        )
+        shadowOf(locationManager).setLocationEnabled(true)
+        shadowOf(locationManager).setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+
+        val transitionCount = AtomicInteger(0)
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            ScheduleTransitionNotifier.events.collect { transitionCount.incrementAndGet() }
+        }
+        container.startLocationLifecycleMonitor()
+        try {
+            val loc = android.location.Location(LocationManager.GPS_PROVIDER).apply {
+                latitude = 51.9876
+                longitude = -0.5432
+                accuracy = 8f
+                time = System.currentTimeMillis()
+                elapsedRealtimeNanos = android.os.SystemClock.elapsedRealtimeNanos() + 10_000_000_000L
+            }
+            @Suppress("DEPRECATION")
+            shadowOf(locationManager).setLastKnownLocation(LocationManager.GPS_PROVIDER, loc)
+
+            container.lastBackgroundReconcileJobForTesting = null
+            container.locationSource.refreshLocation()
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                kotlinx.coroutines.withTimeout(2_000L) {
+                    while (container.lastBackgroundReconcileJobForTesting == null) {
+                        kotlinx.coroutines.delay(5L)
+                    }
+                    container.lastBackgroundReconcileJobForTesting?.join()
+                }
+            }
+
+            assertThat(container.locationSource.currentLocation.value)
+                .isEqualTo(com.garan.drytoast.core.model.LocationFix(51.9876, -0.5432))
+            assertThat(transitionCount.get()).isEqualTo(0)
+        } finally {
+            container.stopLocationLifecycleMonitor()
+            collector.cancel()
+        }
+    }
 }

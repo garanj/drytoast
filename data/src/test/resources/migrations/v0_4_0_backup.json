@@ -1,0 +1,119 @@
+{
+  "format": "drytoast-config",
+  "version": 1,
+  "encrypted": false,
+  "config": {
+    "general": {
+      "showUnlocks": true,
+      "showRest": false,
+      "showDialerIcon": true,
+      "showHelpIcon": false,
+      "requireFullTypingOfGuardedApps": true,
+      "requireRebootForSettingsChange": true,
+      "guardedSessionGraceMinutes": 5,
+      "blockNewAppInstalls": true,
+      "hardenedOwnerName": "Studio Precision",
+      "hardenedLockScreenInfo": "Hardened instrument",
+      "breakGlassTagUid": "04:BB:CC:DD",
+      "breakGlassDurationMinutes": 30
+    },
+    "baseProfile": {
+      "defaultFriction": "TYPED_INTENTION",
+      "appAssignments": {
+        "com.twitter.android/com.twitter.android.StartActivity#0": {
+          "type": "BLOCKED"
+        },
+        "com.slack/com.slack.ui.HomeActivity#10": {
+          "type": "GUARDED",
+          "frictionOverride": "DRAG_SORT"
+        }
+      },
+      "quickActions": [
+        {
+          "component": "org.thoughtcrime.securesms/org.thoughtcrime.securesms.RoutingActivity#0",
+          "label": "Signal"
+        },
+        {
+          "component": "com.android.calendar/com.android.calendar.AllInOneActivity#0",
+          "label": "Calendar"
+        }
+      ]
+    },
+    "customProfiles": [
+      {
+        "id": "v040-studio-focus",
+        "name": "Studio Focus",
+        "enabled": true,
+        "priority": 0,
+        "activationRules": [
+          [
+            "trig-v040-office-geo",
+            "trig-v040-desk-nfc"
+          ],
+          [
+            "trig-v040-morning-sched"
+          ]
+        ],
+        "appAssignments": {
+          "com.slack/com.slack.ui.HomeActivity#10": {
+            "type": "STANDARD"
+          }
+        },
+        "defaultRule": "GUARD_ALL",
+        "frictionOverride": "CARET_TRACING",
+        "colorIndex": 3
+      }
+    ],
+    "savedTriggers": [
+      {
+        "id": "trig-v040-morning-sched",
+        "name": "Weekday Mornings",
+        "trigger": {
+          "type": "SCHEDULE",
+          "dailyWindows": {
+            "MONDAY": {
+              "startHour": 8,
+              "startMinute": 30,
+              "endHour": 12,
+              "endMinute": 0
+            },
+            "WEDNESDAY": {
+              "startHour": 8,
+              "startMinute": 30,
+              "endHour": 12,
+              "endMinute": 0
+            }
+          },
+          "sameScheduleEveryDay": true
+        }
+      },
+      {
+        "id": "trig-v040-office-geo",
+        "name": "Clerkenwell Studio",
+        "trigger": {
+          "type": "GEO",
+          "latitude": 51.5237,
+          "longitude": -0.1025,
+          "radiusMeters": 200,
+          "geoMode": "INSIDE"
+        }
+      },
+      {
+        "id": "trig-v040-desk-nfc",
+        "name": "Brass Desk Puck",
+        "trigger": {
+          "type": "NFC",
+          "tags": [
+            {
+              "uid": "04:11:22:33:44:55:66",
+              "label": "Desk Puck"
+            }
+          ],
+          "nfcMode": "TIMED_SESSION",
+          "durationMinutes": 90,
+          "maxDailyUses": 4
+        }
+      }
+    ]
+  }
+}

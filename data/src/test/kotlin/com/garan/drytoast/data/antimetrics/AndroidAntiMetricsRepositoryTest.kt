@@ -256,4 +256,29 @@ class AndroidAntiMetricsRepositoryTest {
 
         repo1.unregister()
     }
+
+    @Test
+    fun actionScreenOn_invokesScreenOnListenerWithoutIncrementingUnlocksOrAlteringRestMetrics() {
+        var screenOnCount = 0
+        val repo = AndroidAntiMetricsRepository(
+            context = context,
+            zoneIdProvider = { fixedZone },
+            registerSystemReceiver = true,
+            onScreenOnListener = { screenOnCount++ },
+        )
+        try {
+            val wallOffTime = LocalDate.of(2026, 11, 5).atTime(10, 0, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+            repo.onScreenOff(wallOffTime)
+            assertThat(repo.metrics.value.unlockCount).isEqualTo(0)
+
+            context.sendBroadcast(android.content.Intent(android.content.Intent.ACTION_SCREEN_ON))
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+
+            assertThat(screenOnCount).isEqualTo(1)
+            assertThat(repo.metrics.value.unlockCount).isEqualTo(0)
+            assertThat(repo.metrics.value.restDurationMs).isNull()
+        } finally {
+            repo.unregister()
+        }
+    }
 }

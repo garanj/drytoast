@@ -49,6 +49,7 @@ data class SettingsUiState(
     val savedTriggers: ImmutableList<SavedTrigger> = persistentListOf(),
     val availableApps: ImmutableList<InstalledApp> = persistentListOf(),
     val availableShortcuts: ImmutableList<AppShortcut> = persistentListOf(),
+    val defaultDialerPackage: String = "",
     val isLoading: Boolean = true,
     val isSettingsLoaded: Boolean = false,
     val hasPendingRebootChanges: Boolean = false,
@@ -77,7 +78,9 @@ class SettingsViewModel(
         data class Encrypted(val passphrase: String) : PendingExportRequest
     }
 
-    private val _uiState = MutableStateFlow(SettingsUiState())
+    private val _uiState = MutableStateFlow(
+        SettingsUiState(defaultDialerPackage = dialerPackageResolver()),
+    )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     private val isIndexLoaded = AtomicBoolean(false)
@@ -182,6 +185,7 @@ class SettingsViewModel(
                 it.copy(
                     availableApps = apps.toImmutableList(),
                     availableShortcuts = shortcuts.toImmutableList(),
+                    defaultDialerPackage = dialerPkg,
                     isLoading = false,
                 )
             }

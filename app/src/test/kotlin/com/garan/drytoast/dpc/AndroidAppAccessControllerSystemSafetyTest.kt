@@ -399,6 +399,53 @@ class AndroidAppAccessControllerSystemSafetyTest {
         }
     }
 
+    @Test
+    fun coldStartWithEmptyDpcSuspendedPackages_unsuspendsOrphanedOsSuspendedAppsAfterDataStoreReset() = runTest {
+        // Simulate OS holding two suspended apps from before DataStore self-healed to emptyPreferences()
+        recordingBridge.currentlySuspendedInOs.addAll(
+            listOf("com.instagram.android", "com.slack.orphaned"),
+        )
+        assertThat(fakeRepository.getSettings().dpcSuspendedPackages).isEmpty()
+
+        val activeSuspended = controller.reconcileBlockedPackages(
+            blockedComponents = setOf(instagramKey),
+            defaultDialerPackage = dialerKey.packageName,
+        )
+
+        // Instagram remains suspended, while orphaned Slack is automatically unsuspended on cold start!
+        assertThat(activeSuspended).containsExactly("com.instagram.android")
+        assertThat(recordingBridge.currentlySuspendedInOs).containsExactly("com.instagram.android")
+        assertThat(recordingBridge.suspendCalls).containsExactly(
+            SuspendCall(packages = listOf("com.slack.orphaned"), suspended = false),
+        )
+        assertThat(fakeRepository.getSettings().dpcSuspendedPackages).containsExactly("com.instagram.android")
+    }
+
+    @Test
+    fun realAndroidDpcPolicyBridge_resolveOsSuspendedPackages_returnsCurrentlySuspendedInstalledApps() {
+        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        val shadowDpm = Shadows.shadowOf(dpm)
+        val shadowPm = Shadows.shadowOf(context.packageManager)
+        val admin = DryToastDeviceAdminReceiver.getComponentName(context)
+
+        shadowDpm.setActiveAdmin(admin)
+        shadowDpm.setDeviceOwner(admin)
+        listOf("com.orphaned.blocked", "com.allowed.reader").forEach { pkg ->
+            shadowPm.installPackage(
+                android.content.pm.PackageInfo().apply {
+                    packageName = pkg
+                    applicationInfo = ApplicationInfo().apply { packageName = pkg }
+                },
+            )
+        }
+        dpm.setPackagesSuspended(admin, arrayOf("com.orphaned.blocked"), true)
+
+        val realBridge = AndroidDpcPolicyBridge(context)
+        assertThat(realBridge.resolveOsSuspendedPackages(admin)).contains("com.orphaned.blocked")
+        assertThat(realBridge.resolveOsSuspendedPackages(admin)).doesNotContain("com.allowed.reader")
+        assertThat(realBridge.resolveOsSuspendedPackages(admin)).doesNotContain(context.packageName)
+    }
+
     private data class SuspendCall(val packages: List<String>, val suspended: Boolean)
 
     private class SafetyRecordingDpcPolicyBridge(var isDeviceOwner: Boolean) : DpcPolicyBridge {
@@ -426,6 +473,8 @@ class AndroidAppAccessControllerSystemSafetyTest {
             isPackageSuspendedQueries++
             return packageName in currentlySuspendedInOs
         }
+
+        override fun resolveOsSuspendedPackages(admin: ComponentName): Set<String> = currentlySuspendedInOs.toSet()
 
         override fun resolveProtectedSystemPackages(): Set<String> = protectedSystemPackages
 

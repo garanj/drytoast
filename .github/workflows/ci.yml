@@ -221,10 +221,15 @@ jobs:
 
       - name: Pre-assemble APKs before booting AVD
         if: needs.detect-changes.outputs.android == 'true'
+        env:
+          VERSION_CODE: "999999"
+          VERSION_NAME: "HEAD-ci"
         run: ./gradlew :fixtures:dummy-app:assembleDebug :data:assembleDebugAndroidTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
 
       - name: Run Emulator Tests in AVD
         if: needs.detect-changes.outputs.android == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -240,6 +245,7 @@ jobs:
           script: |
             ./scripts/test-emulator-functional.sh
             ./scripts/test-emulator-smoke.sh
+            ./scripts/test-emulator-upgrade.sh
 
       - name: Upload Instrumented Test Results
         if: always() && needs.detect-changes.outputs.android == 'true'
