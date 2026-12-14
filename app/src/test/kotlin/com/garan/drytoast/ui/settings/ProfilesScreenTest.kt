@@ -1078,4 +1078,51 @@ class ProfilesScreenTest {
         composeTestRule.onNodeWithText("Default: Allow all · 1 Blocked · 0 Guarded · 0 Allow").assertIsDisplayed()
         composeTestRule.onNodeWithText("All apps inherit default behavior").assertIsDisplayed()
     }
+
+    @Test
+    fun triggerEditorSheet_survivesBackToBackMultiStageRecreationsBeforeAnimationFramesTick() {
+        val restorationTester = StateRestorationTester(composeTestRule)
+
+        restorationTester.setContent {
+            DryToastTheme {
+                ProfilesScreen(
+                    profiles = emptyList(),
+                    onSaveProfile = {},
+                    onDeleteProfile = {},
+                    onReorderProfiles = {},
+                    onConfigureProfileApps = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        // Open Triggers -> Add Trigger -> enter draft text and switch to Geo trigger kind
+        composeTestRule.onNodeWithTag(ProfilesTestTags.TAB_TRIGGERS)
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(ProfilesTestTags.ADD_TRIGGER_BUTTON)
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(ProfilesTestTags.TRIGGER_EDITOR_NAME_INPUT)
+            .performTextInput("Studio Fold")
+        composeTestRule.onNodeWithTag(ProfilesTestTags.TRIGGER_EDITOR_TYPE_GEO)
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
+
+        // Freeze the animation clock to emulate back-to-back foldable size + density recreations
+        // where an intermediate recreated dialog sub-window is saved before any animation frame ticks.
+        composeTestRule.mainClock.autoAdvance = false
+        try {
+            restorationTester.emulateSavedInstanceStateRestore()
+            restorationTester.emulateSavedInstanceStateRestore()
+
+            composeTestRule.onNodeWithTag(ProfilesTestTags.TRIGGER_EDITOR_NAME_INPUT)
+                .assertIsDisplayed()
+                .assertTextContains("Studio Fold")
+            composeTestRule.onNodeWithText("Inside zone")
+                .assertIsDisplayed()
+        } finally {
+            composeTestRule.mainClock.autoAdvance = true
+        }
+    }
 }

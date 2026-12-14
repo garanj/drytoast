@@ -25,7 +25,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -100,7 +99,7 @@ fun TriggerEditorSheet(
     allowNfcTriggerType: Boolean = true,
     reservedBreakGlassTagUid: String? = null,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberRestorableModalBottomSheetState()
     var triggerName by rememberSaveable { mutableStateOf(initialName) }
 
     var selectedKind by rememberSaveable {

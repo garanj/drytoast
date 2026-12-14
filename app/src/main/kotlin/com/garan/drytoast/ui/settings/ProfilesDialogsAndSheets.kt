@@ -25,7 +25,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -220,7 +219,7 @@ internal fun ProfilesDialogsAndSheets(
     if (showExactAlarmPermissionSheet) {
         ModalBottomSheet(
             onDismissRequest = onDismissExactAlarmPermissionSheet,
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            sheetState = rememberRestorableModalBottomSheetState(),
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
             modifier = Modifier.semantics { testTagsAsResourceId = true },

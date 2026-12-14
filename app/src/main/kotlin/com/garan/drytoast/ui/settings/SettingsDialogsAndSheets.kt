@@ -32,7 +32,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,7 +61,7 @@ internal fun AddQuickActionBottomSheet(
     onDismiss: () -> Unit,
     availableShortcuts: List<AppShortcut> = emptyList(),
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberRestorableModalBottomSheetState()
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val availableToAdd = remember(availableApps, availableShortcuts, quickActions, searchQuery) {
         val pinnedKeys = quickActions.mapTo(hashSetOf()) { it.quickActionKey }
@@ -165,7 +164,7 @@ internal fun GuardedGracePeriodBottomSheet(
     onSelectMinutes: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberRestorableModalBottomSheetState()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -279,7 +278,7 @@ internal fun LockScreenTextBottomSheet(
     onSave: (ownerName: String, lockScreenInfo: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberRestorableModalBottomSheetState()
     var ownerName by rememberSaveable(initialOwnerName) { mutableStateOf(initialOwnerName) }
     var lockScreenInfo by rememberSaveable(initialLockScreenInfo) { mutableStateOf(initialLockScreenInfo) }
     val previewName = ownerName.trim().ifEmpty { GeneralSettings.DEFAULT_HARDENED_OWNER_NAME }

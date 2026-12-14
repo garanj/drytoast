@@ -17,6 +17,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +28,7 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,6 +38,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -52,6 +56,51 @@ internal enum class EditorTriggerKind {
     SCHEDULE,
     GEO,
     NFC,
+}
+
+/**
+ * Remembers a Material 3 `ModalBottomSheet` [SheetState] (`skipPartiallyExpanded = true`) that
+ * slides up from [SheetValue.Hidden] on initial presentation, while always persisting and restoring
+ * [SheetValue.Expanded] across configuration changes and multi-stage foldable size/density
+ * recreations.
+ *
+ * Standard `rememberModalBottomSheetState` snapshots `sheetState.currentValue`; during back-to-back
+ * multi-stage foldable configuration changes (`wm size` followed by `wm density`), an intermediate
+ * recreated dialog sub-window can be saved before finishing its entrance animation (capturing
+ * [SheetValue.Hidden]) and leave the sheet off-screen on the final window. Restoring directly to
+ * [SheetValue.Expanded] lets `DraggableAnchorsNode` snap the sheet open synchronously during the
+ * first layout pass.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun rememberRestorableModalBottomSheetState(): SheetState {
+    val density = LocalDensity.current
+    val positionalThreshold = remember(density) { { with(density) { 56.dp.toPx() } } }
+    val velocityThreshold = remember(density) { { with(density) { 125.dp.toPx() } } }
+    return rememberSaveable(
+        saver = Saver(
+            save = { SheetValue.Expanded },
+            restore = {
+                SheetState(
+                    skipPartiallyExpanded = true,
+                    positionalThreshold = positionalThreshold,
+                    velocityThreshold = velocityThreshold,
+                    initialValue = SheetValue.Expanded,
+                    confirmValueChange = { true },
+                    skipHiddenState = false,
+                )
+            },
+        ),
+    ) {
+        SheetState(
+            skipPartiallyExpanded = true,
+            positionalThreshold = positionalThreshold,
+            velocityThreshold = velocityThreshold,
+            initialValue = SheetValue.Hidden,
+            confirmValueChange = { true },
+            skipHiddenState = false,
+        )
+    }
 }
 
 internal sealed interface TimeEditTarget {
