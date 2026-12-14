@@ -1,0 +1,5 @@
+• Added an All-Day option for schedule triggers.
+• Preserved profile rules across app uninstall and reinstall.
+• Hardened Mode: active keyboards and accessibility tools are protected from suspension, and expired Guarded sessions re-lock immediately on screen lock.
+• Snappier location-trigger wakeups and lower idle memory footprint.
+• Localization and Unicode polish across 10 languages, plus smoother foldable sheet transitions.
