@@ -114,7 +114,109 @@ class ProfileRuntimeCoordinatorTest {
             .isEqualTo(AppAccessState.Blocked)
     }
 
-    private class InMemoryCoordinatorSettingsRepository(private val state: MutableStateFlow<DryToastSettings>) :
+    @Test
+    fun warmProcessCompanionGeoNfcTap_refreshesStaleLocationBeforeEvaluatingAndActivatesOnArrival() = runTest {
+        val socialApp = ComponentKey("com.social.app", "com.social.app.MainActivity")
+        val geoTrigger = SavedTrigger(
+            id = "geo-office",
+            name = "Office",
+            trigger = ProfileTrigger.Geo(
+                GeoTrigger(latitude = 0.0, longitude = 0.0, radiusMeters = 100, mode = GeoTriggerMode.INSIDE),
+            ),
+        )
+        val nfcTrigger = SavedTrigger(
+            id = "nfc-desk",
+            name = "Desk",
+            trigger = ProfileTrigger.Nfc(
+                NfcTrigger(
+                    tags = listOf(NfcTagEntry(uid = "04:DE:AD:BE:EF", label = "Desk")),
+                    mode = NfcTriggerMode.TOGGLE_ON_TAP,
+                ),
+            ),
+        )
+        val profile = CustomProfile(
+            id = "deep-work",
+            name = "Deep Work",
+            enabled = true,
+            trigger = null,
+            activationRules = listOf(TriggerRule(listOf("geo-office", "nfc-desk"))),
+            appAssignments = mapOf(socialApp to AppAssignment.Blocked),
+        )
+
+        val settingsState = MutableStateFlow(
+            DryToastSettings(
+                customProfiles = listOf(profile),
+                savedTriggers = listOf(geoTrigger, nfcTrigger),
+            ),
+        )
+        var getSettingsCalls = 0
+        val fakeRepo = object : InMemoryCoordinatorSettingsRepository(settingsState) {
+            override suspend fun getSettings(): DryToastSettings {
+                getSettingsCalls++
+                return super.getSettings()
+            }
+        }
+        // Warm process previously cached a far-away Home coordinate (1.0, 1.0) hours ago
+        val locationFlow = MutableStateFlow<LocationFix?>(LocationFix(1.0, 1.0))
+        var refreshCalls = 0
+        val fakeLocationSource = object : LocationSource {
+            override val currentLocation: StateFlow<LocationFix?> = locationFlow
+            override val telemetry: StateFlow<LocationTelemetry> = MutableStateFlow(LocationTelemetry())
+            override suspend fun refreshLocation(): LocationFix? {
+                refreshCalls++
+                // User has physically arrived at the Office (0.0, 0.0)
+                val officeFix = LocationFix(0.0, 0.0)
+                locationFlow.value = officeFix
+                return officeFix
+            }
+        }
+        val fakePackageIndex = object : PackageIndexSource {
+            override suspend fun getInstalledApps(): List<InstalledApp> = emptyList()
+            override fun observePackageChanges(): Flow<PackageChangeEvent> = emptyFlow()
+        }
+
+        val observedSnapshots = mutableListOf<DryToastSettings?>()
+        val spyAccessController = object : com.garan.drytoast.core.port.AppAccessController {
+            override val isDeviceOwnerFlow: StateFlow<Boolean> = MutableStateFlow(false)
+            override fun isDeviceOwner(): Boolean = false
+            override suspend fun reconcileBlockedPackages(
+                blockedComponents: Set<ComponentKey>,
+                defaultDialerPackage: String,
+                guardedComponents: Set<ComponentKey>,
+                settingsSnapshot: DryToastSettings?,
+            ): Set<String> {
+                observedSnapshots.add(settingsSnapshot)
+                return emptySet()
+            }
+        }
+
+        val coordinator = ProfileRuntimeCoordinator(
+            settingsRepository = fakeRepo,
+            packageIndexSourceProvider = { fakePackageIndex },
+            dialerPackageResolver = { "com.android.dialer" },
+            locationSource = fakeLocationSource,
+            appAccessController = spyAccessController,
+            clockSource = { LocalDayTime(DayOfWeek.MONDAY, TimeOfDay(10, 0), "2026-03-02") },
+            nowEpochMillisProvider = { 1_750_000_000_000L },
+        )
+
+        getSettingsCalls = 0
+        coordinator.reconcile(refreshLocationOnGeo = false)
+        // Single SettingsRepository read per reconcile (no duplicate pre-lock + in-lock read)
+        assertThat(getSettingsCalls).isEqualTo(1)
+        assertThat(observedSnapshots).hasSize(1)
+        assertThat(observedSnapshots.single()).isNotNull()
+
+        // Tapping the Office NFC card in a warm process MUST refresh location before evaluating Geo AND NFC
+        val snapshot = coordinator.processNfcTagScan("04:DE:AD:BE:EF")
+        assertThat(refreshCalls).isEqualTo(1)
+        assertThat(snapshot?.activeNfcLatches).containsKey("nfc-desk")
+        assertThat(observedSnapshots.last()?.nfcLatches).containsKey("nfc-desk")
+        assertThat(coordinator.resolveAppAccess(socialApp, isDefaultDialer = false))
+            .isEqualTo(AppAccessState.Blocked)
+    }
+
+    private open class InMemoryCoordinatorSettingsRepository(private val state: MutableStateFlow<DryToastSettings>) :
         SettingsRepository {
         override fun observeSettings(): Flow<DryToastSettings> = state
         override suspend fun getSettings(): DryToastSettings = state.value

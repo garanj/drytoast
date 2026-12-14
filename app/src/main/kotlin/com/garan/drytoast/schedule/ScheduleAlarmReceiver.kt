@@ -21,7 +21,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  * 2. Reconciles active profiles, prunes expired NFC/Break-Glass latches, updates DPC suspension,
  *    and schedules the next chronological boundary alarm under a bounded `goAsync()` timeout.
  */
-class ScheduleAlarmReceiver : BroadcastReceiver() {
+class ScheduleAlarmReceiver internal constructor(private val containerOverride: DryToastAppContainer?) :
+    BroadcastReceiver() {
+
+    constructor() : this(null)
 
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
@@ -31,7 +34,7 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
 
         val pendingResult = goAsync()
         val appContext = context.applicationContext ?: context
-        val container = DryToastAppContainer.from(appContext)
+        val container = containerOverride ?: DryToastAppContainer.from(appContext)
         container.lastBackgroundReconcileJobForTesting = container.backgroundScope.launch {
             try {
                 withTimeoutOrNull(DryToastAppContainer.RECEIVER_GO_ASYNC_TIMEOUT_MS) {

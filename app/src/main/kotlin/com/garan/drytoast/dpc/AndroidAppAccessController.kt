@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.os.UserManager
 import com.garan.drytoast.MainActivity
 import com.garan.drytoast.core.model.ComponentKey
+import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.port.AppAccessController
 import com.garan.drytoast.core.port.SettingsRepository
@@ -161,6 +162,18 @@ class AndroidAppAccessController(
         blockedComponents: Set<ComponentKey>,
         defaultDialerPackage: String,
         guardedComponents: Set<ComponentKey>,
+    ): Set<String> = reconcileBlockedPackages(
+        blockedComponents = blockedComponents,
+        defaultDialerPackage = defaultDialerPackage,
+        guardedComponents = guardedComponents,
+        settingsSnapshot = null,
+    )
+
+    override suspend fun reconcileBlockedPackages(
+        blockedComponents: Set<ComponentKey>,
+        defaultDialerPackage: String,
+        guardedComponents: Set<ComponentKey>,
+        settingsSnapshot: DryToastSettings?,
     ): Set<String> = mutex.withLock {
         if (!isDeviceOwner()) {
             isSelfProtectionApplied = false
@@ -169,7 +182,7 @@ class AndroidAppAccessController(
             return emptySet()
         }
 
-        val currentSettings = settingsRepository.getSettings()
+        val currentSettings = settingsSnapshot ?: settingsRepository.getSettings()
         if (!isSelfProtectionApplied) {
             applySelfProtectionLocked(ownerName = currentSettings.general.effectiveHardenedOwnerName())
         }
