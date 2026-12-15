@@ -1,7 +1,6 @@
 package com.garan.drytoast.ui.home
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -44,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -75,13 +73,11 @@ import com.garan.drytoast.ui.friction.CaretTracingSurface
 import com.garan.drytoast.ui.friction.DragSortSurface
 import com.garan.drytoast.ui.friction.TypedIntentionSurface
 import com.garan.drytoast.ui.launcher.AppLauncher
-import com.garan.drytoast.ui.motion.DryToastMotion
 import com.garan.drytoast.ui.search.DryToastSearchInputBar
 import com.garan.drytoast.ui.search.DryToastSearchListPane
 import com.garan.drytoast.ui.search.QuickActionUiItem
 import com.garan.drytoast.ui.search.SearchViewModel
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 internal const val SETTINGS_LONG_PRESS_TIMEOUT_MS = 3_000L
@@ -149,22 +145,7 @@ fun DryToastHomeScreen(
 
     val activeFriction = uiState.activeFriction
     val inSearch = uiState.isSearching || uiState.query.isNotEmpty()
-
     val hasSeenFirstRunHint = uiState.generalSettings.hasSeenFirstRunHint
-    var showHint by remember(hasSeenFirstRunHint) { mutableStateOf(!hasSeenFirstRunHint) }
-    val hintAlpha = remember { Animatable(1f) }
-
-    if (showHint && !hasSeenFirstRunHint) {
-        LaunchedEffect(Unit) {
-            delay(20_000L)
-            hintAlpha.animateTo(
-                targetValue = 0f,
-                animationSpec = DryToastMotion.opticalTween(DryToastMotion.MAX_DURATION_MS),
-            )
-            showHint = false
-            viewModel.markFirstRunHintSeen()
-        }
-    }
 
     fun hideImeAndClearFocus() {
         keyboardController?.hide()
@@ -515,21 +496,6 @@ fun DryToastHomeScreen(
                     onActivateSearch = viewModel::activateSearch,
                     hapticEngine = hapticEngine,
                 )
-            }
-
-            // First-run Onboarding Hint (displayed in center, optical fade out at 20s)
-            if (showHint && !hasSeenFirstRunHint && !inSearch) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = androidx.compose.ui.Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.hint_long_press_to_configure),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.graphicsLayer { alpha = hintAlpha.value },
-                    )
-                }
             }
 
             if (showCapabilityFaultSheet && uiState.capabilityIssues.isNotEmpty()) {

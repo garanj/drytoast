@@ -321,7 +321,7 @@ class OnboardingScreenTest {
     }
 
     @Test
-    fun homeScreen_displaysUpdatedPressAndHoldHintOnFirstRun() {
+    fun homeScreen_doesNotRenderOverlappingCenterHintOverlayOnFirstRun() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val container = DryToastAppContainer.from(context)
         container.defaultLauncherOverrideForTesting = true
@@ -357,7 +357,7 @@ class OnboardingScreenTest {
             }
 
             composeRule.onNodeWithTag(HOME_CANVAS_TEST_TAG).assertIsDisplayed()
-            composeRule.onNodeWithText("Press and hold to configure").assertIsDisplayed()
+            composeRule.onNodeWithText("Press and hold to configure").assertDoesNotExist()
         } finally {
             vmStore.clear()
         }
