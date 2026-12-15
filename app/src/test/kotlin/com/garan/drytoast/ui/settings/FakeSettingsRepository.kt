@@ -66,7 +66,25 @@ class FakeSettingsRepository(
     }
 
     override suspend fun setHasCompletedOnboarding(completed: Boolean) {
-        persistedState.update { state -> SettingsStateReducer.setHasCompletedOnboarding(state, completed) }
+        setHasCompletedOnboarding(completed = completed, completedAtEpochMillis = null)
+    }
+
+    override suspend fun setHasCompletedOnboarding(completed: Boolean, completedAtEpochMillis: Long?) {
+        persistedState.update { state ->
+            SettingsStateReducer.setHasCompletedOnboarding(
+                state = state,
+                completed = completed,
+                completedAtEpochMillis = completedAtEpochMillis,
+            )
+        }
+    }
+
+    override suspend fun setHasDismissedHomeSetupPrompt(dismissed: Boolean) {
+        persistedState.update { state -> SettingsStateReducer.setHasDismissedHomeSetupPrompt(state, dismissed) }
+    }
+
+    override suspend fun resetHomeSetupPromptWindow(nowEpochMillis: Long) {
+        persistedState.update { state -> SettingsStateReducer.resetHomeSetupPromptWindow(state, nowEpochMillis) }
     }
 
     override suspend fun removeApps(keys: Set<ComponentKey>) {

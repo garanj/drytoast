@@ -539,4 +539,22 @@
     <string name="trigger_summary_schedule_weekdays">Semaine</string>
     <string name="trigger_summary_schedule_weekends">Week-end</string>
     <string name="trigger_summary_schedule_custom_daily_format">%1$s · Horaires par jour</string>
+    <string name="onboarding_step2_eyebrow">02 // FILTRAGE</string>
+    <string name="onboarding_step3_eyebrow">03 // AUTOMATISATION ET ENGAGEMENT</string>
+    <string name="onboarding_step3_title">PROFILS ET GARDE-FOUS</string>
+    <string name="onboarding_step3_subtitle">Règles contextuelles. Appui long pour configurer.</string>
+    <string name="onboarding_step3_body">Superposez des profils via horaires, lieux ou tags NFC et gardez les paramètres hors de vue au quotidien :</string>
+    <string name="onboarding_step4_eyebrow">04 // ACCÈS RAPIDES</string>
+    <string name="onboarding_step4_title">ÉPINGLER VOS OUTILS</string>
+    <string name="onboarding_step4_subtitle">Choisissez jusqu\'à 7 applications utiles pour votre accueil.</string>
+    <string name="onboarding_step4_filter_placeholder">Filtrer les applications…</string>
+    <string name="onboarding_step4_section_suggested">ESSENTIELS SUGGÉRÉS</string>
+    <string name="onboarding_step4_section_all_apps">TOUTES LES APPLICATIONS</string>
+    <string name="onboarding_step4_empty_apps">Aucune application trouvée</string>
+    <string name="onboarding_skip">Passer</string>
+    <string name="onboarding_step5_eyebrow">05 // ACTIVATION</string>
+    <string name="home_setup_prompt_eyebrow">ÉTAPE SUIVANTE</string>
+    <string name="home_setup_prompt_pin_tools">Épingler vos outils quotidiens sur l\'accueil</string>
+    <string name="home_setup_prompt_add_profile">Créer un profil horaire, lieu ou NFC</string>
+    <string name="cd_dismiss_setup_prompt">Fermer le conseil</string>
 </resources>

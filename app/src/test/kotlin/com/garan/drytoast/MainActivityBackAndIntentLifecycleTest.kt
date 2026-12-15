@@ -196,18 +196,18 @@ class MainActivityBackAndIntentLifecycleTest {
             composeRule.waitUntil(timeoutMillis = 5_000L) {
                 composeRule.onAllNodesWithTag(OnboardingTestTags.NEXT_BUTTON).fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithText("01 / 06").assertIsDisplayed()
+            composeRule.onNodeWithText("01 / 05").assertIsDisplayed()
 
             composeRule.onNodeWithTag(OnboardingTestTags.NEXT_BUTTON).performClick()
             composeRule.waitForIdle()
-            composeRule.onNodeWithText("02 / 06").assertIsDisplayed()
+            composeRule.onNodeWithText("02 / 05").assertIsDisplayed()
 
             activity.onBackPressedDispatcher.onBackPressed()
             composeRule.waitForIdle()
-            composeRule.onNodeWithText("01 / 06").assertIsDisplayed()
+            composeRule.onNodeWithText("01 / 05").assertIsDisplayed()
             assertThat(activity.isFinishing).isFalse()
 
-            // Pressing Back again on Page 01 / 06 while NOT default launcher in a CATEGORY_LAUNCHER
+            // Pressing Back again on Page 01 / 05 while NOT default launcher in a CATEGORY_LAUNCHER
             // preview task must NOT trap the user — it must exit cleanly!
             activity.onBackPressedDispatcher.onBackPressed()
             composeRule.waitForIdle()
@@ -229,9 +229,9 @@ class MainActivityBackAndIntentLifecycleTest {
             composeRule.waitUntil(timeoutMillis = 5_000L) {
                 composeRule.onAllNodesWithTag(OnboardingTestTags.NEXT_BUTTON).fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithText("01 / 06").assertIsDisplayed()
+            composeRule.onNodeWithText("01 / 05").assertIsDisplayed()
 
-            // When Dry Toast IS the default Home launcher, pressing Back on Page 01 / 06 must NOT finish Home!
+            // When Dry Toast IS the default Home launcher, pressing Back on Page 01 / 05 must NOT finish Home!
             activity.onBackPressedDispatcher.onBackPressed()
             composeRule.waitForIdle()
             assertThat(activity.isFinishing).isFalse()

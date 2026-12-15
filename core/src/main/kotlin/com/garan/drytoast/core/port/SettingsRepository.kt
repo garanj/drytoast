@@ -125,9 +125,29 @@ interface SettingsRepository {
     suspend fun setHasSeenFirstRunHint(hasSeen: Boolean)
 
     /**
-     * Sets whether the first-run onboarding wizard has been completed.
+     * Sets whether the first-run onboarding wizard has been completed, optionally stamping
+     * [completedAtEpochMillis] on initial completion so Day-0 setup callouts expire after 72h
+     * without retroactively prompting upgrading existing users.
+     */
+    suspend fun setHasCompletedOnboarding(completed: Boolean, completedAtEpochMillis: Long? = null) {
+        setHasCompletedOnboarding(completed)
+    }
+
+    /**
+     * Legacy single-arg overload delegating to [setHasCompletedOnboarding] with `null` timestamp.
      */
     suspend fun setHasCompletedOnboarding(completed: Boolean) {}
+
+    /**
+     * Permanently records dismissal of the Home Day-0 setup callout slot.
+     */
+    suspend fun setHasDismissedHomeSetupPrompt(dismissed: Boolean) {}
+
+    /**
+     * Resets the Day-0 Home setup callout dismissal and 72-hour window starting at [nowEpochMillis]
+     * (used for debug re-entry testing).
+     */
+    suspend fun resetHomeSetupPromptWindow(nowEpochMillis: Long) {}
 
     /**
      * Updates the visual [ThemeMode]. Takes effect immediately on live settings even when

@@ -539,4 +539,22 @@
     <string name="trigger_summary_schedule_weekdays">Werktags</string>
     <string name="trigger_summary_schedule_weekends">Wochenende</string>
     <string name="trigger_summary_schedule_custom_daily_format">%1$s · Eigene Tageszeiten</string>
+    <string name="onboarding_step2_eyebrow">02 // ZUGANGSKONTROLLE</string>
+    <string name="onboarding_step3_eyebrow">03 // AUTOMATION &amp; SCHUTZ</string>
+    <string name="onboarding_step3_title">PROFILE &amp; SCHUTZ</string>
+    <string name="onboarding_step3_subtitle">Kontextregeln. Gedrückt halten zum Konfigurieren.</string>
+    <string name="onboarding_step3_body">Lege Profile mit Zeitplänen, Orten oder NFC-Tags über deine Basisregeln – und halte Einstellungen im Alltag verborgen:</string>
+    <string name="onboarding_step4_eyebrow">04 // SCHNELLZUGRIFFE</string>
+    <string name="onboarding_step4_title">ALLTAGS-TOOLS ANHEFTEN</string>
+    <string name="onboarding_step4_subtitle">Wähle bis zu 7 wichtige Apps für deinen Startbildschirm.</string>
+    <string name="onboarding_step4_filter_placeholder">Apps filtern…</string>
+    <string name="onboarding_step4_section_suggested">EMPFOHLENE TOOLS</string>
+    <string name="onboarding_step4_section_all_apps">ALLE APPS</string>
+    <string name="onboarding_step4_empty_apps">Keine passenden Apps</string>
+    <string name="onboarding_skip">Überspringen</string>
+    <string name="onboarding_step5_eyebrow">05 // AKTIVIERUNG</string>
+    <string name="home_setup_prompt_eyebrow">NÄCHSTER SCHRITT</string>
+    <string name="home_setup_prompt_pin_tools">Alltags-Tools an den Startbildschirm heften</string>
+    <string name="home_setup_prompt_add_profile">Zeitplan-, Standort- oder NFC-Profil einrichten</string>
+    <string name="cd_dismiss_setup_prompt">Einrichtungshinweis schließen</string>
 </resources>

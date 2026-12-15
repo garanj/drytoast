@@ -138,9 +138,33 @@ class AndroidSettingsRepository(
     }
 
     override suspend fun setHasCompletedOnboarding(completed: Boolean) {
+        setHasCompletedOnboarding(completed = completed, completedAtEpochMillis = null)
+    }
+
+    override suspend fun setHasCompletedOnboarding(completed: Boolean, completedAtEpochMillis: Long?) {
         withContext(ioDispatcher) {
             editState { previous ->
-                SettingsStateReducer.setHasCompletedOnboarding(previous, completed)
+                SettingsStateReducer.setHasCompletedOnboarding(
+                    state = previous,
+                    completed = completed,
+                    completedAtEpochMillis = completedAtEpochMillis,
+                )
+            }
+        }
+    }
+
+    override suspend fun setHasDismissedHomeSetupPrompt(dismissed: Boolean) {
+        withContext(ioDispatcher) {
+            editState { previous ->
+                SettingsStateReducer.setHasDismissedHomeSetupPrompt(previous, dismissed)
+            }
+        }
+    }
+
+    override suspend fun resetHomeSetupPromptWindow(nowEpochMillis: Long) {
+        withContext(ioDispatcher) {
+            editState { previous ->
+                SettingsStateReducer.resetHomeSetupPromptWindow(previous, nowEpochMillis)
             }
         }
     }

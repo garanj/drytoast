@@ -539,4 +539,22 @@
     <string name="trigger_summary_schedule_weekdays">Dias úteis</string>
     <string name="trigger_summary_schedule_weekends">Fins de semana</string>
     <string name="trigger_summary_schedule_custom_daily_format">%1$s · Horários por dia</string>
+    <string name="onboarding_step2_eyebrow">02 // CONTROLE DE ACESSO</string>
+    <string name="onboarding_step3_eyebrow">03 // AUTOMAÇÃO E COMPROMISSO</string>
+    <string name="onboarding_step3_title">PERFIS E PROTEÇÕES</string>
+    <string name="onboarding_step3_subtitle">Regras contextuais. Segure para configurar.</string>
+    <string name="onboarding_step3_body">Combine perfis com horários, locais ou tags NFC e mantenha os ajustes ocultos no uso diário:</string>
+    <string name="onboarding_step4_eyebrow">04 // ATALHOS RÁPIDOS</string>
+    <string name="onboarding_step4_title">FIXAR FERRAMENTAS</string>
+    <string name="onboarding_step4_subtitle">Escolha até 7 apps essenciais para a tela inicial.</string>
+    <string name="onboarding_step4_filter_placeholder">Filtrar apps…</string>
+    <string name="onboarding_step4_section_suggested">ESSENCIAIS SUGERIDOS</string>
+    <string name="onboarding_step4_section_all_apps">TODOS OS APPS</string>
+    <string name="onboarding_step4_empty_apps">Nenhum app encontrado</string>
+    <string name="onboarding_skip">Pular</string>
+    <string name="onboarding_step5_eyebrow">05 // ATIVAÇÃO</string>
+    <string name="home_setup_prompt_eyebrow">PRÓXIMO PASSO</string>
+    <string name="home_setup_prompt_pin_tools">Fixe ferramentas diárias na tela inicial</string>
+    <string name="home_setup_prompt_add_profile">Configure um perfil por horário, local ou NFC</string>
+    <string name="cd_dismiss_setup_prompt">Dispensar dica</string>
 </resources>

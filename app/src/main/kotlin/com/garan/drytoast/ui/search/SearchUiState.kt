@@ -7,6 +7,9 @@ import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.FrictionPolicy
 import com.garan.drytoast.core.model.GeneralSettings
+import com.garan.drytoast.core.model.HomeSetupPromptKind
+import com.garan.drytoast.core.model.HomeSetupPromptResolver
+import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.ProfileCapabilityIssue
 import com.garan.drytoast.core.port.LaunchResult
 import com.garan.drytoast.core.port.LocalDayTime
@@ -49,6 +52,10 @@ data class SearchUiState(
     val isSettingsLoaded: Boolean = false,
     val isSettingsLocked: Boolean = false,
     val showRoleRequiredWarning: Boolean = false,
+    val homeSetupPrompt: HomeSetupPromptKind? = null,
+    val onboardingAvailableApps: ImmutableList<InstalledApp> = persistentListOf(),
+    val onboardingSelectedQuickActions: ImmutableList<InstalledApp> = persistentListOf(),
+    val onboardingDialerPackage: String? = null,
 ) {
     val isBreakGlassActive: Boolean get() = breakGlassRemainingMinutes > 0
 }
@@ -184,10 +191,17 @@ internal fun reduceSnapshotToSearchUiState(
     nowMillis: Long,
     random: Random,
     resolvedGeneral: GeneralSettings = snapshot.settings.general,
+    isHardenedModeActive: Boolean = false,
 ): Pair<SearchUiState, Boolean> {
     val effectiveSettings = snapshot.settings
     val workingSet = snapshot.workingSet
     val dialerPkg = snapshot.defaultDialerPackage
+    val resolvedPrompt = HomeSetupPromptResolver.resolve(
+        settings = effectiveSettings.copy(general = resolvedGeneral),
+        isHardenedModeActive = isHardenedModeActive,
+        nowEpochMillis = nowMillis,
+    )
+    val editableQuickActions = effectiveSettings.editableSnapshot.baseProfile.quickActions.toImmutableList()
     val currentGate = current.activeFriction
     val shouldDismissFriction = currentGate != null &&
         resolveSnapshotComponentAccess(
@@ -219,6 +233,9 @@ internal fun reduceSnapshotToSearchUiState(
             isSettingsLoaded = true,
             isSettingsLocked = effectiveSettings.isSettingsLocked,
             activeFriction = nextFriction,
+            homeSetupPrompt = resolvedPrompt,
+            onboardingSelectedQuickActions = editableQuickActions,
+            onboardingDialerPackage = dialerPkg,
             results = response.results.toImmutableList(),
             autoLaunchCandidate = response.autoLaunchCandidate,
         )
@@ -232,6 +249,9 @@ internal fun reduceSnapshotToSearchUiState(
             isSettingsLoaded = true,
             isSettingsLocked = effectiveSettings.isSettingsLocked,
             activeFriction = nextFriction,
+            homeSetupPrompt = resolvedPrompt,
+            onboardingSelectedQuickActions = editableQuickActions,
+            onboardingDialerPackage = dialerPkg,
             results = persistentListOf(),
             autoLaunchCandidate = null,
         )

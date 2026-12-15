@@ -82,6 +82,7 @@ internal fun HomeLandscapeSplitLayout(
     primaryPaneContent: @Composable () -> Unit,
     secondaryPaneContent: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
+    bottomBannerContent: (@Composable () -> Unit)? = null,
 ) {
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     val hideHeaderForIme = availableSafeHeight < (LANDSCAPE_SPLIT_HIDE_HEADER_HEIGHT * fontScale)
@@ -166,19 +167,28 @@ internal fun HomeLandscapeSplitLayout(
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
 
-            Box(
+            Column(
                 modifier = Modifier
                     .weight(0.58f)
                     .fillMaxHeight()
                     .testTag(HOME_LANDSCAPE_RIGHT_PANE_TEST_TAG)
                     .padding(horizontal = 24.dp),
-                contentAlignment = Alignment.CenterStart,
             ) {
-                CompositionLocalProvider(
-                    LocalHomeCanvasCompact provides true,
-                    LocalHomeLandscapeSplitPane provides true,
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.CenterStart,
                 ) {
-                    secondaryPaneContent?.invoke()
+                    CompositionLocalProvider(
+                        LocalHomeCanvasCompact provides true,
+                        LocalHomeLandscapeSplitPane provides true,
+                    ) {
+                        secondaryPaneContent?.invoke()
+                    }
+                }
+                if (!hideHeaderForIme) {
+                    bottomBannerContent?.invoke()
                 }
             }
         }

@@ -223,31 +223,53 @@ class LocalizationOverflowTest(private val localeQualifier: String, private val 
 
     @Test
     fun onboardingPages_haveNoTextOverflow() {
+        val sampleApps = persistentListOf(
+            InstalledApp(ComponentKey("com.google.android.apps.messaging", "Main"), "Messages"),
+            InstalledApp(ComponentKey("com.android.camera2", "Camera"), "Camera"),
+            InstalledApp(ComponentKey("org.mozilla.firefox", "App"), "Firefox"),
+        )
         var activePage by mutableStateOf(0)
         setLocalizedContent {
-            OnboardingScreen(
-                isDefaultLauncher = false,
-                onRequestDefaultLauncher = {},
-                onCompleteOnboarding = {},
-                showRoleRequiredWarning = activePage == 5,
-                initialPage = activePage,
-            )
-        }
-        composeTestRule.assertNoTextOverflow("OnboardingPage0")
-
-        // Note: initialPage only applies on first composition, so verify Page 2 & 5 in dedicated state branches
-    }
-
-    @Test
-    fun onboardingFrictionAndActivationPages_haveNoTextOverflow() {
-        var page by mutableStateOf(2)
-        setLocalizedContent {
-            if (page == 2) {
-                OnboardingScreen(
+            when (activePage) {
+                0 -> OnboardingScreen(
+                    isDefaultLauncher = false,
+                    onRequestDefaultLauncher = {},
+                    onCompleteOnboarding = {},
+                    initialPage = 0,
+                )
+                2 -> OnboardingScreen(
                     isDefaultLauncher = false,
                     onRequestDefaultLauncher = {},
                     onCompleteOnboarding = {},
                     initialPage = 2,
+                )
+                else -> OnboardingScreen(
+                    isDefaultLauncher = false,
+                    onRequestDefaultLauncher = {},
+                    onCompleteOnboarding = {},
+                    initialPage = 3,
+                    availableApps = sampleApps,
+                    selectedQuickActions = persistentListOf(sampleApps[0], sampleApps[1]),
+                )
+            }
+        }
+        composeTestRule.assertNoTextOverflow("OnboardingPage0")
+        activePage = 2
+        composeTestRule.assertNoTextOverflow("OnboardingPage2ProfilesAndSafeguards")
+        activePage = 3
+        composeTestRule.assertNoTextOverflow("OnboardingPage3PinDailyTools")
+    }
+
+    @Test
+    fun onboardingFrictionAndActivationPages_haveNoTextOverflow() {
+        var page by mutableStateOf(1)
+        setLocalizedContent {
+            if (page == 1) {
+                OnboardingScreen(
+                    isDefaultLauncher = false,
+                    onRequestDefaultLauncher = {},
+                    onCompleteOnboarding = {},
+                    initialPage = 1,
                 )
             } else {
                 OnboardingScreen(
@@ -255,13 +277,13 @@ class LocalizationOverflowTest(private val localeQualifier: String, private val 
                     onRequestDefaultLauncher = {},
                     onCompleteOnboarding = {},
                     showRoleRequiredWarning = true,
-                    initialPage = 5,
+                    initialPage = 4,
                 )
             }
         }
-        composeTestRule.assertNoTextOverflow("OnboardingPage2")
-        page = 5
-        composeTestRule.assertNoTextOverflow("OnboardingPage5")
+        composeTestRule.assertNoTextOverflow("OnboardingPage1Friction")
+        page = 4
+        composeTestRule.assertNoTextOverflow("OnboardingPage4Activation")
     }
 
     @Test

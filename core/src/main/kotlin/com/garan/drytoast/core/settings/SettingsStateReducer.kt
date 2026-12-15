@@ -122,12 +122,72 @@ object SettingsStateReducer {
         )
     }
 
-    fun setHasCompletedOnboarding(state: PersistedSettingsState, completed: Boolean): PersistedSettingsState {
+    fun setHasCompletedOnboarding(
+        state: PersistedSettingsState,
+        completed: Boolean,
+        completedAtEpochMillis: Long? = null,
+    ): PersistedSettingsState {
         val current = state.settings
-        if (current.general.hasCompletedOnboarding == completed) return state
-        val updatedGeneral = current.general.copy(hasCompletedOnboarding = completed)
+        val prevGen = current.general
+        if (prevGen.hasCompletedOnboarding == completed) return state
+        val nextTimestamp = if (completed) {
+            prevGen.onboardingCompletedAtEpochMillis ?: completedAtEpochMillis?.takeIf { it > 0L }
+        } else {
+            null
+        }
+        val updatedGeneral = prevGen.copy(
+            hasCompletedOnboarding = completed,
+            onboardingCompletedAtEpochMillis = nextTimestamp,
+        )
         val updatedShadow = current.stagedShadow?.let { shadow ->
-            shadow.copy(general = shadow.general.copy(hasCompletedOnboarding = completed))
+            shadow.copy(
+                general = shadow.general.copy(
+                    hasCompletedOnboarding = completed,
+                    onboardingCompletedAtEpochMillis = nextTimestamp,
+                ),
+            )
+        }
+        return state.copy(
+            settings = current.copy(
+                general = updatedGeneral,
+                stagedShadow = updatedShadow,
+            ),
+        )
+    }
+
+    fun setHasDismissedHomeSetupPrompt(state: PersistedSettingsState, dismissed: Boolean): PersistedSettingsState {
+        val current = state.settings
+        if (current.general.hasDismissedHomeSetupPrompt == dismissed) return state
+        val updatedGeneral = current.general.copy(hasDismissedHomeSetupPrompt = dismissed)
+        val updatedShadow = current.stagedShadow?.let { shadow ->
+            shadow.copy(general = shadow.general.copy(hasDismissedHomeSetupPrompt = dismissed))
+        }
+        return state.copy(
+            settings = current.copy(
+                general = updatedGeneral,
+                stagedShadow = updatedShadow,
+            ),
+        )
+    }
+
+    fun resetHomeSetupPromptWindow(state: PersistedSettingsState, nowEpochMillis: Long): PersistedSettingsState {
+        val normalizedNow = nowEpochMillis.takeIf { it > 0L } ?: return state
+        val current = state.settings
+        val prevGen = current.general
+        if (!prevGen.hasDismissedHomeSetupPrompt && prevGen.onboardingCompletedAtEpochMillis == normalizedNow) {
+            return state
+        }
+        val updatedGeneral = prevGen.copy(
+            hasDismissedHomeSetupPrompt = false,
+            onboardingCompletedAtEpochMillis = normalizedNow,
+        )
+        val updatedShadow = current.stagedShadow?.let { shadow ->
+            shadow.copy(
+                general = shadow.general.copy(
+                    hasDismissedHomeSetupPrompt = false,
+                    onboardingCompletedAtEpochMillis = normalizedNow,
+                ),
+            )
         }
         return state.copy(
             settings = current.copy(

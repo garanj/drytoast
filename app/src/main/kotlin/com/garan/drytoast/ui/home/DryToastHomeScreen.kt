@@ -63,6 +63,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.garan.drytoast.R
 import com.garan.drytoast.core.model.AntiMetricsFormatter
 import com.garan.drytoast.core.model.FrictionPolicy
+import com.garan.drytoast.core.model.HomeSetupPromptKind
 import com.garan.drytoast.core.model.ProfileCapability
 import com.garan.drytoast.core.model.ProfileCapabilityIssue
 import com.garan.drytoast.core.port.AntiMetricsRepository
@@ -117,6 +118,7 @@ fun DryToastHomeScreen(
     onApplyPureBlackWallpaper: () -> Unit = {},
     onSendFeedback: () -> Unit = {},
     onOpenDocumentation: ((String) -> Unit)? = null,
+    onActivateHomeSetupPrompt: (HomeSetupPromptKind) -> Unit = {},
     isImeVisible: Boolean = WindowInsets.isImeVisible,
     isHardenedModeActive: Boolean? = null,
 ) {
@@ -484,6 +486,25 @@ fun DryToastHomeScreen(
                         hapticEngine = hapticEngine,
                     )
                 },
+                bottomBannerContent = uiState.homeSetupPrompt
+                    ?.takeIf { !inSearch && !isImeVisible }
+                    ?.let { promptKind ->
+                        {
+                            HomeNextStepCallout(
+                                promptKind = promptKind,
+                                onActivate = { kind ->
+                                    diagnosticTapTracker.reset()
+                                    hapticEngine.rotaryDetent()
+                                    onActivateHomeSetupPrompt(kind)
+                                },
+                                onDismiss = {
+                                    diagnosticTapTracker.reset()
+                                    hapticEngine.rotaryDetent()
+                                    viewModel.dismissHomeSetupPrompt()
+                                },
+                            )
+                        }
+                    },
             ) {
                 DryToastSearchInputBar(
                     query = uiState.query,

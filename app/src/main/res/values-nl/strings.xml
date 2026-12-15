@@ -539,4 +539,22 @@
     <string name="trigger_summary_schedule_weekdays">Werkdagen</string>
     <string name="trigger_summary_schedule_weekends">Weekend</string>
     <string name="trigger_summary_schedule_custom_daily_format">%1$s · Dagelijkse tijden</string>
+    <string name="onboarding_step2_eyebrow">02 // TOEGANGSBEHEER</string>
+    <string name="onboarding_step3_eyebrow">03 // AUTOMATISERING &amp; BESCHERMING</string>
+    <string name="onboarding_step3_title">PROFIELEN &amp; WAARBORGEN</string>
+    <string name="onboarding_step3_subtitle">Contextregels. Houd ingedrukt om in te stellen.</string>
+    <string name="onboarding_step3_body">Combineer profielen via tijdschema\'s, locaties of NFC-tags en houd instellingen uit het zicht:</string>
+    <string name="onboarding_step4_eyebrow">04 // SNELKOPPELINGEN</string>
+    <string name="onboarding_step4_title">VASTE HULPMIDDELEN</string>
+    <string name="onboarding_step4_subtitle">Kies maximaal 7 dagelijkse apps voor je startscherm.</string>
+    <string name="onboarding_step4_filter_placeholder">Apps filteren…</string>
+    <string name="onboarding_step4_section_suggested">AANBEVOLEN BASISAPPS</string>
+    <string name="onboarding_step4_section_all_apps">ALLE APPS</string>
+    <string name="onboarding_step4_empty_apps">Geen overeenkomende apps</string>
+    <string name="onboarding_skip">Overslaan</string>
+    <string name="onboarding_step5_eyebrow">05 // ACTIVATIE</string>
+    <string name="home_setup_prompt_eyebrow">VOLGENDE STAP</string>
+    <string name="home_setup_prompt_pin_tools">Zet dagelijkse apps vast op je startscherm</string>
+    <string name="home_setup_prompt_add_profile">Stel een tijdschema-, locatie- of NFC-profiel in</string>
+    <string name="cd_dismiss_setup_prompt">Tip sluiten</string>
 </resources>

@@ -32,6 +32,7 @@ import com.garan.drytoast.DEEP_LINK_DISABLE_HARDENED
 import com.garan.drytoast.DEEP_LINK_SETTINGS_LOCK
 import com.garan.drytoast.DryToastRoute
 import com.garan.drytoast.buildLauncherActions
+import com.garan.drytoast.core.model.HomeSetupPromptKind
 import com.garan.drytoast.core.model.LocationFix
 import com.garan.drytoast.core.model.NfcTagRegistrationResult
 import com.garan.drytoast.core.model.ProfileCapability
@@ -113,6 +114,8 @@ internal fun DryToastNavHost(
     resetTrigger: Int = 0,
     pendingDeepLink: String? = null,
     onConsumeDeepLink: () -> Unit = {},
+    onboardingInitialPage: Int = 0,
+    onResetOnboardingInitialPage: () -> Unit = {},
 ) {
     val currentConfiguration = LocalConfiguration.current
     val composeContext = LocalContext.current
@@ -326,11 +329,18 @@ internal fun DryToastNavHost(
                         isDefaultLauncher = isDefaultLauncher,
                         onRequestDefaultLauncher = hostActions.onRequestDefaultLauncher,
                         onCompleteOnboarding = {
+                            onResetOnboardingInitialPage()
                             searchViewModel.completeOnboarding()
                             settingsViewModel?.completeOnboarding()
                         },
                         showRoleRequiredWarning = searchUiState.showRoleRequiredWarning,
                         hapticEngine = hapticEngine,
+                        initialPage = onboardingInitialPage,
+                        availableApps = searchUiState.onboardingAvailableApps,
+                        selectedQuickActions = searchUiState.onboardingSelectedQuickActions,
+                        dialerPackageName = searchUiState.onboardingDialerPackage,
+                        onRequestLoadApps = searchViewModel::loadOnboardingAppsIfNeeded,
+                        onQuickActionsChanged = searchViewModel::setOnboardingQuickActions,
                     )
                 }
 
@@ -346,6 +356,22 @@ internal fun DryToastNavHost(
                                 hostActions.onShowSettingsLockedToast()
                             } else if (backStack.lastOrNull() != DryToastRoute.Settings) {
                                 backStack.add(DryToastRoute.Settings)
+                            }
+                        },
+                        onActivateHomeSetupPrompt = { promptKind ->
+                            if (searchUiState.isSettingsLocked) {
+                                hostActions.onShowSettingsLockedToast()
+                            } else {
+                                if (!backStack.contains(DryToastRoute.Settings)) {
+                                    backStack.add(DryToastRoute.Settings)
+                                }
+                                if (promptKind == HomeSetupPromptKind.SET_UP_FOCUS_PROFILE) {
+                                    navigateFromSettingsMaster(
+                                        backStack = backStack,
+                                        target = DryToastRoute.Profiles,
+                                        isExpanded = isExpandedSettings,
+                                    )
+                                }
                             }
                         },
                         onResolveCapabilityIssue = { capability ->

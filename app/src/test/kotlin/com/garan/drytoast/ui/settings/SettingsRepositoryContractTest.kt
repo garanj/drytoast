@@ -758,6 +758,42 @@ abstract class SettingsRepositoryContractTest {
                 .containsExactly(camApp, clockApp, mapsApp)
                 .inOrder()
         }
+
+    @Test
+    fun onboardingTimestamp_and_homeSetupPromptDismissal_persistAndPreserveUpgradingUsers() = runTest(testDispatcher) {
+        // Upgrading existing user case: setHasCompletedOnboarding(true) without timestamp leaves timestamp null
+        repository.setHasCompletedOnboarding(completed = true, completedAtEpochMillis = null)
+        val upgraded = repository.getSettings()
+        assertThat(upgraded.general.hasCompletedOnboarding).isTrue()
+        assertThat(upgraded.general.onboardingCompletedAtEpochMillis).isNull()
+        // Re-calling complete with a timestamp when ALREADY completed does not retroactively prompt upgraded users
+        repository.setHasCompletedOnboarding(completed = true, completedAtEpochMillis = 5_000_000L)
+        assertThat(repository.getSettings().general.onboardingCompletedAtEpochMillis).isNull()
+
+        // Fresh onboarding completion records timestamp once and preserves it across subsequent calls
+        repository.setHasCompletedOnboarding(completed = false)
+        repository.setHasCompletedOnboarding(completed = true, completedAtEpochMillis = 10_000_000L)
+        val fresh = repository.getSettings()
+        assertThat(fresh.general.hasCompletedOnboarding).isTrue()
+        assertThat(fresh.general.onboardingCompletedAtEpochMillis).isEqualTo(10_000_000L)
+        repository.setHasCompletedOnboarding(completed = true, completedAtEpochMillis = 99_000_000L)
+        assertThat(repository.getSettings().general.onboardingCompletedAtEpochMillis).isEqualTo(10_000_000L)
+
+        // Dismissal persists immediately even when requireRebootForSettingsChange is enabled
+        repository.updateGeneralSettings(
+            repository.getSettings().general.copy(requireRebootForSettingsChange = true),
+        )
+        repository.setHasDismissedHomeSetupPrompt(true)
+        val afterDismiss = repository.getSettings()
+        assertThat(afterDismiss.general.hasDismissedHomeSetupPrompt).isTrue()
+        assertThat(afterDismiss.hasPendingRebootChanges).isFalse()
+
+        // Debug prompt window reset clears dismissal and refreshes timestamp
+        repository.resetHomeSetupPromptWindow(nowEpochMillis = 20_000_000L)
+        val afterReset = repository.getSettings()
+        assertThat(afterReset.general.hasDismissedHomeSetupPrompt).isFalse()
+        assertThat(afterReset.general.onboardingCompletedAtEpochMillis).isEqualTo(20_000_000L)
+    }
 }
 
 class FakeSettingsRepositoryContractTest : SettingsRepositoryContractTest() {

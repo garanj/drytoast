@@ -39,6 +39,8 @@ data class GeneralSettings(
     val hasSeenFirstRunHint: Boolean = false,
     val requireRebootForSettingsChange: Boolean = false,
     val hasCompletedOnboarding: Boolean = false,
+    val onboardingCompletedAtEpochMillis: Long? = null,
+    val hasDismissedHomeSetupPrompt: Boolean = false,
     val guardedSessionGraceMinutes: Int = DEFAULT_GUARDED_SESSION_GRACE_MINUTES,
     val blockNewAppInstalls: Boolean = false,
     val hardenedOwnerName: String = DEFAULT_HARDENED_OWNER_NAME,
@@ -64,18 +66,22 @@ data class GeneralSettings(
      * and [breakGlassTagUid]).
      */
     fun normalizedConfig(): GeneralSettings = copy(
+        onboardingCompletedAtEpochMillis = onboardingCompletedAtEpochMillis?.takeIf { it > 0L },
         hardenedOwnerName = effectiveHardenedOwnerName(),
         hardenedLockScreenInfo = hardenedLockScreenInfo.trim(),
         breakGlassTagUid = normalizedBreakGlassTagUid(),
     )
 
     /**
-     * Copies immediate runtime/visual flags ([hasSeenFirstRunHint], [hasCompletedOnboarding], and
-     * [themeMode]) from [source] onto this [GeneralSettings] instance.
+     * Copies immediate runtime/visual flags ([hasSeenFirstRunHint], [hasCompletedOnboarding],
+     * [onboardingCompletedAtEpochMillis], [hasDismissedHomeSetupPrompt], and [themeMode]) from
+     * [source] onto this [GeneralSettings] instance.
      */
     fun withRuntimeFlagsFrom(source: GeneralSettings): GeneralSettings = copy(
         hasSeenFirstRunHint = source.hasSeenFirstRunHint,
         hasCompletedOnboarding = source.hasCompletedOnboarding,
+        onboardingCompletedAtEpochMillis = source.onboardingCompletedAtEpochMillis?.takeIf { it > 0L },
+        hasDismissedHomeSetupPrompt = source.hasDismissedHomeSetupPrompt,
         themeMode = source.themeMode,
     )
 

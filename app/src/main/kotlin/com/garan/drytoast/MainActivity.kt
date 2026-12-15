@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity() {
 
     private val homeIntentResetCounter = mutableIntStateOf(0)
     private val pendingDeepLinkTarget = mutableStateOf<String?>(null)
+    private val debugOnboardingInitialPage = mutableIntStateOf(0)
     private var initialIntentHandled: Boolean = false
     private var promotedToHomeTask: Boolean = false
     private var rootHomeBackCallback: OnBackPressedCallback? = null
@@ -172,16 +173,30 @@ class MainActivity : ComponentActivity() {
             searchViewModel.dismissSearch()
         }
         ImeUtils.dismissIme(this)
-        if (HardenedModeDeepLink.isValidDisableIntent(intent)) {
-            HardenedModeDeepLink.markConsumed(intent)
-            pendingDeepLinkTarget.value = DEEP_LINK_DISABLE_HARDENED
-        } else if (HardenedModeDeepLink.isValidSettingsLockIntent(intent)) {
-            HardenedModeDeepLink.markConsumed(intent)
-            pendingDeepLinkTarget.value = DEEP_LINK_SETTINGS_LOCK
-        } else {
+        if (!dispatchIncomingDeepLink(intent)) {
             // Pressing Home while already on Dry Toast collapses transient search/friction/settings state and hides IME
             homeIntentResetCounter.intValue++
         }
+    }
+
+    private fun dispatchIncomingDeepLink(incoming: Intent?): Boolean {
+        if (HardenedModeDeepLink.isValidDisableIntent(incoming)) {
+            HardenedModeDeepLink.markConsumed(incoming)
+            pendingDeepLinkTarget.value = DEEP_LINK_DISABLE_HARDENED
+            return true
+        }
+        if (HardenedModeDeepLink.isValidSettingsLockIntent(incoming)) {
+            HardenedModeDeepLink.markConsumed(incoming)
+            pendingDeepLinkTarget.value = DEEP_LINK_SETTINGS_LOCK
+            return true
+        }
+        val debugOnboarding = DebugOnboardingDeepLink.parseAndConsume(this, incoming) ?: return false
+        debugOnboardingInitialPage.intValue = debugOnboarding.initialPage
+        if (::searchViewModel.isInitialized) {
+            searchViewModel.reenterOnboardingForDebug(resetPrompt = debugOnboarding.resetPrompt)
+        }
+        activeSettingsViewModelOrNull?.resetOnboarding()
+        return true
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -189,6 +204,7 @@ class MainActivity : ComponentActivity() {
         outState.putBoolean(KEY_INITIAL_INTENT_HANDLED, initialIntentHandled)
         outState.putBoolean(KEY_PROMOTED_TO_HOME_TASK, promotedToHomeTask)
         outState.putString(KEY_PENDING_DEEP_LINK, pendingDeepLinkTarget.value)
+        outState.putInt(KEY_DEBUG_ONBOARDING_PAGE, debugOnboardingInitialPage.intValue)
     }
 
     override fun onResume() {
@@ -497,6 +513,7 @@ class MainActivity : ComponentActivity() {
             initialIntentHandled = savedInstanceState.getBoolean(KEY_INITIAL_INTENT_HANDLED, false)
             promotedToHomeTask = savedInstanceState.getBoolean(KEY_PROMOTED_TO_HOME_TASK, false)
             pendingDeepLinkTarget.value = savedInstanceState.getString(KEY_PENDING_DEEP_LINK)
+            debugOnboardingInitialPage.intValue = savedInstanceState.getInt(KEY_DEBUG_ONBOARDING_PAGE, 0)
         }
         if (intent?.hasCategory(Intent.CATEGORY_HOME) == true) {
             promotedToHomeTask = true
@@ -504,13 +521,7 @@ class MainActivity : ComponentActivity() {
         syncRootHomeBackCallback()
         if (!initialIntentHandled) {
             initialIntentHandled = true
-            if (HardenedModeDeepLink.isValidDisableIntent(intent)) {
-                HardenedModeDeepLink.markConsumed(intent)
-                pendingDeepLinkTarget.value = DEEP_LINK_DISABLE_HARDENED
-            } else if (HardenedModeDeepLink.isValidSettingsLockIntent(intent)) {
-                HardenedModeDeepLink.markConsumed(intent)
-                pendingDeepLinkTarget.value = DEEP_LINK_SETTINGS_LOCK
-            }
+            dispatchIncomingDeepLink(intent)
         }
 
         // IMPORTANT MEMORY INVARIANT (< 25 MB Typographic Mode / < 35 MB CI PSS Ceiling):
@@ -533,6 +544,7 @@ class MainActivity : ComponentActivity() {
             DryToastTheme(darkTheme = useDarkTheme) {
                 val resetTrigger by homeIntentResetCounter
                 val pendingDeepLink by pendingDeepLinkTarget
+                val onboardingInitialPage by debugOnboardingInitialPage
                 val hostActions = remember(container) {
                     MainActivityHostActions(
                         onRequestDefaultLauncher = ::requestDefaultLauncherRole,
@@ -573,6 +585,8 @@ class MainActivity : ComponentActivity() {
                     resetTrigger = resetTrigger,
                     pendingDeepLink = pendingDeepLink,
                     onConsumeDeepLink = { pendingDeepLinkTarget.value = null },
+                    onboardingInitialPage = onboardingInitialPage,
+                    onResetOnboardingInitialPage = { debugOnboardingInitialPage.intValue = 0 },
                 )
             }
         }
@@ -582,6 +596,7 @@ class MainActivity : ComponentActivity() {
         private const val KEY_INITIAL_INTENT_HANDLED = "drytoast.initial_intent_handled"
         private const val KEY_PROMOTED_TO_HOME_TASK = "drytoast.promoted_to_home_task"
         private const val KEY_PENDING_DEEP_LINK = "drytoast.pending_deep_link"
+        private const val KEY_DEBUG_ONBOARDING_PAGE = "drytoast.debug_onboarding_page"
     }
 }
 

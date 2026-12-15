@@ -141,6 +141,7 @@ fun DryToastHomeCanvas(
     clockProvider: () -> ZonedDateTime = { ZonedDateTime.now() },
     onTimeTick: () -> Unit = {},
     secondaryPaneContent: (@Composable () -> Unit)? = null,
+    bottomBannerContent: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -394,6 +395,10 @@ fun DryToastHomeCanvas(
                         }
                     }
 
+                    if (!compactBottomPane) {
+                        bottomBannerContent?.invoke()
+                    }
+
                     if (showDialerIcon || showHelpIcon) {
                         HomeCanvasFooterBar(
                             showDialerIcon = showDialerIcon,
@@ -433,6 +438,7 @@ fun DryToastHomeCanvas(
                     onHelpClick = onHelpClick,
                     primaryPaneContent = content,
                     secondaryPaneContent = secondaryPaneContent,
+                    bottomBannerContent = bottomBannerContent,
                 )
             } else {
                 val isCompactHeader = shouldUseCompactHomeHeader(
@@ -440,7 +446,8 @@ fun DryToastHomeCanvas(
                     availableSafeWidth = maxWidth,
                     extraImeHeight = extraImeHeight,
                     hasHorizontalTabletopFold = horizontalTabletopFold != null,
-                )
+                ) ||
+                    (bottomBannerContent != null && maxHeight < 580.dp)
                 val isUltraCompact = shouldUseUltraCompactHomeHeader(
                     availableSafeHeight = maxHeight,
                     availableSafeWidth = maxWidth,
@@ -501,6 +508,10 @@ fun DryToastHomeCanvas(
                             content()
                             secondaryPaneContent?.invoke()
                         }
+                    }
+
+                    if (!isUltraCompact) {
+                        bottomBannerContent?.invoke()
                     }
 
                     if (showDialerIcon || showHelpIcon) {
