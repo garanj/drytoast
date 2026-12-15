@@ -4,6 +4,7 @@ import android.content.pm.PackageInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -15,11 +16,15 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.port.HapticEngine
 import com.garan.drytoast.core.port.PackageChangeEvent
 import com.garan.drytoast.core.port.PackageIndexSource
+import com.garan.drytoast.core.port.SettingsRepository
 import com.garan.drytoast.ui.launcher.AppLauncher
 import com.garan.drytoast.ui.search.SEARCH_PLACEHOLDER_TEST_TAG
 import com.garan.drytoast.ui.search.SearchViewModel
@@ -29,6 +34,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -45,6 +51,8 @@ class HomeHelpBottomSheetTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
+    private val vmStore = ViewModelStore()
+
     private val cameraComponent = ComponentKey("com.android.camera", "com.android.camera.CameraActivity", 0L)
 
     private val fakePackageIndexSource = object : PackageIndexSource {
@@ -59,9 +67,26 @@ class HomeHelpBottomSheetTest {
         ShadowToast.reset()
     }
 
+    @After
+    fun tearDown() {
+        vmStore.clear()
+    }
+
+    private fun createSearchViewModel(settingsRepository: SettingsRepository? = null): SearchViewModel =
+        ViewModelProvider(
+            vmStore,
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = SearchViewModel(
+                    packageIndexSource = fakePackageIndexSource,
+                    settingsRepository = settingsRepository,
+                ) as T
+            },
+        )["search_vm_${System.nanoTime()}", SearchViewModel::class.java]
+
     @Test
     fun homeScreen_helpButtonDisplayedByDefault_meets48dpTouchTarget_andDoesNotOverlapDialer() {
-        val viewModel = SearchViewModel(packageIndexSource = fakePackageIndexSource)
+        val viewModel = createSearchViewModel()
         val launcher = FakeAppLauncher()
 
         composeTestRule.setContent {
@@ -91,10 +116,7 @@ class HomeHelpBottomSheetTest {
     @Test
     fun homeScreen_helpButtonHidesWhileSearching_andWhenShowHelpIconDisabled() {
         val fakeSettingsRepo = FakeSettingsRepository()
-        val viewModel = SearchViewModel(
-            packageIndexSource = fakePackageIndexSource,
-            settingsRepository = fakeSettingsRepo,
-        )
+        val viewModel = createSearchViewModel(settingsRepository = fakeSettingsRepo)
         val launcher = FakeAppLauncher()
 
         composeTestRule.setContent {
@@ -132,7 +154,7 @@ class HomeHelpBottomSheetTest {
 
     @Test
     fun homeScreen_tappingHelpButton_triggersRotaryDetent_opensQuickReferenceSheet_andInvokesDocsLink() {
-        val viewModel = SearchViewModel(packageIndexSource = fakePackageIndexSource)
+        val viewModel = createSearchViewModel()
         val launcher = FakeAppLauncher()
         val haptic = RecordingHapticEngine()
         var openedDocsUrl: String? = null
@@ -172,7 +194,7 @@ class HomeHelpBottomSheetTest {
 
     @Test
     fun homeScreen_helpSheetOpenState_survivesSavedInstanceStateRecreation() {
-        val viewModel = SearchViewModel(packageIndexSource = fakePackageIndexSource)
+        val viewModel = createSearchViewModel()
         val launcher = FakeAppLauncher()
         val restorationTester = StateRestorationTester(composeTestRule)
 
@@ -204,7 +226,7 @@ class HomeHelpBottomSheetTest {
     @Test
     @Config(sdk = [34], qualifiers = "w891dp-h390dp-land-mdpi")
     fun homeScreen_helpSheetInCompactLandscape_scrollsToDocumentationActionCleanly() {
-        val viewModel = SearchViewModel(packageIndexSource = fakePackageIndexSource)
+        val viewModel = createSearchViewModel()
         val launcher = FakeAppLauncher()
         var openedDocsUrl: String? = null
 
@@ -244,7 +266,7 @@ class HomeHelpBottomSheetTest {
             }
             shadowOf(activity.packageManager).installPackage(packageInfo)
         }
-        val viewModel = SearchViewModel(packageIndexSource = fakePackageIndexSource)
+        val viewModel = createSearchViewModel()
         val launcher = FakeAppLauncher()
 
         composeTestRule.setContent {
@@ -283,7 +305,7 @@ class HomeHelpBottomSheetTest {
 
     @Test
     fun homeScreen_helpSheet_survivesBackToBackMultiStageRecreationsBeforeAnimationFramesTick() {
-        val viewModel = SearchViewModel(packageIndexSource = fakePackageIndexSource)
+        val viewModel = createSearchViewModel()
         val launcher = FakeAppLauncher()
         val restorationTester = StateRestorationTester(composeTestRule)
 
@@ -310,6 +332,60 @@ class HomeHelpBottomSheetTest {
         } finally {
             composeTestRule.mainClock.autoAdvance = true
         }
+    }
+
+    @Test
+    fun homeScreen_helpSheetSettingsAction_wrapsCleanlyAtLargeFontScale_dismissesSheet_andOpensSettings() {
+        val viewModel = createSearchViewModel()
+        val launcher = FakeAppLauncher()
+        val haptic = RecordingHapticEngine()
+        var openedSettingsCount = 0
+
+        composeTestRule.setContent {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(320.dp, 640.dp)),
+            ) {
+                DeviceConfigurationOverride(
+                    DeviceConfigurationOverride.FontScale(1.8f),
+                ) {
+                    DryToastTheme {
+                        DryToastHomeScreen(
+                            viewModel = viewModel,
+                            appLauncher = launcher,
+                            hapticEngine = haptic,
+                            onOpenSettings = { openedSettingsCount++ },
+                        )
+                    }
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag(HOME_HELP_BUTTON_TEST_TAG).performClick()
+        composeTestRule.waitForIdle()
+        assertThat(haptic.rotaryDetentCount).isEqualTo(1)
+
+        val closeNode = composeTestRule.onNodeWithTag(HOME_HELP_CLOSE_BUTTON_TEST_TAG).performScrollTo()
+        val docsNode = composeTestRule.onNodeWithTag(HOME_HELP_DOCS_BUTTON_TEST_TAG).performScrollTo()
+        val settingsNode = composeTestRule.onNodeWithTag(HOME_HELP_SETTINGS_BUTTON_TEST_TAG).performScrollTo()
+
+        closeNode.assertIsDisplayed()
+        docsNode.assertIsDisplayed()
+        settingsNode.assertIsDisplayed()
+
+        val minTouchPx = with(composeTestRule.density) { 48.dp.toPx() } - 0.5f
+        val settingsTouchBounds = settingsNode.fetchSemanticsNode().touchBoundsInRoot
+        val docsBounds = docsNode.fetchSemanticsNode().boundsInRoot
+        val settingsBounds = settingsNode.fetchSemanticsNode().boundsInRoot
+        assertThat(settingsTouchBounds.width).isAtLeast(minTouchPx)
+        assertThat(settingsTouchBounds.height).isAtLeast(minTouchPx)
+        assertThat(settingsBounds.overlaps(docsBounds)).isFalse()
+
+        settingsNode.performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
+
+        assertThat(openedSettingsCount).isEqualTo(1)
+        assertThat(haptic.rotaryDetentCount).isEqualTo(2)
+        composeTestRule.onNodeWithTag(HOME_HELP_SHEET_TEST_TAG).assertDoesNotExist()
     }
 
     private class RecordingHapticEngine : HapticEngine {

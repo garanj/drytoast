@@ -513,6 +513,15 @@ fun DryToastHomeScreen(
                 HomeHelpBottomSheet(
                     onDismiss = { showHelpSheet = false },
                     onOpenDocumentation = onOpenDocumentation,
+                    onOpenSettings = {
+                        showHelpSheet = false
+                        diagnosticTapTracker.reset()
+                        hapticEngine.rotaryDetent()
+                        if (!currentHasSeenFirstRunHint) {
+                            viewModel.markFirstRunHintSeen()
+                        }
+                        currentOnOpenSettings()
+                    },
                 )
             }
 
