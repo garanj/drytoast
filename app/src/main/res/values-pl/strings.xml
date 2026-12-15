@@ -107,6 +107,7 @@
     <string name="setting_show_rest">Pokaż czas spoczynku</string>
     <string name="setting_show_dialer_icon">Pokaż ikonę telefonu</string>
     <string name="setting_show_help_icon">Pokaż ikonę pomocy</string>
+    <string name="setting_show_settings_icon">Pokaż ikonę ustawień</string>
     <string name="setting_show_app_shortcuts">Skróty aplikacji w wyszukiwaniu</string>
     <string name="setting_require_full_typing">Wymagaj pełnej nazwy chronionych aplikacji</string>
     <string name="setting_require_reboot">Wymagaj restartu dla zmian</string>
@@ -259,12 +260,13 @@
     <string name="cd_add">Dodaj</string>
     <string name="cd_open_dialer">Otwórz telefon</string>
     <string name="cd_open_help">Szybka pomoc</string>
+    <string name="cd_open_settings">Otwórz ustawienia</string>
     <string name="home_help_sheet_title">Szybka pomoc</string>
     <string name="home_help_sheet_subtitle">Gesty offline, komendy i wskaźniki stanu.</string>
     <string name="home_help_item_search_title">Uruchamianie i szukanie</string>
     <string name="home_help_item_search_body">Dotknij \"Wpisz, aby uruchomić…\" lub przesuń w górę na ekranie głównym.</string>
     <string name="home_help_item_settings_title">Otwórz ustawienia</string>
-    <string name="home_help_item_settings_body">Przytrzymaj ekran główny przez 3 sekundy (lub wyszukaj ustawienia). 10 dotknięć pustego miejsca pokazuje wersję i status.</string>
+    <string name="home_help_item_settings_body">Dotknij ikonę ustawień, przytrzymaj ekran główny lub wyszukaj ustawienia. 10 dotknięć pustego miejsca pokazuje wersję i status.</string>
     <string name="home_help_item_commands_title">Wbudowane akcje</string>
     <string name="home_help_item_commands_body">Wyszukaj ustawienia dla menu · tapeta dla czerni AMOLED · opinia, aby wysłać e-mail.</string>
     <string name="home_help_item_badges_title">Status i ikony</string>

@@ -82,6 +82,8 @@ internal fun HomeLandscapeSplitLayout(
     primaryPaneContent: @Composable () -> Unit,
     secondaryPaneContent: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
+    showSettingsIcon: Boolean = false,
+    onSettingsClick: () -> Unit = {},
     bottomBannerContent: (@Composable () -> Unit)? = null,
 ) {
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -148,12 +150,14 @@ internal fun HomeLandscapeSplitLayout(
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                if (showDialerIcon || showHelpIcon) {
+                if (showSettingsIcon || showDialerIcon || showHelpIcon) {
                     HomeCanvasFooterBar(
                         showDialerIcon = showDialerIcon,
                         onDialerClick = onDialerClick,
                         showHelpIcon = showHelpIcon,
                         onHelpClick = onHelpClick,
+                        showSettingsIcon = showSettingsIcon,
+                        onSettingsClick = onSettingsClick,
                         dialerAlignment = Alignment.CenterStart,
                     )
                 }

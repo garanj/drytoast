@@ -107,6 +107,7 @@
     <string name="setting_show_rest">Visa vilotid</string>
     <string name="setting_show_dialer_icon">Visa telefonikon</string>
     <string name="setting_show_help_icon">Visa hjälpikon</string>
+    <string name="setting_show_settings_icon">Visa inställningsikon</string>
     <string name="setting_show_app_shortcuts">Visa appgenvägar i sökning</string>
     <string name="setting_require_full_typing">Kräv fullständigt namn för skyddade appar</string>
     <string name="setting_require_reboot">Kräv omstart för ändringar</string>
@@ -259,12 +260,13 @@
     <string name="cd_add">Lägg till</string>
     <string name="cd_open_dialer">Öppna telefon</string>
     <string name="cd_open_help">Snabbreferens</string>
+    <string name="cd_open_settings">Öppna inställningar</string>
     <string name="home_help_sheet_title">Snabbreferens</string>
     <string name="home_help_sheet_subtitle">Offlinegester, kommandon och statusindikatorer.</string>
     <string name="home_help_item_search_title">Starta &amp; sök</string>
     <string name="home_help_item_search_body">Tryck på \"Skriv för att öppna…\" eller svep uppåt på hemskärmen.</string>
     <string name="home_help_item_settings_title">Öppna inställningar</string>
-    <string name="home_help_item_settings_body">Håll ned på hemskärmen i 3 sekunder (eller sök inställningar). Tryck 10× på tom yta för version och status.</string>
+    <string name="home_help_item_settings_body">Tryck på inställningsikonen, håll ned på hemskärmen eller sök inställningar. Tryck 10× på tom yta för version och status.</string>
     <string name="home_help_item_commands_title">Inbyggda åtgärder</string>
     <string name="home_help_item_commands_body">Sök inställningar för menyn · bakgrund för AMOLED-svart · feedback för e-post.</string>
     <string name="home_help_item_badges_title">Status &amp; märken</string>

@@ -107,6 +107,7 @@
     <string name="setting_show_rest">Mostrar repouso</string>
     <string name="setting_show_dialer_icon">Mostrar ícone de telefone</string>
     <string name="setting_show_help_icon">Mostrar ícone de ajuda</string>
+    <string name="setting_show_settings_icon">Mostrar ícone de configurações</string>
     <string name="setting_show_app_shortcuts">Atalhos de apps na busca</string>
     <string name="setting_require_full_typing">Exigir nome completo em apps pausados</string>
     <string name="setting_require_reboot">Exigir reinício para mudanças</string>
@@ -259,12 +260,13 @@
     <string name="cd_add">Adicionar</string>
     <string name="cd_open_dialer">Abrir telefone</string>
     <string name="cd_open_help">Guia rápido</string>
+    <string name="cd_open_settings">Abrir configurações</string>
     <string name="home_help_sheet_title">Guia rápido</string>
     <string name="home_help_sheet_subtitle">Gestos offline, comandos e indicadores de status.</string>
     <string name="home_help_item_search_title">Abrir e buscar</string>
     <string name="home_help_item_search_body">Toque em \"Digite para abrir…\" ou deslize para cima na tela inicial.</string>
     <string name="home_help_item_settings_title">Abrir configurações</string>
-    <string name="home_help_item_settings_body">Mantenha a tela inicial pressionada por 3 segundos (ou busque configurações). Toque 10× no espaço vazio para ver versão e status.</string>
+    <string name="home_help_item_settings_body">Toque no ícone de configurações, mantenha a tela inicial pressionada ou busque configurações. Toque 10× no espaço vazio para ver versão e status.</string>
     <string name="home_help_item_commands_title">Ações integradas</string>
     <string name="home_help_item_commands_body">Busque configurações para o menu · papel de parede para preto AMOLED · feedback para enviar e-mail.</string>
     <string name="home_help_item_badges_title">Status e selos</string>

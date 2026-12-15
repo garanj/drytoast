@@ -146,6 +146,7 @@ class DryToastScreenshotTest {
                     statusText = "Dry Toast",
                     showDialerIcon = false,
                     showHelpIcon = false,
+                    showSettingsIcon = false,
                 ) {
                     Spacer(modifier = Modifier.height(24.dp))
                     DryToastSearchSurface(
@@ -190,6 +191,7 @@ class DryToastScreenshotTest {
                     statusText = "Dry Toast",
                     showDialerIcon = false,
                     showHelpIcon = false,
+                    showSettingsIcon = false,
                 ) {
                     Spacer(modifier = Modifier.height(24.dp))
                     DryToastSearchSurface(
@@ -250,6 +252,7 @@ class DryToastScreenshotTest {
                     statusText = "Focus · Deep Work",
                     showDialerIcon = false,
                     showHelpIcon = false,
+                    showSettingsIcon = false,
                 ) {
                     Spacer(modifier = Modifier.height(24.dp))
                     DryToastSearchSurface(
@@ -288,6 +291,7 @@ class DryToastScreenshotTest {
                     statusText = "Focus · Deep Work",
                     showDialerIcon = false,
                     showHelpIcon = false,
+                    showSettingsIcon = false,
                 ) {
                     Spacer(modifier = Modifier.height(24.dp))
                     DryToastSearchSurface(
@@ -312,6 +316,7 @@ class DryToastScreenshotTest {
                     statusText = "Dry Toast",
                     showDialerIcon = false,
                     showHelpIcon = false,
+                    showSettingsIcon = false,
                 ) {
                     Spacer(modifier = Modifier.height(24.dp))
                     DryToastSearchSurface(
@@ -336,6 +341,7 @@ class DryToastScreenshotTest {
                     statusText = "Dry Toast",
                     showDialerIcon = false,
                     showHelpIcon = false,
+                    showSettingsIcon = false,
                 ) {
                     Spacer(modifier = Modifier.height(24.dp))
                     DryToastSearchSurface(
@@ -885,6 +891,7 @@ class DryToastScreenshotTest {
                         statusText = "Dry Toast",
                         showDialerIcon = false,
                         showHelpIcon = false,
+                        showSettingsIcon = false,
                     ) {
                         Spacer(modifier = Modifier.height(24.dp))
                         DryToastSearchSurface(
@@ -1139,6 +1146,7 @@ class DryToastScreenshotTest {
                         activeProfiles = activeProfiles,
                         showDialerIcon = false,
                         showHelpIcon = false,
+                        showSettingsIcon = false,
                         contentTopSpacing = 24.dp,
                         secondaryPaneContent = {
                             DryToastSearchListPane(
@@ -1207,6 +1215,7 @@ class DryToastScreenshotTest {
                     activeProfiles = activeProfiles,
                     showDialerIcon = false,
                     showHelpIcon = false,
+                    showSettingsIcon = false,
                     contentTopSpacing = 24.dp,
                 ) {
                     DryToastSearchSurface(
@@ -1619,6 +1628,7 @@ class DryToastScreenshotTest {
                     statusText = "Dry Toast",
                     showDialerIcon = false,
                     showHelpIcon = false,
+                    showSettingsIcon = false,
                 ) {
                     Spacer(modifier = Modifier.height(24.dp))
                     DryToastSearchSurface(

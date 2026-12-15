@@ -107,6 +107,7 @@
     <string name="setting_show_rest">Ruhezeit anzeigen</string>
     <string name="setting_show_dialer_icon">Telefon-Symbol anzeigen</string>
     <string name="setting_show_help_icon">Hilfe-Symbol anzeigen</string>
+    <string name="setting_show_settings_icon">Einstellungen-Symbol anzeigen</string>
     <string name="setting_show_app_shortcuts">App-Verknüpfungen in Suche</string>
     <string name="setting_require_full_typing">Vollen Namen geschützter Apps tippen</string>
     <string name="setting_require_reboot">Neustart für Änderungen erforderlich</string>
@@ -259,12 +260,13 @@
     <string name="cd_add">Hinzufügen</string>
     <string name="cd_open_dialer">Telefon öffnen</string>
     <string name="cd_open_help">Kurzreferenz</string>
+    <string name="cd_open_settings">Einstellungen öffnen</string>
     <string name="home_help_sheet_title">Kurzreferenz</string>
     <string name="home_help_sheet_subtitle">Offline-Gesten, Befehle und Statusanzeigen.</string>
     <string name="home_help_item_search_title">Starten &amp; Suchen</string>
     <string name="home_help_item_search_body">Tippe auf \"Tippen zum Starten…\" oder wische auf dem Startbildschirm nach oben.</string>
     <string name="home_help_item_settings_title">Einstellungen öffnen</string>
-    <string name="home_help_item_settings_body">Halte den Startbildschirm 3 Sekunden gedrückt (oder suche Einstellungen). 10× auf freie Fläche tippen zeigt Version &amp; Hardened-Mode-Status.</string>
+    <string name="home_help_item_settings_body">Tippe auf das Einstellungen-Symbol, halte den Startbildschirm gedrückt oder suche Einstellungen. 10× auf freie Fläche tippen zeigt Version &amp; Hardened-Mode-Status.</string>
     <string name="home_help_item_commands_title">Integrierte Aktionen</string>
     <string name="home_help_item_commands_body">Suche Einstellungen für das Menü · Hintergrundbild für AMOLED-Schwarz · Feedback für eine Feedback-E-Mail.</string>
     <string name="home_help_item_badges_title">Status &amp; Abzeichen</string>

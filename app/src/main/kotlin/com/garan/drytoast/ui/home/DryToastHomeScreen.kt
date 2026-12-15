@@ -80,7 +80,7 @@ import com.garan.drytoast.ui.search.SearchViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlin.math.abs
 
-internal const val SETTINGS_LONG_PRESS_TIMEOUT_MS = 3_000L
+internal const val SETTINGS_LONG_PRESS_TIMEOUT_MS = 800L
 internal val SWIPE_UP_SEARCH_drytoast = 48.dp
 const val HOME_CANVAS_TEST_TAG = "home_canvas_root"
 const val CAPABILITY_FAULT_SHEET_TEST_TAG = "home_capability_fault_sheet"
@@ -422,6 +422,7 @@ fun DryToastHomeScreen(
                         onLongClickLabel = stringResource(R.string.action_open_dry_toast_settings),
                         onLongClick = {
                             diagnosticTapTracker.reset()
+                            hapticEngine.rotaryDetent()
                             if (!currentHasSeenFirstRunHint) {
                                 viewModel.markFirstRunHintSeen()
                             }
@@ -449,6 +450,15 @@ fun DryToastHomeScreen(
                     diagnosticTapTracker.reset()
                     hapticEngine.rotaryDetent()
                     showHelpSheet = true
+                },
+                showSettingsIcon = uiState.generalSettings.showSettingsIcon && !inSearch && !isImeVisible,
+                onSettingsClick = {
+                    diagnosticTapTracker.reset()
+                    hapticEngine.rotaryDetent()
+                    if (!currentHasSeenFirstRunHint) {
+                        viewModel.markFirstRunHintSeen()
+                    }
+                    currentOnOpenSettings()
                 },
                 contentTopSpacing = 24.dp,
                 onTimeTick = {
@@ -657,49 +667,54 @@ internal fun CapabilityFaultBottomSheet(
 /**
  * Self-contained custom long-press modifier that waits [longPressTimeoutMillis] before invoking
  * [onLongClick] without mutating [androidx.compose.ui.platform.LocalViewConfiguration] on the
- * layout hierarchy.
+ * layout hierarchy. Keeps [onLongClick] via [rememberUpdatedState] so recompositions (such as
+ * minute clock ticks) never cancel an in-progress hold.
  */
+@Composable
 internal fun Modifier.customLongClickable(
     longPressTimeoutMillis: Long = SETTINGS_LONG_PRESS_TIMEOUT_MS,
     onLongClickLabel: String? = null,
     onLongClick: () -> Unit,
-): Modifier = this
-    .semantics {
-        onLongClick(label = onLongClickLabel) {
-            onLongClick()
-            true
-        }
-    }
-    .pointerInput(longPressTimeoutMillis, onLongClick) {
-        awaitEachGesture {
-            val down = awaitFirstDown()
-            val touchSlop = viewConfiguration.touchSlop
-            val releasedOrCancelledEarly = withTimeoutOrNull(longPressTimeoutMillis) {
-                while (true) {
-                    val event = awaitPointerEvent()
-                    if (event.changes.none { it.pressed }) {
-                        return@withTimeoutOrNull true
-                    }
-                    if (event.changes.any { it.isConsumed }) {
-                        return@withTimeoutOrNull true
-                    }
-                    val activeChange = event.changes.firstOrNull { it.id == down.id } ?: event.changes.first()
-                    if ((activeChange.position - down.position).getDistance() > touchSlop) {
-                        return@withTimeoutOrNull true
-                    }
-                }
-                @Suppress("UNREACHABLE_CODE")
+): Modifier {
+    val latestOnLongClick by rememberUpdatedState(onLongClick)
+    return this
+        .semantics {
+            onLongClick(label = onLongClickLabel) {
+                latestOnLongClick()
                 true
             }
-            if (releasedOrCancelledEarly == null) {
-                onLongClick()
-                do {
-                    val event = awaitPointerEvent()
-                    event.changes.forEach { it.consume() }
-                } while (event.changes.any { it.pressed })
+        }
+        .pointerInput(longPressTimeoutMillis) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val touchSlop = viewConfiguration.touchSlop
+                val releasedOrCancelledEarly = withTimeoutOrNull(longPressTimeoutMillis) {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.changes.none { it.pressed }) {
+                            return@withTimeoutOrNull true
+                        }
+                        if (event.changes.any { it.isConsumed }) {
+                            return@withTimeoutOrNull true
+                        }
+                        val activeChange = event.changes.firstOrNull { it.id == down.id } ?: event.changes.first()
+                        if ((activeChange.position - down.position).getDistance() > touchSlop) {
+                            return@withTimeoutOrNull true
+                        }
+                    }
+                    @Suppress("UNREACHABLE_CODE")
+                    true
+                }
+                if (releasedOrCancelledEarly == null) {
+                    latestOnLongClick()
+                    do {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { it.consume() }
+                    } while (event.changes.any { it.pressed })
+                }
             }
         }
-    }
+}
 
 /**
  * Detects an upward vertical swipe anywhere on the home canvas to activate search.

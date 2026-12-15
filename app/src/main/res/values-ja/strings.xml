@@ -107,6 +107,7 @@
     <string name="setting_show_rest">放置時間を表示</string>
     <string name="setting_show_dialer_icon">電話アイコンを表示</string>
     <string name="setting_show_help_icon">ヘルプアイコンを表示</string>
+    <string name="setting_show_settings_icon">設定アイコンを表示</string>
     <string name="setting_show_app_shortcuts">検索にショートカットを表示</string>
     <string name="setting_require_full_typing">保護アプリはフル名入力を必須化</string>
     <string name="setting_require_reboot">設定変更に再起動を必須化</string>
@@ -259,12 +260,13 @@
     <string name="cd_add">追加</string>
     <string name="cd_open_dialer">電話を開く</string>
     <string name="cd_open_help">クイックリファレンス</string>
+    <string name="cd_open_settings">設定を開く</string>
     <string name="home_help_sheet_title">クイックリファレンス</string>
     <string name="home_help_sheet_subtitle">オフライン操作、コマンド、状態表示の一覧。</string>
     <string name="home_help_item_search_title">起動と検索</string>
     <string name="home_help_item_search_body">「入力して起動…」をタップするか、ホーム画面を上スワイプします。</string>
     <string name="home_help_item_settings_title">設定を開く</string>
-    <string name="home_help_item_settings_body">ホーム画面を3秒長押し（または設定を検索）。余白を10回タップでバージョンと強化モード状態を表示。</string>
+    <string name="home_help_item_settings_body">設定アイコンをタップ、ホーム画面を長押し、または設定を検索。余白を10回タップでバージョンと強化モード状態を表示。</string>
     <string name="home_help_item_commands_title">内蔵アクション</string>
     <string name="home_help_item_commands_body">設定の起動 · 純黒壁紙の適用 · フィードバックメール作成を検索から実行できます。</string>
     <string name="home_help_item_badges_title">状態とバッジ</string>

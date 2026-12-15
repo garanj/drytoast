@@ -91,6 +91,7 @@ class ConfigBackupCodecTest {
                 showRest = true,
                 showDialerIcon = false,
                 showHelpIcon = false,
+                showSettingsIcon = false,
                 showAppShortcutsInSearch = false,
                 requireFullTypingOfGuardedApps = true,
                 requireRebootForSettingsChange = true,
@@ -780,10 +781,16 @@ class ConfigBackupCodecTest {
         val snapshot = (decoded as ConfigImportResult.Success).snapshot
         assertThat(snapshot.general.showDialerIcon).isFalse()
         assertThat(snapshot.general.showHelpIcon).isTrue()
+        assertThat(snapshot.general.showSettingsIcon).isTrue()
 
         assertThat(
             GeneralSettings(showHelpIcon = true).hasSameConfigurationAs(
                 GeneralSettings(showHelpIcon = false),
+            ),
+        ).isFalse()
+        assertThat(
+            GeneralSettings(showSettingsIcon = true).hasSameConfigurationAs(
+                GeneralSettings(showSettingsIcon = false),
             ),
         ).isFalse()
     }

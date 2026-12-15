@@ -693,6 +693,7 @@ class PlayStoreAssetsScreenshotTest {
             activeProfiles = persistentListOf(sampleProfiles[0]),
             showDialerIcon = false,
             showHelpIcon = false,
+            showSettingsIcon = false,
             contentTopSpacing = contentTopSpacing,
         ) {
             DryToastSearchSurface(
