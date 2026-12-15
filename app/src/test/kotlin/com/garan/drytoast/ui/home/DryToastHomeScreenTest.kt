@@ -667,6 +667,64 @@ class DryToastHomeScreenTest {
     }
 
     @Test
+    fun homeScreen_withSevenQuickActions_longPressIsolationBetweenQuickActionAndClockHeader() {
+        val sevenApps = (1..7).map { idx ->
+            InstalledApp(
+                component = ComponentKey("com.example.tool$idx", "com.example.tool$idx.MainActivity", 0L),
+                label = "Tool $idx",
+            )
+        }
+        val fakeSettingsRepo = com.garan.drytoast.ui.settings.FakeSettingsRepository()
+        runBlocking {
+            val base = fakeSettingsRepo.getSettings().baseProfile
+            fakeSettingsRepo.updateBaseProfile(base.copy(quickActions = sevenApps))
+        }
+        val vmStore = androidx.lifecycle.ViewModelStore()
+        try {
+            val viewModel = androidx.lifecycle.ViewModelProvider(
+                vmStore,
+                object : androidx.lifecycle.ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T = SearchViewModel(
+                        packageIndexSource = FakePackageIndexSource(sevenApps),
+                        settingsRepository = fakeSettingsRepo,
+                    ) as T
+                },
+            )[SearchViewModel::class.java]
+            val launcher = FakeAppLauncher()
+            var settingsOpenedCount = 0
+
+            composeTestRule.setContent {
+                DryToastTheme {
+                    DryToastHomeScreen(
+                        viewModel = viewModel,
+                        appLauncher = launcher,
+                        onOpenSettings = { settingsOpenedCount++ },
+                    )
+                }
+            }
+            composeTestRule.waitForIdle()
+
+            // 1. Long-pressing a Quick Action opens App Info and must NOT also fire bare-canvas Settings long-press
+            composeTestRule.onNodeWithText("Tool 1").performTouchInput {
+                longClick(durationMillis = SETTINGS_LONG_PRESS_TIMEOUT_MS + 150L)
+            }
+            composeTestRule.waitForIdle()
+            assertThat(launcher.appInfoComponents).containsExactly(sevenApps.first().component)
+            assertThat(settingsOpenedCount).isEqualTo(0)
+
+            // 2. Long-pressing the Clock/Date header above the 7 Quick Actions reliably opens Settings
+            composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performTouchInput {
+                longClick(durationMillis = SETTINGS_LONG_PRESS_TIMEOUT_MS + 150L)
+            }
+            composeTestRule.waitForIdle()
+            assertThat(settingsOpenedCount).isEqualTo(1)
+        } finally {
+            vmStore.clear()
+        }
+    }
+
+    @Test
     fun homeScreen_dialerIconDisplayedByDefault_andLaunchesDialerOnClick() {
         val viewModel = SearchViewModel(packageIndexSource = fakePackageIndexSource)
         val launcher = FakeAppLauncher()
