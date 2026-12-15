@@ -107,6 +107,7 @@
     <string name="setting_show_rest">Show rest</string>
     <string name="setting_show_dialer_icon">Show dialer icon on launcher</string>
     <string name="setting_show_help_icon">Show help icon on launcher</string>
+    <string name="setting_show_settings_icon">Show settings icon on launcher</string>
     <string name="setting_show_app_shortcuts">Show app shortcuts in search</string>
     <string name="setting_require_full_typing">Require full typing of guarded apps</string>
     <string name="setting_require_reboot">Require reboot for settings changes</string>
@@ -263,12 +264,13 @@
     <string name="cd_add">Add</string>
     <string name="cd_open_dialer">Open dialer</string>
     <string name="cd_open_help">Quick reference</string>
+    <string name="cd_open_settings">Open settings</string>
     <string name="home_help_sheet_title">Quick Reference</string>
     <string name="home_help_sheet_subtitle">Offline launcher gestures, commands, and status indicators.</string>
     <string name="home_help_item_search_title">Launch &amp; Search</string>
     <string name="home_help_item_search_body">Tap \"Type to launch...\" or swipe up anywhere on the home canvas.</string>
     <string name="home_help_item_settings_title">Open Settings</string>
-    <string name="home_help_item_settings_body">Press and hold anywhere on the home canvas for 3 seconds (or search settings). Tap bare canvas 10 times for build &amp; Hardened Mode status.</string>
+    <string name="home_help_item_settings_body">Tap the settings icon, press and hold on the home canvas, or search settings. Tap bare canvas 10 times for build &amp; Hardened Mode status.</string>
     <string name="home_help_item_commands_title">Built-In Actions</string>
     <string name="home_help_item_commands_body">Search settings to open Settings · wallpaper to set pure AMOLED black · feedback to draft a feedback email.</string>
     <string name="home_help_item_badges_title">Status &amp; Badges</string>

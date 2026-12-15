@@ -150,6 +150,7 @@ internal fun SettingsRoute(
         onUpdateShowRest = settingsViewModel::updateShowRest,
         onUpdateShowDialerIcon = settingsViewModel::updateShowDialerIcon,
         onUpdateShowHelpIcon = settingsViewModel::updateShowHelpIcon,
+        onUpdateShowSettingsIcon = settingsViewModel::updateShowSettingsIcon,
         onUpdateShowAppShortcuts = settingsViewModel::updateShowAppShortcutsInSearch,
         onUpdateRequireFullTyping = settingsViewModel::updateRequireFullTyping,
         onUpdateDefaultFriction = settingsViewModel::updateDefaultFriction,

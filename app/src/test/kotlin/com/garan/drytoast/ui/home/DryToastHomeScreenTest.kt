@@ -54,6 +54,7 @@ import com.garan.drytoast.ui.theme.DryToastTheme
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -545,10 +546,10 @@ class DryToastHomeScreenTest {
             }
         }
 
-        // Hold for 2,500ms (well above Android's default 400ms long-press, but below 3,000ms)
+        // Hold below SETTINGS_LONG_PRESS_TIMEOUT_MS must NOT open Settings
         composeTestRule.onNodeWithText("DRY TOAST").performTouchInput {
             down(center)
-            advanceEventTime(2_500L)
+            advanceEventTime(SETTINGS_LONG_PRESS_TIMEOUT_MS - 150L)
             up()
         }
         composeTestRule.waitForIdle()
@@ -557,9 +558,59 @@ class DryToastHomeScreenTest {
     }
 
     @Test
-    fun homeCanvas_longPressThreeSeconds_opensSettingsAndMarksFirstRunHintSeen() {
+    fun homeCanvas_longPressThreshold_opensSettingsWithHapticAndSurvivesRecompositionMidHold() {
         val viewModel = SearchViewModel(packageIndexSource = fakePackageIndexSource)
         val launcher = FakeAppLauncher()
+        val haptic = TestHapticEngine()
+        var settingsOpenedCount = 0
+        var tickStatus by mutableStateOf("DRY TOAST")
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                DryToastHomeScreen(
+                    viewModel = viewModel,
+                    appLauncher = launcher,
+                    hapticEngine = haptic,
+                    statusText = tickStatus,
+                    onOpenSettings = { settingsOpenedCount++ },
+                )
+            }
+        }
+
+        // Start hold, trigger recomposition mid-hold (simulating a minute clock tick), and complete hold
+        composeTestRule.mainClock.autoAdvance = false
+        try {
+            composeTestRule.onNodeWithTag(HOME_CANVAS_TEST_TAG).performTouchInput {
+                down(Offset(centerX, 20f))
+            }
+            composeTestRule.mainClock.advanceTimeBy(SETTINGS_LONG_PRESS_TIMEOUT_MS / 2)
+            tickStatus = "1 UNLOCK · 12M REST"
+            composeTestRule.mainClock.advanceTimeByFrame()
+            assertThat(settingsOpenedCount).isEqualTo(0)
+
+            composeTestRule.mainClock.advanceTimeBy((SETTINGS_LONG_PRESS_TIMEOUT_MS / 2) + 150L)
+            composeTestRule.onNodeWithTag(HOME_CANVAS_TEST_TAG).performTouchInput {
+                up()
+            }
+            composeTestRule.mainClock.advanceTimeByFrame()
+        } finally {
+            composeTestRule.mainClock.autoAdvance = true
+        }
+        composeTestRule.waitForIdle()
+
+        assertThat(settingsOpenedCount).isEqualTo(1)
+        assertThat(haptic.rotaryDetentCount).isEqualTo(1)
+    }
+
+    @Test
+    fun homeScreen_settingsIconDisplayedByDefault_meets48dpTouchTarget_hidesInSearchAndWhenDisabled_andOpensSettings() {
+        val fakeSettingsRepo = com.garan.drytoast.ui.settings.FakeSettingsRepository()
+        val viewModel = SearchViewModel(
+            packageIndexSource = fakePackageIndexSource,
+            settingsRepository = fakeSettingsRepo,
+        )
+        val launcher = FakeAppLauncher()
+        val haptic = TestHapticEngine()
         var settingsOpenedCount = 0
 
         composeTestRule.setContent {
@@ -567,18 +618,52 @@ class DryToastHomeScreenTest {
                 DryToastHomeScreen(
                     viewModel = viewModel,
                     appLauncher = launcher,
+                    hapticEngine = haptic,
                     onOpenSettings = { settingsOpenedCount++ },
                 )
             }
         }
 
-        // Hold for >= 3,000ms
-        composeTestRule.onNodeWithText("DRY TOAST").performTouchInput {
-            longClick(durationMillis = 3_100L)
+        val settingsNode = composeTestRule.onNodeWithTag(HOME_SETTINGS_BUTTON_TEST_TAG)
+        val dialerNode = composeTestRule.onNodeWithTag(HOME_DIALER_BUTTON_TEST_TAG)
+        val helpNode = composeTestRule.onNodeWithTag(HOME_HELP_BUTTON_TEST_TAG)
+        settingsNode.assertIsDisplayed()
+        dialerNode.assertIsDisplayed()
+        helpNode.assertIsDisplayed()
+
+        val minTouchPx = with(composeTestRule.density) { 48.dp.toPx() } - 0.5f
+        val settingsTouchBounds = settingsNode.fetchSemanticsNode().touchBoundsInRoot
+        val dialerTouchBounds = dialerNode.fetchSemanticsNode().touchBoundsInRoot
+        val helpTouchBounds = helpNode.fetchSemanticsNode().touchBoundsInRoot
+        assertThat(settingsTouchBounds.width).isAtLeast(minTouchPx)
+        assertThat(settingsTouchBounds.height).isAtLeast(minTouchPx)
+        assertThat(settingsTouchBounds.overlaps(dialerTouchBounds)).isFalse()
+        assertThat(settingsTouchBounds.overlaps(helpTouchBounds)).isFalse()
+
+        // Tapping Settings icon opens Settings with rotary haptic
+        settingsNode.performClick()
+        composeTestRule.waitForIdle()
+        assertThat(settingsOpenedCount).isEqualTo(1)
+        assertThat(haptic.rotaryDetentCount).isEqualTo(1)
+
+        // Entering Search hides Settings icon; dismissing restores it
+        composeTestRule.onNodeWithTag(SEARCH_PLACEHOLDER_TEST_TAG).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(HOME_SETTINGS_BUTTON_TEST_TAG).assertDoesNotExist()
+        viewModel.dismissSearch()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(HOME_SETTINGS_BUTTON_TEST_TAG).assertIsDisplayed()
+
+        // Disabling showSettingsIcon hides Settings icon while keeping Dialer and Help visible
+        runBlocking {
+            val currentGeneral = fakeSettingsRepo.getSettings().general
+            fakeSettingsRepo.updateGeneralSettings(currentGeneral.copy(showSettingsIcon = false))
+            viewModel.reconcileForTesting(fakeSettingsRepo.getSettings())
         }
         composeTestRule.waitForIdle()
-
-        assertThat(settingsOpenedCount).isEqualTo(1)
+        composeTestRule.onNodeWithTag(HOME_SETTINGS_BUTTON_TEST_TAG).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(HOME_DIALER_BUTTON_TEST_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(HOME_HELP_BUTTON_TEST_TAG).assertIsDisplayed()
     }
 
     @Test

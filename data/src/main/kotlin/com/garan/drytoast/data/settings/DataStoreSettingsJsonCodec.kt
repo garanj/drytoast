@@ -41,6 +41,7 @@ internal object DataStoreSettingsJsonCodec {
         obj.put("showRest", snapshot.general.showRest)
         obj.put("showDialerIcon", snapshot.general.showDialerIcon)
         obj.put("showHelpIcon", snapshot.general.showHelpIcon)
+        obj.put("showSettingsIcon", snapshot.general.showSettingsIcon)
         obj.put("showAppShortcutsInSearch", snapshot.general.showAppShortcutsInSearch)
         obj.put("requireFullTyping", snapshot.general.requireFullTypingOfGuardedApps)
         obj.put("requireReboot", snapshot.general.requireRebootForSettingsChange)
@@ -73,6 +74,7 @@ internal object DataStoreSettingsJsonCodec {
                     showRest = obj.optBoolean("showRest", true),
                     showDialerIcon = obj.optBoolean("showDialerIcon", true),
                     showHelpIcon = obj.optBoolean("showHelpIcon", true),
+                    showSettingsIcon = obj.optBoolean("showSettingsIcon", true),
                     showAppShortcutsInSearch = obj.optBoolean("showAppShortcutsInSearch", true),
                     requireFullTypingOfGuardedApps = obj.optBoolean("requireFullTyping", false),
                     requireRebootForSettingsChange = obj.optBoolean("requireReboot", false),

@@ -34,6 +34,7 @@ internal object SettingsPreferenceKeys {
     val SHOW_REST = booleanPreferencesKey("show_rest")
     val SHOW_DIALER_ICON = booleanPreferencesKey("show_dialer_icon")
     val SHOW_HELP_ICON = booleanPreferencesKey("show_help_icon")
+    val SHOW_SETTINGS_ICON = booleanPreferencesKey("show_settings_icon")
     val SHOW_APP_SHORTCUTS_IN_SEARCH = booleanPreferencesKey("show_app_shortcuts_in_search")
     val REQUIRE_FULL_TYPING = booleanPreferencesKey("require_full_typing")
     val REQUIRE_REBOOT = booleanPreferencesKey("require_reboot_for_settings_change")
@@ -146,6 +147,9 @@ internal class DataStoreSettingsMapper {
         }
         if (prevGen.showHelpIcon != nextGen.showHelpIcon) {
             prefs[SettingsPreferenceKeys.SHOW_HELP_ICON] = nextGen.showHelpIcon
+        }
+        if (prevGen.showSettingsIcon != nextGen.showSettingsIcon) {
+            prefs[SettingsPreferenceKeys.SHOW_SETTINGS_ICON] = nextGen.showSettingsIcon
         }
         if (prevGen.showAppShortcutsInSearch != nextGen.showAppShortcutsInSearch) {
             prefs[SettingsPreferenceKeys.SHOW_APP_SHORTCUTS_IN_SEARCH] = nextGen.showAppShortcutsInSearch
@@ -282,6 +286,7 @@ internal class DataStoreSettingsMapper {
                 showRest = prefs[SettingsPreferenceKeys.SHOW_REST] ?: true,
                 showDialerIcon = prefs[SettingsPreferenceKeys.SHOW_DIALER_ICON] ?: true,
                 showHelpIcon = prefs[SettingsPreferenceKeys.SHOW_HELP_ICON] ?: true,
+                showSettingsIcon = prefs[SettingsPreferenceKeys.SHOW_SETTINGS_ICON] ?: true,
                 showAppShortcutsInSearch = prefs[SettingsPreferenceKeys.SHOW_APP_SHORTCUTS_IN_SEARCH] ?: true,
                 requireFullTypingOfGuardedApps = prefs[SettingsPreferenceKeys.REQUIRE_FULL_TYPING] ?: false,
                 requireRebootForSettingsChange = prefs[SettingsPreferenceKeys.REQUIRE_REBOOT] ?: false,

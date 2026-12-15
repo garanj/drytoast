@@ -65,6 +65,7 @@ object SettingsTestTags {
     const val DISCARD_PENDING_CHANGES_BUTTON = "settings_discard_pending_changes"
     const val TOGGLE_SHOW_DIALER_ICON = "settings_toggle_show_dialer_icon"
     const val TOGGLE_SHOW_HELP_ICON = "settings_toggle_show_help_icon"
+    const val TOGGLE_SHOW_SETTINGS_ICON = "settings_toggle_show_settings_icon"
     const val TOGGLE_SHOW_APP_SHORTCUTS = "settings_toggle_show_app_shortcuts"
     const val TOGGLE_REQUIRE_REBOOT = "settings_toggle_require_reboot"
     const val NAV_HARDENED_MODE = "settings_nav_hardened_mode"
@@ -120,6 +121,7 @@ fun DryToastSettingsScreen(
     onUpdateThemeMode: (ThemeMode) -> Unit = {},
     onUpdateShowDialerIcon: (Boolean) -> Unit = {},
     onUpdateShowHelpIcon: (Boolean) -> Unit = {},
+    onUpdateShowSettingsIcon: (Boolean) -> Unit = {},
     onUpdateShowAppShortcuts: (Boolean) -> Unit = {},
     onRemoveQuickActionItem: ((InstalledApp) -> Unit)? = null,
     onMoveQuickActionUp: (InstalledApp) -> Unit = {},
@@ -355,6 +357,15 @@ fun DryToastSettingsScreen(
                         checked = uiState.general.showHelpIcon,
                         onCheckedChange = onUpdateShowHelpIcon,
                         modifier = Modifier.testTag(SettingsTestTags.TOGGLE_SHOW_HELP_ICON),
+                    )
+                }
+
+                item(key = "toggle_show_settings_icon") {
+                    SettingsToggleItem(
+                        label = stringResource(R.string.setting_show_settings_icon),
+                        checked = uiState.general.showSettingsIcon,
+                        onCheckedChange = onUpdateShowSettingsIcon,
+                        modifier = Modifier.testTag(SettingsTestTags.TOGGLE_SHOW_SETTINGS_ICON),
                     )
                 }
 

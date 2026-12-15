@@ -317,13 +317,22 @@ internal fun HomeCanvasFooterBar(
     onDialerClick: () -> Unit,
     showHelpIcon: Boolean,
     onHelpClick: () -> Unit,
+    showSettingsIcon: Boolean = false,
+    onSettingsClick: () -> Unit = {},
     dialerAlignment: Alignment = Alignment.Center,
 ) {
+    val effectiveDialerAlignment = if (showSettingsIcon) Alignment.Center else dialerAlignment
     Box(modifier = Modifier.fillMaxWidth()) {
+        if (showSettingsIcon) {
+            HomeSettingsButton(
+                onClick = onSettingsClick,
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
+        }
         if (showDialerIcon) {
             HomeDialerButton(
                 onClick = onDialerClick,
-                modifier = Modifier.align(dialerAlignment),
+                modifier = Modifier.align(effectiveDialerAlignment),
             )
         }
         if (showHelpIcon) {
@@ -332,6 +341,21 @@ internal fun HomeCanvasFooterBar(
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
         }
+    }
+}
+
+@Composable
+private fun HomeSettingsButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.testTag(HOME_SETTINGS_BUTTON_TEST_TAG),
+    ) {
+        Icon(
+            imageVector = DryToastIcons.Settings,
+            contentDescription = stringResource(R.string.cd_open_settings),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 

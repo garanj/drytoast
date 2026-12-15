@@ -107,6 +107,7 @@
     <string name="setting_show_rest">Rusttijd tonen</string>
     <string name="setting_show_dialer_icon">Telefoonicoon tonen</string>
     <string name="setting_show_help_icon">Help-icoon tonen</string>
+    <string name="setting_show_settings_icon">Instellingen-icoon tonen</string>
     <string name="setting_show_app_shortcuts">App-snelkoppelingen in zoeken</string>
     <string name="setting_require_full_typing">Volledige naam vereisen bij beschermde apps</string>
     <string name="setting_require_reboot">Herstart vereisen voor wijzigingen</string>
@@ -259,12 +260,13 @@
     <string name="cd_add">Toevoegen</string>
     <string name="cd_open_dialer">Telefoon openen</string>
     <string name="cd_open_help">Snelle gids</string>
+    <string name="cd_open_settings">Instellingen openen</string>
     <string name="home_help_sheet_title">Snelle gids</string>
     <string name="home_help_sheet_subtitle">Offline gebaren, commando\'s en statusindicatoren.</string>
     <string name="home_help_item_search_title">Openen &amp; zoeken</string>
     <string name="home_help_item_search_body">Tik op \"Typ om te openen…\" of veeg omhoog op het startscherm.</string>
     <string name="home_help_item_settings_title">Instellingen openen</string>
-    <string name="home_help_item_settings_body">Houd het startscherm 3 seconden ingedrukt (of zoek instellingen). Tik 10× op lege ruimte voor versie en status.</string>
+    <string name="home_help_item_settings_body">Tik op het instellingen-icoon, houd het startscherm ingedrukt of zoek instellingen. Tik 10× op lege ruimte voor versie en status.</string>
     <string name="home_help_item_commands_title">Ingebouwde acties</string>
     <string name="home_help_item_commands_body">Zoek instellingen voor het menu · achtergrond voor AMOLED-zwart · feedback voor een e-mail.</string>
     <string name="home_help_item_badges_title">Status &amp; badges</string>

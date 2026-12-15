@@ -107,6 +107,7 @@
     <string name="setting_show_rest">Mostrar reposo</string>
     <string name="setting_show_dialer_icon">Mostrar icono de teléfono</string>
     <string name="setting_show_help_icon">Mostrar icono de ayuda</string>
+    <string name="setting_show_settings_icon">Mostrar icono de ajustes</string>
     <string name="setting_show_app_shortcuts">Mostrar atajos de apps en búsqueda</string>
     <string name="setting_require_full_typing">Exigir nombre completo en apps pausadas</string>
     <string name="setting_require_reboot">Exigir reinicio para aplicar cambios</string>
@@ -259,12 +260,13 @@
     <string name="cd_add">Añadir</string>
     <string name="cd_open_dialer">Abrir teléfono</string>
     <string name="cd_open_help">Referencia rápida</string>
+    <string name="cd_open_settings">Abrir ajustes</string>
     <string name="home_help_sheet_title">Referencia rápida</string>
     <string name="home_help_sheet_subtitle">Gestos offline, comandos e indicadores de estado.</string>
     <string name="home_help_item_search_title">Abrir y buscar</string>
     <string name="home_help_item_search_body">Toca \"Escribe para abrir…\" o desliza hacia arriba en la pantalla de inicio.</string>
     <string name="home_help_item_settings_title">Abrir ajustes</string>
-    <string name="home_help_item_settings_body">Mantén pulsado el inicio 3 segundos (o busca ajustes). Toca 10 veces el fondo para ver versión y Modo Reforzado.</string>
+    <string name="home_help_item_settings_body">Toca el icono de ajustes, mantén pulsado el inicio o busca ajustes. Toca 10 veces el fondo para ver versión y Modo Reforzado.</string>
     <string name="home_help_item_commands_title">Acciones integradas</string>
     <string name="home_help_item_commands_body">Busca ajustes para configurar · fondo para negro AMOLED · comentarios para redactar un correo.</string>
     <string name="home_help_item_badges_title">Estado e indicadores</string>

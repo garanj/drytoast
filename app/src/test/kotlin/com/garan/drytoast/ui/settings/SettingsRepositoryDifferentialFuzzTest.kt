@@ -482,6 +482,7 @@ class SettingsRepositoryDifferentialFuzzTest {
             showRest = rng.nextBoolean(),
             showDialerIcon = rng.nextBoolean(),
             showHelpIcon = rng.nextBoolean(),
+            showSettingsIcon = rng.nextBoolean(),
             showAppShortcutsInSearch = rng.nextBoolean(),
             requireFullTypingOfGuardedApps = rng.nextBoolean(),
             requireRebootForSettingsChange = rng.nextInt(3) == 0,

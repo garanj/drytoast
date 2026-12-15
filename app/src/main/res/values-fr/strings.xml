@@ -107,6 +107,7 @@
     <string name="setting_show_rest">Afficher le temps de repos</string>
     <string name="setting_show_dialer_icon">Afficher l\'icône Téléphone</string>
     <string name="setting_show_help_icon">Afficher l\'icône d\'aide</string>
+    <string name="setting_show_settings_icon">Afficher l\'icône des paramètres</string>
     <string name="setting_show_app_shortcuts">Raccourcis d\'applis dans la recherche</string>
     <string name="setting_require_full_typing">Exiger le nom complet des applis protégées</string>
     <string name="setting_require_reboot">Redémarrage requis pour les changements</string>
@@ -259,12 +260,13 @@
     <string name="cd_add">Ajouter</string>
     <string name="cd_open_dialer">Ouvrir le téléphone</string>
     <string name="cd_open_help">Aide rapide</string>
+    <string name="cd_open_settings">Ouvrir les paramètres</string>
     <string name="home_help_sheet_title">Aide rapide</string>
     <string name="home_help_sheet_subtitle">Gestes hors ligne, commandes et indicateurs.</string>
     <string name="home_help_item_search_title">Lancer &amp; Rechercher</string>
     <string name="home_help_item_search_body">Touchez \"Taper pour lancer…\" ou balayez vers le haut sur l\'accueil.</string>
     <string name="home_help_item_settings_title">Ouvrir les paramètres</string>
-    <string name="home_help_item_settings_body">Appui long de 3 secondes sur l\'accueil (ou recherchez paramètres). 10 appuis sur une zone vide affichent la version et le Mode Renforcé.</string>
+    <string name="home_help_item_settings_body">Appuyez sur l\'icône des paramètres, faites un appui long sur l\'accueil ou recherchez paramètres. 10 appuis sur une zone vide affichent la version et le Mode Renforcé.</string>
     <string name="home_help_item_commands_title">Actions intégrées</string>
     <string name="home_help_item_commands_body">Recherchez paramètres pour le menu · fond d\'écran pour noir AMOLED · avis pour envoyer un e-mail.</string>
     <string name="home_help_item_badges_title">Statut &amp; Badges</string>

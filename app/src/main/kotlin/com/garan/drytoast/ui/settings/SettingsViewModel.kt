@@ -241,6 +241,12 @@ class SettingsViewModel(
         }
     }
 
+    fun updateShowSettingsIcon(show: Boolean) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.transformGeneralSettings { it.copy(showSettingsIcon = show) }
+        }
+    }
+
     fun updateShowAppShortcutsInSearch(show: Boolean) {
         viewModelScope.launch(ioDispatcher) {
             settingsRepository.transformGeneralSettings { it.copy(showAppShortcutsInSearch = show) }

@@ -107,6 +107,7 @@
     <string name="setting_show_rest">Mostra pausa</string>
     <string name="setting_show_dialer_icon">Mostra icona telefono</string>
     <string name="setting_show_help_icon">Mostra icona aiuto</string>
+    <string name="setting_show_settings_icon">Mostra icona impostazioni</string>
     <string name="setting_show_app_shortcuts">Mostra scorciatoie nella ricerca</string>
     <string name="setting_require_full_typing">Richiedi nome completo per app protette</string>
     <string name="setting_require_reboot">Richiedi riavvio per le modifiche</string>
@@ -259,12 +260,13 @@
     <string name="cd_add">Aggiungi</string>
     <string name="cd_open_dialer">Apri telefono</string>
     <string name="cd_open_help">Guida rapida</string>
+    <string name="cd_open_settings">Apri impostazioni</string>
     <string name="home_help_sheet_title">Guida rapida</string>
     <string name="home_help_sheet_subtitle">Gesti offline, comandi e indicatori di stato.</string>
     <string name="home_help_item_search_title">Avvia e cerca</string>
     <string name="home_help_item_search_body">Tocca \"Scrivi per aprire…\" o scorri verso l\'alto sulla Home.</string>
     <string name="home_help_item_settings_title">Apri impostazioni</string>
-    <string name="home_help_item_settings_body">Tieni premuta la Home per 3 secondi (o cerca impostazioni). Tocca 10 volte lo spazio vuoto per versione e stato.</string>
+    <string name="home_help_item_settings_body">Tocca l\'icona impostazioni, tieni premuta la Home o cerca impostazioni. Tocca 10 volte lo spazio vuoto per versione e stato.</string>
     <string name="home_help_item_commands_title">Azioni integrate</string>
     <string name="home_help_item_commands_body">Cerca impostazioni per configurare · sfondo per nero AMOLED · feedback per scrivere un\'email.</string>
     <string name="home_help_item_badges_title">Stato e badge</string>
