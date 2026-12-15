@@ -711,6 +711,53 @@ abstract class SettingsRepositoryContractTest {
             assertThat(afterBootCompleted.general.showUnlocks).isFalse()
             assertThat(afterBootCompleted.baseProfile.quickActions).containsExactly(slackApp)
         }
+
+    @Test
+    fun moveQuickAction_and_setQuickActions_respectNormalizationRebootStagingAndSettingsLock() =
+        runTest(testDispatcher) {
+            val camApp = InstalledApp(ComponentKey("com.example.cam", "Main", 0L), "Camera")
+            val mapsApp = InstalledApp(ComponentKey("com.example.maps", "Main", 0L), "Maps")
+            val clockApp = InstalledApp(ComponentKey("com.example.clock", "Main", 0L), "Clock")
+
+            // setQuickActions deduplicates and preserves slot order
+            repository.setQuickActions(listOf(camApp, mapsApp, camApp, clockApp))
+            assertThat(repository.getSettings().baseProfile.quickActions)
+                .containsExactly(camApp, mapsApp, clockApp)
+                .inOrder()
+
+            // Immediate live move when requireRebootForSettingsChange is false
+            repository.moveQuickAction(clockApp.quickActionKey, offset = -1)
+            assertThat(repository.getSettings().baseProfile.quickActions)
+                .containsExactly(camApp, clockApp, mapsApp)
+                .inOrder()
+
+            // When requireRebootForSettingsChange is true, reordering stages in stagedShadow and collapses if reverted
+            repository.updateGeneralSettings(GeneralSettings(requireRebootForSettingsChange = true))
+            repository.moveQuickAction(mapsApp.quickActionKey, offset = -2)
+
+            val staged = repository.getSettings()
+            assertThat(staged.hasPendingRebootChanges).isTrue()
+            assertThat(staged.baseProfile.quickActions)
+                .containsExactly(camApp, clockApp, mapsApp)
+                .inOrder()
+            assertThat(staged.editableSnapshot.baseProfile.quickActions)
+                .containsExactly(mapsApp, camApp, clockApp)
+                .inOrder()
+
+            // Reverting back to live order collapses stagedShadow cleanly
+            repository.moveQuickAction(mapsApp.quickActionKey, offset = 2)
+            val collapsed = repository.getSettings()
+            assertThat(collapsed.hasPendingRebootChanges).isFalse()
+            assertThat(collapsed.stagedShadow).isNull()
+
+            // Settings Lock rejects both moveQuickAction and setQuickActions
+            repository.setSettingsLocked(true)
+            repository.moveQuickAction(clockApp.quickActionKey, offset = -1)
+            repository.setQuickActions(listOf(mapsApp))
+            assertThat(repository.getSettings().baseProfile.quickActions)
+                .containsExactly(camApp, clockApp, mapsApp)
+                .inOrder()
+        }
 }
 
 class FakeSettingsRepositoryContractTest : SettingsRepositoryContractTest() {

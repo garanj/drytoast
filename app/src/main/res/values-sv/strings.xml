@@ -432,6 +432,8 @@
     <string name="cd_nfc_trigger">NFC-utlösare</string>
     <string name="cd_move_profile_up">Flytta profil uppåt</string>
     <string name="cd_move_profile_down">Flytta profil nedåt</string>
+    <string name="cd_move_quick_action_up">Flytta genväg uppåt</string>
+    <string name="cd_move_quick_action_down">Flytta genväg nedåt</string>
     <string name="trigger_card_unused">Används inte av någon profil</string>
     <string name="trigger_card_used_by_format">Används av: %1$s</string>
     <string name="profiles_empty_notice">Inga egna profiler ännu.\nLägg till en för att schemalägga fokusregler.</string>

@@ -443,6 +443,8 @@
     <string name="cd_nfc_trigger">NFC trigger</string>
     <string name="cd_move_profile_up">Move profile up</string>
     <string name="cd_move_profile_down">Move profile down</string>
+    <string name="cd_move_quick_action_up">Move quick action up</string>
+    <string name="cd_move_quick_action_down">Move quick action down</string>
     <string name="trigger_card_unused">Not used by any profile</string>
     <string name="trigger_card_used_by_format">Used by: %1$s</string>
     <string name="profiles_empty_notice">No custom profiles yet.\nAdd one to schedule focused app restrictions.</string>

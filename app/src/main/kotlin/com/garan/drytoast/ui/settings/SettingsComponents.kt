@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.selectable
@@ -310,6 +311,8 @@ internal fun LazyListScope.settingsQuickActionsSection(
     quickActions: List<InstalledApp>,
     onRemoveQuickActionItem: (InstalledApp) -> Unit,
     onShowAddQuickActionSheet: () -> Unit,
+    onMoveQuickActionUp: (InstalledApp) -> Unit = {},
+    onMoveQuickActionDown: (InstalledApp) -> Unit = {},
 ) {
     item(key = "header_quick_actions") {
         SettingsSectionHeader(title = stringResource(R.string.section_quick_actions))
@@ -327,9 +330,12 @@ internal fun LazyListScope.settingsQuickActionsSection(
             )
         }
     } else {
+        val totalQuickActions = quickActions.size
         quickActions.forEachIndexed { index, quickApp ->
             item(key = "quick_action_${quickApp.quickActionKey}") {
                 val slotFormatted = String.format(java.util.Locale.ROOT, "%02d", index + 1)
+                val canMoveUp = index > 0
+                val canMoveDown = index < totalQuickActions - 1
 
                 ListItem(
                     leadingContent = {
@@ -367,12 +373,55 @@ internal fun LazyListScope.settingsQuickActionsSection(
                         null
                     },
                     trailingContent = {
-                        IconButton(onClick = { onRemoveQuickActionItem(quickApp) }) {
-                            Icon(
-                                imageVector = DryToastIcons.Delete,
-                                contentDescription = stringResource(R.string.cd_delete),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (totalQuickActions > 1) {
+                                IconButton(
+                                    onClick = { onMoveQuickActionUp(quickApp) },
+                                    enabled = canMoveUp,
+                                    modifier = Modifier
+                                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                        .testTag(SettingsTestTags.quickActionMoveUp(quickApp.quickActionKey)),
+                                ) {
+                                    Icon(
+                                        imageVector = DryToastIcons.KeyboardArrowUp,
+                                        contentDescription = stringResource(R.string.cd_move_quick_action_up),
+                                        tint = if (canMoveUp) {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant
+                                        },
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onMoveQuickActionDown(quickApp) },
+                                    enabled = canMoveDown,
+                                    modifier = Modifier
+                                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                        .testTag(SettingsTestTags.quickActionMoveDown(quickApp.quickActionKey)),
+                                ) {
+                                    Icon(
+                                        imageVector = DryToastIcons.KeyboardArrowDown,
+                                        contentDescription = stringResource(R.string.cd_move_quick_action_down),
+                                        tint = if (canMoveDown) {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant
+                                        },
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = { onRemoveQuickActionItem(quickApp) },
+                                modifier = Modifier
+                                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                    .testTag(SettingsTestTags.quickActionDelete(quickApp.quickActionKey)),
+                            ) {
+                                Icon(
+                                    imageVector = DryToastIcons.Delete,
+                                    contentDescription = stringResource(R.string.cd_delete),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     },
                 )

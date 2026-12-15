@@ -432,6 +432,8 @@
     <string name="cd_nfc_trigger">Wyzwalacz NFC</string>
     <string name="cd_move_profile_up">Przesuń profil wyżej</string>
     <string name="cd_move_profile_down">Przesuń profil niżej</string>
+    <string name="cd_move_quick_action_up">Przesuń szybki skrót wyżej</string>
+    <string name="cd_move_quick_action_down">Przesuń szybki skrót niżej</string>
     <string name="trigger_card_unused">Nieużywany w żadnym profilu</string>
     <string name="trigger_card_used_by_format">Używany w: %1$s</string>
     <string name="profiles_empty_notice">Brak profili własnych.\nDodaj profil, aby zaplanować ograniczenia aplikacji.</string>

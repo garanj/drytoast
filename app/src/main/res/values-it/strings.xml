@@ -432,6 +432,8 @@
     <string name="cd_nfc_trigger">Attivatore NFC</string>
     <string name="cd_move_profile_up">Sposta profilo su</string>
     <string name="cd_move_profile_down">Sposta profilo giù</string>
+    <string name="cd_move_quick_action_up">Sposta accesso rapido su</string>
+    <string name="cd_move_quick_action_down">Sposta accesso rapido giù</string>
     <string name="trigger_card_unused">Non usato da alcun profilo</string>
     <string name="trigger_card_used_by_format">Usato da: %1$s</string>
     <string name="profiles_empty_notice">Nessun profilo personalizzato.\nAggiungine uno per pianificare le restrizioni.</string>

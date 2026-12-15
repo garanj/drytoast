@@ -415,16 +415,27 @@ class SettingsViewModel(
         }
     }
 
-    fun reorderQuickActions(reordered: List<InstalledApp>) {
+    fun moveQuickActionUp(item: InstalledApp) {
         viewModelScope.launch(ioDispatcher) {
-            settingsRepository.transformBaseProfile { current ->
-                if (reordered.size <= BaseProfileSettings.MAX_QUICK_ACTIONS) {
-                    current.copy(quickActions = reordered)
-                } else {
-                    current
-                }
-            }
+            settingsRepository.moveQuickAction(item.quickActionKey, offset = -1)
         }
+    }
+
+    fun moveQuickActionDown(item: InstalledApp) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.moveQuickAction(item.quickActionKey, offset = 1)
+        }
+    }
+
+    fun setQuickActions(quickActions: List<InstalledApp>) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.setQuickActions(quickActions)
+        }
+    }
+
+    fun reorderQuickActions(reordered: List<InstalledApp>) {
+        if (reordered.size > BaseProfileSettings.MAX_QUICK_ACTIONS) return
+        setQuickActions(reordered)
     }
 
     fun saveAppAssignments(assignments: Map<ComponentKey, AppAssignment>) {

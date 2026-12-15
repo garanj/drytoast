@@ -432,6 +432,8 @@
     <string name="cd_nfc_trigger">Déclencheur NFC</string>
     <string name="cd_move_profile_up">Monter le profil</string>
     <string name="cd_move_profile_down">Descendre le profil</string>
+    <string name="cd_move_quick_action_up">Monter l\'accès rapide</string>
+    <string name="cd_move_quick_action_down">Descendre l\'accès rapide</string>
     <string name="trigger_card_unused">Utilisé par aucun profil</string>
     <string name="trigger_card_used_by_format">Utilisé par : %1$s</string>
     <string name="profiles_empty_notice">Aucun profil personnalisé.\nAjoutez-en un pour planifier vos restrictions.</string>

@@ -432,6 +432,8 @@
     <string name="cd_nfc_trigger">NFCトリガー</string>
     <string name="cd_move_profile_up">プロファイルを上へ移動</string>
     <string name="cd_move_profile_down">プロファイルを下へ移動</string>
+    <string name="cd_move_quick_action_up">クイック起動を上へ移動</string>
+    <string name="cd_move_quick_action_down">クイック起動を下へ移動</string>
     <string name="trigger_card_unused">どのプロファイルでも未使用</string>
     <string name="trigger_card_used_by_format">使用中: %1$s</string>
     <string name="profiles_empty_notice">プロファイルがまだありません。\n追加してアプリ制限を自動化できます。</string>

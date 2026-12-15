@@ -412,6 +412,7 @@ internal fun DryToastNavHost(
                         },
                         onApplyPureBlackWallpaperAsync = hostActions.onApplyPureBlackWallpaperAsync,
                         onSendFeedback = hostActions.onSendFeedback,
+                        hapticEngine = hapticEngine,
                     )
                 }
 
