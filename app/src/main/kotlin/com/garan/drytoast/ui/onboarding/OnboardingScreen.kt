@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.garan.drytoast.R
 import com.garan.drytoast.core.model.FrictionChoice
+import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.port.HapticEngine
 import com.garan.drytoast.core.port.NoOpHapticEngine
 import com.garan.drytoast.ui.friction.CaretTracingSurface
@@ -66,6 +69,8 @@ import com.garan.drytoast.ui.motion.DryToastMotion
 import com.garan.drytoast.ui.settings.BaseToggleState
 import com.garan.drytoast.ui.settings.DryToastIcons
 import com.garan.drytoast.ui.settings.DryToastMultiStateToggle
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
@@ -77,6 +82,7 @@ object OnboardingTestTags {
     const val PAGER = "onboarding_pager"
     const val STEP_INDICATOR = "onboarding_step_indicator"
     const val BACK_BUTTON = "onboarding_back_button"
+    const val SKIP_BUTTON = "onboarding_skip_button"
     const val NEXT_BUTTON = "onboarding_next_button"
     const val SET_DEFAULT_LAUNCHER_BUTTON = "onboarding_set_default_launcher_button"
     const val FINISH_BUTTON = "onboarding_finish_button"
@@ -86,10 +92,17 @@ object OnboardingTestTags {
     const val INTERACTIVE_TOGGLE_STATUS = "onboarding_interactive_toggle_status"
     const val FRICTION_CHIP_PREFIX = "onboarding_friction_chip_"
     const val FRICTION_PREVIEW_DESCRIPTION = "onboarding_friction_preview_description"
+    const val QUICK_ACTIONS_COUNTER = "onboarding_quick_actions_counter"
+    const val QUICK_ACTIONS_FILTER_INPUT = "onboarding_quick_actions_filter_input"
+    const val QUICK_ACTION_CANDIDATE_PREFIX = "onboarding_quick_action_candidate_"
+
+    fun quickActionCandidate(quickActionKey: String): String = QUICK_ACTION_CANDIDATE_PREFIX + quickActionKey
 }
 
-internal const val ONBOARDING_PAGE_COUNT = 6
-private val ONBOARDING_MAX_WIDTH = 600.dp
+internal const val ONBOARDING_PAGE_COUNT = 5
+internal const val ONBOARDING_QUICK_ACTIONS_PAGE_INDEX = 3
+internal val ONBOARDING_CEREMONIAL_MAX_WIDTH = 600.dp
+private val ONBOARDING_MAX_WIDTH = ONBOARDING_CEREMONIAL_MAX_WIDTH
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -102,13 +115,31 @@ fun OnboardingScreen(
     hapticEngine: HapticEngine = NoOpHapticEngine,
     initialPage: Int = 0,
     demoOverridePhrase: String? = null,
+    availableApps: ImmutableList<InstalledApp> = persistentListOf(),
+    selectedQuickActions: ImmutableList<InstalledApp> = persistentListOf(),
+    dialerPackageName: String? = null,
+    onRequestLoadApps: () -> Unit = {},
+    onQuickActionsChanged: (List<InstalledApp>) -> Unit = {},
 ) {
+    val clampedInitialPage = initialPage.coerceIn(0, ONBOARDING_PAGE_COUNT - 1)
     val pagerState = rememberPagerState(
-        initialPage = initialPage.coerceIn(0, ONBOARDING_PAGE_COUNT - 1),
+        initialPage = clampedInitialPage,
         pageCount = { ONBOARDING_PAGE_COUNT },
     )
     val coroutineScope = rememberCoroutineScope()
     var isCheckpointDragActive by remember { mutableStateOf(false) }
+
+    LaunchedEffect(clampedInitialPage) {
+        if (pagerState.currentPage != clampedInitialPage) {
+            pagerState.scrollToPage(clampedInitialPage)
+        }
+    }
+
+    LaunchedEffect(pagerState.currentPage) {
+        if (pagerState.currentPage == ONBOARDING_QUICK_ACTIONS_PAGE_INDEX) {
+            onRequestLoadApps()
+        }
+    }
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }
@@ -189,6 +220,19 @@ fun OnboardingScreen(
                         )
                     }
                 },
+                showSkip = pagerState.currentPage == ONBOARDING_QUICK_ACTIONS_PAGE_INDEX,
+                onSkipPage = {
+                    hapticEngine.rotaryDetent()
+                    onQuickActionsChanged(emptyList())
+                    coroutineScope.launch {
+                        pagerState.animateScrollToPage(
+                            page = (pagerState.currentPage + 1).coerceAtMost(ONBOARDING_PAGE_COUNT - 1),
+                            animationSpec = DryToastMotion.opticalTween(
+                                DryToastMotion.SHUTTER_OPEN_DURATION_MS,
+                            ),
+                        )
+                    }
+                },
                 onRequestDefaultLauncher = {
                     hapticEngine.rotaryDetent()
                     onRequestDefaultLauncher()
@@ -211,16 +255,21 @@ fun OnboardingScreen(
         ) { page ->
             when (page) {
                 0 -> InstrumentPhilosophyPage()
-                1 -> DeliberateLaunchPage()
-                2 -> IntentionalFrictionPage(
+                1 -> IntentionalFrictionPage(
                     hapticEngine = hapticEngine,
                     isDragActive = isCheckpointDragActive,
                     onDragActiveChanged = { isCheckpointDragActive = it },
                     demoOverridePhrase = demoOverridePhrase,
                 )
-                3 -> ContextualProfilesPage()
-                4 -> TamperResistancePage()
-                5 -> SetDefaultLauncherPage(
+                2 -> ProfilesAndSafeguardsPage()
+                3 -> OnboardingQuickActionsPage(
+                    availableApps = availableApps,
+                    selectedQuickActions = selectedQuickActions,
+                    dialerPackageName = dialerPackageName,
+                    hapticEngine = hapticEngine,
+                    onQuickActionsChanged = onQuickActionsChanged,
+                )
+                4 -> SetDefaultLauncherPage(
                     isDefaultLauncher = isDefaultLauncher,
                     showRoleRequiredWarning = showRoleRequiredWarning,
                 )
@@ -240,6 +289,8 @@ private fun OnboardingBottomBar(
     onCompleteOnboarding: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    showSkip: Boolean = false,
+    onSkipPage: () -> Unit = {},
 ) {
     Box(
         modifier = modifier
@@ -282,11 +333,29 @@ private fun OnboardingBottomBar(
                 }
 
                 if (currentPage < totalPages - 1) {
-                    OnboardingPrimaryButton(
-                        text = stringResource(R.string.onboarding_next),
-                        testTag = OnboardingTestTags.NEXT_BUTTON,
-                        onClick = onNextPage,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (showSkip) {
+                            TextButton(
+                                onClick = onSkipPage,
+                                shape = RoundedCornerShape(2.dp),
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .testTag(OnboardingTestTags.SKIP_BUTTON),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.onboarding_skip),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        OnboardingPrimaryButton(
+                            text = stringResource(R.string.onboarding_next),
+                            testTag = OnboardingTestTags.NEXT_BUTTON,
+                            onClick = onNextPage,
+                        )
+                    }
                 } else if (isDefaultLauncher) {
                     OnboardingPrimaryButton(
                         text = stringResource(R.string.onboarding_enter_drytoast),
@@ -400,29 +469,6 @@ private fun InstrumentPhilosophyPage() {
 }
 
 @Composable
-private fun DeliberateLaunchPage() {
-    OnboardingPageContainer(
-        eyebrow = stringResource(R.string.onboarding_p2_eyebrow),
-        title = stringResource(R.string.onboarding_p2_title),
-        subtitle = stringResource(R.string.onboarding_p2_subtitle),
-        body = stringResource(R.string.onboarding_p2_body),
-    ) {
-        OnboardingCalloutItem(
-            label = stringResource(R.string.onboarding_p2_item1_label),
-            description = stringResource(R.string.onboarding_p2_item1_desc),
-        )
-        OnboardingCalloutItem(
-            label = stringResource(R.string.onboarding_p2_item2_label),
-            description = stringResource(R.string.onboarding_p2_item2_desc),
-        )
-        OnboardingCalloutItem(
-            label = stringResource(R.string.onboarding_p2_item3_label),
-            description = stringResource(R.string.onboarding_p2_item3_desc),
-        )
-    }
-}
-
-@Composable
 private fun IntentionalFrictionPage(
     hapticEngine: HapticEngine,
     isDragActive: Boolean = false,
@@ -454,7 +500,7 @@ private fun IntentionalFrictionPage(
     }
 
     OnboardingPageContainer(
-        eyebrow = stringResource(R.string.onboarding_p3_eyebrow),
+        eyebrow = stringResource(R.string.onboarding_step2_eyebrow),
         title = stringResource(R.string.onboarding_p3_title),
         subtitle = stringResource(R.string.onboarding_p3_subtitle),
         body = stringResource(R.string.onboarding_p3_body),
@@ -633,12 +679,12 @@ private fun IntentionalFrictionPage(
 }
 
 @Composable
-private fun ContextualProfilesPage() {
+private fun ProfilesAndSafeguardsPage() {
     OnboardingPageContainer(
-        eyebrow = stringResource(R.string.onboarding_p4_eyebrow),
-        title = stringResource(R.string.onboarding_p4_title),
-        subtitle = stringResource(R.string.onboarding_p4_subtitle),
-        body = stringResource(R.string.onboarding_p4_body),
+        eyebrow = stringResource(R.string.onboarding_step3_eyebrow),
+        title = stringResource(R.string.onboarding_step3_title),
+        subtitle = stringResource(R.string.onboarding_step3_subtitle),
+        body = stringResource(R.string.onboarding_step3_body),
     ) {
         OnboardingCalloutItem(
             label = stringResource(R.string.onboarding_p4_item1_label),
@@ -655,17 +701,6 @@ private fun ContextualProfilesPage() {
             description = stringResource(R.string.onboarding_p4_item3_desc),
             icon = DryToastIcons.Nfc,
         )
-    }
-}
-
-@Composable
-private fun TamperResistancePage() {
-    OnboardingPageContainer(
-        eyebrow = stringResource(R.string.onboarding_p5_eyebrow),
-        title = stringResource(R.string.onboarding_p5_title),
-        subtitle = stringResource(R.string.onboarding_p5_subtitle),
-        body = stringResource(R.string.onboarding_p5_body),
-    ) {
         OnboardingCalloutItem(
             label = stringResource(R.string.onboarding_p5_item1_label),
             description = stringResource(R.string.onboarding_p5_item1_desc),
@@ -673,10 +708,7 @@ private fun TamperResistancePage() {
         OnboardingCalloutItem(
             label = stringResource(R.string.onboarding_p5_item2_label),
             description = stringResource(R.string.onboarding_p5_item2_desc),
-        )
-        OnboardingCalloutItem(
-            label = stringResource(R.string.onboarding_p5_item3_label),
-            description = stringResource(R.string.onboarding_p5_item3_desc),
+            icon = DryToastIcons.Shield,
         )
     }
 }
@@ -684,7 +716,7 @@ private fun TamperResistancePage() {
 @Composable
 private fun SetDefaultLauncherPage(isDefaultLauncher: Boolean, showRoleRequiredWarning: Boolean) {
     OnboardingPageContainer(
-        eyebrow = stringResource(R.string.onboarding_p6_eyebrow),
+        eyebrow = stringResource(R.string.onboarding_step5_eyebrow),
         title = stringResource(R.string.onboarding_p6_title),
         subtitle = stringResource(R.string.onboarding_p6_subtitle),
         body = stringResource(R.string.onboarding_p6_body),

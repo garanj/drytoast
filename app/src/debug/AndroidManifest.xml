@@ -17,5 +17,20 @@
                 <action android:name="com.garan.drytoast.debug.IMPORT_CONFIG" />
             </intent-filter>
         </receiver>
+
+        <!-- Debug-only onboarding re-entry deep link (`drytoast://debug/onboarding`) -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="drytoast"
+                    android:host="debug"
+                    android:path="/onboarding" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

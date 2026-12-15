@@ -340,15 +340,23 @@ class SettingsViewModel(
         ) {
             return
         }
+        val nowMillis = System.currentTimeMillis()
         onboardingCompletedOverride = true
         _uiState.update { current ->
             current.copy(
-                general = current.general.copy(hasCompletedOnboarding = true),
+                general = current.general.copy(
+                    hasCompletedOnboarding = true,
+                    onboardingCompletedAtEpochMillis =
+                    current.general.onboardingCompletedAtEpochMillis ?: nowMillis,
+                ),
                 showRoleRequiredWarning = false,
             )
         }
         viewModelScope.launch(ioDispatcher) {
-            settingsRepository.setHasCompletedOnboarding(true)
+            settingsRepository.setHasCompletedOnboarding(
+                completed = true,
+                completedAtEpochMillis = nowMillis,
+            )
         }
     }
 

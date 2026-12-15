@@ -539,4 +539,22 @@
     <string name="trigger_summary_schedule_weekdays">平日</string>
     <string name="trigger_summary_schedule_weekends">週末</string>
     <string name="trigger_summary_schedule_custom_daily_format">%1$s · 曜日別時刻</string>
+    <string name="onboarding_step2_eyebrow">02 // ゲートキーピング</string>
+    <string name="onboarding_step3_eyebrow">03 // 自動化と保護</string>
+    <string name="onboarding_step3_title">プロファイルと保護機能</string>
+    <string name="onboarding_step3_subtitle">状況に応じたルール。長押しで設定を開きます。</string>
+    <string name="onboarding_step3_body">スケジュール・場所・NFCタグでプロファイルを切り替え、普段は設定画面を視界から隠します：</string>
+    <string name="onboarding_step4_eyebrow">04 // クイック起動</string>
+    <string name="onboarding_step4_title">日常ツールを固定</string>
+    <string name="onboarding_step4_subtitle">ホーム画面に最大7つの定番アプリを固定できます。</string>
+    <string name="onboarding_step4_filter_placeholder">アプリを絞り込む…</string>
+    <string name="onboarding_step4_section_suggested">おすすめの定番ツール</string>
+    <string name="onboarding_step4_section_all_apps">すべてのアプリ</string>
+    <string name="onboarding_step4_empty_apps">一致するアプリがありません</string>
+    <string name="onboarding_skip">スキップ</string>
+    <string name="onboarding_step5_eyebrow">05 // 有効化</string>
+    <string name="home_setup_prompt_eyebrow">次のステップ</string>
+    <string name="home_setup_prompt_pin_tools">よく使うツールをホーム画面に固定する</string>
+    <string name="home_setup_prompt_add_profile">スケジュール・場所・NFCのプロファイルを設定</string>
+    <string name="cd_dismiss_setup_prompt">ヒントを閉じる</string>
 </resources>

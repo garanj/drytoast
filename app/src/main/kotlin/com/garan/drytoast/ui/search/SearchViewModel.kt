@@ -9,6 +9,7 @@ import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.FrictionPolicy
 import com.garan.drytoast.core.model.GeneralSettings
+import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.Profile
 import com.garan.drytoast.core.port.AppAccessController
 import com.garan.drytoast.core.port.ClockSource
@@ -34,6 +35,7 @@ import com.garan.drytoast.core.search.FuzzyMatcher
 import com.garan.drytoast.core.search.SearchEngine
 import com.garan.drytoast.core.search.SearchItem
 import com.garan.drytoast.core.search.ShortcutSearchCandidate
+import com.garan.drytoast.core.settings.SettingsNormalizer
 import com.garan.drytoast.schedule.ScheduleTransitionNotifier
 import com.garan.drytoast.ui.launcher.DialerPackageResolver
 import kotlinx.collections.immutable.persistentListOf
@@ -113,7 +115,64 @@ class SearchViewModel(
         }
     }
 
+    private val isOnboardingAppsLoaded = AtomicBoolean(false)
+
+    fun loadOnboardingAppsIfNeeded() {
+        if (!isOnboardingAppsLoaded.compareAndSet(false, true)) return
+        viewModelScope.launch(ioDispatcher) {
+            val dialerPkg = refreshDialerPackage()
+            val apps = packageIndexSource.getInstalledApps()
+                .filterNot { it.component.packageName == dialerPkg }
+                .sortedBy { it.label.lowercase() }
+                .toImmutableList()
+            if (isOnboardingAppsLoaded.get()) {
+                _uiState.update { current ->
+                    current.copy(
+                        onboardingAvailableApps = apps,
+                        onboardingDialerPackage = dialerPkg,
+                    )
+                }
+            }
+        }
+    }
+
+    fun releaseOnboardingApps() {
+        if (!isOnboardingAppsLoaded.getAndSet(false)) return
+        _uiState.update { current ->
+            if (current.onboardingAvailableApps.isEmpty()) {
+                current
+            } else {
+                current.copy(onboardingAvailableApps = persistentListOf())
+            }
+        }
+    }
+
+    fun setOnboardingQuickActions(quickActions: List<InstalledApp>) {
+        val normalized = SettingsNormalizer.normalizeQuickActions(quickActions).toImmutableList()
+        _uiState.update { current ->
+            current.copy(onboardingSelectedQuickActions = normalized)
+        }
+        val repo = settingsRepository ?: return
+        viewModelScope.launch(ioDispatcher) {
+            repo.setQuickActions(normalized)
+        }
+    }
+
+    fun dismissHomeSetupPrompt() {
+        _uiState.update { current ->
+            current.copy(
+                generalSettings = current.generalSettings.copy(hasDismissedHomeSetupPrompt = true),
+                homeSetupPrompt = null,
+            )
+        }
+        val repo = settingsRepository ?: return
+        viewModelScope.launch(ioDispatcher) {
+            repo.setHasDismissedHomeSetupPrompt(true)
+        }
+    }
+
     fun completeOnboarding() {
+        releaseOnboardingApps()
         val currentState = _uiState.value
         if (currentState.isSettingsLoaded &&
             currentState.generalSettings.hasCompletedOnboarding &&
@@ -121,16 +180,22 @@ class SearchViewModel(
         ) {
             return
         }
+        val nowMillis = nowEpochMillisProvider()
         onboardingCompletedOverride = true
         _uiState.update { current ->
+            val nextGeneral = current.generalSettings.copy(
+                hasCompletedOnboarding = true,
+                onboardingCompletedAtEpochMillis =
+                current.generalSettings.onboardingCompletedAtEpochMillis ?: nowMillis,
+            )
             current.copy(
-                generalSettings = current.generalSettings.copy(hasCompletedOnboarding = true),
+                generalSettings = nextGeneral,
                 showRoleRequiredWarning = false,
             )
         }
         val repo = settingsRepository ?: return
         viewModelScope.launch(ioDispatcher) {
-            repo.setHasCompletedOnboarding(true)
+            repo.setHasCompletedOnboarding(completed = true, completedAtEpochMillis = nowMillis)
         }
     }
 
@@ -144,11 +209,42 @@ class SearchViewModel(
         }
         onboardingCompletedOverride = false
         _uiState.update { current ->
-            current.copy(generalSettings = current.generalSettings.copy(hasCompletedOnboarding = false))
+            current.copy(
+                generalSettings = current.generalSettings.copy(hasCompletedOnboarding = false),
+                homeSetupPrompt = null,
+            )
         }
         val repo = settingsRepository ?: return
         viewModelScope.launch(ioDispatcher) {
             repo.setHasCompletedOnboarding(false)
+        }
+    }
+
+    fun reenterOnboardingForDebug(resetPrompt: Boolean = false) {
+        val nowMillis = nowEpochMillisProvider()
+        onboardingCompletedOverride = false
+        _uiState.update { current ->
+            val updatedGen = if (resetPrompt) {
+                current.generalSettings.copy(
+                    hasCompletedOnboarding = false,
+                    hasDismissedHomeSetupPrompt = false,
+                    onboardingCompletedAtEpochMillis = nowMillis,
+                )
+            } else {
+                current.generalSettings.copy(hasCompletedOnboarding = false)
+            }
+            current.copy(
+                generalSettings = updatedGen,
+                showRoleRequiredWarning = false,
+                homeSetupPrompt = null,
+            )
+        }
+        val repo = settingsRepository ?: return
+        viewModelScope.launch(ioDispatcher) {
+            repo.setHasCompletedOnboarding(false)
+            if (resetPrompt) {
+                repo.resetHomeSetupPromptWindow(nowMillis)
+            }
         }
     }
 
@@ -236,6 +332,11 @@ class SearchViewModel(
                         )?.let(::applySnapshotToUi)
                     }
                 }
+            }
+        }
+        viewModelScope.launch(ioDispatcher) {
+            appAccessController.isDeviceOwnerFlow.collect {
+                coordinator.latestSnapshot.value?.let(::applySnapshotToUi)
             }
         }
         viewModelScope.launch(ioDispatcher) {
@@ -605,6 +706,7 @@ class SearchViewModel(
                 nowMillis = nowMillis,
                 random = random,
                 resolvedGeneral = resolvedGeneral,
+                isHardenedModeActive = appAccessController.isDeviceOwnerFlow.value,
             )
             dismissedBlockedFriction = dismissed
             nextState

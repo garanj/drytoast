@@ -539,4 +539,22 @@
     <string name="trigger_summary_schedule_weekdays">Dni robocze</string>
     <string name="trigger_summary_schedule_weekends">Weekendy</string>
     <string name="trigger_summary_schedule_custom_daily_format">%1$s · Własne godziny</string>
+    <string name="onboarding_step2_eyebrow">02 // KONTROLA DOSTĘPU</string>
+    <string name="onboarding_step3_eyebrow">03 // AUTOMATYZACJA I ZABEZPIECZENIA</string>
+    <string name="onboarding_step3_title">PROFILE I BLOKADY</string>
+    <string name="onboarding_step3_subtitle">Reguły kontekstowe. Przytrzymaj, aby skonfigurować.</string>
+    <string name="onboarding_step3_body">Nakładaj profile według harmonogramu, miejsca lub tagów NFC i ukryj ustawienia na co dzień:</string>
+    <string name="onboarding_step4_eyebrow">04 // SZYBKIE SKRÓTY</string>
+    <string name="onboarding_step4_title">PRZYPNIJ NARZĘDZIA</string>
+    <string name="onboarding_step4_subtitle">Wybierz do 7 codziennych aplikacji na ekran główny.</string>
+    <string name="onboarding_step4_filter_placeholder">Filtruj aplikacje…</string>
+    <string name="onboarding_step4_section_suggested">PROPONOWANE NARZĘDZIA</string>
+    <string name="onboarding_step4_section_all_apps">WSZYSTKIE APLIKACJE</string>
+    <string name="onboarding_step4_empty_apps">Brak pasujących aplikacji</string>
+    <string name="onboarding_skip">Pomiń</string>
+    <string name="onboarding_step5_eyebrow">05 // AKTYWACJA</string>
+    <string name="home_setup_prompt_eyebrow">KOLEJNY KROK</string>
+    <string name="home_setup_prompt_pin_tools">Przypnij codzienne narzędzia do ekranu głównego</string>
+    <string name="home_setup_prompt_add_profile">Ustaw profil harmonogramu, lokalizacji lub NFC</string>
+    <string name="cd_dismiss_setup_prompt">Zamknij wskazówkę</string>
 </resources>

@@ -404,6 +404,8 @@ class AccessibilityTouchTargetAndSnackbarTest {
                         isDefaultLauncher = false,
                         onRequestDefaultLauncher = {},
                         onCompleteOnboarding = {},
+                        availableApps = persistentListOf(sampleApps[0], sampleApps[1]),
+                        selectedQuickActions = persistentListOf(sampleApps[0]),
                     )
                 }
             }
@@ -429,22 +431,16 @@ class AccessibilityTouchTargetAndSnackbarTest {
         assertThat(typedInputBounds.height).isAtLeast(min48Px)
         assertAllInteractiveNodesAtLeast48dp()
 
-        // OnboardingScreen (Page 1, Page 3 with embedded Friction, and Page 6)
+        // OnboardingScreen (All 5 pages: 01 Philosophy, 02 Friction, 03 Profiles, 04 Quick Actions, 05 Activation)
         surfaceMode = 3
         composeRule.waitForIdle()
         assertAllInteractiveNodesAtLeast48dp()
 
-        repeat(2) {
+        repeat(4) {
             composeRule.onNodeWithTag(OnboardingTestTags.NEXT_BUTTON).performClick()
             composeRule.waitForIdle()
+            assertAllInteractiveNodesAtLeast48dp()
         }
-        assertAllInteractiveNodesAtLeast48dp()
-
-        repeat(3) {
-            composeRule.onNodeWithTag(OnboardingTestTags.NEXT_BUTTON).performClick()
-            composeRule.waitForIdle()
-        }
-        assertAllInteractiveNodesAtLeast48dp()
     }
 
     private fun assertAllInteractiveNodesAtLeast48dp() {

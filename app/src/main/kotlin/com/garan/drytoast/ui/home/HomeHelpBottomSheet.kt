@@ -4,7 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,16 +44,21 @@ import com.garan.drytoast.ui.settings.rememberRestorableModalBottomSheetState
 
 const val HOME_HELP_SHEET_TEST_TAG = "home_help_sheet"
 const val HOME_HELP_DOCS_BUTTON_TEST_TAG = "home_help_docs_button"
+const val HOME_HELP_SETTINGS_BUTTON_TEST_TAG = "home_help_settings_button"
 const val HOME_HELP_CLOSE_BUTTON_TEST_TAG = "home_help_close_button"
 
 /**
  * Offline quick-reference bottom sheet accessible from the ambient Home canvas.
  * Summarizes essential launcher gestures, `:commands`, and profile/permission status badges,
- * with a secondary link to the full configuration guide.
+ * with direct actions for the full configuration guide and Dry Toast Settings.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun HomeHelpBottomSheet(onDismiss: () -> Unit, onOpenDocumentation: ((String) -> Unit)? = null) {
+internal fun HomeHelpBottomSheet(
+    onDismiss: () -> Unit,
+    onOpenDocumentation: ((String) -> Unit)? = null,
+    onOpenSettings: () -> Unit = {},
+) {
     val context = LocalContext.current
     val docsUrl = stringResource(R.string.docs_website_url)
     val sheetState = rememberRestorableModalBottomSheetState()
@@ -126,10 +133,11 @@ internal fun HomeHelpBottomSheet(onDismiss: () -> Unit, onOpenDocumentation: ((S
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(
                     onClick = onDismiss,
@@ -148,6 +156,12 @@ internal fun HomeHelpBottomSheet(onDismiss: () -> Unit, onOpenDocumentation: ((S
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(text = stringResource(R.string.home_help_open_docs))
+                }
+                Button(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.testTag(HOME_HELP_SETTINGS_BUTTON_TEST_TAG),
+                ) {
+                    Text(text = stringResource(R.string.settings_title))
                 }
             }
         }

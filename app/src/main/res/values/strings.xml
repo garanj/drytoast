@@ -550,4 +550,25 @@
     <string name="trigger_summary_schedule_weekdays">Weekdays</string>
     <string name="trigger_summary_schedule_weekends">Weekends</string>
     <string name="trigger_summary_schedule_custom_daily_format">%1$s · Custom daily times</string>
+    <string name="onboarding_step2_eyebrow">02 // GATEKEEPING</string>
+    <string name="onboarding_step3_eyebrow">03 // AUTOMATION &amp; COMMITMENT</string>
+    <string name="onboarding_step3_title">PROFILES &amp; SAFEGUARDS</string>
+    <string name="onboarding_step3_subtitle">Context-aware rules. Press and hold to configure.</string>
+    <string name="onboarding_step3_body">Layer custom profiles above your base rules using schedules, locations, or NFC tags—and keep settings out of sight during daily use:</string>
+    <string name="onboarding_step4_eyebrow">04 // QUICK ACTIONS</string>
+    <string name="onboarding_step4_title">PIN DAILY TOOLS</string>
+    <string name="onboarding_step4_subtitle">Pick up to 7 everyday apps for your home screen.</string>
+    <string name="onboarding_step4_counter_format" translatable="false">%1$d / %2$d</string>
+    <string name="onboarding_step4_slot_format" translatable="false">%1$02d</string>
+    <string name="onboarding_step4_slot_unassigned" translatable="false">—</string>
+    <string name="onboarding_step4_filter_placeholder">Filter apps…</string>
+    <string name="onboarding_step4_section_suggested">SUGGESTED ESSENTIALS</string>
+    <string name="onboarding_step4_section_all_apps">ALL APPS</string>
+    <string name="onboarding_step4_empty_apps">No matching apps</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_step5_eyebrow">05 // ACTIVATION</string>
+    <string name="home_setup_prompt_eyebrow">NEXT STEP</string>
+    <string name="home_setup_prompt_pin_tools">Pin daily tools to your home screen</string>
+    <string name="home_setup_prompt_add_profile">Set up a schedule, location, or NFC profile</string>
+    <string name="cd_dismiss_setup_prompt">Dismiss setup tip</string>
 </resources>

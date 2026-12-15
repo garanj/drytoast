@@ -39,6 +39,8 @@ internal object SettingsPreferenceKeys {
     val REQUIRE_REBOOT = booleanPreferencesKey("require_reboot_for_settings_change")
     val HAS_SEEN_FIRST_RUN_HINT = booleanPreferencesKey("has_seen_first_run_hint")
     val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
+    val ONBOARDING_COMPLETED_AT_EPOCH_MILLIS = longPreferencesKey("onboarding_completed_at_epoch_millis")
+    val HAS_DISMISSED_HOME_SETUP_PROMPT = booleanPreferencesKey("has_dismissed_home_setup_prompt")
     val GUARDED_SESSION_GRACE_MINUTES = intPreferencesKey("guarded_session_grace_minutes")
     val BLOCK_NEW_APP_INSTALLS = booleanPreferencesKey("block_new_app_installs")
     val HARDENED_OWNER_NAME = stringPreferencesKey("hardened_owner_name")
@@ -160,6 +162,17 @@ internal class DataStoreSettingsMapper {
         if (prevGen.hasCompletedOnboarding != nextGen.hasCompletedOnboarding) {
             prefs[SettingsPreferenceKeys.HAS_COMPLETED_ONBOARDING] = nextGen.hasCompletedOnboarding
         }
+        if (prevGen.onboardingCompletedAtEpochMillis != nextGen.onboardingCompletedAtEpochMillis) {
+            val completedAt = nextGen.onboardingCompletedAtEpochMillis
+            if (completedAt == null || completedAt <= 0L) {
+                prefs.remove(SettingsPreferenceKeys.ONBOARDING_COMPLETED_AT_EPOCH_MILLIS)
+            } else {
+                prefs[SettingsPreferenceKeys.ONBOARDING_COMPLETED_AT_EPOCH_MILLIS] = completedAt
+            }
+        }
+        if (prevGen.hasDismissedHomeSetupPrompt != nextGen.hasDismissedHomeSetupPrompt) {
+            prefs[SettingsPreferenceKeys.HAS_DISMISSED_HOME_SETUP_PROMPT] = nextGen.hasDismissedHomeSetupPrompt
+        }
         if (prevGen.guardedSessionGraceMinutes != nextGen.guardedSessionGraceMinutes) {
             prefs[SettingsPreferenceKeys.GUARDED_SESSION_GRACE_MINUTES] = nextGen.guardedSessionGraceMinutes
         }
@@ -274,6 +287,10 @@ internal class DataStoreSettingsMapper {
                 requireRebootForSettingsChange = prefs[SettingsPreferenceKeys.REQUIRE_REBOOT] ?: false,
                 hasSeenFirstRunHint = prefs[SettingsPreferenceKeys.HAS_SEEN_FIRST_RUN_HINT] ?: false,
                 hasCompletedOnboarding = prefs[SettingsPreferenceKeys.HAS_COMPLETED_ONBOARDING] ?: false,
+                onboardingCompletedAtEpochMillis =
+                prefs[SettingsPreferenceKeys.ONBOARDING_COMPLETED_AT_EPOCH_MILLIS]?.takeIf { it > 0L },
+                hasDismissedHomeSetupPrompt =
+                prefs[SettingsPreferenceKeys.HAS_DISMISSED_HOME_SETUP_PROMPT] ?: false,
                 guardedSessionGraceMinutes = prefs[SettingsPreferenceKeys.GUARDED_SESSION_GRACE_MINUTES]
                     ?: GeneralSettings.DEFAULT_GUARDED_SESSION_GRACE_MINUTES,
                 blockNewAppInstalls = prefs[SettingsPreferenceKeys.BLOCK_NEW_APP_INSTALLS] ?: false,

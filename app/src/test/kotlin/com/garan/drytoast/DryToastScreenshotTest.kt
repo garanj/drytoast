@@ -681,12 +681,51 @@ class DryToastScreenshotTest {
                     isDefaultLauncher = false,
                     onRequestDefaultLauncher = {},
                     onCompleteOnboarding = {},
-                    initialPage = 2,
+                    initialPage = 1,
                     demoOverridePhrase = "I am opening Social Feed intentionally",
                 )
             }
         }
         verifyAndArchiveSnapshot("onboarding_page3_friction.png")
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h891dp-mdpi")
+    fun snapshotOnboardingPage4QuickActions() {
+        val messagesApp = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.google.android.apps.messaging", "Main"),
+            "Messages",
+        )
+        val cameraApp = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.android.camera2", "CameraActivity"),
+            "Camera",
+        )
+        val mapsApp = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.google.android.apps.maps", "MapsActivity"),
+            "Maps",
+        )
+        val calendarApp = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.google.android.calendar", "AllInOneActivity"),
+            "Calendar",
+        )
+        val clockApp = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.google.android.deskclock", "DeskClock"),
+            "Clock",
+        )
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                OnboardingScreen(
+                    isDefaultLauncher = false,
+                    onRequestDefaultLauncher = {},
+                    onCompleteOnboarding = {},
+                    initialPage = 3,
+                    availableApps = persistentListOf(messagesApp, cameraApp, mapsApp, calendarApp, clockApp),
+                    selectedQuickActions = persistentListOf(messagesApp, cameraApp, mapsApp),
+                )
+            }
+        }
+        verifyAndArchiveSnapshot("onboarding_page4_quick_actions.png")
     }
 
     @Test
@@ -698,11 +737,69 @@ class DryToastScreenshotTest {
                     onRequestDefaultLauncher = {},
                     onCompleteOnboarding = {},
                     showRoleRequiredWarning = true,
-                    initialPage = 5,
+                    initialPage = 4,
                 )
             }
         }
         verifyAndArchiveSnapshot("onboarding_page6_activation.png")
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h891dp-mdpi")
+    fun snapshotHomeCanvasWithNextStepPrompt() {
+        val quickActions = persistentListOf(
+            com.garan.drytoast.ui.search.QuickActionUiItem(
+                slotNumber = 1,
+                component = ComponentKey("com.google.android.apps.messaging", "Main"),
+                label = "Messages",
+                accessState = AppAccessState.Direct,
+            ),
+            com.garan.drytoast.ui.search.QuickActionUiItem(
+                slotNumber = 2,
+                component = ComponentKey("com.android.camera2", "CameraActivity"),
+                label = "Camera",
+                accessState = AppAccessState.Direct,
+            ),
+            com.garan.drytoast.ui.search.QuickActionUiItem(
+                slotNumber = 3,
+                component = ComponentKey("com.google.android.apps.maps", "MapsActivity"),
+                label = "Maps",
+                accessState = AppAccessState.Direct,
+            ),
+        )
+        composeTestRule.setContent {
+            DryToastTheme {
+                DryToastHomeCanvas(
+                    timeText = "10:09",
+                    dateText = "Monday, November 2",
+                    statusText = "REST 48M · 2 UNLOCKS",
+                    contentTopSpacing = 24.dp,
+                    secondaryPaneContent = {
+                        DryToastSearchListPane(
+                            query = "",
+                            results = persistentListOf(),
+                            quickActions = quickActions,
+                            onItemClick = {},
+                        )
+                    },
+                    bottomBannerContent = {
+                        com.garan.drytoast.ui.home.HomeNextStepCallout(
+                            promptKind = com.garan.drytoast.core.model.HomeSetupPromptKind.SET_UP_FOCUS_PROFILE,
+                            onActivate = {},
+                            onDismiss = {},
+                        )
+                    },
+                ) {
+                    DryToastSearchInputBar(
+                        query = "",
+                        onQueryChange = {},
+                        results = persistentListOf(),
+                        onItemClick = {},
+                    )
+                }
+            }
+        }
+        verifyAndArchiveSnapshot("home_canvas_next_step_prompt.png")
     }
 
     @Test
