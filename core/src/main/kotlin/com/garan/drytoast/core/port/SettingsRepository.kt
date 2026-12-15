@@ -6,11 +6,13 @@ import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.GeneralSettings
+import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.ThemeMode
+import com.garan.drytoast.core.settings.SettingsNormalizer
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -60,6 +62,31 @@ interface SettingsRepository {
         val updated = transform(current)
         if (updated != current) {
             updateBaseProfile(updated)
+        }
+    }
+
+    /**
+     * Atomically shifts the Quick Action matching [quickActionKey] by [offset] slots inside the
+     * backing store's serialization lock (no-op if missing, out-of-bounds, or Settings is locked).
+     */
+    suspend fun moveQuickAction(quickActionKey: String, offset: Int) {
+        transformBaseProfile { current ->
+            current.withQuickActionMoved(quickActionKey, offset)
+        }
+    }
+
+    /**
+     * Atomically replaces the ordered Quick Actions list with [quickActions] after deduplicating
+     * and clamping to [BaseProfileSettings.MAX_QUICK_ACTIONS].
+     */
+    suspend fun setQuickActions(quickActions: List<InstalledApp>) {
+        transformBaseProfile { current ->
+            val normalized = SettingsNormalizer.normalizeQuickActions(quickActions)
+            if (normalized == current.quickActions) {
+                current
+            } else {
+                current.copy(quickActions = normalized)
+            }
         }
     }
 

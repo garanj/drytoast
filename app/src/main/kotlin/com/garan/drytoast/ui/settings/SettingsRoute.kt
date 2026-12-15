@@ -19,6 +19,8 @@ import androidx.compose.ui.res.stringResource
 import com.garan.drytoast.R
 import com.garan.drytoast.core.backup.ConfigBackupCodec
 import com.garan.drytoast.core.backup.ConfigImportError
+import com.garan.drytoast.core.port.HapticEngine
+import com.garan.drytoast.core.port.NoOpHapticEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -42,6 +44,7 @@ internal fun SettingsRoute(
     onNavigateToBreakGlass: () -> Unit,
     onApplyPureBlackWallpaperAsync: suspend () -> Boolean,
     onSendFeedback: () -> Unit,
+    hapticEngine: HapticEngine = NoOpHapticEngine,
 ) {
     val context = LocalContext.current
     val showRateOnPlay = remember(context) { PlayStoreIntentFactory.isPlayStoreAvailable(context) }
@@ -153,6 +156,9 @@ internal fun SettingsRoute(
         onAddQuickAction = settingsViewModel::addQuickAction,
         onRemoveQuickAction = settingsViewModel::removeQuickAction,
         onRemoveQuickActionItem = settingsViewModel::removeQuickActionItem,
+        onMoveQuickActionUp = settingsViewModel::moveQuickActionUp,
+        onMoveQuickActionDown = settingsViewModel::moveQuickActionDown,
+        hapticEngine = hapticEngine,
         onUpdateRequireReboot = settingsViewModel::updateRequireRebootForSettingsChange,
         onUpdateGuardedSessionGraceMinutes = settingsViewModel::updateGuardedSessionGraceMinutes,
         onDiscardPendingChanges = settingsViewModel::discardPendingChanges,

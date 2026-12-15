@@ -46,6 +46,8 @@ import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.FrictionChoice
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.ThemeMode
+import com.garan.drytoast.core.port.HapticEngine
+import com.garan.drytoast.core.port.NoOpHapticEngine
 import kotlinx.coroutines.launch
 
 object SettingsTestTags {
@@ -94,6 +96,9 @@ object SettingsTestTags {
     const val IMPORT_CANCEL_BUTTON = "settings_import_cancel_button"
 
     fun guardedGraceOptionTag(minutes: Int): String = "settings_guarded_grace_option_$minutes"
+    fun quickActionMoveUp(quickActionKey: String): String = "settings_quick_action_move_up_$quickActionKey"
+    fun quickActionMoveDown(quickActionKey: String): String = "settings_quick_action_move_down_$quickActionKey"
+    fun quickActionDelete(quickActionKey: String): String = "settings_quick_action_delete_$quickActionKey"
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
@@ -117,6 +122,9 @@ fun DryToastSettingsScreen(
     onUpdateShowHelpIcon: (Boolean) -> Unit = {},
     onUpdateShowAppShortcuts: (Boolean) -> Unit = {},
     onRemoveQuickActionItem: ((InstalledApp) -> Unit)? = null,
+    onMoveQuickActionUp: (InstalledApp) -> Unit = {},
+    onMoveQuickActionDown: (InstalledApp) -> Unit = {},
+    hapticEngine: HapticEngine = NoOpHapticEngine,
     onUpdateRequireReboot: (Boolean) -> Unit = {},
     onUpdateGuardedSessionGraceMinutes: (Int) -> Unit = {},
     onDiscardPendingChanges: () -> Unit = {},
@@ -251,6 +259,14 @@ fun DryToastSettingsScreen(
                 settingsQuickActionsSection(
                     quickActions = uiState.baseProfile.quickActions,
                     onRemoveQuickActionItem = onRemoveQuickActionItem ?: { onRemoveQuickAction(it.component) },
+                    onMoveQuickActionUp = { item ->
+                        hapticEngine.rotaryDetent()
+                        onMoveQuickActionUp(item)
+                    },
+                    onMoveQuickActionDown = { item ->
+                        hapticEngine.rotaryDetent()
+                        onMoveQuickActionDown(item)
+                    },
                     onShowAddQuickActionSheet = { showAddQuickActionSheet = true },
                 )
 

@@ -53,6 +53,24 @@ data class BaseProfileSettings(
         }
     }
 
+    /**
+     * Returns an updated [BaseProfileSettings] with the quick action matching [quickActionKey]
+     * shifted by [offset] slots (clamped to valid list bounds), or `this` unchanged if
+     * [quickActionKey] is absent or already at the requested boundary.
+     */
+    fun withQuickActionMoved(quickActionKey: String, offset: Int): BaseProfileSettings {
+        if (offset == 0 || quickActions.size <= 1) return this
+        val currentIndex = quickActions.indexOfFirst { it.quickActionKey == quickActionKey }
+        if (currentIndex < 0) return this
+        val targetIndex = (currentIndex + offset).coerceIn(0, quickActions.lastIndex)
+        if (targetIndex == currentIndex) return this
+        val updated = quickActions.toMutableList().apply {
+            val item = removeAt(currentIndex)
+            add(targetIndex, item)
+        }
+        return copy(quickActions = updated)
+    }
+
     companion object {
         const val MAX_QUICK_ACTIONS = 7
     }

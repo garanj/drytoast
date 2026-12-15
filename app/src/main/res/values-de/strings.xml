@@ -432,6 +432,8 @@
     <string name="cd_nfc_trigger">NFC-Auslöser</string>
     <string name="cd_move_profile_up">Profil nach oben</string>
     <string name="cd_move_profile_down">Profil nach unten</string>
+    <string name="cd_move_quick_action_up">Schnellzugriff nach oben</string>
+    <string name="cd_move_quick_action_down">Schnellzugriff nach unten</string>
     <string name="trigger_card_unused">Von keinem Profil verwendet</string>
     <string name="trigger_card_used_by_format">Verwendet von: %1$s</string>
     <string name="profiles_empty_notice">Noch keine Profile.\nFüge eines hinzu, um App-Regeln zeitlich oder örtlich zu steuern.</string>

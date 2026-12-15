@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
@@ -21,6 +23,7 @@ import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.ThemeMode
+import com.garan.drytoast.core.port.HapticEngine
 import com.garan.drytoast.ui.theme.DryToastTheme
 import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.persistentListOf
@@ -557,5 +560,125 @@ class DryToastSettingsScreenTest {
         systemNode.performSemanticsAction(SemanticsActions.OnClick)
 
         assertThat(selectedModes).containsExactly(ThemeMode.DARK, ThemeMode.SYSTEM).inOrder()
+    }
+
+    @Test
+    fun quickActions_singleItem_hidesReorderControls() {
+        val chromeApp = InstalledApp(ComponentKey("com.android.chrome", "Main"), "Chrome")
+
+        composeRule.setContent {
+            DryToastTheme {
+                DryToastSettingsScreen(
+                    uiState = SettingsUiState(
+                        baseProfile = BaseProfileSettings(quickActions = listOf(chromeApp)),
+                        isLoading = false,
+                    ),
+                    onBack = {},
+                    onNavigateToConfigureApps = {},
+                    onUpdateShowUnlocks = {},
+                    onUpdateShowRest = {},
+                    onUpdateRequireFullTyping = {},
+                    onUpdateDefaultFriction = {},
+                    onAddQuickAction = {},
+                    onRemoveQuickAction = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(SettingsTestTags.quickActionMoveUp(chromeApp.quickActionKey))
+            .assertDoesNotExist()
+        composeRule.onNodeWithTag(SettingsTestTags.quickActionMoveDown(chromeApp.quickActionKey))
+            .assertDoesNotExist()
+        composeRule.onNodeWithTag(SettingsTestTags.quickActionDelete(chromeApp.quickActionKey))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun quickActions_multipleItems_reordersWith48dpTargetsBoundaryDisablingAndHaptics() {
+        val chromeApp = InstalledApp(ComponentKey("com.android.chrome", "Main"), "Chrome")
+        val clockApp = InstalledApp(ComponentKey("com.android.deskclock", "DeskClock"), "Clock")
+        val mapsApp = InstalledApp(ComponentKey("com.google.android.apps.maps", "MapsActivity"), "Maps")
+
+        var rotaryCount = 0
+        val spyHaptics = object : HapticEngine {
+            override fun rotaryDetent() {
+                rotaryCount++
+            }
+            override fun targetSnap() {}
+            override fun resistanceDetent() {}
+            override fun relaySnap() {}
+        }
+
+        val stateHolder = androidx.compose.runtime.mutableStateOf(
+            SettingsUiState(
+                baseProfile = BaseProfileSettings(quickActions = listOf(chromeApp, clockApp, mapsApp)),
+                isLoading = false,
+            ),
+        )
+
+        composeRule.setContent {
+            DryToastTheme {
+                DryToastSettingsScreen(
+                    uiState = stateHolder.value,
+                    onBack = {},
+                    onNavigateToConfigureApps = {},
+                    onUpdateShowUnlocks = {},
+                    onUpdateShowRest = {},
+                    onUpdateRequireFullTyping = {},
+                    onUpdateDefaultFriction = {},
+                    onAddQuickAction = {},
+                    onRemoveQuickAction = {},
+                    onMoveQuickActionUp = { item ->
+                        stateHolder.value = stateHolder.value.copy(
+                            baseProfile = stateHolder.value.baseProfile.withQuickActionMoved(
+                                item.quickActionKey,
+                                offset = -1,
+                            ),
+                        )
+                    },
+                    onMoveQuickActionDown = { item ->
+                        stateHolder.value = stateHolder.value.copy(
+                            baseProfile = stateHolder.value.baseProfile.withQuickActionMoved(
+                                item.quickActionKey,
+                                offset = 1,
+                            ),
+                        )
+                    },
+                    hapticEngine = spyHaptics,
+                )
+            }
+        }
+
+        val chromeUp = composeRule.onNodeWithTag(SettingsTestTags.quickActionMoveUp(chromeApp.quickActionKey))
+        val chromeDown = composeRule.onNodeWithTag(SettingsTestTags.quickActionMoveDown(chromeApp.quickActionKey))
+        val mapsUp = composeRule.onNodeWithTag(SettingsTestTags.quickActionMoveUp(mapsApp.quickActionKey))
+        val mapsDown = composeRule.onNodeWithTag(SettingsTestTags.quickActionMoveDown(mapsApp.quickActionKey))
+
+        chromeUp.assertIsNotEnabled()
+        chromeDown.assertIsEnabled()
+        mapsUp.assertIsEnabled()
+        mapsDown.assertIsNotEnabled()
+
+        with(composeRule.density) {
+            assertThat(chromeDown.fetchSemanticsNode().boundsInRoot.width.toDp().value).isAtLeast(48f)
+            assertThat(chromeDown.fetchSemanticsNode().boundsInRoot.height.toDp().value).isAtLeast(48f)
+            assertThat(mapsUp.fetchSemanticsNode().boundsInRoot.width.toDp().value).isAtLeast(48f)
+            assertThat(mapsUp.fetchSemanticsNode().boundsInRoot.height.toDp().value).isAtLeast(48f)
+        }
+
+        // Move Maps up twice -> Maps becomes slot 01 (move-up disabled, move-down enabled)
+        mapsUp.performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(SettingsTestTags.quickActionMoveUp(mapsApp.quickActionKey)).performClick()
+        composeRule.waitForIdle()
+
+        assertThat(stateHolder.value.baseProfile.quickActions)
+            .containsExactly(mapsApp, chromeApp, clockApp)
+            .inOrder()
+        assertThat(rotaryCount).isEqualTo(2)
+        composeRule.onNodeWithTag(SettingsTestTags.quickActionMoveUp(mapsApp.quickActionKey))
+            .assertIsNotEnabled()
+        composeRule.onNodeWithTag(SettingsTestTags.quickActionMoveDown(clockApp.quickActionKey))
+            .assertIsNotEnabled()
     }
 }

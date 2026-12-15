@@ -427,4 +427,39 @@ class SettingsViewModelTest {
             advanceUntilIdle()
             assertThat(vm.uiState.value.availableApps).isEmpty()
         }
+
+    @Test
+    fun quickActions_moveUpMoveDownAndSetQuickActions_reorderAtomicallyAndClampBounds() = runTest(testDispatcher) {
+        val socialApp = InstalledApp(socialComponent, "Instagram")
+        advanceUntilIdle()
+
+        viewModel.setQuickActions(listOf(chromeApp, clockApp, chromeApp, socialApp))
+        advanceUntilIdle()
+        assertThat(viewModel.uiState.value.baseProfile.quickActions)
+            .containsExactly(chromeApp, clockApp, socialApp)
+            .inOrder()
+
+        // Moving top item up and bottom item down are no-ops
+        viewModel.moveQuickActionUp(chromeApp)
+        viewModel.moveQuickActionDown(socialApp)
+        advanceUntilIdle()
+        assertThat(viewModel.uiState.value.baseProfile.quickActions)
+            .containsExactly(chromeApp, clockApp, socialApp)
+            .inOrder()
+
+        // Move Instagram up -> slot 02, then up again -> slot 01
+        viewModel.moveQuickActionUp(socialApp)
+        viewModel.moveQuickActionUp(socialApp)
+        advanceUntilIdle()
+        assertThat(viewModel.uiState.value.baseProfile.quickActions)
+            .containsExactly(socialApp, chromeApp, clockApp)
+            .inOrder()
+
+        // Move Instagram down -> back to slot 02
+        viewModel.moveQuickActionDown(socialApp)
+        advanceUntilIdle()
+        assertThat(viewModel.uiState.value.baseProfile.quickActions)
+            .containsExactly(chromeApp, socialApp, clockApp)
+            .inOrder()
+    }
 }

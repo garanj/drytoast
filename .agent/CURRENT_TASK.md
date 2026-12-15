@@ -1,9 +1,13 @@
 # Current Task
 
-- **Issue:** [#329](https://github.com/garanj/drytoast/issues/329) (`chore(release): add Fastlane 504 changelog metadata for v0.5.4`)
-- **Branch:** `feat/329-v054-fastlane-changelog`
+- **Issue:** [#331](https://github.com/garanj/drytoast/issues/331) (`Add reordering for quick actions`)
+- **Branch:** `feat/331-reorder-quick-actions`
 - **Status:** Ready for Review
 
 ## Checklist
-- [x] Add `fastlane/metadata/android/en-US/changelogs/504.txt` (`<= 500` bytes for IzzyOnDroid / F-Droid & Google Play release notes).
-- [x] Open PR assigned to `garanj` ahead of tagging `v0.5.4`.
+- [x] TDD Red/Green `:core` (`BaseProfileSettings.withQuickActionMoved`, `SettingsRepository.moveQuickAction`, `SettingsRepository.setQuickActions`).
+- [x] Shared `SettingsRepositoryContractTest` parity for atomic Quick Action reordering, normalization, reboot staging, and Settings Lock guard.
+- [x] Localize `cd_move_quick_action_up` / `cd_move_quick_action_down` across all 10 locales (`values*`).
+- [x] Wire accessible vector reorder controls (`DryToastIcons.KeyboardArrowUp` / `KeyboardArrowDown`, `48.dp` touch targets, `rotaryDetent()` haptics, deterministic `SettingsTestTags`) into `settingsQuickActionsSection` / `DryToastSettingsScreen` / `SettingsRoute`.
+- [x] Add `SettingsViewModelTest` & `DryToastSettingsScreenTest` coverage, update affected Roborazzi goldens, and pass all acceptance gates (`spotlessCheck`, `verifyArchitectureGuardrails`, `lintRelease`, `test`).
+- [x] Open PR (`Closes #331`) assigned to `garanj`.

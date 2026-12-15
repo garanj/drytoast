@@ -432,6 +432,8 @@
     <string name="cd_nfc_trigger">Gatilho NFC</string>
     <string name="cd_move_profile_up">Mover perfil para cima</string>
     <string name="cd_move_profile_down">Mover perfil para baixo</string>
+    <string name="cd_move_quick_action_up">Mover atalho rápido para cima</string>
+    <string name="cd_move_quick_action_down">Mover atalho rápido para baixo</string>
     <string name="trigger_card_unused">Não usado em nenhum perfil</string>
     <string name="trigger_card_used_by_format">Usado por: %1$s</string>
     <string name="profiles_empty_notice">Nenhum perfil personalizado.\nAdicione um para agendar restrições de foco.</string>

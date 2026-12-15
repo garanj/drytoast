@@ -432,6 +432,8 @@
     <string name="cd_nfc_trigger">NFC-trigger</string>
     <string name="cd_move_profile_up">Profiel omhoog</string>
     <string name="cd_move_profile_down">Profiel omlaag</string>
+    <string name="cd_move_quick_action_up">Snelkoppeling omhoog</string>
+    <string name="cd_move_quick_action_down">Snelkoppeling omlaag</string>
     <string name="trigger_card_unused">Door geen enkel profiel gebruikt</string>
     <string name="trigger_card_used_by_format">Gebruikt door: %1$s</string>
     <string name="profiles_empty_notice">Nog geen aangepaste profielen.\nVoeg er een toe om app-regels te plannen.</string>
