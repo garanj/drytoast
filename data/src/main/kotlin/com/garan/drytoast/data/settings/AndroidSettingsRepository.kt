@@ -18,6 +18,7 @@ import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
 import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.port.SettingsRepository
@@ -217,6 +218,22 @@ class AndroidSettingsRepository(
         }
     }
 
+    override suspend fun saveUrlList(list: SavedUrlList) {
+        withContext(ioDispatcher) {
+            editState { previous ->
+                SettingsStateReducer.saveUrlList(previous, bootCountProvider(), list)
+            }
+        }
+    }
+
+    override suspend fun deleteUrlList(urlListId: String) {
+        withContext(ioDispatcher) {
+            editState { previous ->
+                SettingsStateReducer.deleteUrlList(previous, bootCountProvider(), urlListId)
+            }
+        }
+    }
+
     override suspend fun removeApps(keys: Set<ComponentKey>) {
         if (keys.isEmpty()) return
         withContext(ioDispatcher) {
@@ -256,6 +273,14 @@ class AndroidSettingsRepository(
         withContext(ioDispatcher) {
             editState { previous ->
                 SettingsStateReducer.updateDpcSuspendedPackages(previous, packages)
+            }
+        }
+    }
+
+    override suspend fun updateDpcRestrictedPackages(packages: Set<String>) {
+        withContext(ioDispatcher) {
+            editState { previous ->
+                SettingsStateReducer.updateDpcRestrictedPackages(previous, packages)
             }
         }
     }

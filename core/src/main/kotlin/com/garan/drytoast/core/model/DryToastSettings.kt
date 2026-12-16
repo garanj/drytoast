@@ -9,6 +9,7 @@ data class StagedSettingsSnapshot(
     val baseProfile: BaseProfileSettings = BaseProfileSettings(),
     val customProfiles: List<CustomProfile> = emptyList(),
     val savedTriggers: List<SavedTrigger> = emptyList(),
+    val savedUrlLists: List<SavedUrlList> = emptyList(),
 )
 
 /**
@@ -24,11 +25,13 @@ data class DryToastSettings(
     val baseProfile: BaseProfileSettings = BaseProfileSettings(),
     val customProfiles: List<CustomProfile> = emptyList(),
     val savedTriggers: List<SavedTrigger> = emptyList(),
+    val savedUrlLists: List<SavedUrlList> = emptyList(),
     val nfcLatches: Map<String, NfcLatchState> = emptyMap(),
     val nfcDailyUsage: Map<String, NfcDailyUsage> = emptyMap(),
     val stagedShadow: StagedSettingsSnapshot? = null,
     val isSettingsLocked: Boolean = false,
     val dpcSuspendedPackages: Set<String> = emptySet(),
+    val dpcRestrictedPackages: Set<String> = emptySet(),
     val breakGlassUntilEpochMillis: Long? = null,
 ) {
     /**
@@ -60,6 +63,7 @@ data class DryToastSettings(
         baseProfile = baseProfile,
         customProfiles = customProfiles,
         savedTriggers = savedTriggers,
+        savedUrlLists = savedUrlLists,
     )
 
     /**

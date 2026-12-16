@@ -12,8 +12,11 @@ import com.garan.drytoast.core.model.NfcTagEntry
 import com.garan.drytoast.core.model.NfcTrigger
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.TriggerRule
+import com.garan.drytoast.core.restrictions.AppRestrictionDenylist
+import com.garan.drytoast.core.restrictions.AppRestrictionLimits
 
 /**
  * Pure-Kotlin canonicalizer and legacy-schema migrator for [DryToastSettings] and
@@ -215,6 +218,33 @@ object SettingsNormalizer {
      * snapshots behave identically to live settings) and syncs immediate runtime flags from
      * [runtimeGeneralSource].
      */
+    fun normalizeUrlLists(lists: List<SavedUrlList>): List<SavedUrlList> {
+        if (lists.isEmpty()) return emptyList()
+        val byId = LinkedHashMap<String, SavedUrlList>(minOf(lists.size, AppRestrictionLimits.MAX_URL_LISTS))
+        var totalEntries = 0
+        for (rawList in lists) {
+            val id = rawList.id.trim()
+            val name = rawList.name.trim()
+            if (id.isEmpty() || id.length > AppRestrictionLimits.MAX_ID_CHARS) continue
+            if (name.isEmpty() || name.length > AppRestrictionLimits.MAX_NAME_CHARS) continue
+            if (id !in byId && byId.size >= AppRestrictionLimits.MAX_URL_LISTS) continue
+            val seenEntries = LinkedHashSet<String>()
+            val cleanedEntries = ArrayList<String>()
+            for (rawEntry in rawList.entries) {
+                val entry = rawEntry.trim()
+                if (entry.isEmpty() || entry.length > AppRestrictionLimits.MAX_URL_ENTRY_CHARS) continue
+                if (AppRestrictionDenylist.isUrlEntryDenylisted(entry)) continue
+                if (!seenEntries.add(entry)) continue
+                if (cleanedEntries.size >= AppRestrictionLimits.MAX_ENTRIES_PER_URL_LIST) break
+                if (totalEntries >= AppRestrictionLimits.MAX_TOTAL_URL_ENTRIES) break
+                cleanedEntries.add(entry)
+                totalEntries++
+            }
+            byId[id] = SavedUrlList(id = id, name = name, entries = cleanedEntries)
+        }
+        return byId.values.toList()
+    }
+
     fun normalizeStagedSnapshot(
         snapshot: StagedSettingsSnapshot,
         runtimeGeneralSource: GeneralSettings = snapshot.general,
@@ -230,6 +260,7 @@ object SettingsNormalizer {
             baseProfile = normalizeBaseProfile(snapshot.baseProfile),
             customProfiles = migratedProfiles,
             savedTriggers = migratedTriggers,
+            savedUrlLists = normalizeUrlLists(snapshot.savedUrlLists),
         )
     }
 
@@ -285,9 +316,11 @@ object SettingsNormalizer {
             baseProfile = normalizeBaseProfile(raw.baseProfile),
             customProfiles = migratedProfiles,
             savedTriggers = migratedTriggers,
+            savedUrlLists = normalizeUrlLists(raw.savedUrlLists),
             nfcLatches = normalizeNfcLatches(raw.nfcLatches),
             nfcDailyUsage = normalizeNfcDailyUsage(raw.nfcDailyUsage),
             dpcSuspendedPackages = normalizeDpcSuspendedPackages(raw.dpcSuspendedPackages),
+            dpcRestrictedPackages = normalizeDpcSuspendedPackages(raw.dpcRestrictedPackages),
             breakGlassUntilEpochMillis = raw.breakGlassUntilEpochMillis?.takeIf { it > 0L },
             stagedShadow = null,
         )

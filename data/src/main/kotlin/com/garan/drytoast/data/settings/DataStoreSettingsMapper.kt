@@ -16,9 +16,12 @@ import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
+import com.garan.drytoast.core.model.RestrictionValue
 import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.ThemeMode
+import com.garan.drytoast.core.restrictions.RestrictionsJson
 import com.garan.drytoast.core.settings.PersistedSettingsState
 import com.garan.drytoast.core.settings.SettingsNormalizer
 
@@ -55,12 +58,15 @@ internal object SettingsPreferenceKeys {
     val APP_ASSIGNMENTS = stringPreferencesKey("app_assignments")
     val CUSTOM_PROFILES = stringPreferencesKey("custom_profiles")
     val SAVED_TRIGGERS = stringPreferencesKey("saved_triggers")
+    val SAVED_URL_LISTS = stringPreferencesKey("saved_url_lists")
+    val BASE_APP_RESTRICTIONS = stringPreferencesKey("base_app_restrictions")
     val NFC_LATCHES = stringPreferencesKey("nfc_latches")
     val NFC_DAILY_USAGE = stringPreferencesKey("nfc_daily_usage")
     val STAGED_SHADOW = stringPreferencesKey("staged_shadow_settings")
     val STAGED_AT_BOOT_COUNT = intPreferencesKey("staged_at_boot_count")
     val SETTINGS_LOCKED = booleanPreferencesKey("settings_locked")
     val DPC_SUSPENDED_PACKAGES = stringPreferencesKey("dpc_suspended_packages")
+    val DPC_RESTRICTED_PACKAGES = stringPreferencesKey("dpc_restricted_packages")
 }
 
 internal class DataStoreSettingsMapper {
@@ -70,9 +76,16 @@ internal class DataStoreSettingsMapper {
     private var cachedQuickActions: List<InstalledApp> = emptyList()
     private var cachedAppAssignmentsRaw: String? = null
     private var cachedAppAssignments: Map<ComponentKey, AppAssignment> = emptyMap()
+    private var cachedSavedUrlListsRaw: String? = null
+    private var cachedSavedUrlLists: List<SavedUrlList> = emptyList()
+    private var cachedKnownUrlListIds: Set<String> = emptySet()
+    private var cachedBaseAppRestrictionsRaw: String? = null
+    private var cachedBaseAppRestrictionsKnownIds: Set<String> = emptySet()
+    private var cachedBaseAppRestrictions: Map<String, Map<String, RestrictionValue>> = emptyMap()
     private var cachedSavedTriggersRaw: String? = null
     private var cachedCustomProfilesRaw: String? = null
     private var cachedBreakGlassUid: String? = null
+    private var cachedProfilesKnownUrlListIds: Set<String> = emptySet()
     private var cachedMigratedTriggers: List<SavedTrigger> = emptyList()
     private var cachedMigratedProfiles: List<CustomProfile> = emptyList()
     private var cachedNfcLatchesRaw: String? = null
@@ -218,6 +231,22 @@ internal class DataStoreSettingsMapper {
             prefs[SettingsPreferenceKeys.APP_ASSIGNMENTS] =
                 DataStoreSettingsJsonCodec.serializeAppAssignments(nextSettings.baseProfile.appAssignments)
         }
+        if (prevSettings.baseProfile.appRestrictions != nextSettings.baseProfile.appRestrictions) {
+            val serialized = RestrictionsJson.encodeBaseRestrictions(nextSettings.baseProfile.appRestrictions)
+            if (serialized.isEmpty()) {
+                prefs.remove(SettingsPreferenceKeys.BASE_APP_RESTRICTIONS)
+            } else {
+                prefs[SettingsPreferenceKeys.BASE_APP_RESTRICTIONS] = serialized
+            }
+        }
+        if (prevSettings.savedUrlLists != nextSettings.savedUrlLists) {
+            val serialized = RestrictionsJson.encodeUrlLists(nextSettings.savedUrlLists)
+            if (serialized.isEmpty()) {
+                prefs.remove(SettingsPreferenceKeys.SAVED_URL_LISTS)
+            } else {
+                prefs[SettingsPreferenceKeys.SAVED_URL_LISTS] = serialized
+            }
+        }
         if (prevSettings.customProfiles != nextSettings.customProfiles ||
             prevSettings.savedTriggers != nextSettings.savedTriggers ||
             prevBreakGlassUid != nextBreakGlassUid
@@ -248,6 +277,14 @@ internal class DataStoreSettingsMapper {
                 prefs.remove(SettingsPreferenceKeys.DPC_SUSPENDED_PACKAGES)
             } else {
                 prefs[SettingsPreferenceKeys.DPC_SUSPENDED_PACKAGES] = serialized
+            }
+        }
+        if (prevSettings.dpcRestrictedPackages != nextSettings.dpcRestrictedPackages) {
+            val serialized = nextSettings.dpcRestrictedPackages.sorted().joinToString(";")
+            if (serialized.isEmpty()) {
+                prefs.remove(SettingsPreferenceKeys.DPC_RESTRICTED_PACKAGES)
+            } else {
+                prefs[SettingsPreferenceKeys.DPC_RESTRICTED_PACKAGES] = serialized
             }
         }
         if (prevSettings.breakGlassUntilEpochMillis != nextSettings.breakGlassUntilEpochMillis) {
@@ -321,6 +358,14 @@ internal class DataStoreSettingsMapper {
                 SettingsNormalizer.normalizeDpcSuspendedPackages(dpcSuspendedPackagesRaw.split(";").toSet())
             }.getOrDefault(emptySet())
         }
+        val dpcRestrictedPackagesRaw = prefs[SettingsPreferenceKeys.DPC_RESTRICTED_PACKAGES].orEmpty()
+        val dpcRestrictedPackages = if (dpcRestrictedPackagesRaw.isBlank()) {
+            emptySet()
+        } else {
+            runCatching {
+                SettingsNormalizer.normalizeDpcSuspendedPackages(dpcRestrictedPackagesRaw.split(";").toSet())
+            }.getOrDefault(emptySet())
+        }
 
         val defaultFriction = prefs[SettingsPreferenceKeys.DEFAULT_FRICTION]?.let { raw ->
             runCatching { FrictionChoice.valueOf(raw) }.getOrNull()
@@ -328,6 +373,8 @@ internal class DataStoreSettingsMapper {
 
         val quickActionsRaw = prefs[SettingsPreferenceKeys.QUICK_ACTIONS].orEmpty()
         val appAssignmentsRaw = prefs[SettingsPreferenceKeys.APP_ASSIGNMENTS].orEmpty()
+        val savedUrlListsRaw = prefs[SettingsPreferenceKeys.SAVED_URL_LISTS].orEmpty()
+        val baseAppRestrictionsRaw = prefs[SettingsPreferenceKeys.BASE_APP_RESTRICTIONS].orEmpty()
         val savedTriggersRaw = prefs[SettingsPreferenceKeys.SAVED_TRIGGERS].orEmpty()
         val customProfilesRaw = prefs[SettingsPreferenceKeys.CUSTOM_PROFILES].orEmpty()
         val nfcLatchesRaw = prefs[SettingsPreferenceKeys.NFC_LATCHES].orEmpty()
@@ -335,6 +382,8 @@ internal class DataStoreSettingsMapper {
 
         val quickActions: List<InstalledApp>
         val appAssignments: Map<ComponentKey, AppAssignment>
+        val savedUrlLists: List<SavedUrlList>
+        val baseAppRestrictions: Map<String, Map<String, RestrictionValue>>
         val migratedTriggers: List<SavedTrigger>
         val migratedProfiles: List<CustomProfile>
         val nfcLatches: Map<String, NfcLatchState>
@@ -365,10 +414,47 @@ internal class DataStoreSettingsMapper {
                 parsed
             }
 
+            val knownUrlListIds: Set<String>
+            if (savedUrlListsRaw == cachedSavedUrlListsRaw) {
+                savedUrlLists = cachedSavedUrlLists
+                knownUrlListIds = cachedKnownUrlListIds
+            } else {
+                val parsed = runCatching {
+                    SettingsNormalizer.normalizeUrlLists(
+                        RestrictionsJson.decodeUrlLists(savedUrlListsRaw, strict = false),
+                    )
+                }.getOrDefault(emptyList())
+                val ids = parsed.mapTo(HashSet()) { it.id }
+                cachedSavedUrlListsRaw = savedUrlListsRaw
+                cachedSavedUrlLists = parsed
+                cachedKnownUrlListIds = ids
+                savedUrlLists = parsed
+                knownUrlListIds = ids
+            }
+
+            baseAppRestrictions = if (baseAppRestrictionsRaw == cachedBaseAppRestrictionsRaw &&
+                knownUrlListIds == cachedBaseAppRestrictionsKnownIds
+            ) {
+                cachedBaseAppRestrictions
+            } else {
+                val parsed = runCatching {
+                    RestrictionsJson.decodeBaseRestrictions(
+                        raw = baseAppRestrictionsRaw,
+                        knownUrlListIds = knownUrlListIds,
+                        strict = false,
+                    )
+                }.getOrDefault(emptyMap())
+                cachedBaseAppRestrictionsRaw = baseAppRestrictionsRaw
+                cachedBaseAppRestrictionsKnownIds = knownUrlListIds
+                cachedBaseAppRestrictions = parsed
+                parsed
+            }
+
             val reservedBreakGlassUid = general.normalizedBreakGlassTagUid()
             if (savedTriggersRaw == cachedSavedTriggersRaw &&
                 customProfilesRaw == cachedCustomProfilesRaw &&
-                reservedBreakGlassUid == cachedBreakGlassUid
+                reservedBreakGlassUid == cachedBreakGlassUid &&
+                knownUrlListIds == cachedProfilesKnownUrlListIds
             ) {
                 migratedTriggers = cachedMigratedTriggers
                 migratedProfiles = cachedMigratedProfiles
@@ -376,13 +462,17 @@ internal class DataStoreSettingsMapper {
                 val (triggersList, profilesList) = runCatching {
                     SettingsNormalizer.migrateAndNormalizeTriggersAndProfiles(
                         triggers = DataStoreSettingsJsonCodec.deserializeSavedTriggers(savedTriggersRaw),
-                        profiles = DataStoreSettingsJsonCodec.deserializeCustomProfiles(customProfilesRaw),
+                        profiles = DataStoreSettingsJsonCodec.deserializeCustomProfiles(
+                            raw = customProfilesRaw,
+                            knownUrlListIds = knownUrlListIds,
+                        ),
                         reservedBreakGlassTagUid = reservedBreakGlassUid,
                     )
                 }.getOrElse { emptyList<SavedTrigger>() to emptyList<CustomProfile>() }
                 cachedSavedTriggersRaw = savedTriggersRaw
                 cachedCustomProfilesRaw = customProfilesRaw
                 cachedBreakGlassUid = reservedBreakGlassUid
+                cachedProfilesKnownUrlListIds = knownUrlListIds
                 cachedMigratedTriggers = triggersList
                 cachedMigratedProfiles = profilesList
                 migratedTriggers = triggersList
@@ -417,6 +507,7 @@ internal class DataStoreSettingsMapper {
                 defaultFriction = defaultFriction,
                 appAssignments = appAssignments,
                 quickActions = quickActions,
+                appRestrictions = baseAppRestrictions,
             )
         }.getOrElse { BaseProfileSettings(defaultFriction = defaultFriction, appAssignments = appAssignments) }
 
@@ -426,10 +517,12 @@ internal class DataStoreSettingsMapper {
                 baseProfile = baseProfile,
                 customProfiles = migratedProfiles,
                 savedTriggers = migratedTriggers,
+                savedUrlLists = savedUrlLists,
                 nfcLatches = nfcLatches,
                 nfcDailyUsage = nfcDailyUsage,
                 isSettingsLocked = isSettingsLocked,
                 dpcSuspendedPackages = dpcSuspendedPackages,
+                dpcRestrictedPackages = dpcRestrictedPackages,
                 breakGlassUntilEpochMillis = breakGlassUntilEpochMillis,
             )
         }.getOrElse {

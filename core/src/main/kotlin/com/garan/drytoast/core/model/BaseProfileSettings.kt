@@ -13,6 +13,7 @@ data class BaseProfileSettings(
     val defaultFriction: FrictionChoice = FrictionChoice.TYPED_INTENTION,
     val appAssignments: Map<ComponentKey, AppAssignment> = emptyMap(),
     val quickActions: List<InstalledApp> = emptyList(),
+    val appRestrictions: Map<String, Map<String, RestrictionValue>> = emptyMap(),
 ) {
     init {
         require(quickActions.size <= MAX_QUICK_ACTIONS) {

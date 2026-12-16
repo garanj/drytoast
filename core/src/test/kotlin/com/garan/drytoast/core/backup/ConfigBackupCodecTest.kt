@@ -15,7 +15,10 @@ import com.garan.drytoast.core.model.NfcTrigger
 import com.garan.drytoast.core.model.NfcTriggerMode
 import com.garan.drytoast.core.model.ProfileDefaultRule
 import com.garan.drytoast.core.model.ProfileTrigger
+import com.garan.drytoast.core.model.RestrictionOverride
+import com.garan.drytoast.core.model.RestrictionValue
 import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.ScheduleTrigger
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.ThemeMode
@@ -178,12 +181,12 @@ class ConfigBackupCodecTest {
 
         val root = Json.parseToJsonElement(encoded).jsonObject
         assertThat(root["format"]?.jsonPrimitive?.content).isEqualTo(ConfigBackupCodec.FORMAT_ID)
-        assertThat(root["version"]?.jsonPrimitive?.content).isEqualTo("1")
+        assertThat(root["version"]?.jsonPrimitive?.content).isEqualTo(ConfigBackupCodec.CURRENT_VERSION.toString())
         assertThat(root["encrypted"]?.jsonPrimitive?.content).isEqualTo("false")
         assertThat(root.containsKey("crypto")).isFalse()
 
         val decoded = fastCodec.decode(encoded)
-        assertThat(decoded).isEqualTo(ConfigImportResult.Success(original))
+        assertThat(decoded).isEqualTo(ConfigImportResult.Success(original, sourceVersion = 2))
     }
 
     @Test
@@ -257,7 +260,9 @@ class ConfigBackupCodecTest {
 
         val result = fastCodec.decode(handAuthored)
         assertThat(result).isInstanceOf(ConfigImportResult.Success::class.java)
-        val snapshot = (result as ConfigImportResult.Success).snapshot
+        val success = result as ConfigImportResult.Success
+        assertThat(success.sourceVersion).isEqualTo(1)
+        val snapshot = success.snapshot
         assertThat(snapshot.general.showUnlocks).isFalse()
         assertThat(snapshot.baseProfile.defaultFriction).isEqualTo(FrictionChoice.CARET_TRACING)
         assertThat(snapshot.baseProfile.appAssignments)
@@ -321,7 +326,7 @@ class ConfigBackupCodecTest {
             ConfigImportError.UNSUPPORTED_VERSION,
         )
         assertError(
-            fastCodec.decode("""{"format": "drytoast-config", "version": 2, "encrypted": false, "config": {}}"""),
+            fastCodec.decode("""{"format": "drytoast-config", "version": 3, "encrypted": false, "config": {}}"""),
             ConfigImportError.UNSUPPORTED_VERSION,
         )
     }
@@ -891,6 +896,212 @@ class ConfigBackupCodecTest {
             fastCodec.decode(encryptedCollision, passphrase = "secret"),
             ConfigImportError.INVALID_CONFIG_VALUES,
         )
+    }
+
+    // -------------------------------------------------------------------------
+    // Schema v2: Managed App Restrictions & v1/v2 AAD compatibility (D3)
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `v2 plaintext and encrypted round-trip preserves savedUrlLists and base and profile appRestrictions`() {
+        val urlList = SavedUrlList(
+            id = "list-distractions",
+            name = "Distractions",
+            entries = listOf("reddit.com", "youtube.com"),
+        )
+        val snapshot = richSnapshot().copy(
+            baseProfile = richSnapshot().baseProfile.copy(
+                appRestrictions = mapOf(
+                    "com.android.chrome" to mapOf(
+                        "ForceGoogleSafeSearch" to RestrictionValue.Bool(true),
+                        "URLBlocklist" to RestrictionValue.UrlListRefs(
+                            listIds = listOf(urlList.id),
+                            blockAll = false,
+                        ),
+                    ),
+                ),
+            ),
+            customProfiles = richSnapshot().customProfiles.mapIndexed { idx, profile ->
+                if (idx == 0) {
+                    profile.copy(
+                        appRestrictions = mapOf(
+                            "com.android.chrome" to mapOf(
+                                "URLBlocklist" to RestrictionOverride.Set(
+                                    RestrictionValue.UrlListRefs(listIds = listOf(urlList.id), blockAll = true),
+                                ),
+                                "ForceGoogleSafeSearch" to RestrictionOverride.Clear,
+                            ),
+                        ),
+                    )
+                } else {
+                    profile
+                }
+            },
+            savedUrlLists = listOf(urlList),
+        )
+
+        val plainEncoded = fastCodec.encode(snapshot, passphrase = null)
+        val plainDecoded = fastCodec.decode(plainEncoded) as ConfigImportResult.Success
+        assertThat(plainDecoded.sourceVersion).isEqualTo(2)
+        assertThat(plainDecoded.snapshot).isEqualTo(snapshot)
+
+        val encEncoded = fastCodec.encode(snapshot, passphrase = "v2-passphrase")
+        val encDecoded = fastCodec.decode(encEncoded, passphrase = "v2-passphrase") as ConfigImportResult.Success
+        assertThat(encDecoded.sourceVersion).isEqualTo(2)
+        assertThat(encDecoded.snapshot).isEqualTo(snapshot)
+    }
+
+    @Test
+    fun `v1 legacy encrypted backup decrypts with v1 AAD and reports sourceVersion 1`() {
+        val salt = ByteArray(16) { 7 }
+        val iv = ByteArray(12) { 9 }
+        val factory = SecretKeyFactory.getInstance(ConfigBackupCodec.KDF_ALGORITHM)
+        val keyBytes = factory.generateSecret(PBEKeySpec("legacy-pass".toCharArray(), salt, 1_000, 256)).encoded
+        val cipher = Cipher.getInstance(ConfigBackupCodec.CIPHER_TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(128, iv))
+        cipher.updateAAD("drytoast-config:v1".toByteArray(Charsets.UTF_8))
+        val plaintext = """{"general":{"showUnlocks":false}}"""
+        val ciphertext = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
+
+        val b64 = Base64.getEncoder()
+        val raw = """
+            {
+              "format": "drytoast-config",
+              "version": 1,
+              "encrypted": true,
+              "crypto": {
+                "kdf": "PBKDF2WithHmacSHA256",
+                "iterations": 1000,
+                "cipher": "AES/GCM/NoPadding",
+                "salt": "${b64.encodeToString(salt)}",
+                "iv": "${b64.encodeToString(iv)}",
+                "ciphertext": "${b64.encodeToString(ciphertext)}"
+              }
+            }
+        """.trimIndent()
+
+        val result = fastCodec.decode(raw, passphrase = "legacy-pass") as ConfigImportResult.Success
+        assertThat(result.sourceVersion).isEqualTo(1)
+        assertThat(result.snapshot.general.showUnlocks).isFalse()
+        assertThat(result.snapshot.savedUrlLists).isEmpty()
+    }
+
+    @Test
+    fun `tampering encrypted v2 envelope version field to 1 fails GCM AAD authentication`() {
+        val encodedV2 = fastCodec.encode(StagedSettingsSnapshot(), passphrase = "secret")
+        val root = Json.parseToJsonElement(encodedV2).jsonObject.toMutableMap()
+        root["version"] = JsonPrimitive(1)
+        val tampered = JsonObject(root).toString()
+
+        assertError(
+            fastCodec.decode(tampered, passphrase = "secret"),
+            ConfigImportError.INVALID_PASSPHRASE_OR_TAMPERED,
+        )
+    }
+
+    @Test
+    fun `strict v2 validation rejects dangling urlListId, blockAll on allowlist, wrong key, and denylisted targets`() {
+        // 1. Dangling urlListId in baseProfile
+        val danglingBase = """
+            {
+              "format": "drytoast-config",
+              "version": 2,
+              "encrypted": false,
+              "config": {
+                "baseProfile": {
+                  "appRestrictions": {
+                    "com.android.chrome": {
+                      "URLBlocklist": { "type": "url_list_refs", "listIds": ["missing-id"] }
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+        assertError(fastCodec.decode(danglingBase), ConfigImportError.INVALID_CONFIG_VALUES)
+
+        // 2. blockAll = true on URLAllowlist
+        val blockAllOnAllowlist = """
+            {
+              "format": "drytoast-config",
+              "version": 2,
+              "encrypted": false,
+              "config": {
+                "baseProfile": {
+                  "appRestrictions": {
+                    "com.android.chrome": {
+                      "URLAllowlist": { "type": "url_list_refs", "blockAll": true }
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+        assertError(fastCodec.decode(blockAllOnAllowlist), ConfigImportError.INVALID_CONFIG_VALUES)
+
+        // 3. UrlListRefs on non-URL key
+        val urlRefsOnWrongKey = """
+            {
+              "format": "drytoast-config",
+              "version": 2,
+              "encrypted": false,
+              "config": {
+                "savedUrlLists": [{ "id": "l1", "name": "L1", "entries": ["example.com"] }],
+                "baseProfile": {
+                  "appRestrictions": {
+                    "com.android.chrome": {
+                      "HomepageLocation": { "type": "url_list_refs", "listIds": ["l1"] }
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+        assertError(fastCodec.decode(urlRefsOnWrongKey), ConfigImportError.INVALID_CONFIG_VALUES)
+
+        // 4. Denylisted package (com.android.settings) and denylisted key (CloudManagementEnrollmentToken)
+        val denylistedPkg = """
+            {
+              "format": "drytoast-config",
+              "version": 2,
+              "encrypted": false,
+              "config": {
+                "baseProfile": {
+                  "appRestrictions": {
+                    "com.android.settings": {
+                      "someKey": { "type": "bool", "value": true }
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+        assertError(fastCodec.decode(denylistedPkg), ConfigImportError.INVALID_CONFIG_VALUES)
+
+        val denylistedKey = """
+            {
+              "format": "drytoast-config",
+              "version": 2,
+              "encrypted": false,
+              "config": {
+                "customProfiles": [
+                  {
+                    "id": "p1",
+                    "name": "P1",
+                    "appRestrictions": {
+                      "com.android.chrome": {
+                        "CloudManagementEnrollmentToken": {
+                          "op": "set",
+                          "value": { "type": "str", "value": "tok" }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+        """.trimIndent()
+        assertError(fastCodec.decode(denylistedKey), ConfigImportError.INVALID_CONFIG_VALUES)
     }
 
     // -------------------------------------------------------------------------

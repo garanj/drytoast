@@ -10,6 +10,7 @@ import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
 import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.settings.SettingsNormalizer
@@ -233,6 +234,17 @@ interface SettingsRepository {
     suspend fun deleteTrigger(triggerId: String) {}
 
     /**
+     * Inserts or updates a reusable named [SavedUrlList] for Managed App Restrictions.
+     */
+    suspend fun saveUrlList(list: SavedUrlList) {}
+
+    /**
+     * Atomically deletes [urlListId] and strips every reference to it from Base defaults and all
+     * CustomProfiles (D5: empty non-blockAll refs revert to Inherit / Not set).
+     */
+    suspend fun deleteUrlList(urlListId: String) {}
+
+    /**
      * Persists the active NFC trigger latch states ([NfcLatchState] keyed by [SavedTrigger.id])
      * and optional daily usage counters ([NfcDailyUsage] keyed by [SavedTrigger.id]).
      */
@@ -261,6 +273,12 @@ interface SettingsRepository {
      * Hardened Mode (Device Owner) controller so they can be unsuspended across process restarts.
      */
     suspend fun updateDpcSuspendedPackages(packages: Set<String>) {}
+
+    /**
+     * Persists the set of package names currently holding Dry Toast-managed App Restrictions
+     * (runtime-only; intentionally bypasses Settings Lock and Reboot-to-Apply).
+     */
+    suspend fun updateDpcRestrictedPackages(packages: Set<String>) {}
 
     /**
      * Persists or clears the active NFC Break-Glass expiry timestamp ([untilEpochMillis]).

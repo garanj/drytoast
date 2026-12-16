@@ -8,8 +8,10 @@ import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
 import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.port.PackageChangeEvent
+import com.garan.drytoast.core.restrictions.AppRestrictionResolver
 
 /**
  * Complete persisted state envelope pairing [DryToastSettings] with the optional OS boot counter
@@ -286,6 +288,56 @@ object SettingsStateReducer {
         )
     }
 
+    fun saveUrlList(
+        state: PersistedSettingsState,
+        currentBootCount: Int?,
+        list: SavedUrlList,
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { current ->
+        val trimmedId = list.id.trim()
+        val existingIndex = current.savedUrlLists.indexOfFirst { it.id.trim() == trimmedId }
+        val updated = if (existingIndex >= 0) {
+            current.savedUrlLists.toMutableList().apply { set(existingIndex, list) }
+        } else {
+            current.savedUrlLists + list
+        }
+        current.copy(savedUrlLists = SettingsNormalizer.normalizeUrlLists(updated))
+    }
+
+    /**
+     * Atomically deletes [urlListId] and strips every reference to it from Base defaults and all
+     * CustomProfiles (D5: empty non-blockAll refs revert to Inherit / Not set, never `Clear`).
+     */
+    fun deleteUrlList(
+        state: PersistedSettingsState,
+        currentBootCount: Int?,
+        urlListId: String,
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { current ->
+        val trimmedId = urlListId.trim()
+        val updatedLists = current.savedUrlLists.filter { it.id.trim() != trimmedId }
+        val updatedBase = current.baseProfile.copy(
+            appRestrictions = AppRestrictionResolver.removeUrlListFromBase(
+                baseRestrictions = current.baseProfile.appRestrictions,
+                urlListId = trimmedId,
+            ),
+        )
+        val updatedProfiles = current.customProfiles.map { profile ->
+            val updatedRestrictions = AppRestrictionResolver.removeUrlListFromProfile(
+                profileRestrictions = profile.appRestrictions,
+                urlListId = trimmedId,
+            )
+            if (updatedRestrictions == profile.appRestrictions) {
+                profile
+            } else {
+                profile.copy(appRestrictions = updatedRestrictions)
+            }
+        }
+        current.copy(
+            baseProfile = updatedBase,
+            customProfiles = updatedProfiles,
+            savedUrlLists = updatedLists,
+        )
+    }
+
     fun removeApps(
         state: PersistedSettingsState,
         currentBootCount: Int?,
@@ -375,6 +427,12 @@ object SettingsStateReducer {
         val normalized = SettingsNormalizer.normalizeDpcSuspendedPackages(packages)
         if (state.settings.dpcSuspendedPackages == normalized) return state
         return state.copy(settings = state.settings.copy(dpcSuspendedPackages = normalized))
+    }
+
+    fun updateDpcRestrictedPackages(state: PersistedSettingsState, packages: Set<String>): PersistedSettingsState {
+        val normalized = SettingsNormalizer.normalizeDpcSuspendedPackages(packages)
+        if (state.settings.dpcRestrictedPackages == normalized) return state
+        return state.copy(settings = state.settings.copy(dpcRestrictedPackages = normalized))
     }
 
     fun updateNfcLatches(
@@ -514,6 +572,7 @@ object SettingsStateReducer {
             baseProfile = SettingsNormalizer.normalizeBaseProfile(updated.baseProfile),
             customProfiles = migratedProfiles,
             savedTriggers = migratedTriggers,
+            savedUrlLists = SettingsNormalizer.normalizeUrlLists(updated.savedUrlLists),
             nfcLatches = reconciledLatches,
             nfcDailyUsage = prunedUsage,
             stagedShadow = null,

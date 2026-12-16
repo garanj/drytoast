@@ -40,6 +40,7 @@ data class CustomProfile(
     val trigger: ProfileTrigger? = ProfileTrigger.Schedule(),
     val activationRules: List<TriggerRule> = emptyList(),
     val appAssignments: Map<ComponentKey, AppAssignment> = emptyMap(),
+    val appRestrictions: Map<String, Map<String, RestrictionOverride>> = emptyMap(),
     val defaultRule: ProfileDefaultRule = ProfileDefaultRule.FALLTHROUGH,
     val frictionOverride: FrictionChoice? = null,
     val colorIndex: Int = 0,

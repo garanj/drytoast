@@ -16,7 +16,10 @@ import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.ProfileDefaultRule
 import com.garan.drytoast.core.model.ProfileTrigger
+import com.garan.drytoast.core.model.RestrictionOverride
+import com.garan.drytoast.core.model.RestrictionValue
 import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.ScheduleTrigger
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.ThemeMode
@@ -105,6 +108,11 @@ class StagedSettingsSnapshotParityTest {
                 ),
             ),
         )
+        val urlList = SavedUrlList(
+            id = "list_social",
+            name = "Social Media",
+            entries = listOf("reddit.com", "x.com"),
+        )
         val profile = CustomProfile(
             id = "prof_work",
             name = "Deep Work",
@@ -115,6 +123,14 @@ class StagedSettingsSnapshotParityTest {
             appAssignments = mapOf(
                 socialKey to AppAssignment.Blocked,
                 gamesKey to AppAssignment.Guarded(frictionOverride = FrictionChoice.DRAG_SORT),
+            ),
+            appRestrictions = mapOf(
+                "com.android.chrome" to mapOf(
+                    "URLBlocklist" to RestrictionOverride.Set(
+                        RestrictionValue.UrlListRefs(listIds = listOf(urlList.id), blockAll = false),
+                    ),
+                    "IncognitoModeAvailability" to RestrictionOverride.Clear,
+                ),
             ),
             defaultRule = ProfileDefaultRule.GUARD_ALL,
             frictionOverride = FrictionChoice.CARET_TRACING,
@@ -145,9 +161,16 @@ class StagedSettingsSnapshotParityTest {
                     socialKey to AppAssignment.Blocked,
                 ),
                 quickActions = listOf(InstalledApp(chromeKey, "Chrome")),
+                appRestrictions = mapOf(
+                    "com.android.chrome" to mapOf(
+                        "ForceGoogleSafeSearch" to RestrictionValue.Bool(true),
+                        "IncognitoModeAvailability" to RestrictionValue.IntVal(1),
+                    ),
+                ),
             ),
             customProfiles = listOf(profile),
             savedTriggers = listOf(trigger),
+            savedUrlLists = listOf(urlList),
         )
     }
 
@@ -226,6 +249,9 @@ class StagedSettingsSnapshotParityTest {
             assertThat(afterThemeEdit.editableSnapshot.general.hardenedOwnerName).isEqualTo("Staged Owner")
             assertThat(afterThemeEdit.editableSnapshot.baseProfile.defaultFriction).isEqualTo(FrictionChoice.DRAG_SORT)
             assertThat(afterThemeEdit.editableSnapshot.savedTriggers).isEqualTo(stagedCandidate.savedTriggers)
+            assertThat(afterThemeEdit.editableSnapshot.savedUrlLists).isEqualTo(stagedCandidate.savedUrlLists)
+            assertThat(afterThemeEdit.editableSnapshot.baseProfile.appRestrictions)
+                .isEqualTo(stagedCandidate.baseProfile.appRestrictions)
             assertThat(afterThemeEdit.editableSnapshot.customProfiles).isEqualTo(stagedCandidate.customProfiles)
 
             // 4. Boot-count unchanged keeps shadow staged; boot-count bump auto-promotes all fields
@@ -237,7 +263,10 @@ class StagedSettingsSnapshotParityTest {
             assertThat(afterPromotion.general.hardenedOwnerName).isEqualTo("Staged Owner")
             assertThat(afterPromotion.general.themeMode).isEqualTo(ThemeMode.SYSTEM)
             assertThat(afterPromotion.baseProfile.defaultFriction).isEqualTo(FrictionChoice.DRAG_SORT)
+            assertThat(afterPromotion.baseProfile.appRestrictions)
+                .isEqualTo(stagedCandidate.baseProfile.appRestrictions)
             assertThat(afterPromotion.savedTriggers).isEqualTo(stagedCandidate.savedTriggers)
+            assertThat(afterPromotion.savedUrlLists).isEqualTo(stagedCandidate.savedUrlLists)
             assertThat(afterPromotion.customProfiles).isEqualTo(stagedCandidate.customProfiles)
 
             // 5. Plaintext and encrypted ConfigBackupCodec round-trips preserve every field
