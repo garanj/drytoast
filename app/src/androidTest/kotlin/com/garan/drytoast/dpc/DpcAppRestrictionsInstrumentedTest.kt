@@ -6,7 +6,9 @@ import android.content.Context
 import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.garan.drytoast.core.model.AppRestrictionType
-import com.garan.drytoast.core.model.ResolvedRestrictionValue
+import com.garan.drytoast.core.model.BaseProfileSettings
+import com.garan.drytoast.core.model.RestrictionValue
+import com.garan.drytoast.core.model.SavedUrlList
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -22,9 +24,11 @@ import java.util.concurrent.atomic.AtomicReference
  * Real Device Owner instrumented test verifying end-to-end Managed App Restrictions delivery
  * against the bundled `fixtures/dummy-app` APK (`com.garan.drytoast.fixtures.dummy`):
  * 1. `RestrictionsManager.getManifestRestrictions` reads `res/xml/app_restrictions.xml`.
- * 2. `DevicePolicyManager.setApplicationRestrictions` delivers `Bool`, `IntVal`, `Str`, and
- *    `StrArray` values into `dummy-app`'s own `RestrictionsManager.getApplicationRestrictions()`.
- * 3. Clearing restrictions empties `dummy-app`'s active restrictions bundle.
+ * 2. Persisting `SavedUrlList` + `BaseProfileSettings.appRestrictions` and reconciling through
+ *    `DryToastAppContainer.reconcileDpcFromSettings()` delivers `Bool`, `IntVal`, `Str`,
+ *    `StrList`, and `UrlListRefs` into `dummy-app`'s own `RestrictionsManager.getApplicationRestrictions()`.
+ * 3. Clearing `BaseProfileSettings.appRestrictions` and reconciling empties `dummy-app`'s
+ *    active restrictions bundle and prunes `dpcRestrictedPackages`.
  */
 @RunWith(AndroidJUnit4::class)
 class DpcAppRestrictionsInstrumentedTest {
@@ -65,21 +69,26 @@ class DpcAppRestrictionsInstrumentedTest {
         assertThat(schema.first { it.key == "incognito_mode" }.type).isEqualTo(AppRestrictionType.CHOICE)
         assertThat(schema.first { it.key == "blocked_categories" }.type).isEqualTo(AppRestrictionType.MULTI_SELECT)
 
-        // 2. Push real restrictions via AndroidAppAccessController
-        val desired = mapOf(
-            dummyPkg to mapOf(
-                "safe_search" to ResolvedRestrictionValue.Bool(true),
-                "max_tabs" to ResolvedRestrictionValue.IntVal(3),
-                "homepage_url" to ResolvedRestrictionValue.Str("https://drytoast.app"),
-                "blocked_categories" to ResolvedRestrictionValue.StrArray(listOf("social", "video")),
-                "URLBlocklist" to ResolvedRestrictionValue.Str("""["reddit.com"]"""),
+        // 2. Persist URL list + Base appRestrictions and reconcile through the full runtime pipeline
+        val urlList = SavedUrlList(id = "social", name = "Social", entries = listOf("reddit.com"))
+        container.settingsRepository.saveUrlList(urlList)
+        container.settingsRepository.updateBaseProfile(
+            BaseProfileSettings(
+                appRestrictions = mapOf(
+                    dummyPkg to mapOf(
+                        "safe_search" to RestrictionValue.Bool(true),
+                        "max_tabs" to RestrictionValue.IntVal(3),
+                        "homepage_url" to RestrictionValue.Str("https://drytoast.app"),
+                        "blocked_categories" to RestrictionValue.StrList(listOf("social", "video")),
+                        "URLBlocklist" to RestrictionValue.UrlListRefs(
+                            listIds = listOf(urlList.id),
+                            blockAll = false,
+                        ),
+                    ),
+                ),
             ),
         )
-        val managed = container.appAccessController.reconcileAppRestrictions(
-            effectiveRestrictions = desired,
-            defaultDialerPackage = container.dialerPackageResolver(),
-        )
-        assertThat(managed).containsExactly(dummyPkg)
+        container.reconcileDpcFromSettings(refreshLocationOnGeo = false)
         assertThat(container.settingsRepository.getSettings().dpcRestrictedPackages).containsExactly(dummyPkg)
 
         // 3. Probe dummy-app's own RestrictionsManager.getApplicationRestrictions() via ordered broadcast
@@ -93,12 +102,9 @@ class DpcAppRestrictionsInstrumentedTest {
             .containsExactly("social", "video")
             .inOrder()
 
-        // 4. Clear restrictions and verify dummy-app receives an empty Bundle
-        val afterClear = container.appAccessController.reconcileAppRestrictions(
-            effectiveRestrictions = emptyMap(),
-            defaultDialerPackage = container.dialerPackageResolver(),
-        )
-        assertThat(afterClear).isEmpty()
+        // 4. Clear restrictions in SettingsRepository and verify dummy-app receives an empty Bundle
+        container.settingsRepository.updateBaseProfile(BaseProfileSettings())
+        container.reconcileDpcFromSettings(refreshLocationOnGeo = false)
         assertThat(container.settingsRepository.getSettings().dpcRestrictedPackages).isEmpty()
         val clearedJson = probeDummyAppRestrictions(context, dummyPkg)
         assertThat(clearedJson.length()).isEqualTo(0)
