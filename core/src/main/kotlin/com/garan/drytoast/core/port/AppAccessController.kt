@@ -3,6 +3,7 @@ package com.garan.drytoast.core.port
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.FrictionPolicy
+import com.garan.drytoast.core.model.ResolvedRestrictionValue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -124,6 +125,23 @@ interface AppAccessController {
      * Returns `true` if successfully applied; `false` if unsupported or not in DPC mode.
      */
     suspend fun setPackagesSuspended(components: Set<ComponentKey>, suspended: Boolean): Boolean = false
+
+    /**
+     * Reconciles OS-level Managed App Restrictions (`setApplicationRestrictions`) against
+     * [effectiveRestrictions] resolved by the cascading profile engine.
+     *
+     * Invariants:
+     * 1. No-op when [isDeviceOwner] is `false`.
+     * 2. Never pushes restrictions to [defaultDialerPackage], Dry Toast itself, or denylisted system packages.
+     * 3. Uses OS read-back (`getApplicationRestrictions`) as the diff baseline and tracks managed
+     *    packages write-ahead so deactivated/cleared packages always receive an empty `Bundle()`.
+     *
+     * @return The set of package names currently holding Dry Toast-managed restrictions after reconciliation.
+     */
+    suspend fun reconcileAppRestrictions(
+        effectiveRestrictions: Map<String, Map<String, ResolvedRestrictionValue>>,
+        defaultDialerPackage: String,
+    ): Set<String> = emptySet()
 
     /**
      * Cleanly deactivates Hardened Mode (triggered via ADB broadcast from a computer):

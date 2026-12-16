@@ -1,11 +1,13 @@
-# Active Task: #299 PR0 — Prep for Managed App Restrictions (#340)
+# Active Task: #299 PR1 — Managed App Restrictions `:core` Engine (#344)
 
-- **Issue:** [#340](https://github.com/garanj/drytoast/issues/340) (Sub-issue of [#299](https://github.com/garanj/drytoast/issues/299))
-- **Branch:** `refactor/340-app-restrictions-prep`
+- **Issue:** [#344](https://github.com/garanj/drytoast/issues/344) (Sub-issue of [#299](https://github.com/garanj/drytoast/issues/299))
+- **Branch:** `feat/344-app-restrictions-core`
 - **Status:** In Progress
 
-## Scope (Zero Behavior Change)
-1. Refactor `DryToastSettings.hasSameConfigurationAs` to use `StagedSettingsSnapshot` data-class equality + add reflection-driven `StagedSettingsSnapshotParityTest` (P0-1 foundation).
-2. Split `ConfigBackupCodec.kt` into `ConfigBackupCodec.kt`, `ConfigBackupCrypto.kt`, and `ConfigBackupDtos.kt`.
-3. Extract `SettingsUiState.kt` from `SettingsViewModel.kt`.
-4. Add shared `FakeAppAccessController` and `AppAccessControllerContractTest` executed against both `FakeAppAccessController` and `AndroidAppAccessController`.
+## Scope (Pure Kotlin `:core`, Zero `android.*` Imports)
+1. Domain models (`SavedUrlList`, `RestrictionValue`, `RestrictionOverride`, `ResolvedRestrictionValue`, `AppRestrictionType`, `AppRestrictionDefinition`) & `AppRestrictionSchemaSource` port.
+2. Hard aggregate caps (`AppRestrictionLimits`), package & key denylists (`AppRestrictionDenylist`, D4), and `UrlListPasteNormalizer`.
+3. Pure `AppRestrictionResolver` (top-wins cascade, D1 coupled URL pair, D2 `ALLOW_ALL`, Break-Glass short-circuit, D5 `withoutUrlList`, 1,000-entry Chromium union cap).
+4. Single shared `RestrictionsJson` (strict import mode + lenient storage mode).
+5. Default no-op `reconcileAppRestrictions` on `AppAccessController`.
+6. Comprehensive unit tests + 1,000-case seeded property/fuzz tests.
