@@ -16,7 +16,7 @@ Dry Toast (`com.garan.drytoast`) is a free, open-source, text-only Android launc
   <img src="docs/play-store/phone/02_search_dark_1080x1920.png" width="180" alt="Dry Toast Fuzzy Search" />
 </p>
 
-## Technical Facts & Press Info
+## Technical Info
 
 | | |
 | :--- | :--- |
@@ -25,7 +25,7 @@ Dry Toast (`com.garan.drytoast`) is a free, open-source, text-only Android launc
 | **Network & Privacy** | Zero `INTERNET` permission · `android:allowBackup="false"` · zero telemetry |
 | **Blocking Architecture** | Zero `AccessibilityService` · Intent Gatekeeper + optional Device Owner (`setPackagesSuspended`) & offline WebUSB console |
 | **Memory Footprint** | < 35 MB Total PSS (35,000 KB CI-enforced ceiling) |
-| **Press Assets** | Clean Dark OLED & Light/E-Ink screenshots (phone, tablet, foldable) in [`docs/play-store/`](docs/play-store/) · [2-min demo video](https://youtu.be/Q0iMEhKauEY) |
+| **Screenshots** | Clean Dark OLED & Light/E-Ink renders (phone, tablet, foldable) in [`docs/play-store/`](docs/play-store/) · [2-min demo video](https://youtu.be/Q0iMEhKauEY) |
 
 ---
 
