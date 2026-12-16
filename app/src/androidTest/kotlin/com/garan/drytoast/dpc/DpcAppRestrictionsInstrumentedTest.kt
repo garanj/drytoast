@@ -1,19 +1,17 @@
 package com.garan.drytoast.dpc
 
-import android.app.admin.DevicePolicyManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
-import com.garan.drytoast.DryToastAppContainer
 import com.garan.drytoast.core.model.AppRestrictionType
 import com.garan.drytoast.core.model.ResolvedRestrictionValue
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
-import org.junit.Assume.assumeTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
@@ -22,31 +20,34 @@ import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Real Device Owner instrumented test verifying end-to-end Managed App Restrictions delivery
- * against the `fixtures/dummy-app` APK (`com.garan.drytoast.fixtures.dummy`):
+ * against the bundled `fixtures/dummy-app` APK (`com.garan.drytoast.fixtures.dummy`):
  * 1. `RestrictionsManager.getManifestRestrictions` reads `res/xml/app_restrictions.xml`.
  * 2. `DevicePolicyManager.setApplicationRestrictions` delivers `Bool`, `IntVal`, `Str`, and
  *    `StrArray` values into `dummy-app`'s own `RestrictionsManager.getApplicationRestrictions()`.
  * 3. Clearing restrictions empties `dummy-app`'s active restrictions bundle.
- *
- * Skips automatically via `Assume.assumeTrue` during non-Device-Owner functional runs; executed
- * with active Device Owner by `scripts/test-emulator-dpc-restrictions.sh`.
  */
 @RunWith(AndroidJUnit4::class)
 class DpcAppRestrictionsInstrumentedTest {
 
-    private val dummyPkg = "com.garan.drytoast.fixtures.dummy"
+    private lateinit var support: HardenedModeEmulatorTestSupport
     private val probeAction = "com.garan.drytoast.fixtures.dummy.PROBE_RESTRICTIONS"
+
+    @Before
+    fun setUp() {
+        support = HardenedModeEmulatorTestSupport()
+        support.setUpDeviceOwnerAndDummyApp()
+    }
+
+    @After
+    fun tearDown() {
+        support.tearDownDeviceOwnerAndDummyApp()
+    }
 
     @Test
     fun deviceOwner_readsManifestSchema_deliversAllTypes_andClearsRestrictionsOnDummyApp() = runBlocking {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-        assumeTrue(
-            "Requires Dry Toast to be active Device Owner (run via scripts/test-emulator-dpc-restrictions.sh)",
-            dpm.isDeviceOwnerApp(context.packageName),
-        )
-
-        val container = DryToastAppContainer.from(context)
+        val context = support.targetContext
+        val container = support.container
+        val dummyPkg = support.dummyPackage
 
         // 1. Verify real RestrictionsManager.getManifestRestrictions parsing
         val schema = container.appRestrictionSchemaSource.getRestrictionsForPackage(dummyPkg)
@@ -82,7 +83,7 @@ class DpcAppRestrictionsInstrumentedTest {
         assertThat(container.settingsRepository.getSettings().dpcRestrictedPackages).containsExactly(dummyPkg)
 
         // 3. Probe dummy-app's own RestrictionsManager.getApplicationRestrictions() via ordered broadcast
-        val appliedJson = probeDummyAppRestrictions(context)
+        val appliedJson = probeDummyAppRestrictions(context, dummyPkg)
         assertThat(appliedJson.getBoolean("safe_search")).isTrue()
         assertThat(appliedJson.getInt("max_tabs")).isEqualTo(3)
         assertThat(appliedJson.getString("homepage_url")).isEqualTo("https://drytoast.app")
@@ -99,11 +100,11 @@ class DpcAppRestrictionsInstrumentedTest {
         )
         assertThat(afterClear).isEmpty()
         assertThat(container.settingsRepository.getSettings().dpcRestrictedPackages).isEmpty()
-        val clearedJson = probeDummyAppRestrictions(context)
+        val clearedJson = probeDummyAppRestrictions(context, dummyPkg)
         assertThat(clearedJson.length()).isEqualTo(0)
     }
 
-    private fun probeDummyAppRestrictions(context: Context): JSONObject {
+    private fun probeDummyAppRestrictions(context: Context, dummyPkg: String): JSONObject {
         val latch = CountDownLatch(1)
         val payload = AtomicReference<String?>(null)
         val intent = Intent(probeAction).apply {
