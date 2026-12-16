@@ -1,17 +1,14 @@
 package com.garan.drytoast.ui.settings
 
-import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.garan.drytoast.core.backup.ConfigBackupCodec
 import com.garan.drytoast.core.backup.ConfigImportError
 import com.garan.drytoast.core.backup.ConfigImportResult
 import com.garan.drytoast.core.model.AppAssignment
-import com.garan.drytoast.core.model.AppShortcut
 import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.FrictionChoice
-import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.ThemeMode
@@ -19,7 +16,6 @@ import com.garan.drytoast.core.port.AppAccessController
 import com.garan.drytoast.core.port.NoOpAppAccessController
 import com.garan.drytoast.core.port.PackageIndexSource
 import com.garan.drytoast.core.port.SettingsRepository
-import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
@@ -33,35 +29,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
-
-sealed interface ConfigImportOutcome {
-    data class Success(val stagedForReboot: Boolean) : ConfigImportOutcome
-    data object PassphraseRequired : ConfigImportOutcome
-    data object SettingsLocked : ConfigImportOutcome
-    data class Error(val reason: ConfigImportError, val detail: String) : ConfigImportOutcome
-}
-
-@Immutable
-data class SettingsUiState(
-    val general: GeneralSettings = GeneralSettings(),
-    val baseProfile: BaseProfileSettings = BaseProfileSettings(),
-    val customProfiles: ImmutableList<com.garan.drytoast.core.model.CustomProfile> = persistentListOf(),
-    val savedTriggers: ImmutableList<SavedTrigger> = persistentListOf(),
-    val availableApps: ImmutableList<InstalledApp> = persistentListOf(),
-    val availableShortcuts: ImmutableList<AppShortcut> = persistentListOf(),
-    val defaultDialerPackage: String = "",
-    val isLoading: Boolean = true,
-    val isSettingsLoaded: Boolean = false,
-    val hasPendingRebootChanges: Boolean = false,
-    val isRequireRebootActiveOnLive: Boolean = false,
-    val isSettingsLocked: Boolean = false,
-    val showRoleRequiredWarning: Boolean = false,
-    val isHardenedModeActive: Boolean = false,
-    val breakGlassUntilEpochMillis: Long? = null,
-    val showImportPassphraseSheet: Boolean = false,
-    val hasImportPassphraseError: Boolean = false,
-    val isImportWorking: Boolean = false,
-)
 
 class SettingsViewModel(
     private val packageIndexSource: PackageIndexSource,

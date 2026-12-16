@@ -64,12 +64,15 @@ data class DryToastSettings(
 
     /**
      * Returns `true` if [snapshot] has the exact same user-configurable settings as the active live configuration.
+     *
+     * Delegates to [StagedSettingsSnapshot] data-class equality after normalizing runtime-only flags so
+     * any future field added to [StagedSettingsSnapshot] is compared automatically.
      */
-    fun hasSameConfigurationAs(snapshot: StagedSettingsSnapshot): Boolean =
-        general.hasSameConfigurationAs(snapshot.general) &&
-            baseProfile == snapshot.baseProfile &&
-            customProfiles == snapshot.customProfiles &&
-            savedTriggers == snapshot.savedTriggers
+    fun hasSameConfigurationAs(snapshot: StagedSettingsSnapshot): Boolean = toStagedSnapshot().copy(
+        general = general.normalizedConfig().withRuntimeFlagsFrom(snapshot.general),
+    ) == snapshot.copy(
+        general = snapshot.general.normalizedConfig(),
+    )
 
     /**
      * `true` when [stagedShadow] is present and differs from the active live configuration.

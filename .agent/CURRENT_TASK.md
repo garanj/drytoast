@@ -1,11 +1,11 @@
-# Active Task: README Visuals & Technical Facts Refresh (#337)
+# Active Task: #299 PR0 — Prep for Managed App Restrictions (#340)
 
-- **Issue:** [#337](https://github.com/garanj/drytoast/issues/337)
-- **Branch:** `feat/337-readme-press-facts`
-- **Status:** In Review
+- **Issue:** [#340](https://github.com/garanj/drytoast/issues/340) (Sub-issue of [#299](https://github.com/garanj/drytoast/issues/299))
+- **Branch:** `refactor/340-app-restrictions-prep`
+- **Status:** In Progress
 
-## Scope
-- Condense top link list in `README.md` into a compact single-line bar.
-- Point top screenshot strip to auto-maintained `v0.6.1` `docs/play-store/phone/` Dark OLED & Light/E-Ink renders.
-- Add `Technical Facts & Press Info` table with verifiable manifest/APK/CI metrics and direct press screenshot links.
-- Align documented Total PSS ceiling with the 35,000 KB (< 35 MB) CI gate.
+## Scope (Zero Behavior Change)
+1. Refactor `DryToastSettings.hasSameConfigurationAs` to use `StagedSettingsSnapshot` data-class equality + add reflection-driven `StagedSettingsSnapshotParityTest` (P0-1 foundation).
+2. Split `ConfigBackupCodec.kt` into `ConfigBackupCodec.kt`, `ConfigBackupCrypto.kt`, and `ConfigBackupDtos.kt`.
+3. Extract `SettingsUiState.kt` from `SettingsViewModel.kt`.
+4. Add shared `FakeAppAccessController` and `AppAccessControllerContractTest` executed against both `FakeAppAccessController` and `AndroidAppAccessController`.
