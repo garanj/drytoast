@@ -22,6 +22,10 @@ cleanup() {
 trap cleanup EXIT
 
 echo "==> Step 1: Installing fixture dummy-app, debug APK, and androidTest APK..."
+# Prior upgrade-hop test leaves the release APK (versionCode=999999) installed; remove it first
+# so the debug APK + androidTest APK install cleanly with matching debug signing keys.
+adb uninstall "${APP_PKG}" >/dev/null 2>&1 || true
+adb uninstall "${APP_PKG}.test" >/dev/null 2>&1 || true
 adb install -r -g fixtures/dummy-app/build/outputs/apk/debug/dummy-app-debug.apk
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
