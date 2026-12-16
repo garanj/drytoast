@@ -58,6 +58,8 @@ object SettingsTestTags {
     const val THEME_MODE_SYSTEM = "settings_theme_mode_system"
     const val NAV_PROFILES = "settings_nav_profiles"
     const val NAV_CONFIGURE_APPS = "settings_nav_configure_apps"
+    const val NAV_MANAGED_APPS = "settings_nav_managed_apps"
+    const val NAV_URL_LISTS = "settings_nav_url_lists"
     const val ADD_QUICK_ACTION = "settings_add_quick_action"
     const val ADD_QUICK_ACTION_SHEET = "settings_add_quick_action_sheet"
     const val ADD_QUICK_ACTION_SEARCH_INPUT = "settings_add_quick_action_search_input"
@@ -118,6 +120,8 @@ fun DryToastSettingsScreen(
     onNavigateToProfiles: () -> Unit = {},
     onNavigateToHardenedMode: () -> Unit = {},
     onNavigateToBreakGlass: () -> Unit = {},
+    onNavigateToManagedApps: () -> Unit = {},
+    onNavigateToUrlLists: () -> Unit = {},
     onUpdateThemeMode: (ThemeMode) -> Unit = {},
     onUpdateShowDialerIcon: (Boolean) -> Unit = {},
     onUpdateShowHelpIcon: (Boolean) -> Unit = {},
@@ -143,6 +147,9 @@ fun DryToastSettingsScreen(
     isImportWorking: Boolean = false,
     onSubmitImportPassphrase: (String) -> Unit = {},
     onDismissImportPassphraseSheet: () -> Unit = {},
+    showImportV1WarningDialog: Boolean = false,
+    onConfirmImportV1Overwrite: () -> Unit = {},
+    onDismissImportV1Warning: () -> Unit = {},
     backupStatusMessage: String? = null,
     onClearBackupStatusMessage: () -> Unit = {},
     onOpenQuickActionPicker: () -> Unit = {},
@@ -303,6 +310,17 @@ fun DryToastSettingsScreen(
                         isSelected = isMasterPane && selectedDetail == SettingsDetailSection.CONFIGURE_APPS,
                         testTag = SettingsTestTags.NAV_CONFIGURE_APPS,
                         onClick = onNavigateToConfigureApps,
+                    )
+                }
+
+                if (uiState.isHardenedModeActive) {
+                    settingsManagedAppRestrictionsItems(
+                        configuredAppsCount = uiState.baseProfile.appRestrictions.size,
+                        urlListCount = uiState.savedUrlLists.size,
+                        isMasterPane = isMasterPane,
+                        selectedDetail = selectedDetail,
+                        onNavigateToManagedApps = onNavigateToManagedApps,
+                        onNavigateToUrlLists = onNavigateToUrlLists,
                     )
                 }
 
@@ -549,6 +567,13 @@ fun DryToastSettingsScreen(
             isWorking = isImportWorking,
             onDismiss = onDismissImportPassphraseSheet,
             onSubmitPassphrase = onSubmitImportPassphrase,
+        )
+    }
+
+    if (showImportV1WarningDialog) {
+        ConfirmImportV1OverwriteDialog(
+            onConfirm = onConfirmImportV1Overwrite,
+            onDismiss = onDismissImportV1Warning,
         )
     }
 

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -243,4 +244,41 @@ internal fun ImportPassphraseBottomSheet(
             }
         }
     }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun ConfirmImportV1OverwriteDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier
+            .semantics { testTagsAsResourceId = true }
+            .testTag(RestrictionsTestTags.IMPORT_V1_WARNING_DIALOG),
+        title = {
+            Text(text = stringResource(R.string.backup_import_v1_warning_title))
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.backup_import_v1_warning_body),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                modifier = Modifier.testTag(RestrictionsTestTags.IMPORT_V1_WARNING_CONFIRM),
+            ) {
+                Text(text = stringResource(R.string.backup_import_v1_warning_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag(RestrictionsTestTags.IMPORT_V1_WARNING_CANCEL),
+            ) {
+                Text(text = stringResource(R.string.action_cancel))
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    )
 }

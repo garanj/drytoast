@@ -1693,4 +1693,118 @@ class DryToastScreenshotTest {
         }
         verifyAndArchiveSnapshot("caret_tracing_light.png")
     }
+
+    @Test
+    fun snapshotManagedAppsScreen() {
+        val managedApps = persistentListOf(
+            com.garan.drytoast.core.port.ManagedAppSchemaSummary("com.android.chrome", "Chrome", 18),
+            com.garan.drytoast.core.port.ManagedAppSchemaSummary("org.mozilla.firefox", "Firefox", 6),
+        )
+        composeTestRule.setContent {
+            DryToastTheme {
+                com.garan.drytoast.ui.settings.ManagedAppsScreen(
+                    managedApps = managedApps,
+                    configuredCountByPackage = mapOf("com.android.chrome" to 3),
+                    onSelectApp = { _, _ -> },
+                    onNavigateToUrlLists = {},
+                    onBack = {},
+                )
+            }
+        }
+        verifyAndArchiveSnapshot("managed_apps_screen.png")
+    }
+
+    @Test
+    fun snapshotAppRestrictionEditorScreen() {
+        val socialList = com.garan.drytoast.core.model.SavedUrlList(
+            id = "social",
+            name = "Social Media",
+            entries = listOf("reddit.com", "x.com", "instagram.com"),
+        )
+        val newsList = com.garan.drytoast.core.model.SavedUrlList(
+            id = "news",
+            name = "News",
+            entries = listOf("bbc.co.uk", "news.ycombinator.com"),
+        )
+        val defs = persistentListOf(
+            com.garan.drytoast.core.model.AppRestrictionDefinition(
+                key = "URLBlocklist",
+                type = com.garan.drytoast.core.model.AppRestrictionType.STRING,
+                title = "Block access to a list of URLs",
+                description = "Prevent browsing specific domains or all sites.",
+            ),
+            com.garan.drytoast.core.model.AppRestrictionDefinition(
+                key = "IncognitoModeAvailability",
+                type = com.garan.drytoast.core.model.AppRestrictionType.CHOICE,
+                title = "Incognito mode availability",
+                description = "Control whether private browsing tabs can be opened.",
+                choiceEntries = listOf("Enabled", "Disabled", "Forced"),
+                choiceValues = listOf("0", "1", "2"),
+            ),
+            com.garan.drytoast.core.model.AppRestrictionDefinition(
+                key = "ForceGoogleSafeSearch",
+                type = com.garan.drytoast.core.model.AppRestrictionType.BOOLEAN,
+                title = "Force Google SafeSearch",
+            ),
+        )
+        composeTestRule.setContent {
+            DryToastTheme {
+                com.garan.drytoast.ui.settings.AppRestrictionEditorScreen(
+                    appLabel = "Chrome",
+                    packageName = "com.android.chrome",
+                    definitions = defs,
+                    baseValues = mapOf(
+                        "URLBlocklist" to com.garan.drytoast.core.model.RestrictionValue.UrlListRefs(
+                            listIds = listOf("social"),
+                            blockAll = false,
+                        ),
+                        "IncognitoModeAvailability" to com.garan.drytoast.core.model.RestrictionValue.Choice("1"),
+                    ),
+                    profileOverrides = emptyMap(),
+                    savedUrlLists = persistentListOf(socialList, newsList),
+                    onUpdateBaseValue = { _, _ -> },
+                    onUpdateProfileOverride = { _, _ -> },
+                    onNavigateToUrlLists = {},
+                    onBack = {},
+                )
+            }
+        }
+        verifyAndArchiveSnapshot("app_restriction_editor_screen.png")
+    }
+
+    @Test
+    fun snapshotUrlListsScreen() {
+        val socialList = com.garan.drytoast.core.model.SavedUrlList(
+            id = "social",
+            name = "Social Media",
+            entries = listOf("reddit.com", "x.com", "instagram.com"),
+        )
+        val newsList = com.garan.drytoast.core.model.SavedUrlList(
+            id = "news",
+            name = "News",
+            entries = listOf("bbc.co.uk", "news.ycombinator.com"),
+        )
+        val base = com.garan.drytoast.core.model.BaseProfileSettings(
+            appRestrictions = mapOf(
+                "com.android.chrome" to mapOf(
+                    "URLBlocklist" to com.garan.drytoast.core.model.RestrictionValue.UrlListRefs(
+                        listIds = listOf("social"),
+                    ),
+                ),
+            ),
+        )
+        composeTestRule.setContent {
+            DryToastTheme {
+                com.garan.drytoast.ui.settings.UrlListsScreen(
+                    urlLists = persistentListOf(socialList, newsList),
+                    baseProfile = base,
+                    customProfiles = persistentListOf(),
+                    onSaveUrlList = {},
+                    onDeleteUrlList = {},
+                    onBack = {},
+                )
+            }
+        }
+        verifyAndArchiveSnapshot("url_lists_screen.png")
+    }
 }

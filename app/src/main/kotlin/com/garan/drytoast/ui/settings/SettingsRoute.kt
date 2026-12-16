@@ -45,6 +45,8 @@ internal fun SettingsRoute(
     onApplyPureBlackWallpaperAsync: suspend () -> Boolean,
     onSendFeedback: () -> Unit,
     hapticEngine: HapticEngine = NoOpHapticEngine,
+    onNavigateToManagedApps: () -> Unit = {},
+    onNavigateToUrlLists: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val showRateOnPlay = remember(context) { PlayStoreIntentFactory.isPlayStoreAvailable(context) }
@@ -120,7 +122,9 @@ internal fun SettingsRoute(
                         },
                     )
                 }
-                is ConfigImportOutcome.PassphraseRequired -> Unit
+                is ConfigImportOutcome.PassphraseRequired,
+                is ConfigImportOutcome.ConfirmV1Overwrite,
+                -> Unit
                 is ConfigImportOutcome.SettingsLocked -> {
                     backupStatusMessage = resources.getString(R.string.backup_import_locked)
                 }
@@ -145,6 +149,8 @@ internal fun SettingsRoute(
         onNavigateToProfiles = onNavigateToProfiles,
         onNavigateToHardenedMode = onNavigateToHardenedMode,
         onNavigateToBreakGlass = onNavigateToBreakGlass,
+        onNavigateToManagedApps = onNavigateToManagedApps,
+        onNavigateToUrlLists = onNavigateToUrlLists,
         onUpdateThemeMode = settingsViewModel::updateThemeMode,
         onUpdateShowUnlocks = settingsViewModel::updateShowUnlocks,
         onUpdateShowRest = settingsViewModel::updateShowRest,
@@ -195,7 +201,9 @@ internal fun SettingsRoute(
                             },
                         )
                     }
-                    is ConfigImportOutcome.PassphraseRequired -> Unit
+                    is ConfigImportOutcome.PassphraseRequired,
+                    is ConfigImportOutcome.ConfirmV1Overwrite,
+                    -> Unit
                     is ConfigImportOutcome.SettingsLocked -> {
                         backupStatusMessage = resources.getString(R.string.backup_import_locked)
                     }
@@ -208,6 +216,33 @@ internal fun SettingsRoute(
             }
         },
         onDismissImportPassphraseSheet = settingsViewModel::dismissImportPassphraseSheet,
+        showImportV1WarningDialog = settingsUiState.showImportV1WarningDialog,
+        onConfirmImportV1Overwrite = {
+            coroutineScope.launch {
+                val outcome = settingsViewModel.confirmPendingV1Import() ?: return@launch
+                when (outcome) {
+                    is ConfigImportOutcome.Success -> {
+                        backupStatusMessage = resources.getString(
+                            if (outcome.stagedForReboot) {
+                                R.string.backup_import_staged
+                            } else {
+                                R.string.backup_import_success
+                            },
+                        )
+                    }
+                    is ConfigImportOutcome.SettingsLocked -> {
+                        backupStatusMessage = resources.getString(R.string.backup_import_locked)
+                    }
+                    is ConfigImportOutcome.Error -> {
+                        backupStatusMessage = formatImportError(resources, outcome.reason, outcome.detail)
+                    }
+                    is ConfigImportOutcome.PassphraseRequired,
+                    is ConfigImportOutcome.ConfirmV1Overwrite,
+                    -> Unit
+                }
+            }
+        },
+        onDismissImportV1Warning = settingsViewModel::dismissPendingV1Import,
         backupStatusMessage = backupStatusMessage,
         onClearBackupStatusMessage = { backupStatusMessage = null },
         onOpenQuickActionPicker = settingsViewModel::ensureLoaded,
