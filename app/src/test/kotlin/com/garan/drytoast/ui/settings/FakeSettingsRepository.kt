@@ -8,6 +8,7 @@ import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
 import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.port.SettingsRepository
 import com.garan.drytoast.core.settings.SettingsStateReducer
@@ -122,6 +123,14 @@ class FakeSettingsRepository(
         persistedState.update { state -> SettingsStateReducer.deleteTrigger(state, bootCountProvider(), triggerId) }
     }
 
+    override suspend fun saveUrlList(list: SavedUrlList) {
+        persistedState.update { state -> SettingsStateReducer.saveUrlList(state, bootCountProvider(), list) }
+    }
+
+    override suspend fun deleteUrlList(urlListId: String) {
+        persistedState.update { state -> SettingsStateReducer.deleteUrlList(state, bootCountProvider(), urlListId) }
+    }
+
     override suspend fun discardPendingChanges() {
         persistedState.update(SettingsStateReducer::discardPendingChanges)
     }
@@ -142,6 +151,10 @@ class FakeSettingsRepository(
 
     override suspend fun updateDpcSuspendedPackages(packages: Set<String>) {
         persistedState.update { state -> SettingsStateReducer.updateDpcSuspendedPackages(state, packages) }
+    }
+
+    override suspend fun updateDpcRestrictedPackages(packages: Set<String>) {
+        persistedState.update { state -> SettingsStateReducer.updateDpcRestrictedPackages(state, packages) }
     }
 
     override suspend fun updateNfcLatches(

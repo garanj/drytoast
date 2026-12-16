@@ -22,7 +22,10 @@ import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.TimeWindow
 import com.garan.drytoast.core.model.TriggerRule
+import com.garan.drytoast.core.restrictions.RestrictionsJson
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 
 internal class ConfigValidationException(message: String) : IllegalArgumentException(message)
 
@@ -51,6 +54,7 @@ internal data class ConfigPayloadDto(
     val baseProfile: BaseProfileDto = BaseProfileDto(),
     val customProfiles: List<CustomProfileDto> = emptyList(),
     val savedTriggers: List<SavedTriggerDto> = emptyList(),
+    val savedUrlLists: JsonElement? = null,
 )
 
 @Serializable
@@ -77,6 +81,7 @@ internal data class BaseProfileDto(
     val defaultFriction: String = FrictionChoice.TYPED_INTENTION.name,
     val appAssignments: Map<String, AppAssignmentDto> = emptyMap(),
     val quickActions: List<QuickActionDto> = emptyList(),
+    val appRestrictions: JsonElement? = null,
 )
 
 @Serializable
@@ -99,6 +104,7 @@ internal data class CustomProfileDto(
     val trigger: ProfileTriggerDto? = null,
     val activationRules: List<List<String>> = emptyList(),
     val appAssignments: Map<String, AppAssignmentDto> = emptyMap(),
+    val appRestrictions: JsonElement? = null,
     val defaultRule: String = ProfileDefaultRule.FALLTHROUGH.name,
     val frictionOverride: String? = null,
     val colorIndex: Int = 0,
@@ -159,6 +165,9 @@ internal fun StagedSettingsSnapshot.toDto(): ConfigPayloadDto = ConfigPayloadDto
                 parentAppLabel = app.parentAppLabel,
             )
         },
+        appRestrictions = RestrictionsJson.encodeBaseRestrictions(baseProfile.appRestrictions)
+            .takeIf { it.isNotEmpty() }
+            ?.let(Json::parseToJsonElement),
     ),
     customProfiles = customProfiles.map { profile ->
         CustomProfileDto(
@@ -171,6 +180,9 @@ internal fun StagedSettingsSnapshot.toDto(): ConfigPayloadDto = ConfigPayloadDto
             appAssignments = profile.appAssignments.entries.associate { (key, value) ->
                 key.flattenToString() to value.toDto()
             },
+            appRestrictions = RestrictionsJson.encodeProfileRestrictions(profile.appRestrictions)
+                .takeIf { it.isNotEmpty() }
+                ?.let(Json::parseToJsonElement),
             defaultRule = profile.defaultRule.name,
             frictionOverride = profile.frictionOverride?.name,
             colorIndex = profile.colorIndex,
@@ -183,6 +195,9 @@ internal fun StagedSettingsSnapshot.toDto(): ConfigPayloadDto = ConfigPayloadDto
             trigger = saved.trigger.toDto(),
         )
     },
+    savedUrlLists = RestrictionsJson.encodeUrlLists(savedUrlLists)
+        .takeIf { it.isNotEmpty() }
+        ?.let(Json::parseToJsonElement),
 )
 
 private fun AppAssignment.toDto(): AppAssignmentDto = when (this) {
@@ -225,7 +240,15 @@ private fun ProfileTrigger.toDto(): ProfileTriggerDto = when (this) {
 
 internal fun ConfigPayloadDto.toDomain(): StagedSettingsSnapshot {
     val domainGeneral = general.toDomain()
-    val domainBase = baseProfile.toDomain()
+    val domainUrlLists = savedUrlLists?.let { raw ->
+        try {
+            RestrictionsJson.decodeUrlLists(raw.toString(), strict = true)
+        } catch (e: IllegalArgumentException) {
+            throw ConfigValidationException(e.message ?: "Invalid savedUrlLists.")
+        }
+    } ?: emptyList()
+    val knownUrlListIds = domainUrlLists.mapTo(HashSet()) { it.id }
+    val domainBase = baseProfile.toDomain(knownUrlListIds)
 
     val seenTriggerIds = hashSetOf<String>()
     val domainTriggers = savedTriggers.map { dto ->
@@ -264,6 +287,19 @@ internal fun ConfigPayloadDto.toDomain(): StagedSettingsSnapshot {
             TriggerRule(cleanedTriggerIds)
         }
         val assignments = parseAssignments(dto.appAssignments, "profile '$trimmedId'")
+        val profileRestrictions = dto.appRestrictions?.let { raw ->
+            try {
+                RestrictionsJson.decodeProfileRestrictions(
+                    raw = raw.toString(),
+                    knownUrlListIds = knownUrlListIds,
+                    strict = true,
+                )
+            } catch (e: IllegalArgumentException) {
+                throw ConfigValidationException(
+                    "Invalid appRestrictions in profile '$trimmedId': ${e.message}",
+                )
+            }
+        } ?: emptyMap()
         val defaultRule = parseEnum<ProfileDefaultRule>(
             raw = dto.defaultRule,
             field = "profile '$trimmedId'.defaultRule",
@@ -279,6 +315,7 @@ internal fun ConfigPayloadDto.toDomain(): StagedSettingsSnapshot {
             trigger = dto.trigger?.toDomain("profile '$trimmedId'.trigger"),
             activationRules = rules,
             appAssignments = assignments,
+            appRestrictions = profileRestrictions,
             defaultRule = defaultRule,
             frictionOverride = frictionOverride,
             colorIndex = dto.colorIndex,
@@ -312,6 +349,7 @@ internal fun ConfigPayloadDto.toDomain(): StagedSettingsSnapshot {
         baseProfile = domainBase,
         customProfiles = domainProfiles,
         savedTriggers = domainTriggers,
+        savedUrlLists = domainUrlLists,
     )
 }
 
@@ -351,9 +389,20 @@ private fun GeneralSettingsDto.toDomain(): GeneralSettings {
     )
 }
 
-private fun BaseProfileDto.toDomain(): BaseProfileSettings {
+private fun BaseProfileDto.toDomain(knownUrlListIds: Set<String>): BaseProfileSettings {
     val friction = parseEnum<FrictionChoice>(defaultFriction, "baseProfile.defaultFriction")
     val assignments = parseAssignments(appAssignments, "baseProfile")
+    val restrictions = appRestrictions?.let { raw ->
+        try {
+            RestrictionsJson.decodeBaseRestrictions(
+                raw = raw.toString(),
+                knownUrlListIds = knownUrlListIds,
+                strict = true,
+            )
+        } catch (e: IllegalArgumentException) {
+            throw ConfigValidationException("Invalid baseProfile.appRestrictions: ${e.message}")
+        }
+    } ?: emptyMap()
     val actions = quickActions.mapIndexed { idx, action ->
         if (action.label.isBlank()) {
             throw ConfigValidationException("baseProfile.quickActions[$idx].label must not be blank.")
@@ -383,6 +432,7 @@ private fun BaseProfileDto.toDomain(): BaseProfileSettings {
         defaultFriction = friction,
         appAssignments = assignments,
         quickActions = actions,
+        appRestrictions = restrictions,
     )
 }
 

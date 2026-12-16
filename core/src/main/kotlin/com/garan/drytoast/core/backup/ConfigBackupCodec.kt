@@ -50,8 +50,15 @@ enum class ConfigImportError {
  * Outcome of decoding a Dry Toast JSON configuration backup via [ConfigBackupCodec.decode].
  */
 sealed interface ConfigImportResult {
-    /** Configuration decoded and validated cleanly. */
-    data class Success(val snapshot: StagedSettingsSnapshot) : ConfigImportResult
+    /**
+     * Configuration decoded and validated cleanly.
+     * [sourceVersion] records the backup envelope schema version (`1` or `2`) so callers can
+     * warn when importing a v1 backup (which predates Managed App Restrictions) over existing rules.
+     */
+    data class Success(
+        val snapshot: StagedSettingsSnapshot,
+        val sourceVersion: Int = ConfigBackupCodec.CURRENT_VERSION,
+    ) : ConfigImportResult
 
     /** Valid encrypted backup envelope detected; caller must prompt for a passphrase and retry. */
     data object PassphraseRequired : ConfigImportResult
@@ -175,10 +182,11 @@ class ConfigBackupCodec(
             )
         }
         val version = envelope.version
-        if (version == null || version != CURRENT_VERSION) {
+        if (version == null || version !in MIN_SUPPORTED_VERSION..CURRENT_VERSION) {
             return ConfigImportResult.Error(
                 reason = ConfigImportError.UNSUPPORTED_VERSION,
-                detail = "Unsupported backup version '${version ?: "<missing>"}'. Expected $CURRENT_VERSION.",
+                detail = "Unsupported backup version '${version ?: "<missing>"}'. " +
+                    "Expected $MIN_SUPPORTED_VERSION..$CURRENT_VERSION.",
             )
         }
 
@@ -272,7 +280,7 @@ class ConfigBackupCodec(
         }
 
         return try {
-            ConfigImportResult.Success(configDto.toDomain())
+            ConfigImportResult.Success(snapshot = configDto.toDomain(), sourceVersion = version)
         } catch (e: ConfigValidationException) {
             ConfigImportResult.Error(
                 reason = ConfigImportError.INVALID_CONFIG_VALUES,
@@ -311,7 +319,8 @@ class ConfigBackupCodec(
 
     companion object {
         const val FORMAT_ID = "drytoast-config"
-        const val CURRENT_VERSION = 1
+        const val MIN_SUPPORTED_VERSION = 1
+        const val CURRENT_VERSION = 2
         const val KDF_ALGORITHM = "PBKDF2WithHmacSHA256"
         const val CIPHER_TRANSFORMATION = "AES/GCM/NoPadding"
         const val DEFAULT_PBKDF2_ITERATIONS = 210_000

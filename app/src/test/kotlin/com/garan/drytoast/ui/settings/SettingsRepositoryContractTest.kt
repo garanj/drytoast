@@ -15,8 +15,12 @@ import com.garan.drytoast.core.model.NfcLatchState
 import com.garan.drytoast.core.model.NfcTagEntry
 import com.garan.drytoast.core.model.NfcTrigger
 import com.garan.drytoast.core.model.NfcTriggerMode
+import com.garan.drytoast.core.model.ProfileDefaultRule
 import com.garan.drytoast.core.model.ProfileTrigger
+import com.garan.drytoast.core.model.RestrictionOverride
+import com.garan.drytoast.core.model.RestrictionValue
 import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.ScheduleTrigger
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.ThemeMode
@@ -793,6 +797,199 @@ abstract class SettingsRepositoryContractTest {
         val afterReset = repository.getSettings()
         assertThat(afterReset.general.hasDismissedHomeSetupPrompt).isFalse()
         assertThat(afterReset.general.onboardingCompletedAtEpochMillis).isEqualTo(20_000_000L)
+    }
+
+    @Test
+    fun saveUrlList_and_deleteUrlList_atomicallyCascadeWithD5Semantics_liveAndStaged() = runTest(testDispatcher) {
+        val list1 = SavedUrlList(id = "l1", name = "Social", entries = listOf("reddit.com", "x.com"))
+        val list2 = SavedUrlList(id = "l2", name = "Video", entries = listOf("youtube.com"))
+        repository.saveUrlList(list1)
+        repository.saveUrlList(list2)
+
+        repository.transformBaseProfile { base ->
+            base.copy(
+                appRestrictions = mapOf(
+                    "com.android.chrome" to mapOf(
+                        "URLBlocklist" to RestrictionValue.UrlListRefs(listIds = listOf("l1"), blockAll = false),
+                    ),
+                ),
+            )
+        }
+        val profInherit = CustomProfile(
+            id = "p-inherit",
+            name = "Inherit Test",
+            appRestrictions = mapOf(
+                "com.android.chrome" to mapOf(
+                    "URLBlocklist" to RestrictionOverride.Set(
+                        RestrictionValue.UrlListRefs(listIds = listOf("l1"), blockAll = false),
+                    ),
+                ),
+            ),
+        )
+        val profBlockAll = CustomProfile(
+            id = "p-blockall",
+            name = "BlockAll Test",
+            appRestrictions = mapOf(
+                "com.android.chrome" to mapOf(
+                    "URLBlocklist" to RestrictionOverride.Set(
+                        RestrictionValue.UrlListRefs(listIds = listOf("l1"), blockAll = true),
+                    ),
+                ),
+            ),
+        )
+        val profMulti = CustomProfile(
+            id = "p-multi",
+            name = "Multi Test",
+            appRestrictions = mapOf(
+                "com.android.chrome" to mapOf(
+                    "URLBlocklist" to RestrictionOverride.Set(
+                        RestrictionValue.UrlListRefs(listIds = listOf("l1", "l2"), blockAll = false),
+                    ),
+                ),
+            ),
+        )
+        repository.updateCustomProfiles(listOf(profInherit, profBlockAll, profMulti))
+
+        // Delete l1: D5 cascade strips l1 across base + all profiles atomically
+        repository.deleteUrlList("l1")
+        val afterDelete1 = repository.getSettings()
+        assertThat(afterDelete1.savedUrlLists).containsExactly(list2)
+        assertThat(afterDelete1.baseProfile.appRestrictions).isEmpty()
+        assertThat(afterDelete1.customProfiles.first { it.id == "p-inherit" }.appRestrictions).isEmpty()
+        assertThat(
+            afterDelete1.customProfiles.first { it.id == "p-blockall" }
+                .appRestrictions["com.android.chrome"]?.get("URLBlocklist"),
+        ).isEqualTo(
+            RestrictionOverride.Set(RestrictionValue.UrlListRefs(listIds = emptyList(), blockAll = true)),
+        )
+        assertThat(
+            afterDelete1.customProfiles.first { it.id == "p-multi" }
+                .appRestrictions["com.android.chrome"]?.get("URLBlocklist"),
+        ).isEqualTo(
+            RestrictionOverride.Set(RestrictionValue.UrlListRefs(listIds = listOf("l2"), blockAll = false)),
+        )
+
+        // With Reboot-to-Apply active, deleting l2 stages into shadow without mutating live
+        repository.updateGeneralSettings(
+            afterDelete1.general.copy(requireRebootForSettingsChange = true),
+        )
+        repository.deleteUrlList("l2")
+        val staged = repository.getSettings()
+        assertThat(staged.hasPendingRebootChanges).isTrue()
+        assertThat(staged.savedUrlLists).containsExactly(list2)
+        assertThat(staged.editableSnapshot.savedUrlLists).isEmpty()
+        assertThat(staged.editableSnapshot.customProfiles.first { it.id == "p-multi" }.appRestrictions).isEmpty()
+
+        // Boot promotion applies the staged deletion
+        currentBootCount += 1
+        val promoted = repository.getSettings()
+        assertThat(promoted.hasPendingRebootChanges).isFalse()
+        assertThat(promoted.savedUrlLists).isEmpty()
+        assertThat(promoted.customProfiles.first { it.id == "p-multi" }.appRestrictions).isEmpty()
+    }
+
+    @Test
+    fun settingsLock_blocksUrlListAndRestrictionMutations_whileDpcRestrictedPackagesBypassesLockAndStaging() =
+        runTest(testDispatcher) {
+            val initialList = SavedUrlList(id = "l1", name = "Initial", entries = listOf("example.com"))
+            repository.saveUrlList(initialList)
+            repository.updateGeneralSettings(
+                repository.getSettings().general.copy(requireRebootForSettingsChange = true),
+            )
+            repository.setSettingsLocked(true)
+
+            // Locked: config mutations are rejected
+            repository.saveUrlList(SavedUrlList(id = "l2", name = "Blocked", entries = listOf("blocked.com")))
+            repository.deleteUrlList("l1")
+            repository.transformBaseProfile { base ->
+                base.copy(
+                    appRestrictions = mapOf(
+                        "com.android.chrome" to mapOf("ForceGoogleSafeSearch" to RestrictionValue.Bool(true)),
+                    ),
+                )
+            }
+            val afterLockedAttempts = repository.getSettings()
+            assertThat(afterLockedAttempts.savedUrlLists).containsExactly(initialList)
+            assertThat(afterLockedAttempts.baseProfile.appRestrictions).isEmpty()
+            assertThat(afterLockedAttempts.hasPendingRebootChanges).isFalse()
+
+            // Runtime-only dpcRestrictedPackages bypasses both Settings Lock and Reboot-to-Apply
+            repository.updateDpcRestrictedPackages(setOf("com.android.chrome", " ", "org.mozilla.firefox"))
+            val afterDpcUpdate = repository.getSettings()
+            assertThat(afterDpcUpdate.dpcRestrictedPackages)
+                .containsExactly("com.android.chrome", "org.mozilla.firefox")
+            assertThat(afterDpcUpdate.hasPendingRebootChanges).isFalse()
+        }
+
+    @Test
+    fun removeApps_preservesFallthroughProfilesWithAppRestrictions_liveAndShadow() = runTest(testDispatcher) {
+        val chromeKey = ComponentKey("com.android.chrome", "com.google.android.apps.chrome.Main", 0L)
+        val restrictionOnlyProfile = CustomProfile(
+            id = "p-restrict-only",
+            name = "Safe Browser",
+            enabled = true,
+            defaultRule = ProfileDefaultRule.FALLTHROUGH,
+            appAssignments = emptyMap(),
+            appRestrictions = mapOf(
+                "com.android.chrome" to mapOf(
+                    "ForceGoogleSafeSearch" to RestrictionOverride.Set(RestrictionValue.Bool(true)),
+                ),
+            ),
+        )
+        repository.saveCustomProfile(restrictionOnlyProfile)
+        repository.updateGeneralSettings(
+            repository.getSettings().general.copy(requireRebootForSettingsChange = true),
+        )
+        // Stage a shadow edit so both live and stagedShadow hold the profile
+        repository.transformCustomProfile("p-restrict-only") { it.copy(name = "Safe Browser Staged") }
+
+        repository.removeApps(setOf(chromeKey))
+
+        val afterRemove = repository.getSettings()
+        val liveProfile = afterRemove.customProfiles.single { it.id == "p-restrict-only" }
+        assertThat(liveProfile.enabled).isTrue()
+        assertThat(liveProfile.appRestrictions).containsKey("com.android.chrome")
+
+        val stagedProfile = afterRemove.editableSnapshot.customProfiles.single { it.id == "p-restrict-only" }
+        assertThat(stagedProfile.enabled).isTrue()
+        assertThat(stagedProfile.appRestrictions).containsKey("com.android.chrome")
+    }
+
+    @Test
+    fun concurrentSaveUrlList_and_updateNfcLatches_preserveAllWrites() = runTest(testDispatcher) {
+        val jobs = buildList {
+            repeat(25) { i ->
+                add(
+                    launch {
+                        repository.saveUrlList(
+                            SavedUrlList(
+                                id = "list-$i",
+                                name = "List $i",
+                                entries = listOf("site$i.example.com"),
+                            ),
+                        )
+                    },
+                )
+            }
+            add(
+                launch {
+                    repository.updateNfcLatches(
+                        latches = mapOf(
+                            "trig-1" to NfcLatchState(
+                                triggerId = "trig-1",
+                                latchedAtEpochMillis = 1_000L,
+                                expiresAtEpochMillis = 60_000L,
+                            ),
+                        ),
+                    )
+                },
+            )
+        }
+        jobs.forEach { it.join() }
+
+        val finalSettings = repository.getSettings()
+        assertThat(finalSettings.savedUrlLists).hasSize(25)
+        assertThat(finalSettings.nfcLatches).containsKey("trig-1")
     }
 }
 

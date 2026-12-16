@@ -23,6 +23,7 @@ import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.TimeWindow
 import com.garan.drytoast.core.model.TriggerRule
+import com.garan.drytoast.core.restrictions.RestrictionsJson
 import com.garan.drytoast.core.settings.SettingsNormalizer
 import org.json.JSONArray
 import org.json.JSONObject
@@ -54,8 +55,13 @@ internal object DataStoreSettingsJsonCodec {
         obj.put("defaultFriction", snapshot.baseProfile.defaultFriction.name)
         obj.put("quickActions", serializeQuickActions(snapshot.baseProfile.quickActions))
         obj.put("appAssignments", serializeAppAssignments(snapshot.baseProfile.appAssignments))
+        obj.put(
+            "baseAppRestrictions",
+            RestrictionsJson.encodeBaseRestrictions(snapshot.baseProfile.appRestrictions),
+        )
         obj.put("customProfiles", serializeCustomProfiles(snapshot.customProfiles))
         obj.put("savedTriggers", serializeSavedTriggers(snapshot.savedTriggers))
+        obj.put("savedUrlLists", RestrictionsJson.encodeUrlLists(snapshot.savedUrlLists))
         return obj.toString()
     }
 
@@ -68,6 +74,11 @@ internal object DataStoreSettingsJsonCodec {
                     obj.optString("defaultFriction", FrictionChoice.TYPED_INTENTION.name),
                 )
             }.getOrDefault(FrictionChoice.TYPED_INTENTION)
+            val savedUrlLists = RestrictionsJson.decodeUrlLists(
+                raw = obj.optString("savedUrlLists", ""),
+                strict = false,
+            )
+            val knownUrlListIds = savedUrlLists.mapTo(HashSet()) { it.id }
             val parsed = StagedSettingsSnapshot(
                 general = GeneralSettings(
                     showUnlocks = obj.optBoolean("showUnlocks", true),
@@ -98,9 +109,18 @@ internal object DataStoreSettingsJsonCodec {
                     defaultFriction = defaultFriction,
                     appAssignments = deserializeAppAssignments(obj.optString("appAssignments", "")),
                     quickActions = deserializeQuickActions(obj.optString("quickActions", "")),
+                    appRestrictions = RestrictionsJson.decodeBaseRestrictions(
+                        raw = obj.optString("baseAppRestrictions", ""),
+                        knownUrlListIds = knownUrlListIds,
+                        strict = false,
+                    ),
                 ),
-                customProfiles = deserializeCustomProfiles(obj.optString("customProfiles", "")),
+                customProfiles = deserializeCustomProfiles(
+                    raw = obj.optString("customProfiles", ""),
+                    knownUrlListIds = knownUrlListIds,
+                ),
                 savedTriggers = deserializeSavedTriggers(obj.optString("savedTriggers", "")),
+                savedUrlLists = savedUrlLists,
             )
             SettingsNormalizer.normalizeStagedSnapshot(
                 snapshot = parsed,
@@ -335,12 +355,16 @@ internal object DataStoreSettingsJsonCodec {
             obj.put("activationRules", rulesArray)
             profile.trigger?.let { obj.put("trigger", serializeProfileTrigger(it)) }
             obj.put("appAssignments", serializeAppAssignments(profile.appAssignments))
+            val encodedRestrictions = RestrictionsJson.encodeProfileRestrictions(profile.appRestrictions)
+            if (encodedRestrictions.isNotEmpty()) {
+                obj.put("appRestrictions", encodedRestrictions)
+            }
             jsonArray.put(obj)
         }
         return jsonArray.toString()
     }
 
-    fun deserializeCustomProfiles(raw: String): List<CustomProfile> {
+    fun deserializeCustomProfiles(raw: String, knownUrlListIds: Set<String> = emptySet()): List<CustomProfile> {
         if (raw.isBlank()) return emptyList()
         val jsonArray = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
         val list = ArrayList<CustomProfile>(jsonArray.length())
@@ -393,6 +417,11 @@ internal object DataStoreSettingsJsonCodec {
                             deserializeProfileTrigger(obj.optJSONObject("trigger"))
                         }.getOrNull(),
                         appAssignments = deserializeAppAssignments(obj.optString("appAssignments", "")),
+                        appRestrictions = RestrictionsJson.decodeProfileRestrictions(
+                            raw = obj.optString("appRestrictions", ""),
+                            knownUrlListIds = knownUrlListIds,
+                            strict = false,
+                        ),
                         defaultRule = defaultRule,
                         frictionOverride = frictionOverride,
                         colorIndex = obj.optInt("colorIndex", i % CustomProfile.PALETTE_SIZE),
