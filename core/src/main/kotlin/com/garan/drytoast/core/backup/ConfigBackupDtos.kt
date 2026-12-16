@@ -1,0 +1,462 @@
+package com.garan.drytoast.core.backup
+
+import com.garan.drytoast.core.model.AppAssignment
+import com.garan.drytoast.core.model.BaseProfileSettings
+import com.garan.drytoast.core.model.ComponentKey
+import com.garan.drytoast.core.model.CustomProfile
+import com.garan.drytoast.core.model.DayOfWeek
+import com.garan.drytoast.core.model.FrictionChoice
+import com.garan.drytoast.core.model.GeneralSettings
+import com.garan.drytoast.core.model.GeoTrigger
+import com.garan.drytoast.core.model.GeoTriggerMode
+import com.garan.drytoast.core.model.InstalledApp
+import com.garan.drytoast.core.model.NfcTagEntry
+import com.garan.drytoast.core.model.NfcTrigger
+import com.garan.drytoast.core.model.NfcTriggerMode
+import com.garan.drytoast.core.model.ProfileDefaultRule
+import com.garan.drytoast.core.model.ProfileTrigger
+import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.ScheduleTrigger
+import com.garan.drytoast.core.model.StagedSettingsSnapshot
+import com.garan.drytoast.core.model.ThemeMode
+import com.garan.drytoast.core.model.TimeOfDay
+import com.garan.drytoast.core.model.TimeWindow
+import com.garan.drytoast.core.model.TriggerRule
+import kotlinx.serialization.Serializable
+
+internal class ConfigValidationException(message: String) : IllegalArgumentException(message)
+
+@Serializable
+internal data class ConfigBackupEnvelopeDto(
+    val format: String? = null,
+    val version: Int? = null,
+    val encrypted: Boolean = false,
+    val config: ConfigPayloadDto? = null,
+    val crypto: CryptoEnvelopeDto? = null,
+)
+
+@Serializable
+internal data class CryptoEnvelopeDto(
+    val kdf: String = "",
+    val iterations: Int = 0,
+    val cipher: String = "",
+    val salt: String = "",
+    val iv: String = "",
+    val ciphertext: String = "",
+)
+
+@Serializable
+internal data class ConfigPayloadDto(
+    val general: GeneralSettingsDto = GeneralSettingsDto(),
+    val baseProfile: BaseProfileDto = BaseProfileDto(),
+    val customProfiles: List<CustomProfileDto> = emptyList(),
+    val savedTriggers: List<SavedTriggerDto> = emptyList(),
+)
+
+@Serializable
+internal data class GeneralSettingsDto(
+    val showUnlocks: Boolean = true,
+    val showRest: Boolean = true,
+    val showDialerIcon: Boolean = true,
+    val showHelpIcon: Boolean = true,
+    val showSettingsIcon: Boolean = true,
+    val showAppShortcutsInSearch: Boolean = true,
+    val requireFullTypingOfGuardedApps: Boolean = false,
+    val requireRebootForSettingsChange: Boolean = false,
+    val guardedSessionGraceMinutes: Int = GeneralSettings.DEFAULT_GUARDED_SESSION_GRACE_MINUTES,
+    val blockNewAppInstalls: Boolean = false,
+    val hardenedOwnerName: String = GeneralSettings.DEFAULT_HARDENED_OWNER_NAME,
+    val hardenedLockScreenInfo: String = "",
+    val breakGlassTagUid: String? = null,
+    val breakGlassDurationMinutes: Int = GeneralSettings.DEFAULT_BREAK_GLASS_DURATION_MINUTES,
+    val themeMode: String = ThemeMode.DARK.name,
+)
+
+@Serializable
+internal data class BaseProfileDto(
+    val defaultFriction: String = FrictionChoice.TYPED_INTENTION.name,
+    val appAssignments: Map<String, AppAssignmentDto> = emptyMap(),
+    val quickActions: List<QuickActionDto> = emptyList(),
+)
+
+@Serializable
+internal data class QuickActionDto(
+    val component: String,
+    val label: String,
+    val shortcutId: String? = null,
+    val parentAppLabel: String? = null,
+)
+
+@Serializable
+internal data class AppAssignmentDto(val type: String, val frictionOverride: String? = null)
+
+@Serializable
+internal data class CustomProfileDto(
+    val id: String,
+    val name: String,
+    val enabled: Boolean = true,
+    val priority: Int = 0,
+    val trigger: ProfileTriggerDto? = null,
+    val activationRules: List<List<String>> = emptyList(),
+    val appAssignments: Map<String, AppAssignmentDto> = emptyMap(),
+    val defaultRule: String = ProfileDefaultRule.FALLTHROUGH.name,
+    val frictionOverride: String? = null,
+    val colorIndex: Int = 0,
+)
+
+@Serializable
+internal data class SavedTriggerDto(val id: String, val name: String, val trigger: ProfileTriggerDto)
+
+@Serializable
+internal data class ProfileTriggerDto(
+    val type: String,
+    val dailyWindows: Map<String, TimeWindowDto>? = null,
+    val sameScheduleEveryDay: Boolean? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val radiusMeters: Int? = null,
+    val geoMode: String? = null,
+    val tags: List<NfcTagDto>? = null,
+    val nfcMode: String? = null,
+    val durationMinutes: Int? = null,
+    val maxDailyUses: Int? = null,
+)
+
+@Serializable
+internal data class TimeWindowDto(val startHour: Int, val startMinute: Int, val endHour: Int, val endMinute: Int)
+
+@Serializable
+internal data class NfcTagDto(val uid: String, val label: String = "")
+
+internal fun StagedSettingsSnapshot.toDto(): ConfigPayloadDto = ConfigPayloadDto(
+    general = GeneralSettingsDto(
+        showUnlocks = general.showUnlocks,
+        showRest = general.showRest,
+        showDialerIcon = general.showDialerIcon,
+        showHelpIcon = general.showHelpIcon,
+        showSettingsIcon = general.showSettingsIcon,
+        showAppShortcutsInSearch = general.showAppShortcutsInSearch,
+        requireFullTypingOfGuardedApps = general.requireFullTypingOfGuardedApps,
+        requireRebootForSettingsChange = general.requireRebootForSettingsChange,
+        guardedSessionGraceMinutes = general.guardedSessionGraceMinutes,
+        blockNewAppInstalls = general.blockNewAppInstalls,
+        hardenedOwnerName = general.effectiveHardenedOwnerName(),
+        hardenedLockScreenInfo = general.hardenedLockScreenInfo.trim(),
+        breakGlassTagUid = general.normalizedBreakGlassTagUid(),
+        breakGlassDurationMinutes = general.breakGlassDurationMinutes,
+        themeMode = general.themeMode.name,
+    ),
+    baseProfile = BaseProfileDto(
+        defaultFriction = baseProfile.defaultFriction.name,
+        appAssignments = baseProfile.appAssignments.entries.associate { (key, value) ->
+            key.flattenToString() to value.toDto()
+        },
+        quickActions = baseProfile.quickActions.map { app ->
+            QuickActionDto(
+                component = app.component.flattenToString(),
+                label = app.label,
+                shortcutId = app.shortcutId,
+                parentAppLabel = app.parentAppLabel,
+            )
+        },
+    ),
+    customProfiles = customProfiles.map { profile ->
+        CustomProfileDto(
+            id = profile.id,
+            name = profile.name,
+            enabled = profile.enabled,
+            priority = profile.priority,
+            trigger = profile.trigger?.toDto(),
+            activationRules = profile.activationRules.map { it.triggerIds },
+            appAssignments = profile.appAssignments.entries.associate { (key, value) ->
+                key.flattenToString() to value.toDto()
+            },
+            defaultRule = profile.defaultRule.name,
+            frictionOverride = profile.frictionOverride?.name,
+            colorIndex = profile.colorIndex,
+        )
+    },
+    savedTriggers = savedTriggers.map { saved ->
+        SavedTriggerDto(
+            id = saved.id,
+            name = saved.name,
+            trigger = saved.trigger.toDto(),
+        )
+    },
+)
+
+private fun AppAssignment.toDto(): AppAssignmentDto = when (this) {
+    is AppAssignment.Standard -> AppAssignmentDto(type = "STANDARD")
+    is AppAssignment.Blocked -> AppAssignmentDto(type = "BLOCKED")
+    is AppAssignment.Guarded -> AppAssignmentDto(
+        type = "GUARDED",
+        frictionOverride = frictionOverride?.name,
+    )
+}
+
+private fun ProfileTrigger.toDto(): ProfileTriggerDto = when (this) {
+    is ProfileTrigger.Schedule -> ProfileTriggerDto(
+        type = "SCHEDULE",
+        dailyWindows = schedule.dailyWindows.entries.associate { (day, window) ->
+            day.name to TimeWindowDto(
+                startHour = window.startTime.hour,
+                startMinute = window.startTime.minute,
+                endHour = window.endTime.hour,
+                endMinute = window.endTime.minute,
+            )
+        },
+        sameScheduleEveryDay = schedule.sameScheduleEveryDay,
+    )
+    is ProfileTrigger.Geo -> ProfileTriggerDto(
+        type = "GEO",
+        latitude = geo.latitude,
+        longitude = geo.longitude,
+        radiusMeters = geo.radiusMeters,
+        geoMode = geo.mode.name,
+    )
+    is ProfileTrigger.Nfc -> ProfileTriggerDto(
+        type = "NFC",
+        tags = nfc.tags.map { NfcTagDto(uid = it.normalizedUid, label = it.label) },
+        nfcMode = nfc.mode.name,
+        durationMinutes = nfc.durationMinutes,
+        maxDailyUses = nfc.maxDailyUses,
+    )
+}
+
+internal fun ConfigPayloadDto.toDomain(): StagedSettingsSnapshot {
+    val domainGeneral = general.toDomain()
+    val domainBase = baseProfile.toDomain()
+
+    val seenTriggerIds = hashSetOf<String>()
+    val domainTriggers = savedTriggers.map { dto ->
+        val trimmedId = dto.id.trim()
+        if (!seenTriggerIds.add(trimmedId)) {
+            throw ConfigValidationException("Duplicate saved trigger ID '$trimmedId'.")
+        }
+        SavedTrigger(
+            id = trimmedId,
+            name = dto.name.trim(),
+            trigger = dto.trigger.toDomain("savedTrigger '$trimmedId'"),
+        )
+    }
+
+    val seenProfileIds = hashSetOf<String>()
+    val domainProfiles = customProfiles.map { dto ->
+        val trimmedId = dto.id.trim()
+        if (!seenProfileIds.add(trimmedId)) {
+            throw ConfigValidationException("Duplicate custom profile ID '$trimmedId'.")
+        }
+        val rules = dto.activationRules.mapIndexed { ruleIdx, triggerIds ->
+            if (triggerIds.isEmpty()) {
+                throw ConfigValidationException(
+                    "Profile '$trimmedId' activationRules[$ruleIdx] must not be empty.",
+                )
+            }
+            val cleanedTriggerIds = triggerIds.map { rawTriggerId ->
+                val cleaned = rawTriggerId.trim()
+                if (cleaned !in seenTriggerIds) {
+                    throw ConfigValidationException(
+                        "Profile '$trimmedId' references unknown saved trigger ID '$rawTriggerId'.",
+                    )
+                }
+                cleaned
+            }
+            TriggerRule(cleanedTriggerIds)
+        }
+        val assignments = parseAssignments(dto.appAssignments, "profile '$trimmedId'")
+        val defaultRule = parseEnum<ProfileDefaultRule>(
+            raw = dto.defaultRule,
+            field = "profile '$trimmedId'.defaultRule",
+        )
+        val frictionOverride = dto.frictionOverride?.let {
+            parseEnum<FrictionChoice>(it, "profile '$trimmedId'.frictionOverride")
+        }
+        CustomProfile(
+            id = trimmedId,
+            name = dto.name.trim(),
+            enabled = dto.enabled,
+            priority = dto.priority,
+            trigger = dto.trigger?.toDomain("profile '$trimmedId'.trigger"),
+            activationRules = rules,
+            appAssignments = assignments,
+            defaultRule = defaultRule,
+            frictionOverride = frictionOverride,
+            colorIndex = dto.colorIndex,
+        )
+    }
+
+    val reservedBreakGlassUid = domainGeneral.normalizedBreakGlassTagUid()
+    if (reservedBreakGlassUid != null) {
+        for (saved in domainTriggers) {
+            val nfc = (saved.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
+            if (nfc.matchesTagUid(reservedBreakGlassUid)) {
+                throw ConfigValidationException(
+                    "general.breakGlassTagUid '$reservedBreakGlassUid' collides with NFC tag in " +
+                        "savedTrigger '${saved.id}'.",
+                )
+            }
+        }
+        for (profile in domainProfiles) {
+            val nfc = (profile.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
+            if (nfc.matchesTagUid(reservedBreakGlassUid)) {
+                throw ConfigValidationException(
+                    "general.breakGlassTagUid '$reservedBreakGlassUid' collides with NFC tag in " +
+                        "profile '${profile.id}'.",
+                )
+            }
+        }
+    }
+
+    return StagedSettingsSnapshot(
+        general = domainGeneral,
+        baseProfile = domainBase,
+        customProfiles = domainProfiles,
+        savedTriggers = domainTriggers,
+    )
+}
+
+private fun GeneralSettingsDto.toDomain(): GeneralSettings {
+    if (guardedSessionGraceMinutes !in GeneralSettings.GUARDED_SESSION_GRACE_OPTIONS_MINUTES) {
+        throw ConfigValidationException(
+            "Invalid general.guardedSessionGraceMinutes: $guardedSessionGraceMinutes. " +
+                "Allowed: ${GeneralSettings.GUARDED_SESSION_GRACE_OPTIONS_MINUTES}.",
+        )
+    }
+    if (breakGlassDurationMinutes !in GeneralSettings.BREAK_GLASS_DURATION_OPTIONS_MINUTES) {
+        throw ConfigValidationException(
+            "Invalid general.breakGlassDurationMinutes: $breakGlassDurationMinutes. " +
+                "Allowed: ${GeneralSettings.BREAK_GLASS_DURATION_OPTIONS_MINUTES}.",
+        )
+    }
+    val normalizedBreakGlass = breakGlassTagUid?.let { raw ->
+        NfcTagEntry.normalizeUid(raw).takeIf { it.isNotBlank() }
+    }
+    val parsedThemeMode = parseEnum<ThemeMode>(themeMode, "general.themeMode")
+    return GeneralSettings(
+        showUnlocks = showUnlocks,
+        showRest = showRest,
+        showDialerIcon = showDialerIcon,
+        showHelpIcon = showHelpIcon,
+        showSettingsIcon = showSettingsIcon,
+        showAppShortcutsInSearch = showAppShortcutsInSearch,
+        requireFullTypingOfGuardedApps = requireFullTypingOfGuardedApps,
+        requireRebootForSettingsChange = requireRebootForSettingsChange,
+        guardedSessionGraceMinutes = guardedSessionGraceMinutes,
+        blockNewAppInstalls = blockNewAppInstalls,
+        hardenedOwnerName = hardenedOwnerName.trim().ifEmpty { GeneralSettings.DEFAULT_HARDENED_OWNER_NAME },
+        hardenedLockScreenInfo = hardenedLockScreenInfo.trim(),
+        breakGlassTagUid = normalizedBreakGlass,
+        breakGlassDurationMinutes = breakGlassDurationMinutes,
+        themeMode = parsedThemeMode,
+    )
+}
+
+private fun BaseProfileDto.toDomain(): BaseProfileSettings {
+    val friction = parseEnum<FrictionChoice>(defaultFriction, "baseProfile.defaultFriction")
+    val assignments = parseAssignments(appAssignments, "baseProfile")
+    val actions = quickActions.mapIndexed { idx, action ->
+        if (action.label.isBlank()) {
+            throw ConfigValidationException("baseProfile.quickActions[$idx].label must not be blank.")
+        }
+        if (action.shortcutId != null) {
+            if (action.shortcutId.isBlank()) {
+                throw ConfigValidationException("baseProfile.quickActions[$idx].shortcutId must not be blank.")
+            }
+            if (action.parentAppLabel.isNullOrBlank()) {
+                throw ConfigValidationException(
+                    "baseProfile.quickActions[$idx].parentAppLabel must not be blank when shortcutId is set.",
+                )
+            }
+        } else if (action.parentAppLabel != null) {
+            throw ConfigValidationException(
+                "baseProfile.quickActions[$idx].parentAppLabel must be null when shortcutId is omitted.",
+            )
+        }
+        InstalledApp(
+            component = ComponentKey.fromFlatString(action.component),
+            label = action.label,
+            shortcutId = action.shortcutId,
+            parentAppLabel = action.parentAppLabel,
+        )
+    }
+    return BaseProfileSettings(
+        defaultFriction = friction,
+        appAssignments = assignments,
+        quickActions = actions,
+    )
+}
+
+private fun parseAssignments(raw: Map<String, AppAssignmentDto>, context: String): Map<ComponentKey, AppAssignment> =
+    raw.entries.associate { (flatKey, dto) ->
+        val component = ComponentKey.fromFlatString(flatKey)
+        val assignment = when (dto.type.uppercase()) {
+            "STANDARD" -> AppAssignment.Standard
+            "BLOCKED" -> AppAssignment.Blocked
+            "GUARDED" -> {
+                val override = dto.frictionOverride?.let {
+                    parseEnum<FrictionChoice>(it, "$context.appAssignments['$flatKey'].frictionOverride")
+                }
+                AppAssignment.Guarded(frictionOverride = override)
+            }
+            else -> throw ConfigValidationException(
+                "Unknown app assignment type '${dto.type}' for '$flatKey' in $context. " +
+                    "Expected STANDARD, GUARDED, or BLOCKED.",
+            )
+        }
+        component to assignment
+    }
+
+private fun ProfileTriggerDto.toDomain(context: String): ProfileTrigger = when (type.uppercase()) {
+    "SCHEDULE" -> {
+        val windows = (dailyWindows ?: emptyMap()).entries.associate { (dayName, windowDto) ->
+            val day = parseEnum<DayOfWeek>(dayName, "$context.dailyWindows key")
+            day to TimeWindow(
+                startTime = TimeOfDay(windowDto.startHour, windowDto.startMinute),
+                endTime = TimeOfDay(windowDto.endHour, windowDto.endMinute),
+            )
+        }
+        ProfileTrigger.Schedule(
+            ScheduleTrigger(
+                dailyWindows = windows,
+                sameScheduleEveryDay = sameScheduleEveryDay ?: true,
+            ),
+        )
+    }
+    "GEO" -> {
+        val lat = latitude ?: throw ConfigValidationException("$context: GEO trigger missing 'latitude'.")
+        val lon = longitude ?: throw ConfigValidationException("$context: GEO trigger missing 'longitude'.")
+        val radius = radiusMeters ?: GeoTrigger.DEFAULT_RADIUS_METERS
+        val mode = geoMode?.let { parseEnum<GeoTriggerMode>(it, "$context.geoMode") } ?: GeoTriggerMode.INSIDE
+        ProfileTrigger.Geo(
+            GeoTrigger(
+                latitude = lat,
+                longitude = lon,
+                radiusMeters = radius,
+                mode = mode,
+            ),
+        )
+    }
+    "NFC" -> {
+        val parsedTags = (tags ?: emptyList()).map { NfcTagEntry(uid = it.uid, label = it.label) }
+        val mode = nfcMode?.let { parseEnum<NfcTriggerMode>(it, "$context.nfcMode") }
+            ?: NfcTriggerMode.TOGGLE_ON_TAP
+        val duration = durationMinutes ?: NfcTrigger.DEFAULT_DURATION_MINUTES
+        ProfileTrigger.Nfc(
+            NfcTrigger(
+                tags = parsedTags,
+                mode = mode,
+                durationMinutes = duration,
+                maxDailyUses = maxDailyUses,
+            ),
+        )
+    }
+    else -> throw ConfigValidationException(
+        "Unknown trigger type '$type' in $context. Expected SCHEDULE, GEO, or NFC.",
+    )
+}
+
+private inline fun <reified T : Enum<T>> parseEnum(raw: String, field: String): T =
+    enumValues<T>().firstOrNull { it.name.equals(raw, ignoreCase = true) }
+        ?: throw ConfigValidationException(
+            "Invalid value '$raw' for $field. Allowed: ${enumValues<T>().joinToString { it.name }}.",
+        )
