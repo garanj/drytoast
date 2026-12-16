@@ -451,7 +451,10 @@ fun DryToastHomeScreen(
                     hapticEngine.rotaryDetent()
                     showHelpSheet = true
                 },
-                showSettingsIcon = uiState.generalSettings.showSettingsIcon && !inSearch && !isImeVisible,
+                showSettingsIcon = uiState.generalSettings.showSettingsIcon &&
+                    !uiState.isSettingsLocked &&
+                    !inSearch &&
+                    !isImeVisible,
                 onSettingsClick = {
                     diagnosticTapTracker.reset()
                     hapticEngine.rotaryDetent()

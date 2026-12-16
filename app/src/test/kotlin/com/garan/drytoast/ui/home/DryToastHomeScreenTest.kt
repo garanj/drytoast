@@ -654,6 +654,23 @@ class DryToastHomeScreenTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag(HOME_SETTINGS_BUTTON_TEST_TAG).assertIsDisplayed()
 
+        // Locking Settings hides Settings icon; unlocking restores it
+        runBlocking {
+            fakeSettingsRepo.setSettingsLocked(true)
+            viewModel.reconcileForTesting(fakeSettingsRepo.getSettings())
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(HOME_SETTINGS_BUTTON_TEST_TAG).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(HOME_DIALER_BUTTON_TEST_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(HOME_HELP_BUTTON_TEST_TAG).assertIsDisplayed()
+
+        runBlocking {
+            fakeSettingsRepo.setSettingsLocked(false)
+            viewModel.reconcileForTesting(fakeSettingsRepo.getSettings())
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(HOME_SETTINGS_BUTTON_TEST_TAG).assertIsDisplayed()
+
         // Disabling showSettingsIcon hides Settings icon while keeping Dialer and Help visible
         runBlocking {
             val currentGeneral = fakeSettingsRepo.getSettings().general
