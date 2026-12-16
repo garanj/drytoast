@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
@@ -25,6 +26,8 @@ interface DpcPolicyBridge {
     fun resolveOsSuspendedPackages(admin: ComponentName): Set<String> = emptySet()
     fun resolveProtectedSystemPackages(): Set<String> = emptySet()
     fun setPackagesSuspended(admin: ComponentName, packageNames: Array<String>, suspended: Boolean): Array<String>
+    fun getApplicationRestrictions(admin: ComponentName, packageName: String): Bundle = Bundle()
+    fun setApplicationRestrictions(admin: ComponentName, packageName: String, settings: Bundle): Boolean = true
     fun setUninstallBlocked(admin: ComponentName, packageName: String, uninstallBlocked: Boolean)
     fun setUserControlDisabledPackages(admin: ComponentName, packages: List<String>)
     fun addUserRestriction(admin: ComponentName, key: String)
@@ -155,6 +158,17 @@ internal class AndroidDpcPolicyBridge(context: Context) : DpcPolicyBridge {
     ): Array<String> = runCatching {
         dpm?.setPackagesSuspended(admin, packageNames, suspended) ?: packageNames
     }.getOrDefault(packageNames)
+
+    override fun getApplicationRestrictions(admin: ComponentName, packageName: String): Bundle = runCatching {
+        dpm?.getApplicationRestrictions(admin, packageName) ?: Bundle()
+    }.getOrElse { Bundle() }
+
+    override fun setApplicationRestrictions(admin: ComponentName, packageName: String, settings: Bundle): Boolean =
+        runCatching {
+            val manager = dpm ?: return false
+            manager.setApplicationRestrictions(admin, packageName, settings)
+            true
+        }.getOrDefault(false)
 
     override fun setUninstallBlocked(admin: ComponentName, packageName: String, uninstallBlocked: Boolean) {
         runCatching { dpm?.setUninstallBlocked(admin, packageName, uninstallBlocked) }

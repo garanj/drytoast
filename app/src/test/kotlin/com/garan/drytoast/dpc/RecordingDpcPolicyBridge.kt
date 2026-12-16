@@ -2,14 +2,20 @@ package com.garan.drytoast.dpc
 
 import android.content.ComponentName
 import android.content.IntentFilter
+import android.os.Bundle
 
 internal data class SuspendCall(val packages: List<String>, val suspended: Boolean)
+internal data class SetRestrictionsCall(val packageName: String, val bundle: Bundle)
 
 internal class RecordingDpcPolicyBridge(var isDeviceOwner: Boolean) : DpcPolicyBridge {
     var packagesRefusedToSuspend: Set<String> = emptySet()
     val uninstalledPackages = mutableSetOf<String>()
     val currentlySuspendedInOs = mutableSetOf<String>()
     val suspendCalls = mutableListOf<SuspendCall>()
+    val currentRestrictionsInOs = mutableMapOf<String, Bundle>()
+    val setRestrictionsCalls = mutableListOf<SetRestrictionsCall>()
+    var packagesRefusedToSetRestrictions: Set<String> = emptySet()
+    var onBeforeSetRestrictions: ((String, Bundle) -> Unit)? = null
     val uninstallBlockedCalls = mutableListOf<Pair<String, Boolean>>()
     val userControlDisabledCalls = mutableListOf<List<String>>()
     val addedUserRestrictions = mutableListOf<String>()
@@ -54,6 +60,26 @@ internal class RecordingDpcPolicyBridge(var isDeviceOwner: Boolean) : DpcPolicyB
             }
         }
         return failed.toTypedArray()
+    }
+
+    override fun getApplicationRestrictions(admin: ComponentName, packageName: String): Bundle {
+        val stored = currentRestrictionsInOs[packageName] ?: return Bundle()
+        return Bundle(stored)
+    }
+
+    override fun setApplicationRestrictions(admin: ComponentName, packageName: String, settings: Bundle): Boolean {
+        val copy = Bundle(settings)
+        onBeforeSetRestrictions?.invoke(packageName, copy)
+        setRestrictionsCalls.add(SetRestrictionsCall(packageName, copy))
+        if (packageName in uninstalledPackages || packageName in packagesRefusedToSetRestrictions) {
+            return false
+        }
+        if (copy.isEmpty) {
+            currentRestrictionsInOs.remove(packageName)
+        } else {
+            currentRestrictionsInOs[packageName] = copy
+        }
+        return true
     }
 
     override fun setUninstallBlocked(admin: ComponentName, packageName: String, uninstallBlocked: Boolean) {

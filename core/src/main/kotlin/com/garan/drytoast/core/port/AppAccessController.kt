@@ -144,6 +144,20 @@ interface AppAccessController {
     ): Set<String> = emptySet()
 
     /**
+     * Overload accepting an already-resolved [settingsSnapshot] from [SettingsRepository] so
+     * runtime reconciliation pipelines do not re-query [SettingsRepository.getSettings] within
+     * the same pass.
+     */
+    suspend fun reconcileAppRestrictions(
+        effectiveRestrictions: Map<String, Map<String, ResolvedRestrictionValue>>,
+        defaultDialerPackage: String,
+        settingsSnapshot: DryToastSettings?,
+    ): Set<String> = reconcileAppRestrictions(
+        effectiveRestrictions = effectiveRestrictions,
+        defaultDialerPackage = defaultDialerPackage,
+    )
+
+    /**
      * Cleanly deactivates Hardened Mode (triggered via ADB broadcast from a computer):
      * 1. Unsuspends all packages previously suspended by Dry Toast.
      * 2. Clears persistent preferred Home activity, user-control restrictions, and uninstall block.

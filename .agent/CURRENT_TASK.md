@@ -1,11 +1,12 @@
-# Active Task: Prevent ModalBottomSheet Off-Screen Snap During Multi-Stage Foldable Unfold (#350)
+# Active Task: #299 PR3 — Managed App Restrictions DPC Reconciliation, Schema Reader & CI Probe (#348)
 
-- **Issue:** [#350](https://github.com/garanj/drytoast/issues/350)
-- **Branch:** `fix/350-foldable-bottom-sheet-unfold`
-- **Status:** Verification
+- **Issue:** [#348](https://github.com/garanj/drytoast/issues/348) (Sub-issue of [#299](https://github.com/garanj/drytoast/issues/299))
+- **Branch:** `feat/348-app-restrictions-dpc`
+- **Status:** In Review ([PR #349](https://github.com/garanj/drytoast/pull/349))
 
 ## Scope
-1. Diagnose exact cross-`ViewRootImpl` `ModalBottomSheetDialog` same-frame `0`-height -> full-height measure/layout race during multi-stage foldable transitions (`wm size` + `wm density`).
-2. Add a deterministic Compose unit test (`triggerEditorSheet_recoversFromSameFrameZeroHeightDialogResizeRaceDuringUnfold`) in `ProfilesScreenTest` proving TDD Red -> Green and preserving legitimate Scrim dismissal.
-3. Harden `rememberRestorableModalBottomSheetState()` so sheets stranded at `SheetValue.Hidden` by `updateAnchors()` without `confirmValueChange(SheetValue.Hidden)` automatically recover to `SheetValue.Expanded`.
-4. Verify 10 consecutive green runs on `ci34phone` (`emulator-5554`) + full host gates (`spotlessCheck`, `verifyArchitectureGuardrails`, `lintRelease`, `test`).
+1. Extend `DpcPolicyBridge` with `getApplicationRestrictions` / `setApplicationRestrictions`.
+2. Add `DpcAppRestrictionsReconciler` (write-ahead `dpcRestrictedPackages`, OS read-back diffing, D4 denylist & Dialer/Self safety, `deactivateHardenedMode()` cleanup) and wire into `AndroidAppAccessController` + `FakeAppAccessController`.
+3. Add `AndroidAppRestrictionSchemaSource` (`RestrictionsManager.getManifestRestrictions`, D4 filtering, `(packageName, longVersionCode)` caching) and wire into `DryToastAppContainer` + `LauncherApps.Callback` cache invalidation.
+4. Wire `AppRestrictionResolver` + `appAccessController.reconcileAppRestrictions` into `ProfileRuntimeCoordinator` for foreground & headless reconciliation.
+5. Add `res/xml/app_restrictions.xml` + `RestrictionsProbeReceiver` to `fixtures/dummy-app` and `DpcAppRestrictionsInstrumentedTest` (via `HardenedModeEmulatorTestSupport` in `:app:connectedDebugAndroidTest`).

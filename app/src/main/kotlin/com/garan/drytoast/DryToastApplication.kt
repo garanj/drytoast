@@ -30,6 +30,7 @@ import com.garan.drytoast.data.packageindex.AndroidPackageIndexSource
 import com.garan.drytoast.data.settings.AndroidSettingsRepository
 import com.garan.drytoast.data.wallpaper.AndroidWallpaperController
 import com.garan.drytoast.dpc.AndroidAppAccessController
+import com.garan.drytoast.dpc.AndroidAppRestrictionSchemaSource
 import com.garan.drytoast.nfc.AndroidNfcReaderSource
 import com.garan.drytoast.schedule.AndroidProfileCapabilityChecker
 import com.garan.drytoast.schedule.AndroidScheduleAlarmScheduler
@@ -212,6 +213,13 @@ class DryToastAppContainer(context: Context) {
         )
     }
 
+    val appRestrictionSchemaSource by lazy {
+        AndroidAppRestrictionSchemaSource(
+            context = appContext,
+            dialerPackageProvider = dialerPackageResolver,
+        )
+    }
+
     private val defaultScheduleAlarmScheduler by lazy {
         AndroidScheduleAlarmScheduler(
             context = appContext,
@@ -360,12 +368,14 @@ class DryToastAppContainer(context: Context) {
                 override fun onPackageAdded(packageName: String, user: UserHandle) {
                     if (packageName == selfPkg) return
                     appAccessController.invalidatePackageCache()
+                    appRestrictionSchemaSource.invalidateCache(packageName)
                     launchBackgroundDpcReconcile(refreshLocationOnGeo = false)
                 }
 
                 override fun onPackageChanged(packageName: String, user: UserHandle) {
                     if (packageName == selfPkg) return
                     appAccessController.invalidatePackageCache()
+                    appRestrictionSchemaSource.invalidateCache(packageName)
                     launchBackgroundDpcReconcile(refreshLocationOnGeo = false)
                 }
 
@@ -373,6 +383,7 @@ class DryToastAppContainer(context: Context) {
                     if (packageName == selfPkg) return
                     val serial = userManager.getSerialNumberForUser(user)
                     appAccessController.invalidatePackageCache(removedPackageName = packageName)
+                    appRestrictionSchemaSource.invalidateCache(packageName)
                     lastBackgroundReconcileJobForTesting = backgroundScope.launch {
                         withTimeoutOrNull(RECEIVER_GO_ASYNC_TIMEOUT_MS) {
                             settingsRepository.removeApps(

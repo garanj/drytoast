@@ -246,6 +246,7 @@ jobs:
             ./scripts/test-emulator-functional.sh
             ./scripts/test-emulator-smoke.sh
             ./scripts/test-emulator-upgrade.sh
+            ./scripts/test-emulator-dpc-restrictions.sh
 
       - name: Upload Instrumented Test Results
         if: always() && needs.detect-changes.outputs.android == 'true'
