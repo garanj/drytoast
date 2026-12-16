@@ -2,24 +2,30 @@
 
 **Use your phone purposefully.**
 
-Dry Toast (`com.garan.drytoast`) is a quiet, text-only Android launcher designed to treat your smartphone like a precision instrument rather than an entertainment console.
+Dry Toast (`com.garan.drytoast`) is a free, open-source, text-only Android launcher designed to treat your smartphone like a precision instrument rather than an entertainment console.
 
-- **Website & Documentation:** https://drytoast.app
-- **Guides (DIY NFC Blocker & Zero-Accessibility Blocking):** https://drytoast.app/guides
-- **2-Minute Walkthrough Video:** https://youtu.be/Q0iMEhKauEY
-- **Settings Lock & Hardened Mode Console:** https://drytoast.app/console
-- **Google Play:** https://play.google.com/store/apps/details?id=com.garan.drytoast
-- **Direct APK Releases:** https://github.com/garanj/drytoast/releases/latest · [Add to Obtainium](obtainium://add/https://github.com/garanj/drytoast)
+[Google Play](https://play.google.com/store/apps/details?id=com.garan.drytoast) · [Direct APK](https://github.com/garanj/drytoast/releases/latest) · [Add to Obtainium](obtainium://add/https://github.com/garanj/drytoast) · [Website & Guides](https://drytoast.app/guides) · [2-Min Video](https://youtu.be/Q0iMEhKauEY) · [Offline Console](https://drytoast.app/console)
 
 <p align="center">
-  <img src="site/images/home.png" width="180" alt="Dry Toast Home Screen" />
+  <img src="docs/play-store/phone/01_home_dark_1080x1920.png" width="180" alt="Dry Toast Home Screen (Dark OLED)" />
   &nbsp;&nbsp;
-  <img src="site/images/search.png" width="180" alt="Dry Toast Fuzzy Search" />
+  <img src="docs/play-store/phone/03_home_light_eink_1080x1920.png" width="180" alt="Dry Toast Home Screen (Light / E-Ink)" />
   &nbsp;&nbsp;
-  <img src="site/images/toaster.png" width="180" alt="Dry Toast Toaster Timer Checkpoint" />
+  <img src="docs/play-store/phone/04_toaster_light_eink_1080x1920.png" width="180" alt="Dry Toast Toaster Timer Checkpoint" />
   &nbsp;&nbsp;
-  <img src="site/images/friction.png" width="180" alt="Dry Toast Drag-to-Match Checkpoint" />
+  <img src="docs/play-store/phone/02_search_dark_1080x1920.png" width="180" alt="Dry Toast Fuzzy Search" />
 </p>
+
+## Technical Facts & Press Info
+
+| | |
+| :--- | :--- |
+| **Package / License** | `com.garan.drytoast` · Apache-2.0 (free, no ads, no subscriptions, no accounts) |
+| **APK Size / Android** | ~4.2 MB universal signed APK · Android 10+ (API 29+) |
+| **Network & Privacy** | Zero `INTERNET` permission · `android:allowBackup="false"` · zero telemetry |
+| **Blocking Architecture** | Zero `AccessibilityService` · Intent Gatekeeper + optional Device Owner (`setPackagesSuspended`) & offline WebUSB console |
+| **Memory Footprint** | < 35 MB Total PSS (35,000 KB CI-enforced ceiling) |
+| **Press Assets** | Clean Dark OLED & Light/E-Ink screenshots (phone, tablet, foldable) in [`docs/play-store/`](docs/play-store/) · [2-min demo video](https://youtu.be/Q0iMEhKauEY) |
 
 ---
 
@@ -41,7 +47,7 @@ Dry Toast (`com.garan.drytoast`) is a quiet, text-only Android launcher designed
 2. **Zero Accessibility Services:** Dry Toast never uses `AccessibilityService` to inspect window titles, scrape third-party apps, or draw blocking overlays.
 3. **Permanent Dialer Allowlist:** The package holding `android.app.role.DIALER` is permanently exempt from blocking, guarding, and suspension.
 4. **Pure Kotlin `:core` Module:** Domain models, conflict resolution, friction policies, and fuzzy search live in `:core` with zero `android.*` imports.
-5. **Low Memory Footprint:** Built to stay well under 30 MB Total PSS without retaining uncompressed icon bitmaps or leaking `Activity` instances.
+5. **Low Memory Footprint:** Built to stay under 35 MB Total PSS (35,000 KB CI-enforced ceiling) without retaining uncompressed icon bitmaps or leaking `Activity` instances.
 
 ---
 
