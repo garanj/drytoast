@@ -2,7 +2,9 @@ package com.garan.drytoast.dpc
 
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.DryToastSettings
+import com.garan.drytoast.core.model.ResolvedRestrictionValue
 import com.garan.drytoast.core.port.AppAccessController
+import com.garan.drytoast.core.restrictions.AppRestrictionDenylist
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +27,7 @@ class FakeAppAccessController(
     private var deviceOwner: Boolean = initialDeviceOwner
     private val suspendedPackages = mutableSetOf<String>()
     private val activeGuardedLeases = mutableMapOf<String, GuardedLease>()
+    private val appliedRestrictions = mutableMapOf<String, Map<String, ResolvedRestrictionValue>>()
 
     var enforceSelfProtectionCount: Int = 0
         private set
@@ -41,6 +44,8 @@ class FakeAppAccessController(
     }
 
     fun currentSuspendedPackages(): Set<String> = suspendedPackages.toSet()
+
+    fun currentAppRestrictions(): Map<String, Map<String, ResolvedRestrictionValue>> = appliedRestrictions.toMap()
 
     override fun isDeviceOwner(): Boolean {
         _isDeviceOwnerFlow.value = deviceOwner
@@ -164,11 +169,50 @@ class FakeAppAccessController(
         return true
     }
 
+    override suspend fun reconcileAppRestrictions(
+        effectiveRestrictions: Map<String, Map<String, ResolvedRestrictionValue>>,
+        defaultDialerPackage: String,
+    ): Set<String> = reconcileAppRestrictions(
+        effectiveRestrictions = effectiveRestrictions,
+        defaultDialerPackage = defaultDialerPackage,
+        settingsSnapshot = null,
+    )
+
+    override suspend fun reconcileAppRestrictions(
+        effectiveRestrictions: Map<String, Map<String, ResolvedRestrictionValue>>,
+        defaultDialerPackage: String,
+        settingsSnapshot: DryToastSettings?,
+    ): Set<String> {
+        if (!isDeviceOwner()) {
+            appliedRestrictions.clear()
+            return emptySet()
+        }
+        val filtered = LinkedHashMap<String, Map<String, ResolvedRestrictionValue>>()
+        for ((pkg, keys) in effectiveRestrictions) {
+            if (!AppRestrictionDenylist.isPackageAllowed(
+                    packageName = pkg,
+                    selfPackageName = selfPackageName,
+                    dialerPackageName = defaultDialerPackage,
+                )
+            ) {
+                continue
+            }
+            val allowedKeys = keys.filterKeys(AppRestrictionDenylist::isKeyAllowed)
+            if (allowedKeys.isNotEmpty()) {
+                filtered[pkg] = allowedKeys
+            }
+        }
+        appliedRestrictions.clear()
+        appliedRestrictions.putAll(filtered)
+        return appliedRestrictions.keys.toSet()
+    }
+
     override suspend fun deactivateHardenedMode(): Boolean {
         deactivateCount++
         if (!isDeviceOwner()) return false
         suspendedPackages.clear()
         activeGuardedLeases.clear()
+        appliedRestrictions.clear()
         setDeviceOwner(false)
         return true
     }

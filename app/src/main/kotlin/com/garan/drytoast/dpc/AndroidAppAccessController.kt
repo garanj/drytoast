@@ -9,6 +9,7 @@ import com.garan.drytoast.MainActivity
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.GeneralSettings
+import com.garan.drytoast.core.model.ResolvedRestrictionValue
 import com.garan.drytoast.core.port.AppAccessController
 import com.garan.drytoast.core.port.SettingsRepository
 import com.garan.drytoast.ui.launcher.DialerPackageResolver
@@ -49,6 +50,12 @@ class AndroidAppAccessController(
 ) : AppAccessController {
 
     private val mutex = Mutex()
+    private val restrictionsReconciler = DpcAppRestrictionsReconciler(
+        settingsRepository = settingsRepository,
+        bridge = bridge,
+        adminComponent = adminComponent,
+        selfPackageName = selfPackageName,
+    )
 
     @Volatile
     private var lastSuspendedPackages: Set<String> = emptySet()
@@ -482,6 +489,32 @@ class AndroidAppAccessController(
             failed.isEmpty()
         }
 
+    override suspend fun reconcileAppRestrictions(
+        effectiveRestrictions: Map<String, Map<String, ResolvedRestrictionValue>>,
+        defaultDialerPackage: String,
+    ): Set<String> = reconcileAppRestrictions(
+        effectiveRestrictions = effectiveRestrictions,
+        defaultDialerPackage = defaultDialerPackage,
+        settingsSnapshot = null,
+    )
+
+    override suspend fun reconcileAppRestrictions(
+        effectiveRestrictions: Map<String, Map<String, ResolvedRestrictionValue>>,
+        defaultDialerPackage: String,
+        settingsSnapshot: DryToastSettings?,
+    ): Set<String> = mutex.withLock {
+        val activeDeviceOwner = isDeviceOwner()
+        val effectiveDialerPackage = defaultDialerPackage.ifBlank { defaultDialerPackageProvider() }
+        val dynamicProtectedPackages = if (activeDeviceOwner) bridge.resolveProtectedSystemPackages() else emptySet()
+        restrictionsReconciler.reconcile(
+            effectiveRestrictions = effectiveRestrictions,
+            effectiveDialerPackage = effectiveDialerPackage,
+            dynamicProtectedPackages = dynamicProtectedPackages,
+            settingsSnapshot = settingsSnapshot,
+            isDeviceOwner = activeDeviceOwner,
+        )
+    }
+
     override suspend fun deactivateHardenedMode(): Boolean = mutex.withLock {
         val settings = settingsRepository.getSettings()
         val configuredPackages = buildSet {
@@ -507,6 +540,7 @@ class AndroidAppAccessController(
             .toTypedArray()
 
         val wasDeviceOwner = isDeviceOwner()
+        restrictionsReconciler.clearAll(settings = settings, wasDeviceOwner = wasDeviceOwner)
         if (wasDeviceOwner) {
             if (packagesToUnsuspend.isNotEmpty()) {
                 bridge.setPackagesSuspended(adminComponent, packagesToUnsuspend, false)

@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:label="Dummy App">
+        <meta-data
+            android:name="android.content.APP_RESTRICTIONS"
+            android:resource="@xml/app_restrictions" />
+
         <activity
             android:name=".DummyActivity"
             android:label="Dummy Activity"
@@ -11,5 +15,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".RestrictionsProbeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.garan.drytoast.fixtures.dummy.PROBE_RESTRICTIONS" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

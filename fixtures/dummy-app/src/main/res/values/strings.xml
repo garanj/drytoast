@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="r_safe_search_title">Force Safe Search</string>
+    <string name="r_safe_search_desc">Enforces safe search queries.</string>
+    <string name="r_max_tabs_title">Max Tabs</string>
+    <string name="r_max_tabs_desc">Maximum number of open tabs.</string>
+    <string name="r_homepage_title">Homepage URL</string>
+    <string name="r_homepage_desc">Default homepage address.</string>
+    <string name="r_incognito_title">Incognito Mode</string>
+    <string name="r_incognito_desc">Controls private browsing availability.</string>
+    <string name="r_categories_title">Blocked Categories</string>
+    <string name="r_categories_desc">Multi-select content categories.</string>
+    <string name="r_url_blocklist_title">URL Blocklist</string>
+    <string name="r_url_allowlist_title">URL Allowlist</string>
+
+    <string-array name="incognito_entries">
+        <item>Enabled</item>
+        <item>Disabled</item>
+        <item>Forced</item>
+    </string-array>
+    <string-array name="incognito_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
+    <string-array name="category_entries">
+        <item>Social</item>
+        <item>Video</item>
+        <item>News</item>
+    </string-array>
+    <string-array name="category_values">
+        <item>social</item>
+        <item>video</item>
+        <item>news</item>
+    </string-array>
+</resources>

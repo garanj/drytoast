@@ -21,6 +21,8 @@ import com.garan.drytoast.core.port.PackageIndexSource
 import com.garan.drytoast.core.port.ScheduleAlarmScheduler
 import com.garan.drytoast.core.port.SettingsRepository
 import com.garan.drytoast.core.port.SystemClockSource
+import com.garan.drytoast.core.restrictions.ActiveProfileRestrictions
+import com.garan.drytoast.core.restrictions.AppRestrictionResolver
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -439,6 +441,27 @@ class ProfileRuntimeCoordinator(
             guardedComponents = workingSet.guardedComponents,
             settingsSnapshot = if (fromRepositorySnapshot) resolvedSettings else null,
         )
+
+        if (isDeviceOwner) {
+            val resolvedRestrictions = AppRestrictionResolver.resolve(
+                baseRestrictions = resolvedSettings.baseProfile.appRestrictions,
+                activeProfiles = workingSet.activeProfiles.map { profile ->
+                    ActiveProfileRestrictions(
+                        profileId = profile.id,
+                        defaultRule = profile.defaultRule,
+                        appRestrictions = profile.appRestrictions,
+                    )
+                },
+                savedUrlLists = resolvedSettings.savedUrlLists,
+                breakGlassActive = breakGlassActive,
+                dialerPackageName = dialerPkg,
+            )
+            appAccessController.reconcileAppRestrictions(
+                effectiveRestrictions = resolvedRestrictions.byPackage,
+                defaultDialerPackage = dialerPkg,
+                settingsSnapshot = if (fromRepositorySnapshot) resolvedSettings else null,
+            )
+        }
 
         return ProfileRuntimeSnapshot(
             settings = resolvedSettings,

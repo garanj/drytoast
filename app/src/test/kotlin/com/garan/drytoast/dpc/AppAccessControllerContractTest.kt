@@ -2,6 +2,7 @@ package com.garan.drytoast.dpc
 
 import androidx.test.core.app.ApplicationProvider
 import com.garan.drytoast.core.model.ComponentKey
+import com.garan.drytoast.core.model.ResolvedRestrictionValue
 import com.garan.drytoast.core.port.AppAccessController
 import com.garan.drytoast.ui.settings.FakeSettingsRepository
 import com.google.common.truth.Truth.assertThat
@@ -144,6 +145,54 @@ abstract class AppAccessControllerContractTest {
         assertThat(controller.deactivateHardenedMode()).isTrue()
         assertThat(controller.isDeviceOwner()).isFalse()
         assertThat(controller.isDeviceOwnerFlow.value).isFalse()
+    }
+
+    @Test
+    fun reconcileAppRestrictions_enforcesDeviceOwnerGuard_denylistAndDialerSafety_andDeactivationClear() = runTest {
+        val dialerPkg = "com.google.android.dialer"
+        val nonDo = createController(initialDeviceOwner = false)
+        assertThat(
+            nonDo.reconcileAppRestrictions(
+                effectiveRestrictions = mapOf(
+                    "com.android.chrome" to mapOf("ForceGoogleSafeSearch" to ResolvedRestrictionValue.Bool(true)),
+                ),
+                defaultDialerPackage = dialerPkg,
+            ),
+        ).isEmpty()
+
+        val controller = createController(initialDeviceOwner = true)
+        val managed = controller.reconcileAppRestrictions(
+            effectiveRestrictions = mapOf(
+                "com.android.chrome" to mapOf(
+                    "ForceGoogleSafeSearch" to ResolvedRestrictionValue.Bool(true),
+                    "CloudManagementEnrollmentToken" to ResolvedRestrictionValue.Str("blocked-key"),
+                ),
+                dialerPkg to mapOf("safe" to ResolvedRestrictionValue.Bool(true)),
+                "com.android.settings" to mapOf("safe" to ResolvedRestrictionValue.Bool(true)),
+                "com.garan.drytoast" to mapOf("safe" to ResolvedRestrictionValue.Bool(true)),
+            ),
+            defaultDialerPackage = dialerPkg,
+        )
+        assertThat(managed).containsExactly("com.android.chrome")
+
+        // Empty effectiveRestrictions clears all managed packages
+        val afterClear = controller.reconcileAppRestrictions(
+            effectiveRestrictions = emptyMap(),
+            defaultDialerPackage = dialerPkg,
+        )
+        assertThat(afterClear).isEmpty()
+
+        // Re-apply and verify deactivateHardenedMode clears Device Owner state cleanly
+        assertThat(
+            controller.reconcileAppRestrictions(
+                effectiveRestrictions = mapOf(
+                    "com.android.chrome" to mapOf("ForceGoogleSafeSearch" to ResolvedRestrictionValue.Bool(true)),
+                ),
+                defaultDialerPackage = dialerPkg,
+            ),
+        ).containsExactly("com.android.chrome")
+        assertThat(controller.deactivateHardenedMode()).isTrue()
+        assertThat(controller.isDeviceOwner()).isFalse()
     }
 }
 
