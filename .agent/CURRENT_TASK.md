@@ -1,12 +1,11 @@
-# Active Task: #299 PR2 — Managed App Restrictions Persistence & Config Backup v2 (#346)
+# Active Task: Prevent ModalBottomSheet Off-Screen Snap During Multi-Stage Foldable Unfold (#350)
 
-- **Issue:** [#346](https://github.com/garanj/drytoast/issues/346) (Sub-issue of [#299](https://github.com/garanj/drytoast/issues/299))
-- **Branch:** `feat/346-app-restrictions-persistence`
-- **Status:** In Progress
+- **Issue:** [#350](https://github.com/garanj/drytoast/issues/350)
+- **Branch:** `fix/350-foldable-bottom-sheet-unfold`
+- **Status:** Verification
 
 ## Scope
-1. Extend `:core` settings models (`BaseProfileSettings.appRestrictions`, `CustomProfile.appRestrictions`, `StagedSettingsSnapshot.savedUrlLists`, `DryToastSettings.savedUrlLists`, runtime-only `DryToastSettings.dpcRestrictedPackages`).
-2. Add `saveUrlList`, atomic D5 `deleteUrlList`, and runtime-only `updateDpcRestrictedPackages` to `SettingsRepository`, `SettingsNormalizer`, and `SettingsStateReducer`.
-3. Bump `ConfigBackupCodec` to schema v2 (D3): accept versions `1..2`, bind AES-GCM AAD to envelope version, expose `sourceVersion` on `ConfigImportResult.Success`, and validate `savedUrlLists` + `appRestrictions` via `RestrictionsJson` strict mode.
-4. Persist `savedUrlLists`, `baseAppRestrictions`, and `dpcRestrictedPackages` under separate DataStore keys with per-key caches in `DataStoreSettingsMapper` and staged-shadow support in `DataStoreSettingsJsonCodec`.
-5. Verify full parity via `StagedSettingsSnapshotParityTest`, `ConfigBackupCodecTest`, and shared `SettingsRepositoryContractTest` (`AndroidSettingsRepository` + `FakeSettingsRepository`).
+1. Diagnose exact cross-`ViewRootImpl` `ModalBottomSheetDialog` same-frame `0`-height -> full-height measure/layout race during multi-stage foldable transitions (`wm size` + `wm density`).
+2. Add a deterministic Compose unit test (`triggerEditorSheet_recoversFromSameFrameZeroHeightDialogResizeRaceDuringUnfold`) in `ProfilesScreenTest` proving TDD Red -> Green and preserving legitimate Scrim dismissal.
+3. Harden `rememberRestorableModalBottomSheetState()` so sheets stranded at `SheetValue.Hidden` by `updateAnchors()` without `confirmValueChange(SheetValue.Hidden)` automatically recover to `SheetValue.Expanded`.
+4. Verify 10 consecutive green runs on `ci34phone` (`emulator-5554`) + full host gates (`spotlessCheck`, `verifyArchitectureGuardrails`, `lintRelease`, `test`).

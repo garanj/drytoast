@@ -26,6 +26,7 @@ import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +34,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -77,7 +79,14 @@ internal fun rememberRestorableModalBottomSheetState(): SheetState {
     val density = LocalDensity.current
     val positionalThreshold = remember(density) { { with(density) { 56.dp.toPx() } } }
     val velocityThreshold = remember(density) { { with(density) { 125.dp.toPx() } } }
-    return rememberSaveable(
+    var dismissConfirmed by remember { mutableStateOf(false) }
+    val confirmValueChange: (SheetValue) -> Boolean = remember {
+        { target ->
+            dismissConfirmed = (target == SheetValue.Hidden)
+            true
+        }
+    }
+    val sheetState = rememberSaveable(
         saver = Saver(
             save = { SheetValue.Expanded },
             restore = {
@@ -86,7 +95,7 @@ internal fun rememberRestorableModalBottomSheetState(): SheetState {
                     positionalThreshold = positionalThreshold,
                     velocityThreshold = velocityThreshold,
                     initialValue = SheetValue.Expanded,
-                    confirmValueChange = { true },
+                    confirmValueChange = confirmValueChange,
                     skipHiddenState = false,
                 )
             },
@@ -97,10 +106,28 @@ internal fun rememberRestorableModalBottomSheetState(): SheetState {
             positionalThreshold = positionalThreshold,
             velocityThreshold = velocityThreshold,
             initialValue = SheetValue.Hidden,
-            confirmValueChange = { true },
+            confirmValueChange = confirmValueChange,
             skipHiddenState = false,
         )
     }
+    // Recover if two synchronous Dialog ViewRootImpl measure passes (a transient 0-height relayout
+    // followed by full window bounds during multi-stage foldable size + density transitions) snap
+    // AnchoredDraggableState to Hidden via updateAnchors() within a single host Choreographer frame
+    // without re-triggering ModalBottomSheet's one-shot LaunchedEffect(sheetState). Legitimate
+    // user/programmatic dismissals always invoke confirmValueChange(SheetValue.Hidden) first.
+    LaunchedEffect(sheetState) {
+        snapshotFlow {
+            !dismissConfirmed &&
+                sheetState.hasExpandedState &&
+                sheetState.currentValue == SheetValue.Hidden &&
+                sheetState.targetValue == SheetValue.Hidden
+        }.collect { strandedHidden ->
+            if (strandedHidden) {
+                sheetState.show()
+            }
+        }
+    }
+    return sheetState
 }
 
 internal sealed interface TimeEditTarget {
