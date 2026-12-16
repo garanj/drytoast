@@ -1,5 +1,13 @@
 package com.garan.drytoast.ui.settings
 
+import android.view.View
+import android.view.View.MeasureSpec
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -1124,5 +1132,67 @@ class ProfilesScreenTest {
         } finally {
             composeTestRule.mainClock.autoAdvance = true
         }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Test
+    fun triggerEditorSheet_recoversFromSameFrameZeroHeightDialogResizeRaceDuringUnfold() {
+        val restorationTester = StateRestorationTester(composeTestRule)
+        var dialogRootView: View? = null
+        var dismissed = false
+
+        restorationTester.setContent {
+            DryToastTheme {
+                val sheetState = rememberRestorableModalBottomSheetState()
+                ModalBottomSheet(
+                    onDismissRequest = { dismissed = true },
+                    sheetState = sheetState,
+                ) {
+                    dialogRootView = LocalView.current.rootView
+                    OutlinedTextField(
+                        value = "Studio Fold",
+                        onValueChange = {},
+                        modifier = Modifier.testTag(ProfilesTestTags.TRIGGER_EDITOR_NAME_INPUT),
+                    )
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(ProfilesTestTags.TRIGGER_EDITOR_NAME_INPUT).assertIsDisplayed()
+
+        // Simulate two synchronous Dialog ViewRootImpl measure/layout passes (MSG_RESIZE #1 at 0px
+        // height followed by MSG_RESIZE #2 at full window height) arriving before the host Activity's
+        // Recomposer ticks its next Choreographer frame.
+        composeTestRule.mainClock.autoAdvance = false
+        try {
+            composeTestRule.runOnUiThread {
+                val root = checkNotNull(dialogRootView)
+                val w = root.width
+                val h = root.height
+                val wSpec = MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY)
+                val zeroHSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY)
+                val fullHSpec = MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY)
+                root.measure(wSpec, zeroHSpec)
+                root.layout(0, 0, w, 0)
+                root.measure(wSpec, fullHSpec)
+                root.layout(0, 0, w, h)
+            }
+        } finally {
+            composeTestRule.mainClock.autoAdvance = true
+        }
+        composeTestRule.waitForIdle()
+
+        assertThat(dismissed).isFalse()
+        composeTestRule.onNodeWithTag(ProfilesTestTags.TRIGGER_EDITOR_NAME_INPUT).assertIsDisplayed()
+
+        // Also verify legitimate Scrim dismissal still hides cleanly and invokes onDismissRequest
+        composeTestRule.onAllNodesWithContentDescription("Close sheet")[0]
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
+        assertThat(dismissed).isTrue()
     }
 }
