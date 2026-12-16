@@ -6,14 +6,21 @@ import com.garan.drytoast.core.backup.ConfigBackupCodec
 import com.garan.drytoast.core.backup.ConfigImportError
 import com.garan.drytoast.core.backup.ConfigImportResult
 import com.garan.drytoast.core.model.AppAssignment
+import com.garan.drytoast.core.model.AppRestrictionDefinition
 import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.FrictionChoice
 import com.garan.drytoast.core.model.InstalledApp
+import com.garan.drytoast.core.model.RestrictionOverride
+import com.garan.drytoast.core.model.RestrictionValue
 import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.SavedUrlList
+import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.port.AppAccessController
+import com.garan.drytoast.core.port.AppRestrictionSchemaSource
 import com.garan.drytoast.core.port.NoOpAppAccessController
+import com.garan.drytoast.core.port.NoOpAppRestrictionSchemaSource
 import com.garan.drytoast.core.port.PackageIndexSource
 import com.garan.drytoast.core.port.SettingsRepository
 import kotlinx.collections.immutable.persistentListOf
@@ -38,6 +45,7 @@ class SettingsViewModel(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val configBackupCodec: ConfigBackupCodec = ConfigBackupCodec(),
     private val onConfigurationImported: suspend () -> Unit = {},
+    private val appRestrictionSchemaSource: AppRestrictionSchemaSource = NoOpAppRestrictionSchemaSource,
 ) : ViewModel() {
 
     private sealed interface PendingExportRequest {
@@ -53,9 +61,13 @@ class SettingsViewModel(
     private val isIndexLoaded = AtomicBoolean(false)
     private val pendingExportRequest = AtomicReference<PendingExportRequest?>(null)
     private val pendingEncryptedImportJson = AtomicReference<String?>(null)
+    private val pendingV1ImportSnapshot = AtomicReference<StagedSettingsSnapshot?>(null)
 
     @Volatile
     private var loadJob: Job? = null
+
+    @Volatile
+    private var managedAppsLoadJob: Job? = null
 
     @Volatile
     private var packageObserverJob: Job? = null
@@ -84,6 +96,7 @@ class SettingsViewModel(
                         baseProfile = editable.baseProfile,
                         customProfiles = editable.customProfiles.toImmutableList(),
                         savedTriggers = editable.savedTriggers.toImmutableList(),
+                        savedUrlLists = editable.savedUrlLists.toImmutableList(),
                         isSettingsLoaded = true,
                         hasPendingRebootChanges = settings.hasPendingRebootChanges,
                         isRequireRebootActiveOnLive = settings.general.requireRebootForSettingsChange,
@@ -164,7 +177,17 @@ class SettingsViewModel(
      * metadata does not remain resident in memory while idle.
      */
     fun releaseLoadedApps() {
-        if (!isIndexLoaded.compareAndSet(true, false)) return
+        managedAppsLoadJob?.cancel()
+        managedAppsLoadJob = null
+        if (!isIndexLoaded.compareAndSet(true, false)) {
+            _uiState.update {
+                it.copy(
+                    managedApps = persistentListOf(),
+                    isLoadingManagedApps = false,
+                )
+            }
+            return
+        }
         loadJob?.cancel()
         loadJob = null
         packageObserverJob?.cancel()
@@ -173,10 +196,31 @@ class SettingsViewModel(
             it.copy(
                 availableApps = persistentListOf(),
                 availableShortcuts = persistentListOf(),
+                managedApps = persistentListOf(),
+                isLoadingManagedApps = false,
                 isLoading = true,
             )
         }
     }
+
+    fun loadManagedApps() {
+        managedAppsLoadJob?.cancel()
+        _uiState.update { it.copy(isLoadingManagedApps = true) }
+        managedAppsLoadJob = viewModelScope.launch(ioDispatcher) {
+            val apps = appRestrictionSchemaSource.getManagedApps()
+            _uiState.update {
+                it.copy(
+                    managedApps = apps.toImmutableList(),
+                    isLoadingManagedApps = false,
+                )
+            }
+        }
+    }
+
+    suspend fun loadRestrictionsForPackage(packageName: String): List<AppRestrictionDefinition> =
+        withContext(ioDispatcher) {
+            appRestrictionSchemaSource.getRestrictionsForPackage(packageName)
+        }
 
     fun updateShowUnlocks(show: Boolean) {
         viewModelScope.launch(ioDispatcher) {
@@ -492,6 +536,61 @@ class SettingsViewModel(
         }
     }
 
+    fun saveUrlList(list: SavedUrlList) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.saveUrlList(list)
+        }
+    }
+
+    fun deleteUrlList(urlListId: String) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.deleteUrlList(urlListId)
+        }
+    }
+
+    fun updateBaseAppRestriction(packageName: String, key: String, value: RestrictionValue?) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.transformBaseProfile { current ->
+                val pkgMap = current.appRestrictions[packageName].orEmpty()
+                val updatedPkgMap = if (value == null) pkgMap - key else pkgMap + (key to value)
+                val updatedAll = if (updatedPkgMap.isEmpty()) {
+                    current.appRestrictions - packageName
+                } else {
+                    current.appRestrictions + (packageName to updatedPkgMap)
+                }
+                if (updatedAll == current.appRestrictions) {
+                    current
+                } else {
+                    current.copy(appRestrictions = updatedAll)
+                }
+            }
+        }
+    }
+
+    fun updateCustomProfileAppRestriction(
+        profileId: String,
+        packageName: String,
+        key: String,
+        override: RestrictionOverride?,
+    ) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.transformCustomProfile(profileId) { current ->
+                val pkgMap = current.appRestrictions[packageName].orEmpty()
+                val updatedPkgMap = if (override == null) pkgMap - key else pkgMap + (key to override)
+                val updatedAll = if (updatedPkgMap.isEmpty()) {
+                    current.appRestrictions - packageName
+                } else {
+                    current.appRestrictions + (packageName to updatedPkgMap)
+                }
+                if (updatedAll == current.appRestrictions) {
+                    current
+                } else {
+                    current.copy(appRestrictions = updatedAll)
+                }
+            }
+        }
+    }
+
     /**
      * Stages a pending SAF export request inside the [ViewModel] so `densityDpi` or `fontScale`
      * Activity recreation while Android's system file picker is open never drops an encryption
@@ -603,6 +702,7 @@ class SettingsViewModel(
                     }
                 }
                 is ConfigImportOutcome.Success,
+                is ConfigImportOutcome.ConfirmV1Overwrite,
                 is ConfigImportOutcome.SettingsLocked,
                 -> {
                     pendingEncryptedImportJson.set(null)
@@ -633,19 +733,32 @@ class SettingsViewModel(
         }
     }
 
+    suspend fun confirmPendingV1Import(): ConfigImportOutcome? {
+        val snapshot = pendingV1ImportSnapshot.getAndSet(null) ?: return null
+        _uiState.update { current -> current.copy(showImportV1WarningDialog = false) }
+        return applyImportedSnapshot(snapshot)
+    }
+
+    fun dismissPendingV1Import() {
+        pendingV1ImportSnapshot.set(null)
+        _uiState.update { current -> current.copy(showImportV1WarningDialog = false) }
+    }
+
     override fun onCleared() {
         isClearedForTesting = true
         releaseLoadedApps()
         pendingExportRequest.set(null)
         pendingEncryptedImportJson.set(null)
+        pendingV1ImportSnapshot.set(null)
         super.onCleared()
     }
 
     /**
      * Decodes and imports a Dry Toast JSON backup string.
      *
-     * Respects Settings Lock and Reboot-to-Apply. Invokes [onConfigurationImported] on success
-     * so schedule alarms and Hardened Mode suspension reconcile immediately.
+     * Respects Settings Lock and Reboot-to-Apply. When importing a v1 backup over existing
+     * Managed App Restrictions or URL lists (D3), pauses and emits
+     * [ConfigImportOutcome.ConfirmV1Overwrite] until confirmed via [confirmPendingV1Import].
      */
     suspend fun importConfigurationJson(rawJson: String, passphrase: String? = null): ConfigImportOutcome =
         withContext(ioDispatcher) {
@@ -657,15 +770,30 @@ class SettingsViewModel(
                 is ConfigImportResult.PassphraseRequired -> ConfigImportOutcome.PassphraseRequired
                 is ConfigImportResult.Error -> ConfigImportOutcome.Error(decoded.reason, decoded.detail)
                 is ConfigImportResult.Success -> {
-                    val applied = settingsRepository.importConfiguration(decoded.snapshot)
-                    if (!applied) {
-                        ConfigImportOutcome.SettingsLocked
+                    val editable = current.editableSnapshot
+                    val hasExistingRestrictions = editable.savedUrlLists.isNotEmpty() ||
+                        editable.baseProfile.appRestrictions.isNotEmpty() ||
+                        editable.customProfiles.any { it.appRestrictions.isNotEmpty() }
+                    if (decoded.sourceVersion < ConfigBackupCodec.CURRENT_VERSION && hasExistingRestrictions) {
+                        pendingV1ImportSnapshot.set(decoded.snapshot)
+                        _uiState.update { it.copy(showImportV1WarningDialog = true) }
+                        ConfigImportOutcome.ConfirmV1Overwrite
                     } else {
-                        val updated = settingsRepository.getSettings()
-                        onConfigurationImported()
-                        ConfigImportOutcome.Success(stagedForReboot = updated.hasPendingRebootChanges)
+                        applyImportedSnapshot(decoded.snapshot)
                     }
                 }
+            }
+        }
+
+    private suspend fun applyImportedSnapshot(snapshot: StagedSettingsSnapshot): ConfigImportOutcome =
+        withContext(ioDispatcher) {
+            val applied = settingsRepository.importConfiguration(snapshot)
+            if (!applied) {
+                ConfigImportOutcome.SettingsLocked
+            } else {
+                val updated = settingsRepository.getSettings()
+                onConfigurationImported()
+                ConfigImportOutcome.Success(stagedForReboot = updated.hasPendingRebootChanges)
             }
         }
 }

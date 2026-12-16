@@ -436,6 +436,20 @@ internal fun DryToastNavHost(
                                 isExpanded = isExpandedSettings,
                             )
                         },
+                        onNavigateToManagedApps = {
+                            navigateFromSettingsMaster(
+                                backStack = backStack,
+                                target = DryToastRoute.ManagedApps(profileId = null),
+                                isExpanded = isExpandedSettings,
+                            )
+                        },
+                        onNavigateToUrlLists = {
+                            navigateFromSettingsMaster(
+                                backStack = backStack,
+                                target = DryToastRoute.UrlLists,
+                                isExpanded = isExpandedSettings,
+                            )
+                        },
                         onApplyPureBlackWallpaperAsync = hostActions.onApplyPureBlackWallpaperAsync,
                         onSendFeedback = hostActions.onSendFeedback,
                         hapticEngine = hapticEngine,
@@ -575,8 +589,19 @@ internal fun DryToastNavHost(
                         onBaseConfigureAppsExpandedAppIdChange = { baseConfigureAppsExpandedAppId = it },
                         onBack = popBackIfNotRoot,
                         ensureLoadedOnMount = true,
+                        onNavigateToManagedApps = route.profileId?.let { targetProfileId ->
+                            {
+                                backStack.add(DryToastRoute.ManagedApps(profileId = targetProfileId))
+                            }
+                        },
                     )
                 }
+
+                registerAppRestrictionsEntries(
+                    backStack = backStack,
+                    resolveSettingsGraphViewModel = { resolveSettingsGraphViewModel() },
+                    onBack = popBackIfNotRoot,
+                )
             },
         )
     }

@@ -29,6 +29,7 @@ internal fun createSettingsViewModelFactory(container: DryToastAppContainer): Vi
             settingsRepository = container.settingsRepository,
             dialerPackageResolver = container.dialerPackageResolver,
             appAccessController = container.appAccessController,
+            appRestrictionSchemaSource = container.appRestrictionSchemaSource,
             onConfigurationImported = {
                 container.reconcileDpcFromSettings()
                 ScheduleTransitionNotifier.notifyTransition()
@@ -42,6 +43,9 @@ internal fun NavKey.isSettingsGraphRoute(): Boolean = when (this) {
     is DryToastRoute.Profiles,
     is DryToastRoute.HardenedMode,
     is DryToastRoute.BreakGlass,
+    is DryToastRoute.ManagedApps,
+    is DryToastRoute.AppRestrictionEditor,
+    is DryToastRoute.UrlLists,
     -> true
     else -> false
 }

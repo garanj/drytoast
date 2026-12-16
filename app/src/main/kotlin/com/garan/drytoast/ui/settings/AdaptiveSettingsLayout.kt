@@ -50,6 +50,8 @@ enum class SettingsDetailSection {
     PROFILES,
     HARDENED_MODE,
     BREAK_GLASS,
+    MANAGED_APPS,
+    URL_LISTS,
 }
 
 internal val LocalIsSettingsMasterPane = compositionLocalOf { false }

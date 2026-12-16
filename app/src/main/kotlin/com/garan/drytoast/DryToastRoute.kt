@@ -34,4 +34,17 @@ sealed interface DryToastRoute : NavKey {
 
     @Serializable
     data class ConfigureApps(val profileId: String? = null) : DryToastRoute
+
+    @Serializable
+    data class ManagedApps(val profileId: String? = null) : DryToastRoute
+
+    @Serializable
+    data class AppRestrictionEditor(
+        val profileId: String? = null,
+        val packageName: String,
+        val appLabel: String = "",
+    ) : DryToastRoute
+
+    @Serializable
+    data object UrlLists : DryToastRoute
 }

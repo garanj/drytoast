@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -38,7 +39,9 @@ import com.garan.drytoast.core.model.AppAssignment
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.FrictionChoice
 import com.garan.drytoast.core.model.InstalledApp
+import com.garan.drytoast.core.model.ProfileDefaultRule
 import com.garan.drytoast.core.port.HapticEngine
+import com.garan.drytoast.core.port.NoOpHapticEngine
 import com.garan.drytoast.ui.motion.DryToastMotion
 
 internal data class ConfigureAppDisplayItem(
@@ -458,4 +461,65 @@ internal fun UnifiedAppRow(
             modifier = Modifier.padding(horizontal = 16.dp),
         )
     }
+}
+
+@Composable
+internal fun ProfileDefaultRuleHeader(
+    selectedRule: ProfileDefaultRule,
+    onSelectRule: (ProfileDefaultRule) -> Unit,
+    hapticEngine: HapticEngine = NoOpHapticEngine,
+) {
+    val options = remember { ProfileDefaultRule.entries }
+    val fallthroughLabel = stringResource(R.string.profile_default_rule_fallthrough)
+    val allowAllLabel = stringResource(R.string.profile_default_rule_allow_all)
+    val guardAllLabel = stringResource(R.string.profile_default_rule_guard_all)
+    val blockAllLabel = stringResource(R.string.profile_default_rule_block_all)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.profile_default_rule_header),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        DryToastMultiStateToggle(
+            options = options,
+            selected = selectedRule,
+            onSelect = onSelectRule,
+            label = { rule ->
+                when (rule) {
+                    ProfileDefaultRule.FALLTHROUGH -> fallthroughLabel
+                    ProfileDefaultRule.ALLOW_ALL -> allowAllLabel
+                    ProfileDefaultRule.GUARD_ALL -> guardAllLabel
+                    ProfileDefaultRule.BLOCK_ALL -> blockAllLabel
+                }
+            },
+            hapticEngine = hapticEngine,
+            height = 48.dp,
+            maxLines = 2,
+            optionTestTag = { rule -> "profile_default_rule_${rule.name}" },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        val descriptionRes = when (selectedRule) {
+            ProfileDefaultRule.FALLTHROUGH -> R.string.profile_default_rule_fallthrough_desc
+            ProfileDefaultRule.ALLOW_ALL -> R.string.profile_default_rule_allow_all_desc
+            ProfileDefaultRule.GUARD_ALL -> R.string.profile_default_rule_guard_all_desc
+            ProfileDefaultRule.BLOCK_ALL -> R.string.profile_default_rule_block_all_desc
+        }
+        Text(
+            text = stringResource(descriptionRes),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("profile_default_rule_description"),
+        )
+    }
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outlineVariant,
+        thickness = 1.dp,
+    )
 }

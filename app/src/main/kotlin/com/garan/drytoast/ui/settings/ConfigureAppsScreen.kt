@@ -86,6 +86,7 @@ internal fun ConfigureAppsRoute(
     onBaseConfigureAppsExpandedAppIdChange: (String?) -> Unit,
     onBack: () -> Unit,
     ensureLoadedOnMount: Boolean = true,
+    onNavigateToManagedApps: (() -> Unit)? = null,
 ) {
     if (ensureLoadedOnMount) {
         LaunchedEffect(Unit) {
@@ -143,6 +144,9 @@ internal fun ConfigureAppsRoute(
         onExpandedAppIdChange = if (isCustomProfile) null else onBaseConfigureAppsExpandedAppIdChange,
         isLoading = settingsUiState.isLoading && settingsUiState.availableApps.isEmpty(),
         defaultDialerPackage = settingsUiState.defaultDialerPackage,
+        isHardenedModeActive = settingsUiState.isHardenedModeActive,
+        configuredRestrictionAppCount = targetProfile?.appRestrictions?.size ?: 0,
+        onNavigateToManagedApps = onNavigateToManagedApps,
     )
 }
 
@@ -168,6 +172,9 @@ fun ConfigureAppsScreen(
     onExpandedAppIdChange: ((String?) -> Unit)? = null,
     isLoading: Boolean = false,
     defaultDialerPackage: String = "",
+    isHardenedModeActive: Boolean = false,
+    configuredRestrictionAppCount: Int = 0,
+    onNavigateToManagedApps: (() -> Unit)? = null,
 ) {
     val hideBackArrow = LocalHideSettingsDetailBackArrow.current
     val isDefaultSettingsDetail = LocalIsDefaultSettingsDetail.current
@@ -391,6 +398,14 @@ fun ConfigureAppsScreen(
                             },
                         )
                     }
+                    if (isHardenedModeActive && onNavigateToManagedApps != null) {
+                        item(key = "profile_managed_restrictions") {
+                            ProfileManagedRestrictionsRow(
+                                configuredAppCount = configuredRestrictionAppCount,
+                                onClick = onNavigateToManagedApps,
+                            )
+                        }
+                    }
                 }
 
                 if (isLoading) {
@@ -496,67 +511,6 @@ fun ConfigureAppsScreen(
             }
         }
     }
-}
-
-@Composable
-private fun ProfileDefaultRuleHeader(
-    selectedRule: ProfileDefaultRule,
-    onSelectRule: (ProfileDefaultRule) -> Unit,
-    hapticEngine: HapticEngine = NoOpHapticEngine,
-) {
-    val options = remember { ProfileDefaultRule.entries }
-    val fallthroughLabel = stringResource(R.string.profile_default_rule_fallthrough)
-    val allowAllLabel = stringResource(R.string.profile_default_rule_allow_all)
-    val guardAllLabel = stringResource(R.string.profile_default_rule_guard_all)
-    val blockAllLabel = stringResource(R.string.profile_default_rule_block_all)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.profile_default_rule_header),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        DryToastMultiStateToggle(
-            options = options,
-            selected = selectedRule,
-            onSelect = onSelectRule,
-            label = { rule ->
-                when (rule) {
-                    ProfileDefaultRule.FALLTHROUGH -> fallthroughLabel
-                    ProfileDefaultRule.ALLOW_ALL -> allowAllLabel
-                    ProfileDefaultRule.GUARD_ALL -> guardAllLabel
-                    ProfileDefaultRule.BLOCK_ALL -> blockAllLabel
-                }
-            },
-            hapticEngine = hapticEngine,
-            height = 48.dp,
-            maxLines = 2,
-            optionTestTag = { rule -> "profile_default_rule_${rule.name}" },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        val descriptionRes = when (selectedRule) {
-            ProfileDefaultRule.FALLTHROUGH -> R.string.profile_default_rule_fallthrough_desc
-            ProfileDefaultRule.ALLOW_ALL -> R.string.profile_default_rule_allow_all_desc
-            ProfileDefaultRule.GUARD_ALL -> R.string.profile_default_rule_guard_all_desc
-            ProfileDefaultRule.BLOCK_ALL -> R.string.profile_default_rule_block_all_desc
-        }
-        Text(
-            text = stringResource(descriptionRes),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag("profile_default_rule_description"),
-        )
-    }
-    HorizontalDivider(
-        color = MaterialTheme.colorScheme.outlineVariant,
-        thickness = 1.dp,
-    )
 }
 
 /**
