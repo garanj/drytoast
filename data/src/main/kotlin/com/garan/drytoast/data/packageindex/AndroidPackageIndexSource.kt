@@ -243,13 +243,14 @@ class AndroidPackageIndexSource internal constructor(
                     ?: continue
 
                 val targetActivityName = shortcutInfo.activity?.className
-                val parentApp = (
-                    if (targetActivityName != null) {
-                        appsByExactComponent[pkg to targetActivityName]
-                    } else {
-                        null
-                    }
-                    ) ?: primaryAppByPackage[pkg] ?: continue
+                val parentApp = if (targetActivityName != null) {
+                    // Only include shortcuts bound to an enabled launcher activity; skip disabled
+                    // alternate-icon <activity-alias> entries (e.g. YouTube's custom icon aliases)
+                    // rather than re-attaching them onto primaryAppByPackage.
+                    appsByExactComponent[pkg to targetActivityName] ?: continue
+                } else {
+                    primaryAppByPackage[pkg] ?: continue
+                }
 
                 val shortcut = AppShortcut(
                     parentComponent = parentApp.component,

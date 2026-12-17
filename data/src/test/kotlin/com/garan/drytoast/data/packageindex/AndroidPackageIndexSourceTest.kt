@@ -648,6 +648,93 @@ class AndroidPackageIndexSourceTest {
         }
 
     @Test
+    fun `getStaticShortcuts skips shortcuts bound to disabled launcher activity aliases`() = runTest(testDispatcher) {
+        val user = Process.myUserHandle()
+        registerUserProfile(user, 0L)
+
+        // YouTube exposes 1 enabled launcher alias while declaring ~7 disabled alternate-icon
+        // <activity-alias>es that each register their own manifest shortcuts with distinct IDs.
+        val activeAlias = ComponentName(
+            "com.google.android.youtube",
+            "com.google.android.youtube.app.honeycomb.Shell\$HomeActivity",
+        )
+        val disabledAlias1 = ComponentName(
+            "com.google.android.youtube",
+            "com.google.android.youtube.app.honeycomb.Shell\$HomeActivityAlias1",
+        )
+        val disabledAlias2 = ComponentName(
+            "com.google.android.youtube",
+            "com.google.android.youtube.app.honeycomb.Shell\$HomeActivityAlias2",
+        )
+        shadowLauncherApps.addActivity(
+            user,
+            createLauncherActivityInfo(activeAlias, "YouTube", user),
+        )
+
+        val source = AndroidPackageIndexSource(
+            launcherApps = launcherApps,
+            userManager = userManager,
+            ioDispatcher = testDispatcher,
+            shortcutHostBridge = object : ShortcutHostBridge {
+                override fun hasShortcutHostPermission(): Boolean = true
+                override fun queryShortcuts(queryFlags: Int, user: UserHandle): List<ShortcutInfo> = listOf(
+                    buildTestShortcut(
+                        pkg = "com.google.android.youtube",
+                        id = "search-shortcut",
+                        shortLabel = "Search",
+                        activity = activeAlias,
+                        rank = 0,
+                    ),
+                    buildTestShortcut(
+                        pkg = "com.google.android.youtube",
+                        id = "shorts-shortcut",
+                        shortLabel = "Shorts",
+                        activity = activeAlias,
+                        rank = 1,
+                    ),
+                    buildTestShortcut(
+                        pkg = "com.google.android.youtube",
+                        id = "search-shortcut-alias1",
+                        shortLabel = "Search",
+                        activity = disabledAlias1,
+                        rank = 0,
+                    ),
+                    buildTestShortcut(
+                        pkg = "com.google.android.youtube",
+                        id = "shorts-shortcut-alias1",
+                        shortLabel = "Shorts",
+                        activity = disabledAlias1,
+                        rank = 1,
+                    ),
+                    buildTestShortcut(
+                        pkg = "com.google.android.youtube",
+                        id = "search-shortcut-alias2",
+                        shortLabel = "Search",
+                        activity = disabledAlias2,
+                        rank = 0,
+                    ),
+                    // Legacy/untargeted shortcut with activity == null still falls back to primary activity
+                    buildTestShortcut(
+                        pkg = "com.google.android.youtube",
+                        id = "subscriptions-shortcut",
+                        shortLabel = "Subscriptions",
+                        activity = null,
+                        rank = 2,
+                    ),
+                )
+            },
+        )
+
+        val shortcuts = source.getStaticShortcuts()
+
+        assertThat(shortcuts.map { it.shortcutId to it.label }).containsExactly(
+            "search-shortcut" to "Search",
+            "shorts-shortcut" to "Shorts",
+            "subscriptions-shortcut" to "Subscriptions",
+        ).inOrder()
+    }
+
+    @Test
     fun `onPackageRemoved on cold boot before getInstalledApps emits package-level Removed event`() =
         runTest(testDispatcher) {
             val personalUser = Process.myUserHandle()
