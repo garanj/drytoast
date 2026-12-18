@@ -27,6 +27,8 @@ import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.TriggerRule
 import com.garan.drytoast.core.port.SettingsRepository
+import com.garan.drytoast.core.restrictions.AppRestrictionLimits
+import com.garan.drytoast.core.restrictions.RestrictionsJson
 import com.garan.drytoast.data.settings.AndroidSettingsRepository
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -990,6 +992,73 @@ abstract class SettingsRepositoryContractTest {
         val finalSettings = repository.getSettings()
         assertThat(finalSettings.savedUrlLists).hasSize(25)
         assertThat(finalSettings.nfcLatches).containsKey("trig-1")
+    }
+
+    @Test
+    fun oversizedUrlListsAndRestrictions_writeThenRead_areCappedNotWiped_andRefsSurvive() = runTest(testDispatcher) {
+        // #354 P0: 5 x 1,000 x 500-char entries (~2.5 MB) previously wrote uncapped and was wiped
+        // on the next read, cascading into dropping every URLBlocklist ref (fail-open).
+        val listIds = (0 until 5).map { "l$it" }
+        listIds.forEachIndexed { listIndex, id ->
+            repository.saveUrlList(
+                SavedUrlList(
+                    id = id,
+                    name = "List $listIndex",
+                    entries = (0 until AppRestrictionLimits.MAX_ENTRIES_PER_URL_LIST).map { entryIndex ->
+                        val prefix = "site-$listIndex-$entryIndex-"
+                        prefix + "a".repeat(496 - prefix.length) + ".com"
+                    },
+                ),
+            )
+        }
+        val chromeRefs = mapOf(
+            "com.android.chrome" to mapOf(
+                "URLBlocklist" to RestrictionValue.UrlListRefs(listIds = listIds, blockAll = false),
+            ),
+        )
+        val bigStrings = (0 until 24).associate { pkgIndex ->
+            "com.example.app$pkgIndex" to (0 until 4).associate { keyIndex ->
+                "key$keyIndex" to RestrictionValue.Str("v".repeat(4_000))
+            }
+        }
+        repository.transformBaseProfile { it.copy(appRestrictions = chromeRefs + bigStrings) }
+        repository.updateCustomProfiles(
+            listOf(
+                CustomProfile(
+                    id = "p-big",
+                    name = "Big",
+                    appRestrictions = (chromeRefs + bigStrings).mapValues { (_, keys) ->
+                        keys.mapValues { (_, value) -> RestrictionOverride.Set(value) }
+                    },
+                ),
+            ),
+        )
+
+        val settings = repository.getSettings()
+
+        assertThat(settings.savedUrlLists.map { it.id }).containsExactlyElementsIn(listIds).inOrder()
+        assertThat(settings.savedUrlLists.first().entries).isNotEmpty()
+        assertThat(RestrictionsJson.encodeUrlLists(settings.savedUrlLists).toByteArray().size)
+            .isAtMost(AppRestrictionLimits.MAX_SERIALIZED_URL_LISTS_BYTES)
+
+        val base = settings.baseProfile.appRestrictions
+        assertThat(base["com.android.chrome"]).isEqualTo(chromeRefs.getValue("com.android.chrome"))
+        assertThat(RestrictionsJson.encodeBaseRestrictions(base).toByteArray().size)
+            .isAtMost(AppRestrictionLimits.MAX_SERIALIZED_RESTRICTIONS_BYTES)
+
+        val profile = settings.customProfiles.single { it.id == "p-big" }.appRestrictions
+        assertThat(profile["com.android.chrome"]?.get("URLBlocklist")).isEqualTo(
+            RestrictionOverride.Set(RestrictionValue.UrlListRefs(listIds = listIds, blockAll = false)),
+        )
+        assertThat(RestrictionsJson.encodeProfileRestrictions(profile).toByteArray().size)
+            .isAtMost(AppRestrictionLimits.MAX_SERIALIZED_RESTRICTIONS_BYTES)
+
+        // A second, unrelated edit must not lose anything that already survived the cap.
+        repository.saveUrlList(SavedUrlList(id = "l-extra", name = "Extra", entries = listOf("example.org")))
+        val afterEdit = repository.getSettings()
+        assertThat(afterEdit.savedUrlLists.map { it.id }).containsAtLeastElementsIn(listIds)
+        assertThat(afterEdit.baseProfile.appRestrictions["com.android.chrome"])
+            .isEqualTo(chromeRefs.getValue("com.android.chrome"))
     }
 }
 
