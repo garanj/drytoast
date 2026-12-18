@@ -22,6 +22,12 @@ import kotlinx.serialization.json.Json
  */
 object RestrictionsJson {
 
+    /**
+     * Hard ceiling for lenient decoding of legacy over-cap blobs (written before #354 enforced
+     * write-side byte caps). Anything larger is treated as corruption and dropped.
+     */
+    private const val MAX_LENIENT_DECODE_BYTES = 16 * 1024 * 1024
+
     private val json = Json {
         ignoreUnknownKeys = true
         explicitNulls = false
@@ -46,13 +52,15 @@ object RestrictionsJson {
 
     fun decodeUrlLists(raw: String, strict: Boolean): List<SavedUrlList> {
         if (raw.isBlank()) return emptyList()
-        if (raw.toByteArray(Charsets.UTF_8).size > AppRestrictionLimits.MAX_SERIALIZED_URL_LISTS_BYTES) {
+        val rawBytes = raw.toByteArray(Charsets.UTF_8).size
+        if (rawBytes > AppRestrictionLimits.MAX_SERIALIZED_URL_LISTS_BYTES) {
             if (strict) {
                 throw IllegalArgumentException(
                     "savedUrlLists exceeds ${AppRestrictionLimits.MAX_SERIALIZED_URL_LISTS_BYTES} bytes.",
                 )
             }
-            return emptyList()
+            // Lenient: decode and tail-truncate per item instead of wiping the whole blob (#354 P0).
+            if (rawBytes > MAX_LENIENT_DECODE_BYTES) return emptyList()
         }
         val dtos = try {
             json.decodeFromString(urlListSerializer, raw)
@@ -60,7 +68,7 @@ object RestrictionsJson {
             if (strict) throw IllegalArgumentException("Malformed savedUrlLists JSON: ${e.message}", e)
             return emptyList()
         }
-        return validateAndNormalizeUrlLists(dtos, strict = strict)
+        return RestrictionByteBudget.fitUrlLists(validateAndNormalizeUrlLists(dtos, strict = strict))
     }
 
     fun encodeBaseRestrictions(restrictions: Map<String, Map<String, RestrictionValue>>): String {
@@ -77,13 +85,15 @@ object RestrictionsJson {
         strict: Boolean,
     ): Map<String, Map<String, RestrictionValue>> {
         if (raw.isBlank()) return emptyMap()
-        if (raw.toByteArray(Charsets.UTF_8).size > AppRestrictionLimits.MAX_SERIALIZED_RESTRICTIONS_BYTES) {
+        val rawBytes = raw.toByteArray(Charsets.UTF_8).size
+        if (rawBytes > AppRestrictionLimits.MAX_SERIALIZED_RESTRICTIONS_BYTES) {
             if (strict) {
                 throw IllegalArgumentException(
                     "base appRestrictions exceeds ${AppRestrictionLimits.MAX_SERIALIZED_RESTRICTIONS_BYTES} bytes.",
                 )
             }
-            return emptyMap()
+            // Lenient: decode and tail-truncate per item instead of wiping the whole blob (#354 P0).
+            if (rawBytes > MAX_LENIENT_DECODE_BYTES) return emptyMap()
         }
         val dtos = try {
             json.decodeFromString(baseRestrictionsSerializer, raw)
@@ -91,7 +101,9 @@ object RestrictionsJson {
             if (strict) throw IllegalArgumentException("Malformed base appRestrictions JSON: ${e.message}", e)
             return emptyMap()
         }
-        return validateBaseRestrictions(dtos, knownUrlListIds, strict = strict)
+        return RestrictionByteBudget.fitBaseRestrictions(
+            validateBaseRestrictions(dtos, knownUrlListIds, strict = strict),
+        )
     }
 
     fun encodeProfileRestrictions(restrictions: Map<String, Map<String, RestrictionOverride>>): String {
@@ -108,13 +120,15 @@ object RestrictionsJson {
         strict: Boolean,
     ): Map<String, Map<String, RestrictionOverride>> {
         if (raw.isBlank()) return emptyMap()
-        if (raw.toByteArray(Charsets.UTF_8).size > AppRestrictionLimits.MAX_SERIALIZED_RESTRICTIONS_BYTES) {
+        val rawBytes = raw.toByteArray(Charsets.UTF_8).size
+        if (rawBytes > AppRestrictionLimits.MAX_SERIALIZED_RESTRICTIONS_BYTES) {
             if (strict) {
                 throw IllegalArgumentException(
                     "profile appRestrictions exceeds ${AppRestrictionLimits.MAX_SERIALIZED_RESTRICTIONS_BYTES} bytes.",
                 )
             }
-            return emptyMap()
+            // Lenient: decode and tail-truncate per item instead of wiping the whole blob (#354 P0).
+            if (rawBytes > MAX_LENIENT_DECODE_BYTES) return emptyMap()
         }
         val dtos = try {
             json.decodeFromString(profileRestrictionsSerializer, raw)
@@ -122,7 +136,9 @@ object RestrictionsJson {
             if (strict) throw IllegalArgumentException("Malformed profile appRestrictions JSON: ${e.message}", e)
             return emptyMap()
         }
-        return validateProfileRestrictions(dtos, knownUrlListIds, strict = strict)
+        return RestrictionByteBudget.fitProfileRestrictions(
+            validateProfileRestrictions(dtos, knownUrlListIds, strict = strict),
+        )
     }
 
     private fun validateAndNormalizeUrlLists(dtos: List<SavedUrlListDto>, strict: Boolean): List<SavedUrlList> {
