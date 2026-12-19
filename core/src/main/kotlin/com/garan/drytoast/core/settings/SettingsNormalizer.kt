@@ -17,6 +17,7 @@ import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.TriggerRule
 import com.garan.drytoast.core.restrictions.AppRestrictionDenylist
 import com.garan.drytoast.core.restrictions.AppRestrictionLimits
+import com.garan.drytoast.core.restrictions.RestrictionByteBudget
 
 /**
  * Pure-Kotlin canonicalizer and legacy-schema migrator for [DryToastSettings] and
@@ -70,6 +71,7 @@ object SettingsNormalizer {
 
     fun normalizeBaseProfile(baseProfile: BaseProfileSettings): BaseProfileSettings = baseProfile.copy(
         quickActions = normalizeQuickActions(baseProfile.quickActions),
+        appRestrictions = RestrictionByteBudget.fitBaseRestrictions(baseProfile.appRestrictions),
     )
 
     fun normalizeProfileTrigger(trigger: ProfileTrigger, reservedBreakGlassTagUid: String? = null): ProfileTrigger =
@@ -160,6 +162,7 @@ object SettingsNormalizer {
                 id = id,
                 name = name,
                 activationRules = cleanedRules,
+                appRestrictions = RestrictionByteBudget.fitProfileRestrictions(profile.appRestrictions),
                 trigger = profile.trigger?.let {
                     normalizeProfileTrigger(
                         trigger = it,
@@ -242,7 +245,7 @@ object SettingsNormalizer {
             }
             byId[id] = SavedUrlList(id = id, name = name, entries = cleanedEntries)
         }
-        return byId.values.toList()
+        return RestrictionByteBudget.fitUrlLists(byId.values.toList())
     }
 
     fun normalizeStagedSnapshot(
