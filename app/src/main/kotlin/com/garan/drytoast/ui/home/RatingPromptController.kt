@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import com.garan.drytoast.core.model.HomeSetupPromptResolver
 import com.garan.drytoast.core.model.RatingPromptReducer
+import com.garan.drytoast.core.model.RatingPromptState
 import com.garan.drytoast.core.port.SettingsRepository
 import com.garan.drytoast.ui.settings.PlayStoreIntentFactory
 import kotlinx.coroutines.CoroutineDispatcher
@@ -16,7 +17,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
-import java.util.concurrent.TimeUnit
 
 data class InstallMetadata(val isPlayStoreInstall: Boolean, val firstInstallTimeMillis: Long)
 
@@ -86,12 +86,10 @@ class RatingPromptController(
         val todayLocalDate = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
         val todayEpochDay = todayLocalDate.toEpochDay()
         val nextMidnightMillis = todayLocalDate.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        val installedDaysAgo = if (installMeta.firstInstallTimeMillis > 0L &&
-            nowMillis >= installMeta.firstInstallTimeMillis
-        ) {
-            TimeUnit.MILLISECONDS.toDays(nowMillis - installMeta.firstInstallTimeMillis)
+        val firstInstallEpochDay = if (installMeta.firstInstallTimeMillis > 0L) {
+            Instant.ofEpochMilli(installMeta.firstInstallTimeMillis).atZone(zone).toLocalDate().toEpochDay()
         } else {
-            0L
+            RatingPromptState.NO_EPOCH_DAY
         }
 
         val currentSettings = settingsRepository.getSettings()
@@ -105,7 +103,7 @@ class RatingPromptController(
         val candidate = RatingPromptReducer.onHomeResume(
             state = currentSettings.ratingPromptState,
             todayEpochDay = todayEpochDay,
-            installedDaysAgo = installedDaysAgo,
+            firstInstallEpochDay = firstInstallEpochDay,
             isPlayStoreInstall = true,
             isDefaultHome = true,
             isSetupPromptActive = isSetupPromptActive,
@@ -115,7 +113,7 @@ class RatingPromptController(
                 RatingPromptReducer.onHomeResume(
                     state = latest,
                     todayEpochDay = todayEpochDay,
-                    installedDaysAgo = installedDaysAgo,
+                    firstInstallEpochDay = firstInstallEpochDay,
                     isPlayStoreInstall = true,
                     isDefaultHome = true,
                     isSetupPromptActive = isSetupPromptActive,
@@ -134,7 +132,7 @@ class RatingPromptController(
             }
             _calloutCopyVariant.value = if (RatingPromptReducer.shouldShow(
                     state = updatedState,
-                    installedDaysAgo = installedDaysAgo,
+                    firstInstallEpochDay = firstInstallEpochDay,
                     isPlayStoreInstall = true,
                     isDefaultHome = true,
                     isSetupPromptActive = isSetupPromptActive,

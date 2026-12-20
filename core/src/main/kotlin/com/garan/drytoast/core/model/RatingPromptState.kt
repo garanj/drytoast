@@ -25,8 +25,8 @@ data class RatingPromptState(
  * - Only active for Google Play installs while Dry Toast holds `ROLE_HOME`.
  * - Tracks `activeLauncherDays` monotonically (`todayEpochDay > lastActiveEpochDay`) so timezone
  *   crossings or backward clock adjustments never double-count.
- * - Hybrid Day-7 eligibility captures both fresh installs (`activeLauncherDays >= 7`) and
- *   existing pre-update users (`activeLauncherDays >= 2 && installedDaysAgo >= 7`).
+ * - Hybrid eligibility captures both fresh installs (`activeLauncherDays >= 7`) and
+ *   legacy pre-update users installed on or before 2026-12-15 (`activeLauncherDays >= 1`).
  * - Defers cleanly behind the Day-0 `HomeNextStepCallout` without burning its 3-day budget.
  * - Permanently retires on the 4th distinct shown day, on tapping Rate, or on dismissing (`×`).
  * - Rotates deadpan footer copy once per calendar day (`floorMod(todayEpochDay, 4)`).
@@ -34,20 +34,24 @@ data class RatingPromptState(
 object RatingPromptReducer {
 
     const val MIN_FRESH_ACTIVE_DAYS: Int = 7
-    const val MIN_EXISTING_ACTIVE_DAYS: Int = 2
-    const val MIN_EXISTING_INSTALL_AGE_DAYS: Long = 7L
+    const val MIN_LEGACY_ACTIVE_DAYS: Int = 1
+
+    /** Epoch day for 2026-12-15 (`LocalDate.of(2026, 12, 15).toEpochDay()`). */
+    const val LEGACY_INSTALL_CUTOFF_EPOCH_DAY: Long = 20_802L
     const val MAX_SHOWN_DAYS: Int = 3
     const val COPY_VARIANT_COUNT: Int = 4
 
     fun isEligible(
         state: RatingPromptState,
-        installedDaysAgo: Long,
+        firstInstallEpochDay: Long,
         isPlayStoreInstall: Boolean,
         isDefaultHome: Boolean,
     ): Boolean {
         if (state.permanentlyDone || !isPlayStoreInstall || !isDefaultHome) return false
+        val isLegacyInstall = firstInstallEpochDay != RatingPromptState.NO_EPOCH_DAY &&
+            firstInstallEpochDay <= LEGACY_INSTALL_CUTOFF_EPOCH_DAY
         return state.activeLauncherDays >= MIN_FRESH_ACTIVE_DAYS ||
-            (state.activeLauncherDays >= MIN_EXISTING_ACTIVE_DAYS && installedDaysAgo >= MIN_EXISTING_INSTALL_AGE_DAYS)
+            (isLegacyInstall && state.activeLauncherDays >= MIN_LEGACY_ACTIVE_DAYS)
     }
 
     /**
@@ -59,7 +63,7 @@ object RatingPromptReducer {
     fun onHomeResume(
         state: RatingPromptState,
         todayEpochDay: Long,
-        installedDaysAgo: Long,
+        firstInstallEpochDay: Long,
         isPlayStoreInstall: Boolean,
         isDefaultHome: Boolean,
         isSetupPromptActive: Boolean,
@@ -77,7 +81,7 @@ object RatingPromptReducer {
         if (!isSetupPromptActive &&
             isEligible(
                 state = next,
-                installedDaysAgo = installedDaysAgo,
+                firstInstallEpochDay = firstInstallEpochDay,
                 isPlayStoreInstall = true,
                 isDefaultHome = true,
             ) &&
@@ -105,13 +109,13 @@ object RatingPromptReducer {
      */
     fun shouldShow(
         state: RatingPromptState,
-        installedDaysAgo: Long,
+        firstInstallEpochDay: Long,
         isPlayStoreInstall: Boolean,
         isDefaultHome: Boolean,
         isSetupPromptActive: Boolean,
     ): Boolean {
         if (isSetupPromptActive) return false
-        if (!isEligible(state, installedDaysAgo, isPlayStoreInstall, isDefaultHome)) return false
+        if (!isEligible(state, firstInstallEpochDay, isPlayStoreInstall, isDefaultHome)) return false
         return state.shownDays in 1..MAX_SHOWN_DAYS
     }
 
