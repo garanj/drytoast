@@ -635,4 +635,8 @@
     <string name="onboarding_guard_counter_format">%1$d 件ガード中</string>
     <string name="onboarding_guard_suggested_header">ガード候補（トースタータイマー）</string>
     <string name="onboarding_guard_none_suggested">代表的なSNS・動画・ゲームアプリは見つかりませんでした。下から選ぶかスキップできます。</string>
+    <string name="managed_apps_loading">インストール済みアプリをスキャン中…</string>
+    <string name="restrictions_loading">制限を読み込み中…</string>
+    <string name="restrictions_description_show_more">もっと見る</string>
+    <string name="restrictions_description_show_less">折りたたむ</string>
 </resources>

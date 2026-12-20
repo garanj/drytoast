@@ -635,4 +635,8 @@
     <string name="onboarding_guard_counter_format">%1$d PROTEGIDAS</string>
     <string name="onboarding_guard_suggested_header">SUGERIDAS PARA PROTEGER (TOSTADORA)</string>
     <string name="onboarding_guard_none_suggested">No se detectaron redes sociales, streaming ni juegos comunes. Puedes elegir cualquier app abajo o pulsar Omitir.</string>
+    <string name="managed_apps_loading">Buscando aplicaciones instaladas…</string>
+    <string name="restrictions_loading">Cargando restricciones…</string>
+    <string name="restrictions_description_show_more">Mostrar más</string>
+    <string name="restrictions_description_show_less">Mostrar menos</string>
 </resources>

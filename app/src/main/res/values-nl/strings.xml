@@ -635,4 +635,8 @@
     <string name="onboarding_guard_counter_format">%1$d BEWAAKT</string>
     <string name="onboarding_guard_suggested_header">VOORGESTELD (BROODROOSTER-TIMER)</string>
     <string name="onboarding_guard_none_suggested">Geen veelgebruikte social-, streaming- of game-apps gevonden. Kies hieronder een app of tik op Overslaan.</string>
+    <string name="managed_apps_loading">Geïnstalleerde apps scannen…</string>
+    <string name="restrictions_loading">Beperkingen laden…</string>
+    <string name="restrictions_description_show_more">Meer tonen</string>
+    <string name="restrictions_description_show_less">Minder tonen</string>
 </resources>

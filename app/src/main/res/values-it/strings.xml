@@ -635,4 +635,8 @@
     <string name="onboarding_guard_counter_format">%1$d PROTETTE</string>
     <string name="onboarding_guard_suggested_header">CONSIGLIATE (TIMER TOSTAPANE)</string>
     <string name="onboarding_guard_none_suggested">Nessuna app social, streaming o gioco rilevata. Puoi comunque selezionare qualsiasi app qui sotto o saltare.</string>
+    <string name="managed_apps_loading">Ricerca delle app installate…</string>
+    <string name="restrictions_loading">Caricamento delle restrizioni…</string>
+    <string name="restrictions_description_show_more">Mostra di più</string>
+    <string name="restrictions_description_show_less">Mostra meno</string>
 </resources>

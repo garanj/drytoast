@@ -136,15 +136,20 @@ class AndroidAppRestrictionSchemaSource(
     }
 
     companion object {
-        private fun defaultInstalledPackages(context: Context): List<Pair<String, String>> = runCatching {
+        internal fun defaultInstalledPackages(context: Context): List<Pair<String, String>> = runCatching {
             val pm = context.packageManager
             val apps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
+                pm.getInstalledApplications(
+                    PackageManager.ApplicationInfoFlags.of(PackageManager.GET_META_DATA.toLong()),
+                )
             } else {
                 @Suppress("DEPRECATION")
-                pm.getInstalledApplications(0)
+                pm.getInstalledApplications(PackageManager.GET_META_DATA)
             }
             apps.mapNotNull { appInfo ->
+                if (appInfo.metaData?.containsKey(RestrictionsManager.META_DATA_APP_RESTRICTIONS) != true) {
+                    return@mapNotNull null
+                }
                 val pkg = appInfo.packageName?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 val label = runCatching { pm.getApplicationLabel(appInfo).toString() }.getOrDefault("")
                 pkg to label

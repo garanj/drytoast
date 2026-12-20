@@ -649,4 +649,8 @@
     <string name="onboarding_guard_counter_format">%1$d GUARDED</string>
     <string name="onboarding_guard_suggested_header">SUGGESTED TO GUARD (TOASTER TIMER)</string>
     <string name="onboarding_guard_none_suggested">No common social, streaming, or game apps detected. You can still pick any app below or tap Skip.</string>
+    <string name="managed_apps_loading">Scanning installed apps…</string>
+    <string name="restrictions_loading">Loading restrictions…</string>
+    <string name="restrictions_description_show_more">Show more</string>
+    <string name="restrictions_description_show_less">Show less</string>
 </resources>

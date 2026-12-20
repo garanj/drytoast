@@ -1,6 +1,11 @@
 package com.garan.drytoast.dpc
 
+import android.content.Context
 import android.content.RestrictionEntry
+import android.content.RestrictionsManager
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import com.garan.drytoast.core.model.AppRestrictionType
 import com.google.common.truth.Truth.assertThat
@@ -10,6 +15,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -140,5 +146,36 @@ class AndroidAppRestrictionSchemaSourceTest {
         ).inOrder()
         assertThat(managed[0].restrictionCount).isEqualTo(2)
         assertThat(managed[1].restrictionCount).isEqualTo(1)
+    }
+
+    @Test
+    fun defaultInstalledPackages_onlyReturnsAppsDeclaringAppRestrictionsMetaData() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val shadowPm = Shadows.shadowOf(context.packageManager)
+
+        val managedInfo = PackageInfo().apply {
+            packageName = "com.example.managed"
+            applicationInfo = ApplicationInfo().apply {
+                packageName = "com.example.managed"
+                nonLocalizedLabel = "Managed Browser"
+                metaData = Bundle().apply {
+                    putInt(RestrictionsManager.META_DATA_APP_RESTRICTIONS, 12345)
+                }
+            }
+        }
+        val plainInfo = PackageInfo().apply {
+            packageName = "com.example.plain"
+            applicationInfo = ApplicationInfo().apply {
+                packageName = "com.example.plain"
+                nonLocalizedLabel = "Plain App"
+                metaData = Bundle()
+            }
+        }
+        shadowPm.installPackage(managedInfo)
+        shadowPm.installPackage(plainInfo)
+
+        val candidates = AndroidAppRestrictionSchemaSource.defaultInstalledPackages(context)
+        assertThat(candidates.map { it.first }).contains("com.example.managed")
+        assertThat(candidates.map { it.first }).doesNotContain("com.example.plain")
     }
 }

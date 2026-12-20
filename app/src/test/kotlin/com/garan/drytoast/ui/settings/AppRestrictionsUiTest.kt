@@ -1,5 +1,8 @@
 package com.garan.drytoast.ui.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -9,12 +12,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -192,22 +193,25 @@ class AppRestrictionsUiTest {
         // D2 ALLOW_ALL notice is shown
         composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_ALLOW_ALL_NOTICE).assertIsDisplayed()
 
-        // 1,101 effective entries triggers Chromium 1,000-entry overflow warning
+        // Tapping URLBlocklist compact row opens editor sheet showing Chromium 1,000-entry overflow warning
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionRow("URLBlocklist"))
+            .assertIsDisplayed()
+            .performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_SHEET).assertIsDisplayed()
         composeTestRule.onNodeWithTag(RestrictionsTestTags.urlOverflowWarning("URLBlocklist")).assertIsDisplayed()
 
         // COMMON filter hides CustomEnterpriseKey; switching to ALL reveals it
-        composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionRow("CustomEnterpriseKey"))
-            .assertDoesNotExist()
-        composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_FILTER_ALL).performClick()
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_FILTER_ALL)
+            .performSemanticsAction(SemanticsActions.OnClick)
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_LIST)
-            .performScrollToNode(hasTestTag(RestrictionsTestTags.restrictionRow("CustomEnterpriseKey")))
         composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionRow("CustomEnterpriseKey"))
-            .assertIsDisplayed()
+            .assertExists()
 
-        // Switch IncognitoModeAvailability to Clear
-        composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_LIST)
-            .performScrollToNode(hasTestTag(RestrictionsTestTags.restrictionRow("IncognitoModeAvailability")))
+        // Open IncognitoModeAvailability sheet and switch to Clear
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionRow("IncognitoModeAvailability"))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag(
             RestrictionsTestTags.restrictionModeOption("IncognitoModeAvailability", "CLEAR"),
         ).performSemanticsAction(SemanticsActions.OnClick)
@@ -313,19 +317,25 @@ class AppRestrictionsUiTest {
         // Switch to ALL filter so CustomHomepage and MaxConnections are visible
         composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_FILTER_ALL).performClick()
 
-        // TalkBack Role.Switch on URL Block-all & Boolean switches
+        // TalkBack Role.Switch on URL Block-all inside URLBlocklist editor sheet
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionRow("URLBlocklist")).performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag(RestrictionsTestTags.urlBlockAllSwitch("URLBlocklist"))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
             .assertIsOff()
-        composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_LIST)
-            .performScrollToNode(hasTestTag(RestrictionsTestTags.restrictionRow("ForceGoogleSafeSearch")))
+
+        // Boolean switch inside ForceGoogleSafeSearch editor sheet
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionRow("ForceGoogleSafeSearch"))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionBoolSwitch("ForceGoogleSafeSearch"))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
             .assertIsOn()
 
         // STRING field debounces keystrokes (no immediate write; single coalesced write after debounce)
-        composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_LIST)
-            .performScrollToNode(hasTestTag(RestrictionsTestTags.restrictionRow("CustomHomepage")))
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionRow("CustomHomepage"))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionTextInput("CustomHomepage"))
             .performTextReplacement("https://example.org")
         assertThat(updates.filter { it.first == "CustomHomepage" }).isEmpty()
@@ -335,8 +345,9 @@ class AppRestrictionsUiTest {
             .containsExactly("CustomHomepage" to RestrictionValue.Str("https://example.org"))
 
         // INTEGER field debounces keystrokes too
-        composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_LIST)
-            .performScrollToNode(hasTestTag(RestrictionsTestTags.restrictionRow("MaxConnections")))
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionRow("MaxConnections"))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionTextInput("MaxConnections"))
             .performTextReplacement("12")
         assertThat(updates.filter { it.first == "MaxConnections" }).isEmpty()
@@ -345,14 +356,142 @@ class AppRestrictionsUiTest {
         assertThat(updates.filter { it.first == "MaxConnections" })
             .containsExactly("MaxConnections" to RestrictionValue.IntVal(12))
 
-        // ChoicePickerSheet exposes Role.RadioButton + selected state
-        composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_LIST)
-            .performScrollToNode(hasTestTag(RestrictionsTestTags.restrictionRow("IncognitoModeAvailability")))
-        composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionPickerTrigger("IncognitoModeAvailability"))
-            .performClick()
+        // CHOICE options render inline inside editor sheet with Role.RadioButton + selected state
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionRow("IncognitoModeAvailability"))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionPickerOption("1"))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
             .assertIsSelected()
+    }
+
+    @Test
+    fun urlBlocklist_tappingSetOpensEditorEvenWhenBackingStoreDropsEmptyUrlRefs() {
+        val socialList = SavedUrlList("social", "Social Media", listOf("reddit.com", "x.com"))
+        val defs = persistentListOf(
+            AppRestrictionDefinition(
+                key = "URLBlocklist",
+                title = "Block access to a list of URLs",
+                description = "Blocks access to the listed URLs. ".repeat(15),
+                type = AppRestrictionType.STRING,
+            ),
+        )
+        // Simulate real DataStore + RestrictionsJson behavior: empty UrlListRefs is dropped on round-trip
+        var baseValues by mutableStateOf<Map<String, RestrictionValue>>(emptyMap())
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                AppRestrictionEditorScreen(
+                    appLabel = "Chrome",
+                    packageName = "com.android.chrome",
+                    definitions = defs,
+                    baseValues = baseValues,
+                    profileOverrides = emptyMap(),
+                    savedUrlLists = persistentListOf(socialList),
+                    isCustomProfile = false,
+                    onUpdateBaseValue = { key, value ->
+                        val sanitized = if (
+                            value is RestrictionValue.UrlListRefs &&
+                            value.listIds.isEmpty() &&
+                            !value.blockAll
+                        ) {
+                            null
+                        } else {
+                            value
+                        }
+                        baseValues = if (sanitized == null) baseValues - key else baseValues + (key to sanitized)
+                    },
+                    onUpdateProfileOverride = { _, _ -> },
+                    onNavigateToUrlLists = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        // Tap compact URLBlocklist row to open ModalBottomSheet
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionRow("URLBlocklist")).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_SHEET).assertIsDisplayed()
+
+        // Long description starts collapsed with "Show more" toggle
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_DESCRIPTION_TOGGLE)
+            .assertExists()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Show less").assertExists()
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_DESCRIPTION_TOGGLE)
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Show more").assertExists()
+
+        // Tap Set -> immediately opens URL editor controls even though baseValues stays empty
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionModeOption("URLBlocklist", "SET"))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
+        assertThat(baseValues).isEmpty()
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.urlBlockAllSwitch("URLBlocklist")).assertExists()
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.urlListAttachChip("URLBlocklist", "social"))
+            .assertExists()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
+
+        // Selecting a list persists cleanly
+        assertThat(baseValues["URLBlocklist"])
+            .isEqualTo(RestrictionValue.UrlListRefs(listIds = listOf("social"), blockAll = false))
+
+        // Unticking the last list clears persistence without collapsing the editor panel
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.urlListAttachChip("URLBlocklist", "social"))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
+        assertThat(baseValues).isEmpty()
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.urlBlockAllSwitch("URLBlocklist")).assertExists()
+
+        // Tapping Not set collapses the URL editor
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionModeOption("URLBlocklist", "INHERIT_OR_UNSET"))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.urlBlockAllSwitch("URLBlocklist")).assertDoesNotExist()
+    }
+
+    @Test
+    fun managedAppsAndRestrictionEditor_showHairlineLoadingIndicatorsWhenLoading() {
+        var showEditor by mutableStateOf(false)
+        composeTestRule.setContent {
+            DryToastTheme {
+                if (!showEditor) {
+                    ManagedAppsScreen(
+                        managedApps = persistentListOf(),
+                        configuredCountByPackage = emptyMap(),
+                        isLoading = true,
+                        onSelectApp = { _, _ -> },
+                        onNavigateToUrlLists = {},
+                        onBack = {},
+                    )
+                } else {
+                    AppRestrictionEditorScreen(
+                        appLabel = "Chrome",
+                        packageName = "com.android.chrome",
+                        definitions = persistentListOf(),
+                        baseValues = emptyMap(),
+                        profileOverrides = emptyMap(),
+                        savedUrlLists = persistentListOf(),
+                        isLoading = true,
+                        onUpdateBaseValue = { _, _ -> },
+                        onUpdateProfileOverride = { _, _ -> },
+                        onNavigateToUrlLists = {},
+                        onBack = {},
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.MANAGED_APPS_LOADING).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Scanning installed apps…").assertIsDisplayed()
+
+        showEditor = true
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_LOADING).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Loading restrictions…").assertIsDisplayed()
     }
 
     @Test

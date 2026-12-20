@@ -2,12 +2,14 @@ package com.garan.drytoast.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,13 +25,11 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -49,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
@@ -66,12 +67,6 @@ enum class RestrictionFilter {
     COMMON,
     SET,
     ALL,
-}
-
-private enum class RestrictionEditMode {
-    INHERIT_OR_UNSET,
-    SET,
-    CLEAR,
 }
 
 @Composable
@@ -181,8 +176,10 @@ fun AppRestrictionEditorScreen(
         }
     }
 
-    var choicePickerKey by rememberSaveable { mutableStateOf<String?>(null) }
-    var multiSelectPickerKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeEditorKey by rememberSaveable(packageName, isCustomProfile, customProfileName) {
+        mutableStateOf<String?>(null)
+    }
+    val editorScopeKey = "$packageName:" + if (isCustomProfile) customProfileName.orEmpty() else "base"
 
     Scaffold(
         modifier = modifier
@@ -286,7 +283,28 @@ fun AppRestrictionEditorScreen(
 
                 if (isLoading) {
                     item(key = "loading") {
-                        Spacer(modifier = Modifier.fillParentMaxWidth().height(1.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillParentMaxWidth()
+                                .testTag(RestrictionsTestTags.EDITOR_LOADING),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(2.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.outlineVariant,
+                            )
+                            Spacer(modifier = Modifier.height(32.dp))
+                            Text(
+                                text = stringResource(R.string.restrictions_loading),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 24.dp),
+                            )
+                        }
                     }
                 } else if (filteredDefs.isEmpty()) {
                     item(key = "empty") {
@@ -306,19 +324,12 @@ fun AppRestrictionEditorScreen(
                     }
                 } else {
                     items(filteredDefs, key = { it.key }) { def ->
-                        RestrictionEditorRow(
+                        RestrictionSummaryRow(
                             definition = def,
                             baseValue = baseValues[def.key],
                             profileOverride = profileOverrides[def.key],
-                            savedUrlLists = savedUrlLists,
                             isCustomProfile = isCustomProfile,
-                            editorScopeKey = "$packageName:" +
-                                if (isCustomProfile) customProfileName.orEmpty() else "base",
-                            onUpdateBaseValue = { value -> onUpdateBaseValue(def.key, value) },
-                            onUpdateProfileOverride = { override -> onUpdateProfileOverride(def.key, override) },
-                            onOpenChoicePicker = { choicePickerKey = def.key },
-                            onOpenMultiSelectPicker = { multiSelectPickerKey = def.key },
-                            onNavigateToUrlLists = onNavigateToUrlLists,
+                            onClick = { activeEditorKey = def.key },
                         )
                         HorizontalDivider(
                             color = MaterialTheme.colorScheme.outlineVariant,
@@ -330,50 +341,19 @@ fun AppRestrictionEditorScreen(
         }
     }
 
-    val activeChoiceDef = choicePickerKey?.let { key -> definitions.firstOrNull { it.key == key } }
-    if (activeChoiceDef != null) {
-        val currentVal = resolveCurrentEditorValue(
-            def = activeChoiceDef,
-            baseValue = baseValues[activeChoiceDef.key],
-            profileOverride = profileOverrides[activeChoiceDef.key],
+    val activeEditorDef = activeEditorKey?.let { key -> definitions.firstOrNull { it.key == key } }
+    if (activeEditorDef != null) {
+        RestrictionEditorSheet(
+            definition = activeEditorDef,
+            baseValue = baseValues[activeEditorDef.key],
+            profileOverride = profileOverrides[activeEditorDef.key],
+            savedUrlLists = savedUrlLists,
             isCustomProfile = isCustomProfile,
-        ) as? RestrictionValue.Choice
-        ChoicePickerSheet(
-            definition = activeChoiceDef,
-            selectedValue = currentVal?.value,
-            onSelect = { chosen ->
-                val v = RestrictionValue.Choice(chosen)
-                if (isCustomProfile) {
-                    onUpdateProfileOverride(activeChoiceDef.key, RestrictionOverride.Set(v))
-                } else {
-                    onUpdateBaseValue(activeChoiceDef.key, v)
-                }
-                choicePickerKey = null
-            },
-            onDismiss = { choicePickerKey = null },
-        )
-    }
-
-    val activeMultiDef = multiSelectPickerKey?.let { key -> definitions.firstOrNull { it.key == key } }
-    if (activeMultiDef != null) {
-        val currentVal = resolveCurrentEditorValue(
-            def = activeMultiDef,
-            baseValue = baseValues[activeMultiDef.key],
-            profileOverride = profileOverrides[activeMultiDef.key],
-            isCustomProfile = isCustomProfile,
-        ) as? RestrictionValue.StrList
-        MultiSelectPickerSheet(
-            definition = activeMultiDef,
-            selectedValues = currentVal?.values.orEmpty(),
-            onUpdateValues = { updated ->
-                val v = RestrictionValue.StrList(updated)
-                if (isCustomProfile) {
-                    onUpdateProfileOverride(activeMultiDef.key, RestrictionOverride.Set(v))
-                } else {
-                    onUpdateBaseValue(activeMultiDef.key, v)
-                }
-            },
-            onDismiss = { multiSelectPickerKey = null },
+            editorScopeKey = editorScopeKey,
+            onUpdateBaseValue = { value -> onUpdateBaseValue(activeEditorDef.key, value) },
+            onUpdateProfileOverride = { override -> onUpdateProfileOverride(activeEditorDef.key, override) },
+            onNavigateToUrlLists = onNavigateToUrlLists,
+            onDismiss = { activeEditorKey = null },
         )
     }
 }
@@ -441,135 +421,80 @@ private fun RestrictionFilterBar(
 }
 
 @Composable
-private fun RestrictionEditorRow(
+private fun RestrictionSummaryRow(
     definition: AppRestrictionDefinition,
     baseValue: RestrictionValue?,
     profileOverride: RestrictionOverride?,
-    savedUrlLists: List<SavedUrlList>,
     isCustomProfile: Boolean,
-    editorScopeKey: String,
-    onUpdateBaseValue: (RestrictionValue?) -> Unit,
-    onUpdateProfileOverride: (RestrictionOverride?) -> Unit,
-    onOpenChoicePicker: () -> Unit,
-    onOpenMultiSelectPicker: () -> Unit,
-    onNavigateToUrlLists: () -> Unit,
+    onClick: () -> Unit,
 ) {
-    val editMode = if (isCustomProfile) {
+    val (statusText, isConfigured) = if (isCustomProfile) {
         when (profileOverride) {
-            null -> RestrictionEditMode.INHERIT_OR_UNSET
-            is RestrictionOverride.Set -> RestrictionEditMode.SET
-            is RestrictionOverride.Clear -> RestrictionEditMode.CLEAR
+            null -> {
+                val inherited = if (baseValue != null) {
+                    "${stringResource(R.string.restrictions_mode_inherit)} · " +
+                        formatRestrictionSummary(baseValue, definition)
+                } else {
+                    stringResource(R.string.restrictions_mode_inherit)
+                }
+                inherited to false
+            }
+            is RestrictionOverride.Set -> {
+                val summary = formatRestrictionSummary(profileOverride.value, definition)
+                "${stringResource(R.string.restrictions_mode_set)} · $summary" to true
+            }
+            is RestrictionOverride.Clear -> {
+                stringResource(R.string.restrictions_mode_clear) to true
+            }
         }
     } else {
-        if (baseValue != null) RestrictionEditMode.SET else RestrictionEditMode.INHERIT_OR_UNSET
-    }
-
-    val activeValue: RestrictionValue? = if (isCustomProfile) {
-        (profileOverride as? RestrictionOverride.Set)?.value
-    } else {
-        baseValue
-    }
-
-    fun emitValue(value: RestrictionValue) {
-        if (isCustomProfile) {
-            onUpdateProfileOverride(RestrictionOverride.Set(value))
+        if (baseValue != null) {
+            val summary = formatRestrictionSummary(baseValue, definition)
+            "${stringResource(R.string.restrictions_mode_set)} · $summary" to true
         } else {
-            onUpdateBaseValue(value)
+            stringResource(R.string.restrictions_mode_not_set) to false
         }
     }
 
-    Column(
+    ListItem(
+        headlineContent = {
+            Text(
+                text = definition.title.ifBlank { definition.key },
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        supportingContent = {
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = if (isConfigured) FontWeight.Medium else FontWeight.Normal,
+                color = if (isConfigured) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        trailingContent = {
+            Icon(
+                imageVector = DryToastIcons.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        colors = ListItemDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.background,
+        ),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .defaultMinSize(minHeight = 56.dp)
+            .clickable(onClick = onClick)
             .testTag(RestrictionsTestTags.restrictionRow(definition.key)),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = definition.title.ifBlank { definition.key },
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        if (definition.description.isNotBlank()) {
-            Text(
-                text = definition.description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (isCustomProfile) {
-            val baseSummary = if (baseValue != null) {
-                stringResource(R.string.restrictions_base_value_format, formatRestrictionSummary(baseValue, definition))
-            } else {
-                stringResource(R.string.restrictions_base_unset)
-            }
-            Text(
-                text = baseSummary,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        val modes = if (isCustomProfile) {
-            listOf(RestrictionEditMode.INHERIT_OR_UNSET, RestrictionEditMode.SET, RestrictionEditMode.CLEAR)
-        } else {
-            listOf(RestrictionEditMode.INHERIT_OR_UNSET, RestrictionEditMode.SET)
-        }
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            modes.forEachIndexed { index, mode ->
-                val label = when (mode) {
-                    RestrictionEditMode.INHERIT_OR_UNSET -> stringResource(
-                        if (isCustomProfile) R.string.restrictions_mode_inherit else R.string.restrictions_mode_not_set,
-                    )
-                    RestrictionEditMode.SET -> stringResource(R.string.restrictions_mode_set)
-                    RestrictionEditMode.CLEAR -> stringResource(R.string.restrictions_mode_clear)
-                }
-                SegmentedButton(
-                    selected = editMode == mode,
-                    onClick = {
-                        when (mode) {
-                            RestrictionEditMode.INHERIT_OR_UNSET -> {
-                                if (isCustomProfile) onUpdateProfileOverride(null) else onUpdateBaseValue(null)
-                            }
-                            RestrictionEditMode.SET -> {
-                                if (activeValue == null) {
-                                    emitValue(defaultValueFor(definition, baseValue))
-                                }
-                            }
-                            RestrictionEditMode.CLEAR -> {
-                                onUpdateProfileOverride(RestrictionOverride.Clear)
-                            }
-                        }
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
-                    modifier = Modifier.testTag(RestrictionsTestTags.restrictionModeOption(definition.key, mode.name)),
-                ) {
-                    Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-
-        if (editMode == RestrictionEditMode.SET && activeValue != null) {
-            if (AppRestrictionDenylist.isUrlListKey(definition.key)) {
-                val urlRefs = activeValue as? RestrictionValue.UrlListRefs ?: RestrictionValue.UrlListRefs()
-                UrlRestrictionEditorContent(
-                    restrictionKey = definition.key,
-                    currentValue = urlRefs,
-                    savedUrlLists = savedUrlLists,
-                    onValueChange = { emitValue(it) },
-                    onNavigateToUrlLists = onNavigateToUrlLists,
-                )
-            } else {
-                StandardRestrictionValueEditor(
-                    definition = definition,
-                    value = activeValue,
-                    editorScopeKey = editorScopeKey,
-                    onValueChange = ::emitValue,
-                    onOpenChoicePicker = onOpenChoicePicker,
-                    onOpenMultiSelectPicker = onOpenMultiSelectPicker,
-                )
-            }
-        }
-    }
+    )
 }

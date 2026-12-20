@@ -635,4 +635,8 @@
     <string name="onboarding_guard_counter_format">%1$d CHRONIONYCH</string>
     <string name="onboarding_guard_suggested_header">SUGEROWANE (MINUTNIK TOSTERA)</string>
     <string name="onboarding_guard_none_suggested">Nie wykryto typowych aplikacji społecznościowych, streamingowych ani gier. Wybierz poniżej lub pomiń.</string>
+    <string name="managed_apps_loading">Skanowanie zainstalowanych aplikacji…</string>
+    <string name="restrictions_loading">Ładowanie ograniczeń…</string>
+    <string name="restrictions_description_show_more">Pokaż więcej</string>
+    <string name="restrictions_description_show_less">Pokaż mniej</string>
 </resources>
