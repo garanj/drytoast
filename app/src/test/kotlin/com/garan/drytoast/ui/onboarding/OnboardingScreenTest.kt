@@ -22,7 +22,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.garan.drytoast.DryToastAppContainer
 import com.garan.drytoast.MainActivity
 import com.garan.drytoast.core.model.ComponentKey
-import com.garan.drytoast.core.model.FrictionChoice
 import com.garan.drytoast.core.model.HomeSetupPromptResolver
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.port.HapticEngine
@@ -35,7 +34,9 @@ import com.garan.drytoast.ui.settings.SettingsTestTags
 import com.garan.drytoast.ui.theme.DryToastTheme
 import com.google.common.truth.Truth.assertThat
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -52,7 +53,7 @@ class OnboardingScreenTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun onboardingScreen_stepsThroughAllFivePagesWithRotaryHaptics() {
+    fun onboardingScreen_stepsThroughAllFourPagesWithRotaryHaptics() {
         val haptic = RecordingHapticEngine()
 
         composeRule.setContent {
@@ -66,109 +67,160 @@ class OnboardingScreenTest {
             }
         }
 
-        // Page 01 / 05: DRY TOAST
+        // Page 01 / 04: DRY TOAST
         composeRule.onNodeWithTag(OnboardingTestTags.STEP_INDICATOR)
-            .assertTextContains("01 / 05")
+            .assertTextContains("01 / 04")
         composeRule.onNodeWithText("DRY TOAST").assertIsDisplayed()
         composeRule.onNodeWithText("Quiet by default.").assertIsDisplayed()
+        composeRule.onNodeWithTag(OnboardingTestTags.SKIP_BUTTON).assertDoesNotExist()
 
-        // Page 02 / 05: INTENTIONAL FRICTION
+        // Page 02 / 04: PIN DAILY TOOLS
         composeRule.onNodeWithTag(OnboardingTestTags.NEXT_BUTTON).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(OnboardingTestTags.STEP_INDICATOR)
-            .assertTextContains("02 / 05")
-        composeRule.onNodeWithText("INTENTIONAL FRICTION").assertIsDisplayed()
-        assertThat(haptic.rotaryDetentCount).isAtLeast(1)
-
-        // Page 03 / 05: PROFILES & SAFEGUARDS (condensed)
-        composeRule.onNodeWithTag(OnboardingTestTags.NEXT_BUTTON).performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag(OnboardingTestTags.STEP_INDICATOR)
-            .assertTextContains("03 / 05")
-        composeRule.onNodeWithText("PROFILES & SAFEGUARDS").assertIsDisplayed()
-
-        // Page 04 / 05: PIN DAILY TOOLS
-        composeRule.onNodeWithTag(OnboardingTestTags.NEXT_BUTTON).performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag(OnboardingTestTags.STEP_INDICATOR)
-            .assertTextContains("04 / 05")
+            .assertTextContains("02 / 04")
         composeRule.onNodeWithText("PIN DAILY TOOLS").assertIsDisplayed()
         composeRule.onNodeWithTag(OnboardingTestTags.SKIP_BUTTON).assertIsDisplayed()
+        assertThat(haptic.rotaryDetentCount).isAtLeast(1)
 
-        // Page 05 / 05: SET DEFAULT LAUNCHER
+        // Page 03 / 04: GUARD DISTRACTIONS
         composeRule.onNodeWithTag(OnboardingTestTags.NEXT_BUTTON).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(OnboardingTestTags.STEP_INDICATOR)
-            .assertTextContains("05 / 05")
+            .assertTextContains("03 / 04")
+        composeRule.onNodeWithText("GUARD DISTRACTIONS").assertIsDisplayed()
+        composeRule.onNodeWithTag(OnboardingTestTags.SKIP_BUTTON).assertIsDisplayed()
+
+        // Page 04 / 04: SET DEFAULT LAUNCHER
+        composeRule.onNodeWithTag(OnboardingTestTags.NEXT_BUTTON).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(OnboardingTestTags.STEP_INDICATOR)
+            .assertTextContains("04 / 04")
         composeRule.onNodeWithText("SET DEFAULT LAUNCHER").assertIsDisplayed()
         composeRule.onNodeWithTag(OnboardingTestTags.SET_DEFAULT_LAUNCHER_BUTTON).assertIsDisplayed()
     }
 
     @Test
-    fun onboardingScreen_pageTwo_interactiveToggleAndCheckpointChipsFireHapticsAndUpdatePreview() {
+    fun onboardingGuardDistractionsPage_allSomeNoneAndSkipSelectionsUpdateCallbackAndFilter() {
+        val dialerApp = InstalledApp(ComponentKey("com.oem.customdialer", "Dial"), "Phone")
+        val instagram = InstalledApp(ComponentKey("com.instagram.android", "Main"), "Instagram")
+        val youtube = InstalledApp(ComponentKey("com.google.android.youtube", "Home"), "YouTube")
+        val chess = InstalledApp(ComponentKey("com.chess", "Main"), "Chess")
+        val notes = InstalledApp(ComponentKey("com.example.notes", "Main"), "Notes")
+
+        var enteredCount = 0
+        var selectedGuarded by mutableStateOf<kotlinx.collections.immutable.ImmutableSet<ComponentKey>>(
+            persistentSetOf(instagram.component, youtube.component, chess.component),
+        )
         val haptic = RecordingHapticEngine()
 
         composeRule.setContent {
             DryToastTheme {
                 OnboardingScreen(
-                    isDefaultLauncher = false,
+                    isDefaultLauncher = true,
                     onRequestDefaultLauncher = {},
                     onCompleteOnboarding = {},
                     hapticEngine = haptic,
+                    initialPage = ONBOARDING_GUARD_DISTRACTIONS_PAGE_INDEX,
+                    availableApps = persistentListOf(dialerApp, instagram, youtube, chess, notes),
+                    gamePackageNames = persistentSetOf("com.chess"),
+                    selectedGuardedComponents = selectedGuarded,
+                    dialerPackageName = "com.oem.customdialer",
+                    onEnterGuardDistractionsStep = { enteredCount++ },
+                    onGuardedComponentsChanged = { selectedGuarded = it.toImmutableSet() },
                 )
             }
         }
-
-        // Advance to Page 02 / 05
-        composeRule.onNodeWithTag(OnboardingTestTags.NEXT_BUTTON).performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag(OnboardingTestTags.INTERACTIVE_TOGGLE_STATUS)
-            .assertTextContains("GUARD: Pauses launch behind a deliberate cognitive checkpoint", substring = true)
+        assertThat(enteredCount).isEqualTo(1)
+        // Dialer is strictly excluded
+        composeRule.onNodeWithTag(OnboardingTestTags.guardCandidate(dialerApp.component.flattenToString()))
+            .assertDoesNotExist()
 
-        // Tap ALLOW segment on interactive toggle -> rotary detent
-        val rotaryBeforeAllow = haptic.rotaryDetentCount
-        composeRule.onNodeWithText("ALLOW").performClick()
-        composeRule.waitForIdle()
-        assertThat(haptic.rotaryDetentCount).isGreaterThan(rotaryBeforeAllow)
-        composeRule.onNodeWithTag(OnboardingTestTags.INTERACTIVE_TOGGLE_STATUS)
-            .assertTextContains("ALLOW: Launches immediately from search and quick actions", substring = true)
+        // ALL suggested distractions pre-checked (3 guarded)
+        composeRule.onNodeWithTag(OnboardingTestTags.GUARD_COUNTER).assertTextContains("3 GUARDED")
+        val instaNode = composeRule.onNodeWithTag(
+            OnboardingTestTags.guardCandidate(instagram.component.flattenToString()),
+        )
+        val ytNode = composeRule.onNodeWithTag(
+            OnboardingTestTags.guardCandidate(youtube.component.flattenToString()),
+        )
+        val chessNode = composeRule.onNodeWithTag(
+            OnboardingTestTags.guardCandidate(chess.component.flattenToString()),
+        )
+        val notesNode = composeRule.onNodeWithTag(
+            OnboardingTestTags.guardCandidate(notes.component.flattenToString()),
+        )
+        instaNode.assertIsOn()
+        ytNode.assertIsOn()
+        chessNode.assertIsOn()
+        notesNode.performScrollTo().assertIsOff()
 
-        // Tap BLOCK segment on interactive toggle -> resistance detent
-        val resistanceBeforeBlock = haptic.resistanceDetentCount
-        composeRule.onNodeWithText("BLOCK").performClick()
+        // SOME: untick YouTube and tick Notes from All Apps
+        ytNode.performScrollTo().performClick()
         composeRule.waitForIdle()
-        assertThat(haptic.resistanceDetentCount).isGreaterThan(resistanceBeforeBlock)
-        composeRule.onNodeWithTag(OnboardingTestTags.INTERACTIVE_TOGGLE_STATUS)
-            .assertTextContains("BLOCK: Hidden from search results and disabled in quick actions.", substring = true)
+        notesNode.performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertThat(selectedGuarded).containsExactly(instagram.component, chess.component, notes.component)
+        composeRule.onNodeWithTag(OnboardingTestTags.GUARD_COUNTER).assertTextContains("3 GUARDED")
 
-        // Tap Drag-to-Match checkpoint chip -> updates preview description and hosts embedded DragSortSurface
-        composeRule.onNodeWithTag(OnboardingTestTags.FRICTION_CHIP_PREFIX + FrictionChoice.DRAG_SORT.name)
-            .performScrollTo()
-            .performClick()
+        // NONE: untick all remaining selected apps -> 0 GUARDED
+        instaNode.performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag(OnboardingTestTags.FRICTION_PREVIEW_DESCRIPTION)
-            .performScrollTo()
-            .assertTextContains("Drag geometric glyph pairs", substring = true)
-        composeRule.onNodeWithTag("drag_sort_surface")
-            .performScrollTo()
+        chessNode.performScrollTo().performClick()
+        composeRule.waitForIdle()
+        notesNode.performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertThat(selectedGuarded).isEmpty()
+        composeRule.onNodeWithTag(OnboardingTestTags.GUARD_COUNTER).assertTextContains("0 GUARDED")
+
+        // Re-select Instagram, test search filter narrows to Notes
+        instaNode.performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertThat(selectedGuarded).containsExactly(instagram.component)
+
+        composeRule.onNodeWithTag(OnboardingTestTags.GUARD_FILTER_INPUT).performTextInput("Not")
+        composeRule.waitForIdle()
+        notesNode.assertIsDisplayed()
+        instaNode.assertDoesNotExist()
+
+        // SKIP: clears guarded selection and advances to Page 04 / 04
+        composeRule.onNodeWithTag(OnboardingTestTags.SKIP_BUTTON).performClick()
+        composeRule.waitForIdle()
+        assertThat(selectedGuarded).isEmpty()
+        composeRule.onNodeWithTag(OnboardingTestTags.STEP_INDICATOR).assertTextContains("04 / 04")
+    }
+
+    @Test
+    fun onboardingGuardDistractionsPage_whenNoDistractionsDetected_showsEmptySuggestionsMessageAndAllApps() {
+        val calendar = InstalledApp(ComponentKey("com.google.android.calendar", "Main"), "Calendar")
+        val notes = InstalledApp(ComponentKey("com.example.notes", "Main"), "Notes")
+
+        composeRule.setContent {
+            DryToastTheme {
+                OnboardingScreen(
+                    isDefaultLauncher = true,
+                    onRequestDefaultLauncher = {},
+                    onCompleteOnboarding = {},
+                    initialPage = ONBOARDING_GUARD_DISTRACTIONS_PAGE_INDEX,
+                    availableApps = persistentListOf(calendar, notes),
+                    selectedGuardedComponents = persistentSetOf(),
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(OnboardingTestTags.GUARD_COUNTER).assertTextContains("0 GUARDED")
+        composeRule.onNodeWithText("No common social, streaming, or game apps detected", substring = true)
             .assertIsDisplayed()
-
-        // Tap Caret Tracing checkpoint chip -> updates preview description and hosts embedded CaretTracingSurface
-        composeRule.onNodeWithTag(OnboardingTestTags.FRICTION_CHIP_PREFIX + FrictionChoice.CARET_TRACING.name)
-            .performScrollTo()
-            .performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag(OnboardingTestTags.FRICTION_PREVIEW_DESCRIPTION)
-            .performScrollTo()
-            .assertTextContains("Hold the toaster lever down until all eight slices pop", substring = true)
-        composeRule.onNodeWithTag("caret_tracing_surface")
+        composeRule.onNodeWithTag(OnboardingTestTags.guardCandidate(calendar.component.flattenToString()))
             .performScrollTo()
             .assertIsDisplayed()
     }
 
     @Test
-    fun onboardingScreen_pageFive_requiresDefaultLauncherRoleBeforeEnablingCompletion() {
+    fun onboardingScreen_pageFour_requiresDefaultLauncherRoleBeforeEnablingCompletion() {
         var isDefault by mutableStateOf(false)
         var showWarning by mutableStateOf(false)
         var requestedDefaultCount = 0
@@ -188,8 +240,8 @@ class OnboardingScreenTest {
             }
         }
 
-        // Advance to Page 05 / 05
-        repeat(4) {
+        // Advance to Page 04 / 04
+        repeat(3) {
             composeRule.onNodeWithTag(OnboardingTestTags.NEXT_BUTTON).performClick()
             composeRule.waitForIdle()
         }
@@ -428,11 +480,69 @@ class OnboardingScreenTest {
         composeRule.onNodeWithTag(OnboardingTestTags.quickActionCandidate(mapsApp.quickActionKey))
             .assertDoesNotExist()
 
-        // Tapping Skip clears selection and advances to Page 05 / 05
+        // Tapping Skip clears selection and advances to Page 03 / 04 (Guard Distractions)
         composeRule.onNodeWithTag(OnboardingTestTags.SKIP_BUTTON).performClick()
         composeRule.waitForIdle()
         assertThat(selected).isEmpty()
-        composeRule.onNodeWithTag(OnboardingTestTags.STEP_INDICATOR).assertTextContains("05 / 05")
+        composeRule.onNodeWithTag(OnboardingTestTags.STEP_INDICATOR).assertTextContains("03 / 04")
+    }
+
+    @Test
+    fun onboardingQuickActionsPage_allSomeAndNoneSelectionsUpdateCallback() {
+        val messagesApp = InstalledApp(ComponentKey("com.google.android.apps.messaging", "Main"), "Messages")
+        val cameraApp = InstalledApp(ComponentKey("com.android.camera2", "Camera"), "Camera")
+        val mapsApp = InstalledApp(ComponentKey("com.google.android.apps.maps", "Maps"), "Maps")
+
+        var selected by mutableStateOf<kotlinx.collections.immutable.ImmutableList<InstalledApp>>(
+            persistentListOf(),
+        )
+
+        composeRule.setContent {
+            DryToastTheme {
+                OnboardingScreen(
+                    isDefaultLauncher = true,
+                    onRequestDefaultLauncher = {},
+                    onCompleteOnboarding = {},
+                    initialPage = ONBOARDING_QUICK_ACTIONS_PAGE_INDEX,
+                    availableApps = persistentListOf(messagesApp, cameraApp, mapsApp),
+                    selectedQuickActions = selected,
+                    onQuickActionsChanged = { selected = it.toImmutableList() },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        val msgNode = composeRule.onNodeWithTag(OnboardingTestTags.quickActionCandidate(messagesApp.quickActionKey))
+        val camNode = composeRule.onNodeWithTag(OnboardingTestTags.quickActionCandidate(cameraApp.quickActionKey))
+        val mapsNode = composeRule.onNodeWithTag(OnboardingTestTags.quickActionCandidate(mapsApp.quickActionKey))
+
+        // NONE initially
+        assertThat(selected).isEmpty()
+        composeRule.onNodeWithTag(OnboardingTestTags.QUICK_ACTIONS_COUNTER).assertTextContains("0 / 7")
+
+        // ALL available apps selected
+        msgNode.performScrollTo().performClick()
+        composeRule.waitForIdle()
+        camNode.performScrollTo().performClick()
+        composeRule.waitForIdle()
+        mapsNode.performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertThat(selected).containsExactly(messagesApp, cameraApp, mapsApp).inOrder()
+        composeRule.onNodeWithTag(OnboardingTestTags.QUICK_ACTIONS_COUNTER).assertTextContains("3 / 7")
+
+        // SOME: unselect Camera -> Messages & Maps remain
+        camNode.performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertThat(selected).containsExactly(messagesApp, mapsApp).inOrder()
+        composeRule.onNodeWithTag(OnboardingTestTags.QUICK_ACTIONS_COUNTER).assertTextContains("2 / 7")
+
+        // NONE: unselect remaining -> empty without needing Skip
+        msgNode.performScrollTo().performClick()
+        composeRule.waitForIdle()
+        mapsNode.performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertThat(selected).isEmpty()
+        composeRule.onNodeWithTag(OnboardingTestTags.QUICK_ACTIONS_COUNTER).assertTextContains("0 / 7")
     }
 
     @Test
@@ -533,7 +643,7 @@ class OnboardingScreenTest {
         try {
             val debugIntent = Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse("drytoast://debug/onboarding?page=3&resetPrompt=true"),
+                Uri.parse("drytoast://debug/onboarding?page=2&resetPrompt=true"),
                 context,
                 MainActivity::class.java,
             )
@@ -545,9 +655,9 @@ class OnboardingScreenTest {
                 }
                 composeRule.waitForIdle()
 
-                // Landed directly on Page 04 / 05 (PIN DAILY TOOLS) without reinstalling
-                composeRule.onNodeWithTag(OnboardingTestTags.STEP_INDICATOR).assertTextContains("04 / 05")
-                composeRule.onNodeWithText("PIN DAILY TOOLS").assertIsDisplayed()
+                // Landed directly on Page 03 / 04 (GUARD DISTRACTIONS) without reinstalling
+                composeRule.onNodeWithTag(OnboardingTestTags.STEP_INDICATOR).assertTextContains("03 / 04")
+                composeRule.onNodeWithText("GUARD DISTRACTIONS").assertIsDisplayed()
 
                 // Prompt dismissal was cleared and timestamp refreshed
                 composeRule.waitUntil(timeoutMillis = 5_000L) {

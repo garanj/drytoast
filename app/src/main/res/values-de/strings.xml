@@ -627,4 +627,12 @@
     <string name="home_rating_prompt_variant_2">7 Tage ohne Butter · Bei Play bewerten</string>
     <string name="home_rating_prompt_variant_3">Woche 1 geschafft · Bei Play bewerten</string>
     <string name="cd_dismiss_rating_prompt">Bewertungshinweis schließen</string>
+    <string name="onboarding_quick_start_step2_eyebrow">02 // SCHNELLZUGRIFF</string>
+    <string name="onboarding_quick_start_step4_eyebrow">04 // AKTIVIERUNG</string>
+    <string name="onboarding_guard_eyebrow">03 // ABLENKUNGEN SCHÜTZEN</string>
+    <string name="onboarding_guard_title">Ablenkungen schützen</string>
+    <string name="onboarding_guard_body">Markierte Apps öffnen nach einer kurzen Toaster-Timer-Pause. Entferne Häkchen für Arbeits-Apps — jederzeit änderbar.</string>
+    <string name="onboarding_guard_counter_format">%1$d GESCHÜTZT</string>
+    <string name="onboarding_guard_suggested_header">VORSCHLÄGE (TOASTER-TIMER)</string>
+    <string name="onboarding_guard_none_suggested">Keine typischen Social-, Streaming- oder Spiele-Apps gefunden. Du kannst unten beliebige Apps wählen oder überspringen.</string>
 </resources>

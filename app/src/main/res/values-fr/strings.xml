@@ -627,4 +627,12 @@
     <string name="home_rating_prompt_variant_2">7 jours sans beurre · Noter sur Play</string>
     <string name="home_rating_prompt_variant_3">Semaine 1 terminée · Noter sur Play</string>
     <string name="cd_dismiss_rating_prompt">Fermer l\'invitation à noter</string>
+    <string name="onboarding_quick_start_step2_eyebrow">02 // ACCÈS RAPIDES</string>
+    <string name="onboarding_quick_start_step4_eyebrow">04 // ACTIVATION</string>
+    <string name="onboarding_guard_eyebrow">03 // FREINER LES DISTRACTIONS</string>
+    <string name="onboarding_guard_title">Freiner les distractions</string>
+    <string name="onboarding_guard_body">Les applis cochées s\'ouvrent après une courte pause du minuteur Grille-pain. Décochez celles utiles au travail.</string>
+    <string name="onboarding_guard_counter_format">%1$d PROTÉGÉES</string>
+    <string name="onboarding_guard_suggested_header">SUGGÉRÉES (MINUTEUR GRILLE-PAIN)</string>
+    <string name="onboarding_guard_none_suggested">Aucune appli sociale, de streaming ou de jeu détectée. Choisissez ci-dessous ou appuyez sur Ignorer.</string>
 </resources>

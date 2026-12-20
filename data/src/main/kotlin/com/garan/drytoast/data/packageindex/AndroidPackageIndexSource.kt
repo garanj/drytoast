@@ -1,6 +1,7 @@
 package com.garan.drytoast.data.packageindex
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
 import android.os.Handler
@@ -146,6 +147,22 @@ class AndroidPackageIndexSource internal constructor(
         knownComponents.putAll(freshKnown)
 
         apps
+    }
+
+    override suspend fun getGamePackageNames(): Set<String> = withContext(ioDispatcher) {
+        val games = hashSetOf<String>()
+        val profiles = runCatching { userManager.userProfiles }.getOrElse { emptyList() }
+        for (user in profiles) {
+            val activities = runCatching { launcherApps.getActivityList(null, user) }.getOrElse { emptyList() }
+            for (info in activities) {
+                val pkg = info.componentName.packageName
+                if (pkg == selfPackageName) continue
+                if (info.applicationInfo?.category == ApplicationInfo.CATEGORY_GAME) {
+                    games.add(pkg)
+                }
+            }
+        }
+        games
     }
 
     override suspend fun getInstalledComponents(): List<ComponentKey> = withContext(ioDispatcher) {

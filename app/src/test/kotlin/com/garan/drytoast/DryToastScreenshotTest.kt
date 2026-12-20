@@ -681,22 +681,6 @@ class DryToastScreenshotTest {
     }
 
     @Test
-    fun snapshotOnboardingPage3Friction() {
-        composeTestRule.setContent {
-            DryToastTheme {
-                OnboardingScreen(
-                    isDefaultLauncher = false,
-                    onRequestDefaultLauncher = {},
-                    onCompleteOnboarding = {},
-                    initialPage = 1,
-                    demoOverridePhrase = "I am opening Social Feed intentionally",
-                )
-            }
-        }
-        verifyAndArchiveSnapshot("onboarding_page3_friction.png")
-    }
-
-    @Test
     @Config(sdk = [34], qualifiers = "w411dp-h891dp-mdpi")
     fun snapshotOnboardingPage4QuickActions() {
         val messagesApp = com.garan.drytoast.core.model.InstalledApp(
@@ -726,13 +710,121 @@ class DryToastScreenshotTest {
                     isDefaultLauncher = false,
                     onRequestDefaultLauncher = {},
                     onCompleteOnboarding = {},
-                    initialPage = 3,
+                    initialPage = 1,
                     availableApps = persistentListOf(messagesApp, cameraApp, mapsApp, calendarApp, clockApp),
                     selectedQuickActions = persistentListOf(messagesApp, cameraApp, mapsApp),
                 )
             }
         }
         verifyAndArchiveSnapshot("onboarding_page4_quick_actions.png")
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h891dp-mdpi")
+    fun snapshotOnboardingGuardDistractionsDark() {
+        val instagram = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.instagram.android", "MainActivity"),
+            "Instagram",
+        )
+        val tiktok = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.zhiliaoapp.musically", "SplashActivity"),
+            "TikTok",
+        )
+        val reddit = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.reddit.frontpage", "MainActivity"),
+            "Reddit",
+        )
+        val youtube = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.google.android.youtube", "HomeActivity"),
+            "YouTube",
+        )
+        val chess = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.chess", "MainActivity"),
+            "Chess",
+        )
+        val calendar = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.google.android.calendar", "AllInOneActivity"),
+            "Calendar",
+        )
+        val notes = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.example.notes", "MainActivity"),
+            "Notes",
+        )
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                OnboardingScreen(
+                    isDefaultLauncher = false,
+                    onRequestDefaultLauncher = {},
+                    onCompleteOnboarding = {},
+                    initialPage = 2,
+                    availableApps = persistentListOf(instagram, tiktok, reddit, youtube, chess, calendar, notes),
+                    gamePackageNames = kotlinx.collections.immutable.persistentSetOf("com.chess"),
+                    selectedGuardedComponents = kotlinx.collections.immutable.persistentSetOf(
+                        instagram.component,
+                        tiktok.component,
+                        reddit.component,
+                        youtube.component,
+                        chess.component,
+                    ),
+                )
+            }
+        }
+        verifyAndArchiveSnapshot("onboarding_guard_distractions_dark.png")
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h891dp-mdpi")
+    fun snapshotOnboardingGuardDistractionsLightEInk() {
+        val instagram = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.instagram.android", "MainActivity"),
+            "Instagram",
+        )
+        val tiktok = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.zhiliaoapp.musically", "SplashActivity"),
+            "TikTok",
+        )
+        val reddit = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.reddit.frontpage", "MainActivity"),
+            "Reddit",
+        )
+        val youtube = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.google.android.youtube", "HomeActivity"),
+            "YouTube",
+        )
+        val chess = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.chess", "MainActivity"),
+            "Chess",
+        )
+        val calendar = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.google.android.calendar", "AllInOneActivity"),
+            "Calendar",
+        )
+        val notes = com.garan.drytoast.core.model.InstalledApp(
+            ComponentKey("com.example.notes", "MainActivity"),
+            "Notes",
+        )
+
+        composeTestRule.setContent {
+            DryToastTheme(darkTheme = false) {
+                OnboardingScreen(
+                    isDefaultLauncher = false,
+                    onRequestDefaultLauncher = {},
+                    onCompleteOnboarding = {},
+                    initialPage = 2,
+                    availableApps = persistentListOf(instagram, tiktok, reddit, youtube, chess, calendar, notes),
+                    gamePackageNames = kotlinx.collections.immutable.persistentSetOf("com.chess"),
+                    selectedGuardedComponents = kotlinx.collections.immutable.persistentSetOf(
+                        instagram.component,
+                        tiktok.component,
+                        reddit.component,
+                        youtube.component,
+                        chess.component,
+                    ),
+                )
+            }
+        }
+        verifyAndArchiveSnapshot("onboarding_guard_distractions_light_eink.png")
     }
 
     @Test
@@ -744,7 +836,7 @@ class DryToastScreenshotTest {
                     onRequestDefaultLauncher = {},
                     onCompleteOnboarding = {},
                     showRoleRequiredWarning = true,
-                    initialPage = 4,
+                    initialPage = 3,
                 )
             }
         }

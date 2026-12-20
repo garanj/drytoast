@@ -641,4 +641,12 @@
     <string name="home_rating_prompt_variant_2">7 days unbuttered · Rate on Play</string>
     <string name="home_rating_prompt_variant_3">Week 1 complete · Rate on Play</string>
     <string name="cd_dismiss_rating_prompt">Dismiss rating prompt</string>
+    <string name="onboarding_quick_start_step2_eyebrow">02 // QUICK ACTIONS</string>
+    <string name="onboarding_quick_start_step4_eyebrow">04 // ACTIVATION</string>
+    <string name="onboarding_guard_eyebrow">03 // GUARD DISTRACTIONS</string>
+    <string name="onboarding_guard_title">GUARD DISTRACTIONS</string>
+    <string name="onboarding_guard_body">Checked apps open after a brief Toaster Timer pause. Untick anything you need for work — you can change this anytime.</string>
+    <string name="onboarding_guard_counter_format">%1$d GUARDED</string>
+    <string name="onboarding_guard_suggested_header">SUGGESTED TO GUARD (TOASTER TIMER)</string>
+    <string name="onboarding_guard_none_suggested">No common social, streaming, or game apps detected. You can still pick any app below or tap Skip.</string>
 </resources>
