@@ -71,6 +71,7 @@ internal class DpcAppRestrictionsReconciler(
         }
 
         val appliedPackages = linkedSetOf<String>()
+        val retainedOnError = linkedSetOf<String>()
         for ((pkg, keyMap) in filteredDesired) {
             val desiredBundle = toBundle(keyMap)
             val currentBundle = bridge.getApplicationRestrictions(adminComponent, pkg)
@@ -78,6 +79,8 @@ internal class DpcAppRestrictionsReconciler(
                 appliedPackages.add(pkg)
             } else if (bridge.setApplicationRestrictions(adminComponent, pkg, desiredBundle)) {
                 appliedPackages.add(pkg)
+            } else if (!currentBundle.isEmpty || pkg in persistedManaged || pkg in lastManagedPackages) {
+                retainedOnError.add(pkg)
             }
         }
 
@@ -93,7 +96,7 @@ internal class DpcAppRestrictionsReconciler(
             }
         }
 
-        val finalManaged = appliedPackages + failedToClear
+        val finalManaged = appliedPackages + retainedOnError + failedToClear
         lastManagedPackages = finalManaged
         if (finalManaged != writeAheadManaged) {
             settingsRepository.updateDpcRestrictedPackages(finalManaged)

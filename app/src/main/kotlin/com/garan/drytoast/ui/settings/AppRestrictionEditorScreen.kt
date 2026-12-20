@@ -2,15 +2,12 @@ package com.garan.drytoast.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,11 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -33,15 +26,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -61,18 +49,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
 import com.garan.drytoast.core.model.AppRestrictionDefinition
-import com.garan.drytoast.core.model.AppRestrictionType
 import com.garan.drytoast.core.model.ProfileDefaultRule
 import com.garan.drytoast.core.model.RestrictionOverride
 import com.garan.drytoast.core.model.RestrictionValue
 import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.restrictions.AppRestrictionDenylist
-import com.garan.drytoast.core.restrictions.AppRestrictionLimits
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -113,6 +98,12 @@ internal fun AppRestrictionEditorRoute(
     val targetProfile = profileId?.let { id ->
         settingsUiState.customProfiles.firstOrNull { it.id == id }
     }
+    val isAwaitingProfile = profileId != null && !settingsUiState.isSettingsLoaded
+    LaunchedEffect(profileId, settingsUiState.isSettingsLoaded, targetProfile) {
+        if (profileId != null && settingsUiState.isSettingsLoaded && targetProfile == null) {
+            onBack()
+        }
+    }
     val baseValues = settingsUiState.baseProfile.appRestrictions[packageName].orEmpty()
     val profileOverrides = targetProfile?.appRestrictions?.get(packageName).orEmpty()
 
@@ -123,12 +114,14 @@ internal fun AppRestrictionEditorRoute(
         baseValues = baseValues,
         profileOverrides = profileOverrides,
         savedUrlLists = settingsUiState.savedUrlLists,
-        isCustomProfile = targetProfile != null,
+        isCustomProfile = profileId != null,
         customProfileName = targetProfile?.name,
         profileDefaultRule = targetProfile?.defaultRule ?: ProfileDefaultRule.FALLTHROUGH,
-        isLoading = isLoading,
+        isLoading = isLoading || isAwaitingProfile,
         onUpdateBaseValue = { key, value ->
-            settingsViewModel.updateBaseAppRestriction(packageName, key, value)
+            if (profileId == null) {
+                settingsViewModel.updateBaseAppRestriction(packageName, key, value)
+            }
         },
         onUpdateProfileOverride = { key, override ->
             targetProfile?.let { profile ->
@@ -319,6 +312,8 @@ fun AppRestrictionEditorScreen(
                             profileOverride = profileOverrides[def.key],
                             savedUrlLists = savedUrlLists,
                             isCustomProfile = isCustomProfile,
+                            editorScopeKey = "$packageName:" +
+                                if (isCustomProfile) customProfileName.orEmpty() else "base",
                             onUpdateBaseValue = { value -> onUpdateBaseValue(def.key, value) },
                             onUpdateProfileOverride = { override -> onUpdateProfileOverride(def.key, override) },
                             onOpenChoicePicker = { choicePickerKey = def.key },
@@ -452,6 +447,7 @@ private fun RestrictionEditorRow(
     profileOverride: RestrictionOverride?,
     savedUrlLists: List<SavedUrlList>,
     isCustomProfile: Boolean,
+    editorScopeKey: String,
     onUpdateBaseValue: (RestrictionValue?) -> Unit,
     onUpdateProfileOverride: (RestrictionOverride?) -> Unit,
     onOpenChoicePicker: () -> Unit,
@@ -568,6 +564,7 @@ private fun RestrictionEditorRow(
                 StandardRestrictionValueEditor(
                     definition = definition,
                     value = activeValue,
+                    editorScopeKey = editorScopeKey,
                     onValueChange = ::emitValue,
                     onOpenChoicePicker = onOpenChoicePicker,
                     onOpenMultiSelectPicker = onOpenMultiSelectPicker,
@@ -575,252 +572,4 @@ private fun RestrictionEditorRow(
             }
         }
     }
-}
-
-@Composable
-private fun StandardRestrictionValueEditor(
-    definition: AppRestrictionDefinition,
-    value: RestrictionValue,
-    onValueChange: (RestrictionValue) -> Unit,
-    onOpenChoicePicker: () -> Unit,
-    onOpenMultiSelectPicker: () -> Unit,
-) {
-    when (definition.type) {
-        AppRestrictionType.BOOLEAN -> {
-            val checked = (value as? RestrictionValue.Bool)?.value ?: false
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = stringResource(
-                        if (checked) R.string.restrictions_boolean_on else R.string.restrictions_boolean_off,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Switch(
-                    checked = checked,
-                    onCheckedChange = { onValueChange(RestrictionValue.Bool(it)) },
-                    modifier = Modifier.testTag(RestrictionsTestTags.restrictionBoolSwitch(definition.key)),
-                )
-            }
-        }
-        AppRestrictionType.INTEGER -> {
-            val intVal = (value as? RestrictionValue.IntVal)?.value ?: 0
-            var draft by remember(definition.key, intVal) { mutableStateOf(intVal.toString()) }
-            OutlinedTextField(
-                value = draft,
-                onValueChange = { text ->
-                    draft = text
-                    text.trim().toIntOrNull()?.let { parsed ->
-                        onValueChange(RestrictionValue.IntVal(parsed))
-                    }
-                },
-                placeholder = { Text(text = stringResource(R.string.restrictions_integer_placeholder)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag(RestrictionsTestTags.restrictionTextInput(definition.key)),
-            )
-        }
-        AppRestrictionType.STRING -> {
-            val strVal = (value as? RestrictionValue.Str)?.value.orEmpty()
-            OutlinedTextField(
-                value = strVal,
-                onValueChange = { text ->
-                    if (text.length <= AppRestrictionLimits.MAX_STRING_VALUE_CHARS) {
-                        onValueChange(RestrictionValue.Str(text))
-                    }
-                },
-                placeholder = { Text(text = stringResource(R.string.restrictions_value_placeholder)) },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag(RestrictionsTestTags.restrictionTextInput(definition.key)),
-            )
-        }
-        AppRestrictionType.CHOICE -> {
-            val chosen = (value as? RestrictionValue.Choice)?.value.orEmpty()
-            val idx = definition.choiceValues.indexOf(chosen)
-            val label = definition.choiceEntries.getOrNull(idx)
-                ?: chosen.ifBlank { stringResource(R.string.restrictions_choice_select) }
-            OutlinedButton(
-                onClick = onOpenChoicePicker,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 48.dp)
-                    .testTag(RestrictionsTestTags.restrictionPickerTrigger(definition.key)),
-            ) {
-                Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        AppRestrictionType.MULTI_SELECT -> {
-            val selected = (value as? RestrictionValue.StrList)?.values.orEmpty()
-            val label = if (selected.isEmpty()) {
-                stringResource(R.string.restrictions_multi_select_none)
-            } else {
-                stringResource(R.string.restrictions_multi_select_count_format, selected.size)
-            }
-            OutlinedButton(
-                onClick = onOpenMultiSelectPicker,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 48.dp)
-                    .testTag(RestrictionsTestTags.restrictionPickerTrigger(definition.key)),
-            ) {
-                Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
-@Composable
-private fun ChoicePickerSheet(
-    definition: AppRestrictionDefinition,
-    selectedValue: String?,
-    onSelect: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val sheetState = rememberRestorableModalBottomSheetState()
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier
-            .semantics { testTagsAsResourceId = true }
-            .testTag(RestrictionsTestTags.EDITOR_CHOICE_SHEET),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp),
-        ) {
-            Text(
-                text = definition.title.ifBlank { definition.key },
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-            )
-            definition.choiceValues.forEachIndexed { idx, optionValue ->
-                val optionLabel = definition.choiceEntries.getOrNull(idx) ?: optionValue
-                ListItem(
-                    headlineContent = { Text(text = optionLabel) },
-                    leadingContent = {
-                        RadioButton(
-                            selected = selectedValue == optionValue,
-                            onClick = null,
-                        )
-                    },
-                    colors = ListItemDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag(RestrictionsTestTags.restrictionPickerOption(optionValue))
-                        .clickable { onSelect(optionValue) },
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
-@Composable
-private fun MultiSelectPickerSheet(
-    definition: AppRestrictionDefinition,
-    selectedValues: List<String>,
-    onUpdateValues: (List<String>) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val sheetState = rememberRestorableModalBottomSheetState()
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier
-            .semantics { testTagsAsResourceId = true }
-            .testTag(RestrictionsTestTags.EDITOR_MULTI_SELECT_SHEET),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp),
-        ) {
-            Text(
-                text = definition.title.ifBlank { definition.key },
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-            )
-            definition.choiceValues.forEachIndexed { idx, optionValue ->
-                val optionLabel = definition.choiceEntries.getOrNull(idx) ?: optionValue
-                val isChecked = optionValue in selectedValues
-                ListItem(
-                    headlineContent = { Text(text = optionLabel) },
-                    leadingContent = {
-                        Checkbox(
-                            checked = isChecked,
-                            onCheckedChange = null,
-                        )
-                    },
-                    colors = ListItemDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag(RestrictionsTestTags.restrictionPickerOption(optionValue))
-                        .clickable {
-                            val next = if (isChecked) {
-                                selectedValues.filterNot { it == optionValue }
-                            } else {
-                                selectedValues + optionValue
-                            }
-                            onUpdateValues(next)
-                        },
-                )
-            }
-        }
-    }
-}
-
-private fun resolveCurrentEditorValue(
-    def: AppRestrictionDefinition,
-    baseValue: RestrictionValue?,
-    profileOverride: RestrictionOverride?,
-    isCustomProfile: Boolean,
-): RestrictionValue? = if (isCustomProfile) {
-    (profileOverride as? RestrictionOverride.Set)?.value
-} else {
-    baseValue
-}
-
-private fun defaultValueFor(def: AppRestrictionDefinition, baseFallback: RestrictionValue?): RestrictionValue {
-    if (baseFallback != null) return baseFallback
-    if (AppRestrictionDenylist.isUrlListKey(def.key)) return RestrictionValue.UrlListRefs()
-    return when (def.type) {
-        AppRestrictionType.BOOLEAN -> RestrictionValue.Bool(false)
-        AppRestrictionType.INTEGER -> RestrictionValue.IntVal(0)
-        AppRestrictionType.STRING -> RestrictionValue.Str("")
-        AppRestrictionType.CHOICE -> RestrictionValue.Choice(def.choiceValues.firstOrNull().orEmpty())
-        AppRestrictionType.MULTI_SELECT -> RestrictionValue.StrList(emptyList())
-    }
-}
-
-private fun formatRestrictionSummary(value: RestrictionValue, def: AppRestrictionDefinition): String = when (value) {
-    is RestrictionValue.Bool -> if (value.value) "true" else "false"
-    is RestrictionValue.IntVal -> value.value.toString()
-    is RestrictionValue.Str -> value.value.ifBlank { "\"\"" }
-    is RestrictionValue.Choice -> {
-        val idx = def.choiceValues.indexOf(value.value)
-        def.choiceEntries.getOrNull(idx) ?: value.value
-    }
-    is RestrictionValue.StrList -> value.values.joinToString(", ").ifBlank { "[]" }
-    is RestrictionValue.UrlListRefs -> buildList {
-        if (value.blockAll) add("*")
-        if (value.listIds.isNotEmpty()) add("${value.listIds.size} list(s)")
-    }.joinToString(" + ").ifBlank { "empty" }
 }

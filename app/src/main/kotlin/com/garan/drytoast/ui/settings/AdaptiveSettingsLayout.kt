@@ -305,7 +305,7 @@ internal class SettingsTwoPaneSceneStrategy<T : Any>(
         val detailEntry = trailingEntries.lastOrNull()
         val selectedSection = (detailEntry?.metadata?.get(DETAIL_SECTION_KEY) as? SettingsDetailSection)
             ?: SettingsDetailSection.CONFIGURE_APPS
-        val isSubDetail = detailEntry?.metadata?.get(DETAIL_IS_SUB_KEY) == true
+        val isSubDetail = (detailEntry?.metadata?.get(DETAIL_IS_SUB_KEY) == true) || trailingEntries.size > 1
 
         return SettingsTwoPaneScene(
             key = SettingsTwoPaneSceneKey(

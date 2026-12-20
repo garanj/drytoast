@@ -191,16 +191,28 @@ object AppRestrictionResolver {
         val result = LinkedHashMap<String, Map<String, RestrictionOverride>>()
         for ((pkg, keys) in profileRestrictions) {
             val updatedKeys = LinkedHashMap<String, RestrictionOverride>()
+            var blocklistEmptied = false
             for ((key, override) in keys) {
                 val value = (override as? RestrictionOverride.Set)?.value
                 if (value is RestrictionValue.UrlListRefs) {
                     val remaining = value.listIds.filterNot { it == urlListId }
                     if (remaining.isNotEmpty() || value.blockAll) {
                         updatedKeys[key] = RestrictionOverride.Set(value.copy(listIds = remaining))
+                    } else if (key == AppRestrictionDenylist.URL_BLOCKLIST_KEY) {
+                        blocklistEmptied = true
                     }
                 } else {
                     updatedKeys[key] = override
                 }
+            }
+            // D5 + D1 fail-safe: if deleting this list emptied URLBlocklist (!blockAll), drop any
+            // remaining coupled URLAllowlist on the same profile so the whole URL pair reverts to
+            // Inherit rather than claiming pair ownership and suppressing Base's URLBlocklist.
+            if (blocklistEmptied &&
+                AppRestrictionDenylist.URL_BLOCKLIST_KEY !in updatedKeys &&
+                AppRestrictionDenylist.URL_ALLOWLIST_KEY in updatedKeys
+            ) {
+                updatedKeys.remove(AppRestrictionDenylist.URL_ALLOWLIST_KEY)
             }
             if (updatedKeys.isNotEmpty()) {
                 result[pkg] = updatedKeys
@@ -260,6 +272,9 @@ object AppRestrictionResolver {
         overflows: MutableList<UrlUnionOverflow>,
     ): ResolvedRestrictionValue? {
         if (value == null) return null
+        if (AppRestrictionDenylist.isUrlListKey(key) && value !is RestrictionValue.UrlListRefs) {
+            return null
+        }
         return when (value) {
             is RestrictionValue.Bool -> ResolvedRestrictionValue.Bool(value.value)
             is RestrictionValue.IntVal -> ResolvedRestrictionValue.IntVal(value.value)

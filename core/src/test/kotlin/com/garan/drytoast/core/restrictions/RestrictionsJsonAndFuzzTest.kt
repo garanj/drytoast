@@ -9,6 +9,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import kotlin.random.Random
 
@@ -218,5 +219,35 @@ class RestrictionsJsonAndFuzzTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun decodeRestrictions_rejectsNonUrlListRefsTypesOnCoupledUrlKeys() {
+        val rawStrBypass =
+            """{"com.android.chrome":{"URLBlocklist":{"type":"STR","strVal":"[\"chrome://settings\"]"}}}"""
+        val rawStrListBypass =
+            """{"com.android.chrome":{"URLAllowlist":{"type":"STR_LIST","strListVal":["chrome://flags"]}}}"""
+
+        assertThrows(IllegalArgumentException::class.java) {
+            RestrictionsJson.decodeBaseRestrictions(rawStrBypass, knownUrlListIds = emptySet(), strict = true)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            RestrictionsJson.decodeBaseRestrictions(rawStrListBypass, knownUrlListIds = emptySet(), strict = true)
+        }
+        assertThat(
+            RestrictionsJson.decodeBaseRestrictions(rawStrBypass, knownUrlListIds = emptySet(), strict = false),
+        ).isEmpty()
+        assertThat(
+            RestrictionsJson.decodeBaseRestrictions(rawStrListBypass, knownUrlListIds = emptySet(), strict = false),
+        ).isEmpty()
+
+        val rawProfileBypass =
+            """{"com.android.chrome":{"URLBlocklist":{"mode":"SET","value":{"type":"STR","strVal":"[\"chrome://settings\"]"}}}}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            RestrictionsJson.decodeProfileRestrictions(rawProfileBypass, knownUrlListIds = emptySet(), strict = true)
+        }
+        assertThat(
+            RestrictionsJson.decodeProfileRestrictions(rawProfileBypass, knownUrlListIds = emptySet(), strict = false),
+        ).isEmpty()
     }
 }

@@ -308,102 +308,114 @@ object RestrictionsJson {
         key: String,
         knownUrlListIds: Set<String>,
         strict: Boolean,
-    ): RestrictionValue? = when (type.uppercase()) {
-        "BOOL" -> {
-            val v = boolVal ?: if (strict) {
-                throw IllegalArgumentException("BOOL restriction '$key' missing boolVal.")
-            } else {
-                return null
+    ): RestrictionValue? {
+        if (AppRestrictionDenylist.isUrlListKey(key) && type.uppercase() != "URL_LIST_REFS") {
+            if (strict) {
+                throw IllegalArgumentException(
+                    "Restriction '$key' requires URL_LIST_REFS, not '$type'.",
+                )
             }
-            RestrictionValue.Bool(v)
+            return null
         }
-        "INT" -> {
-            val v = intVal ?: if (strict) {
-                throw IllegalArgumentException("INT restriction '$key' missing intVal.")
-            } else {
-                return null
-            }
-            RestrictionValue.IntVal(v)
-        }
-        "STR" -> {
-            val v = strVal ?: if (strict) {
-                throw IllegalArgumentException("STR restriction '$key' missing strVal.")
-            } else {
-                return null
-            }
-            if (v.length > AppRestrictionLimits.MAX_STRING_VALUE_CHARS) {
-                if (strict) throw IllegalArgumentException("STR restriction '$key' exceeds max length.")
-                RestrictionValue.Str(v.take(AppRestrictionLimits.MAX_STRING_VALUE_CHARS))
-            } else {
-                RestrictionValue.Str(v)
-            }
-        }
-        "CHOICE" -> {
-            val v = strVal ?: if (strict) {
-                throw IllegalArgumentException("CHOICE restriction '$key' missing strVal.")
-            } else {
-                return null
-            }
-            if (v.length > AppRestrictionLimits.MAX_STRING_VALUE_CHARS) {
-                if (strict) throw IllegalArgumentException("CHOICE restriction '$key' exceeds max length.")
-                RestrictionValue.Choice(v.take(AppRestrictionLimits.MAX_STRING_VALUE_CHARS))
-            } else {
-                RestrictionValue.Choice(v)
-            }
-        }
-        "STR_LIST" -> {
-            val rawList = strListVal ?: if (strict) {
-                throw IllegalArgumentException("STR_LIST restriction '$key' missing strListVal.")
-            } else {
-                return null
-            }
-            if (strict && rawList.size > AppRestrictionLimits.MAX_STR_LIST_ITEMS) {
-                throw IllegalArgumentException("STR_LIST restriction '$key' exceeds max items.")
-            }
-            val cleaned = rawList.take(AppRestrictionLimits.MAX_STR_LIST_ITEMS).map { item ->
-                if (strict && item.length > AppRestrictionLimits.MAX_STRING_VALUE_CHARS) {
-                    throw IllegalArgumentException("STR_LIST item in '$key' exceeds max length.")
+        return when (type.uppercase()) {
+            "BOOL" -> {
+                val v = boolVal ?: if (strict) {
+                    throw IllegalArgumentException("BOOL restriction '$key' missing boolVal.")
+                } else {
+                    return null
                 }
-                item.take(AppRestrictionLimits.MAX_STRING_VALUE_CHARS)
+                RestrictionValue.Bool(v)
             }
-            RestrictionValue.StrList(cleaned)
-        }
-        "URL_LIST_REFS" -> {
-            if (!AppRestrictionDenylist.isUrlListKey(key)) {
-                if (strict) {
-                    throw IllegalArgumentException(
-                        "URL_LIST_REFS is only valid for URLBlocklist/URLAllowlist, not '$key'.",
-                    )
+            "INT" -> {
+                val v = intVal ?: if (strict) {
+                    throw IllegalArgumentException("INT restriction '$key' missing intVal.")
+                } else {
+                    return null
                 }
-                return null
+                RestrictionValue.IntVal(v)
             }
-            val effectiveBlockAll = blockAll == true
-            if (effectiveBlockAll && key == AppRestrictionDenylist.URL_ALLOWLIST_KEY) {
-                if (strict) throw IllegalArgumentException("blockAll is not permitted on URLAllowlist.")
-                return null
-            }
-            val rawIds = listIds.orEmpty().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-            val resolvedIds = ArrayList<String>()
-            for (id in rawIds) {
-                if (id !in knownUrlListIds) {
-                    if (strict) throw IllegalArgumentException("Restriction '$key' references unknown URL list '$id'.")
-                    continue
+            "STR" -> {
+                val v = strVal ?: if (strict) {
+                    throw IllegalArgumentException("STR restriction '$key' missing strVal.")
+                } else {
+                    return null
                 }
-                resolvedIds.add(id)
-            }
-            if (resolvedIds.isEmpty() && !effectiveBlockAll) {
-                if (strict) {
-                    throw IllegalArgumentException(
-                        "URL_LIST_REFS '$key' must reference at least one list or enable blockAll.",
-                    )
+                if (v.length > AppRestrictionLimits.MAX_STRING_VALUE_CHARS) {
+                    if (strict) throw IllegalArgumentException("STR restriction '$key' exceeds max length.")
+                    RestrictionValue.Str(v.take(AppRestrictionLimits.MAX_STRING_VALUE_CHARS))
+                } else {
+                    RestrictionValue.Str(v)
                 }
-                return null
             }
-            RestrictionValue.UrlListRefs(listIds = resolvedIds, blockAll = effectiveBlockAll)
-        }
-        else -> {
-            if (strict) throw IllegalArgumentException("Unknown restriction value type '$type' for '$key'.")
-            null
+            "CHOICE" -> {
+                val v = strVal ?: if (strict) {
+                    throw IllegalArgumentException("CHOICE restriction '$key' missing strVal.")
+                } else {
+                    return null
+                }
+                if (v.length > AppRestrictionLimits.MAX_STRING_VALUE_CHARS) {
+                    if (strict) throw IllegalArgumentException("CHOICE restriction '$key' exceeds max length.")
+                    RestrictionValue.Choice(v.take(AppRestrictionLimits.MAX_STRING_VALUE_CHARS))
+                } else {
+                    RestrictionValue.Choice(v)
+                }
+            }
+            "STR_LIST" -> {
+                val rawList = strListVal ?: if (strict) {
+                    throw IllegalArgumentException("STR_LIST restriction '$key' missing strListVal.")
+                } else {
+                    return null
+                }
+                if (strict && rawList.size > AppRestrictionLimits.MAX_STR_LIST_ITEMS) {
+                    throw IllegalArgumentException("STR_LIST restriction '$key' exceeds max items.")
+                }
+                val cleaned = rawList.take(AppRestrictionLimits.MAX_STR_LIST_ITEMS).map { item ->
+                    if (strict && item.length > AppRestrictionLimits.MAX_STRING_VALUE_CHARS) {
+                        throw IllegalArgumentException("STR_LIST item in '$key' exceeds max length.")
+                    }
+                    item.take(AppRestrictionLimits.MAX_STRING_VALUE_CHARS)
+                }
+                RestrictionValue.StrList(cleaned)
+            }
+            "URL_LIST_REFS" -> {
+                if (!AppRestrictionDenylist.isUrlListKey(key)) {
+                    if (strict) {
+                        throw IllegalArgumentException(
+                            "URL_LIST_REFS is only valid for URLBlocklist/URLAllowlist, not '$key'.",
+                        )
+                    }
+                    return null
+                }
+                val effectiveBlockAll = blockAll == true
+                if (effectiveBlockAll && key == AppRestrictionDenylist.URL_ALLOWLIST_KEY) {
+                    if (strict) throw IllegalArgumentException("blockAll is not permitted on URLAllowlist.")
+                    return null
+                }
+                val rawIds = listIds.orEmpty().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                val resolvedIds = ArrayList<String>()
+                for (id in rawIds) {
+                    if (id !in knownUrlListIds) {
+                        if (strict) {
+                            throw IllegalArgumentException("Restriction '$key' references unknown URL list '$id'.")
+                        }
+                        continue
+                    }
+                    resolvedIds.add(id)
+                }
+                if (resolvedIds.isEmpty() && !effectiveBlockAll) {
+                    if (strict) {
+                        throw IllegalArgumentException(
+                            "URL_LIST_REFS '$key' must reference at least one list or enable blockAll.",
+                        )
+                    }
+                    return null
+                }
+                RestrictionValue.UrlListRefs(listIds = resolvedIds, blockAll = effectiveBlockAll)
+            }
+            else -> {
+                if (strict) throw IllegalArgumentException("Unknown restriction value type '$type' for '$key'.")
+                null
+            }
         }
     }
 

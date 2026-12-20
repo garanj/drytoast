@@ -13,11 +13,14 @@ import com.garan.drytoast.core.model.ResolvedRestrictionValue
 import com.garan.drytoast.core.port.AppAccessController
 import com.garan.drytoast.core.port.SettingsRepository
 import com.garan.drytoast.ui.launcher.DialerPackageResolver
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -47,6 +50,7 @@ class AndroidAppAccessController(
     private val defaultDialerPackageProvider: () -> String = {
         DialerPackageResolver.resolveDefaultDialerPackage(context.applicationContext ?: context)
     },
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : AppAccessController {
 
     private val mutex = Mutex()
@@ -101,14 +105,16 @@ class AndroidAppAccessController(
         return active
     }
 
-    override suspend fun enforceHardenedSelfProtection(): Boolean = mutex.withLock {
-        val general = settingsRepository.getSettings().general
-        val applied = applySelfProtectionImmediate(ownerName = general.effectiveHardenedOwnerName())
-        if (applied) {
-            syncInstallAppsRestrictionLocked(general.blockNewAppInstalls)
-            syncLockScreenBrandingLocked(general)
+    override suspend fun enforceHardenedSelfProtection(): Boolean = withContext(ioDispatcher) {
+        mutex.withLock {
+            val general = settingsRepository.getSettings().general
+            val applied = applySelfProtectionImmediate(ownerName = general.effectiveHardenedOwnerName())
+            if (applied) {
+                syncInstallAppsRestrictionLocked(general.blockNewAppInstalls)
+                syncLockScreenBrandingLocked(general)
+            }
+            applied
         }
-        applied
     }
 
     private fun syncInstallAppsRestrictionLocked(blockNewAppInstalls: Boolean) {
@@ -182,7 +188,23 @@ class AndroidAppAccessController(
         defaultDialerPackage: String,
         guardedComponents: Set<ComponentKey>,
         settingsSnapshot: DryToastSettings?,
-    ): Set<String> = mutex.withLock {
+    ): Set<String> = withContext(ioDispatcher) {
+        mutex.withLock {
+            reconcileBlockedPackagesLocked(
+                blockedComponents = blockedComponents,
+                defaultDialerPackage = defaultDialerPackage,
+                guardedComponents = guardedComponents,
+                settingsSnapshot = settingsSnapshot,
+            )
+        }
+    }
+
+    private suspend fun reconcileBlockedPackagesLocked(
+        blockedComponents: Set<ComponentKey>,
+        defaultDialerPackage: String,
+        guardedComponents: Set<ComponentKey>,
+        settingsSnapshot: DryToastSettings?,
+    ): Set<String> {
         if (!isDeviceOwner()) {
             isSelfProtectionApplied = false
             hasCompletedColdSuspensionSweep = false
@@ -373,14 +395,28 @@ class AndroidAppAccessController(
         if (updatedSuspended != currentSettings.dpcSuspendedPackages) {
             settingsRepository.updateDpcSuspendedPackages(updatedSuspended)
         }
-        updatedSuspended
+        return updatedSuspended
     }
 
     override suspend fun grantGuardedSession(
         component: ComponentKey,
         graceDurationMillis: Long,
         defaultDialerPackage: String,
-    ): Boolean = mutex.withLock {
+    ): Boolean = withContext(ioDispatcher) {
+        mutex.withLock {
+            grantGuardedSessionLocked(
+                component = component,
+                graceDurationMillis = graceDurationMillis,
+                defaultDialerPackage = defaultDialerPackage,
+            )
+        }
+    }
+
+    private suspend fun grantGuardedSessionLocked(
+        component: ComponentKey,
+        graceDurationMillis: Long,
+        defaultDialerPackage: String,
+    ): Boolean {
         if (!isDeviceOwner()) return false
         if (component.userSerial != OWNER_USER_SERIAL) return false
         val effectiveDialerPackage = defaultDialerPackage.ifBlank { defaultDialerPackageProvider() }
@@ -410,7 +446,7 @@ class AndroidAppAccessController(
         if (updated != currentPersisted) {
             settingsRepository.updateDpcSuspendedPackages(updated)
         }
-        true
+        return true
     }
 
     override suspend fun revokeGuardedSession(packageName: String): Boolean = mutex.withLock {
@@ -453,41 +489,47 @@ class AndroidAppAccessController(
     }
 
     override suspend fun setPackagesSuspended(components: Set<ComponentKey>, suspended: Boolean): Boolean =
-        mutex.withLock {
-            if (!isDeviceOwner()) return false
-            val effectiveDialerPackage = if (suspended) defaultDialerPackageProvider() else ""
-            val dynamicProtectedPackages = if (suspended) bridge.resolveProtectedSystemPackages() else emptySet()
-            val packages = components
-                .asSequence()
-                .filter { it.userSerial == OWNER_USER_SERIAL }
-                .map { it.packageName }
-                .filter { pkg ->
-                    isSuspendablePackage(
-                        packageName = pkg,
-                        defaultDialerPackage = effectiveDialerPackage,
-                        dynamicProtectedPackages = dynamicProtectedPackages,
-                    )
-                }
-                .distinct()
-                .sorted()
-                .toList()
-                .toTypedArray()
-            if (packages.isEmpty()) return true
-            val failed = bridge.setPackagesSuspended(adminComponent, packages, suspended)
-            val succeeded = packages.toSet() - failed.toSet()
-            val currentPersisted = settingsRepository.getSettings().dpcSuspendedPackages
-            val updated = if (suspended) {
-                (lastSuspendedPackages + currentPersisted) + succeeded
-            } else {
-                (lastSuspendedPackages + currentPersisted) - succeeded
+        withContext(ioDispatcher) {
+            mutex.withLock {
+                setPackagesSuspendedLocked(components = components, suspended = suspended)
             }
-            lastSuspendedPackages = updated
-            invalidateFastPathLocked()
-            if (updated != currentPersisted) {
-                settingsRepository.updateDpcSuspendedPackages(updated)
-            }
-            failed.isEmpty()
         }
+
+    private suspend fun setPackagesSuspendedLocked(components: Set<ComponentKey>, suspended: Boolean): Boolean {
+        if (!isDeviceOwner()) return false
+        val effectiveDialerPackage = if (suspended) defaultDialerPackageProvider() else ""
+        val dynamicProtectedPackages = if (suspended) bridge.resolveProtectedSystemPackages() else emptySet()
+        val packages = components
+            .asSequence()
+            .filter { it.userSerial == OWNER_USER_SERIAL }
+            .map { it.packageName }
+            .filter { pkg ->
+                isSuspendablePackage(
+                    packageName = pkg,
+                    defaultDialerPackage = effectiveDialerPackage,
+                    dynamicProtectedPackages = dynamicProtectedPackages,
+                )
+            }
+            .distinct()
+            .sorted()
+            .toList()
+            .toTypedArray()
+        if (packages.isEmpty()) return true
+        val failed = bridge.setPackagesSuspended(adminComponent, packages, suspended)
+        val succeeded = packages.toSet() - failed.toSet()
+        val currentPersisted = settingsRepository.getSettings().dpcSuspendedPackages
+        val updated = if (suspended) {
+            (lastSuspendedPackages + currentPersisted) + succeeded
+        } else {
+            (lastSuspendedPackages + currentPersisted) - succeeded
+        }
+        lastSuspendedPackages = updated
+        invalidateFastPathLocked()
+        if (updated != currentPersisted) {
+            settingsRepository.updateDpcSuspendedPackages(updated)
+        }
+        return failed.isEmpty()
+    }
 
     override suspend fun reconcileAppRestrictions(
         effectiveRestrictions: Map<String, Map<String, ResolvedRestrictionValue>>,
@@ -502,20 +544,32 @@ class AndroidAppAccessController(
         effectiveRestrictions: Map<String, Map<String, ResolvedRestrictionValue>>,
         defaultDialerPackage: String,
         settingsSnapshot: DryToastSettings?,
-    ): Set<String> = mutex.withLock {
-        val activeDeviceOwner = isDeviceOwner()
-        val effectiveDialerPackage = defaultDialerPackage.ifBlank { defaultDialerPackageProvider() }
-        val dynamicProtectedPackages = if (activeDeviceOwner) bridge.resolveProtectedSystemPackages() else emptySet()
-        restrictionsReconciler.reconcile(
-            effectiveRestrictions = effectiveRestrictions,
-            effectiveDialerPackage = effectiveDialerPackage,
-            dynamicProtectedPackages = dynamicProtectedPackages,
-            settingsSnapshot = settingsSnapshot,
-            isDeviceOwner = activeDeviceOwner,
-        )
+    ): Set<String> = withContext(ioDispatcher) {
+        mutex.withLock {
+            val activeDeviceOwner = isDeviceOwner()
+            val effectiveDialerPackage = defaultDialerPackage.ifBlank { defaultDialerPackageProvider() }
+            val dynamicProtectedPackages = if (activeDeviceOwner) {
+                bridge.resolveProtectedSystemPackages()
+            } else {
+                emptySet()
+            }
+            restrictionsReconciler.reconcile(
+                effectiveRestrictions = effectiveRestrictions,
+                effectiveDialerPackage = effectiveDialerPackage,
+                dynamicProtectedPackages = dynamicProtectedPackages,
+                settingsSnapshot = settingsSnapshot,
+                isDeviceOwner = activeDeviceOwner,
+            )
+        }
     }
 
-    override suspend fun deactivateHardenedMode(): Boolean = mutex.withLock {
+    override suspend fun deactivateHardenedMode(): Boolean = withContext(ioDispatcher) {
+        mutex.withLock {
+            deactivateHardenedModeLocked()
+        }
+    }
+
+    private suspend fun deactivateHardenedModeLocked(): Boolean {
         val settings = settingsRepository.getSettings()
         val configuredPackages = buildSet {
             addAll(settings.baseProfile.appAssignments.keys.map { it.packageName })
@@ -575,7 +629,7 @@ class AndroidAppAccessController(
             settingsRepository.updateDpcSuspendedPackages(emptySet())
         }
         isDeviceOwner()
-        wasDeviceOwner
+        return wasDeviceOwner
     }
 
     private fun recomputeNextLeaseExpiryLocked() {
