@@ -115,10 +115,16 @@ fun DryToastHomeScreen(
     onSendFeedback: () -> Unit = {},
     onOpenDocumentation: ((String) -> Unit)? = null,
     onActivateHomeSetupPrompt: (HomeSetupPromptKind) -> Unit = {},
+    ratingPromptController: RatingPromptController? = null,
+    ratingPromptCopyVariantOverride: Int? = null,
+    onRateOnPlay: (() -> Unit)? = null,
+    onDismissRatingPrompt: (() -> Unit)? = null,
     isImeVisible: Boolean = WindowInsets.isImeVisible,
     isHardenedModeActive: Boolean? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val collectedRatingVariant by ratingPromptController?.calloutCopyVariant?.collectAsStateWithLifecycle()
+        ?: remember { mutableStateOf(null) }
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -480,25 +486,56 @@ fun DryToastHomeScreen(
                         hapticEngine = hapticEngine,
                     )
                 },
-                bottomBannerContent = uiState.homeSetupPrompt
-                    ?.takeIf { !inSearch && !isImeVisible }
-                    ?.let { promptKind ->
-                        {
-                            HomeNextStepCallout(
-                                promptKind = promptKind,
-                                onActivate = { kind ->
-                                    diagnosticTapTracker.reset()
-                                    hapticEngine.rotaryDetent()
-                                    onActivateHomeSetupPrompt(kind)
-                                },
-                                onDismiss = {
-                                    diagnosticTapTracker.reset()
-                                    hapticEngine.rotaryDetent()
-                                    viewModel.dismissHomeSetupPrompt()
-                                },
-                            )
+                bottomBannerContent = run {
+                    val activeSetupPrompt = uiState.homeSetupPrompt?.takeIf { !inSearch && !isImeVisible }
+                    val activeRatingVariant = (ratingPromptCopyVariantOverride ?: collectedRatingVariant)
+                        ?.takeIf { !inSearch && !isImeVisible && activeSetupPrompt == null }
+                    when {
+                        activeSetupPrompt != null -> {
+                            {
+                                HomeNextStepCallout(
+                                    promptKind = activeSetupPrompt,
+                                    onActivate = { kind ->
+                                        diagnosticTapTracker.reset()
+                                        hapticEngine.rotaryDetent()
+                                        onActivateHomeSetupPrompt(kind)
+                                    },
+                                    onDismiss = {
+                                        diagnosticTapTracker.reset()
+                                        hapticEngine.rotaryDetent()
+                                        viewModel.dismissHomeSetupPrompt()
+                                        ratingPromptController?.onSetupPromptDismissed()
+                                    },
+                                )
+                            }
                         }
-                    },
+                        activeRatingVariant != null -> {
+                            {
+                                HomeRatingCallout(
+                                    copyVariantIndex = activeRatingVariant,
+                                    onRateTapped = {
+                                        diagnosticTapTracker.reset()
+                                        hapticEngine.rotaryDetent()
+                                        ratingPromptController?.markDismissedOrRated()
+                                        if (onRateOnPlay != null) {
+                                            onRateOnPlay()
+                                        } else {
+                                            com.garan.drytoast.ui.settings.PlayStoreIntentFactory
+                                                .launchRateOnPlay(context)
+                                        }
+                                    },
+                                    onDismiss = {
+                                        diagnosticTapTracker.reset()
+                                        hapticEngine.rotaryDetent()
+                                        ratingPromptController?.markDismissedOrRated()
+                                        onDismissRatingPrompt?.invoke()
+                                    },
+                                )
+                            }
+                        }
+                        else -> null
+                    }
+                },
             ) {
                 DryToastSearchInputBar(
                     query = uiState.query,

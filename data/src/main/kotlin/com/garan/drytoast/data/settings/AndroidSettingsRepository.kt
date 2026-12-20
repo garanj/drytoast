@@ -17,6 +17,7 @@ import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
+import com.garan.drytoast.core.model.RatingPromptState
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
@@ -281,6 +282,14 @@ class AndroidSettingsRepository(
         withContext(ioDispatcher) {
             editState { previous ->
                 SettingsStateReducer.updateDpcRestrictedPackages(previous, packages)
+            }
+        }
+    }
+
+    override suspend fun transformRatingPromptState(transform: (RatingPromptState) -> RatingPromptState) {
+        withContext(ioDispatcher) {
+            editState { previous ->
+                SettingsStateReducer.transformRatingPromptState(previous, transform)
             }
         }
     }

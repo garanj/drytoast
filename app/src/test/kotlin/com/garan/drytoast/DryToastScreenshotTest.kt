@@ -3,6 +3,7 @@ package com.garan.drytoast
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -1806,5 +1807,43 @@ class DryToastScreenshotTest {
             }
         }
         verifyAndArchiveSnapshot("url_lists_screen.png")
+    }
+
+    @Test
+    fun snapshotHomeRatingCalloutDark() {
+        composeTestRule.setContent {
+            DryToastTheme(darkTheme = true) {
+                androidx.compose.material3.Surface(
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.background,
+                ) {
+                    com.garan.drytoast.ui.home.HomeRatingCallout(
+                        copyVariantIndex = 0,
+                        onRateTapped = {},
+                        onDismiss = {},
+                        modifier = androidx.compose.ui.Modifier.padding(horizontal = 24.dp),
+                    )
+                }
+            }
+        }
+        verifyAndArchiveSnapshot("home_rating_callout_dark.png")
+    }
+
+    @Test
+    fun snapshotHomeRatingCalloutLightEInk() {
+        composeTestRule.setContent {
+            DryToastTheme(darkTheme = false) {
+                androidx.compose.material3.Surface(
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.background,
+                ) {
+                    com.garan.drytoast.ui.home.HomeRatingCallout(
+                        copyVariantIndex = 2,
+                        onRateTapped = {},
+                        onDismiss = {},
+                        modifier = androidx.compose.ui.Modifier.padding(horizontal = 24.dp),
+                    )
+                }
+            }
+        }
+        verifyAndArchiveSnapshot("home_rating_callout_light_eink.png")
     }
 }

@@ -7,6 +7,7 @@ import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
+import com.garan.drytoast.core.model.RatingPromptState
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
@@ -155,6 +156,10 @@ class FakeSettingsRepository(
 
     override suspend fun updateDpcRestrictedPackages(packages: Set<String>) {
         persistedState.update { state -> SettingsStateReducer.updateDpcRestrictedPackages(state, packages) }
+    }
+
+    override suspend fun transformRatingPromptState(transform: (RatingPromptState) -> RatingPromptState) {
+        persistedState.update { state -> SettingsStateReducer.transformRatingPromptState(state, transform) }
     }
 
     override suspend fun updateNfcLatches(

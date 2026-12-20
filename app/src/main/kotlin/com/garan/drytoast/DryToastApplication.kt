@@ -36,6 +36,7 @@ import com.garan.drytoast.schedule.AndroidProfileCapabilityChecker
 import com.garan.drytoast.schedule.AndroidScheduleAlarmScheduler
 import com.garan.drytoast.schedule.ScheduleAlarmReceiver
 import com.garan.drytoast.schedule.ScheduleTransitionNotifier
+import com.garan.drytoast.ui.home.RatingPromptController
 import com.garan.drytoast.ui.launcher.AndroidLauncherRoleController
 import com.garan.drytoast.ui.launcher.DialerPackageResolver
 import kotlinx.coroutines.CoroutineScope
@@ -188,6 +189,17 @@ class DryToastAppContainer(context: Context) {
         AndroidLauncherRoleController(
             context = appContext,
             overrideProvider = { defaultLauncherOverrideForTesting },
+        )
+    }
+
+    val ratingPromptController by lazy {
+        RatingPromptController(
+            settingsRepository = settingsRepository,
+            isDefaultLauncherProvider = { launcherRoleController.isDefaultLauncherFlow.value },
+            isHardenedModeProvider = { appAccessController.isDeviceOwnerFlow.value },
+            installMetadataProvider = { RatingPromptController.readInstallMetadata(appContext) },
+            scope = backgroundScope,
+            nowEpochMillisProvider = activeNowEpochMillisProvider,
         )
     }
 

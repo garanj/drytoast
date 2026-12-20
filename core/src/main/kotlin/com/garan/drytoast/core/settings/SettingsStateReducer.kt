@@ -7,6 +7,7 @@ import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
+import com.garan.drytoast.core.model.RatingPromptState
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
@@ -433,6 +434,20 @@ object SettingsStateReducer {
         val normalized = SettingsNormalizer.normalizeDpcSuspendedPackages(packages)
         if (state.settings.dpcRestrictedPackages == normalized) return state
         return state.copy(settings = state.settings.copy(dpcRestrictedPackages = normalized))
+    }
+
+    /**
+     * Atomically updates runtime-only [RatingPromptState], bypassing Settings Lock and
+     * Reboot-to-Apply staging (never triggers a pending-reboot banner).
+     */
+    fun transformRatingPromptState(
+        state: PersistedSettingsState,
+        transform: (RatingPromptState) -> RatingPromptState,
+    ): PersistedSettingsState {
+        val current = state.settings.ratingPromptState
+        val updated = transform(current)
+        if (updated == current) return state
+        return state.copy(settings = state.settings.copy(ratingPromptState = updated))
     }
 
     fun updateNfcLatches(

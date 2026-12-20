@@ -17,6 +17,7 @@ import com.garan.drytoast.core.model.NfcTrigger
 import com.garan.drytoast.core.model.NfcTriggerMode
 import com.garan.drytoast.core.model.ProfileDefaultRule
 import com.garan.drytoast.core.model.ProfileTrigger
+import com.garan.drytoast.core.model.RatingPromptState
 import com.garan.drytoast.core.model.RestrictionOverride
 import com.garan.drytoast.core.model.RestrictionValue
 import com.garan.drytoast.core.model.SavedTrigger
@@ -1060,6 +1061,40 @@ abstract class SettingsRepositoryContractTest {
         assertThat(afterEdit.baseProfile.appRestrictions["com.android.chrome"])
             .isEqualTo(chromeRefs.getValue("com.android.chrome"))
     }
+
+    @Test
+    fun transformRatingPromptState_roundTrips_bypassesLockAndReboot_andSurvivesImportAndDiscard() =
+        runTest(testDispatcher) {
+            repository.updateGeneralSettings(
+                GeneralSettings(requireRebootForSettingsChange = true),
+            )
+            repository.setSettingsLocked(true)
+
+            val expected = RatingPromptState(
+                lastActiveEpochDay = 20_100L,
+                activeLauncherDays = 7,
+                shownDays = 2,
+                lastShownEpochDay = 20_100L,
+                permanentlyDone = false,
+            )
+            repository.transformRatingPromptState { expected }
+
+            val afterTransform = repository.getSettings()
+            assertThat(afterTransform.ratingPromptState).isEqualTo(expected)
+            assertThat(afterTransform.hasPendingRebootChanges).isFalse()
+
+            // Preserved across importConfiguration and discardPendingChanges
+            repository.setSettingsLocked(false)
+            repository.updateGeneralSettings(
+                afterTransform.general.copy(showUnlocks = false),
+            )
+            assertThat(repository.getSettings().hasPendingRebootChanges).isTrue()
+            repository.discardPendingChanges()
+            assertThat(repository.getSettings().ratingPromptState).isEqualTo(expected)
+
+            repository.importConfiguration(StagedSettingsSnapshot(general = GeneralSettings(showUnlocks = true)))
+            assertThat(repository.getSettings().ratingPromptState).isEqualTo(expected)
+        }
 }
 
 class FakeSettingsRepositoryContractTest : SettingsRepositoryContractTest() {

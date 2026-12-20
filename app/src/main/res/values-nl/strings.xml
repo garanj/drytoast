@@ -622,4 +622,9 @@
     <string name="backup_import_v1_warning_title">Beheerde app-beperkingen vervangen?</string>
     <string name="backup_import_v1_warning_body">Deze oudere back-up (v1) bevat geen beheerde app-beperkingen of URL-lijsten. Importeren wist je huidige beperkingen en URL-lijsten.</string>
     <string name="backup_import_v1_warning_confirm">Toch importeren</string>
+    <string name="home_rating_prompt_variant_0">7 rustige dagen · Beoordeel Dry Toast</string>
+    <string name="home_rating_prompt_variant_1">Nog steeds verveeld? · Beoordeel Dry Toast</string>
+    <string name="home_rating_prompt_variant_2">7 dagen zonder boter · Beoordeel op Play</string>
+    <string name="home_rating_prompt_variant_3">Week 1 voltooid · Beoordeel op Play</string>
+    <string name="cd_dismiss_rating_prompt">Beoordelingsmelding sluiten</string>
 </resources>

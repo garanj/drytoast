@@ -213,6 +213,7 @@ class MainActivity : ComponentActivity() {
         appContainer.appAccessController.isDeviceOwner()
         activeSettingsViewModelOrNull?.refreshHardenedModeStatus()
         val isDefault = appContainer.launcherRoleController.refresh()
+        appContainer.ratingPromptController.onHomeResumed()
         syncRootHomeBackCallback()
         if (isDefault) {
             setRoleWarningOnViewModels(false)
@@ -581,6 +582,7 @@ class MainActivity : ComponentActivity() {
                     hostActions = hostActions,
                     hapticEngine = container.hapticEngine,
                     antiMetricsRepository = antiMetricsRepository,
+                    ratingPromptController = container.ratingPromptController,
                     nowEpochMillisProvider = container.activeNowEpochMillisProvider,
                     resetTrigger = resetTrigger,
                     pendingDeepLink = pendingDeepLink,

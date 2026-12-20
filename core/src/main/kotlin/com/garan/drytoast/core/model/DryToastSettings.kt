@@ -33,6 +33,7 @@ data class DryToastSettings(
     val dpcSuspendedPackages: Set<String> = emptySet(),
     val dpcRestrictedPackages: Set<String> = emptySet(),
     val breakGlassUntilEpochMillis: Long? = null,
+    val ratingPromptState: RatingPromptState = RatingPromptState(),
 ) {
     /**
      * Returns `true` when an NFC Break-Glass override session is currently active at [nowEpochMillis].

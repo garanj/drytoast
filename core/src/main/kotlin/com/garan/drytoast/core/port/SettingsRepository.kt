@@ -9,6 +9,7 @@ import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
+import com.garan.drytoast.core.model.RatingPromptState
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
@@ -279,6 +280,12 @@ interface SettingsRepository {
      * (runtime-only; intentionally bypasses Settings Lock and Reboot-to-Apply).
      */
     suspend fun updateDpcRestrictedPackages(packages: Set<String>) {}
+
+    /**
+     * Atomically updates runtime-only [RatingPromptState] (active launcher days, shown days, and
+     * permanent dismissal), bypassing Settings Lock and Reboot-to-Apply.
+     */
+    suspend fun transformRatingPromptState(transform: (RatingPromptState) -> RatingPromptState) {}
 
     /**
      * Persists or clears the active NFC Break-Glass expiry timestamp ([untilEpochMillis]).

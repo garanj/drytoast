@@ -636,4 +636,9 @@
     <string name="backup_import_v1_warning_title">Replace managed app restrictions?</string>
     <string name="backup_import_v1_warning_body">This older backup (v1) does not include managed app restrictions or URL lists. Importing it will clear your current restrictions and URL lists.</string>
     <string name="backup_import_v1_warning_confirm">Import anyway</string>
+    <string name="home_rating_prompt_variant_0">7 quiet days · Rate Dry Toast</string>
+    <string name="home_rating_prompt_variant_1">Still bored? · Rate Dry Toast</string>
+    <string name="home_rating_prompt_variant_2">7 days unbuttered · Rate on Play</string>
+    <string name="home_rating_prompt_variant_3">Week 1 complete · Rate on Play</string>
+    <string name="cd_dismiss_rating_prompt">Dismiss rating prompt</string>
 </resources>
