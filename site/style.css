@@ -456,6 +456,16 @@ code {
   font-weight: 600;
 }
 
+.spec-table th,
+.spec-table td {
+  padding: 0.75rem 1rem;
+}
+
+.spec-table td:first-child,
+.spec-table th:first-child {
+  padding-left: 0;
+}
+
 .spec-table td:nth-child(2),
 .spec-table td:nth-child(3),
 .spec-table th:nth-child(2),
@@ -463,15 +473,21 @@ code {
   white-space: nowrap;
 }
 
+.spec-table thead th {
+  border-bottom: 1px solid var(--subtle);
+  padding-bottom: 0.85rem;
+}
+
 .spec-table tr.spec-group-row td {
-  padding-top: 1.5rem;
-  padding-bottom: 0.5rem;
+  padding: 1.1rem 0.75rem 0.65rem;
   font-family: var(--font-mono);
   font-size: 0.74rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--subtle);
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.04);
+  border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
 }
 
