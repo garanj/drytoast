@@ -627,4 +627,12 @@
     <string name="home_rating_prompt_variant_2">バターなしで7日間 · Playで評価</string>
     <string name="home_rating_prompt_variant_3">1週間完了 · Playで評価</string>
     <string name="cd_dismiss_rating_prompt">評価の案内を閉じる</string>
+    <string name="onboarding_quick_start_step2_eyebrow">02 // クイックアクション</string>
+    <string name="onboarding_quick_start_step4_eyebrow">04 // 有効化</string>
+    <string name="onboarding_guard_eyebrow">03 // 誘惑をガード</string>
+    <string name="onboarding_guard_title">誘惑をガード</string>
+    <string name="onboarding_guard_body">チェックしたアプリはトースタータイマーの短い待機後に開きます。仕事で必要なアプリは外してください。</string>
+    <string name="onboarding_guard_counter_format">%1$d 件ガード中</string>
+    <string name="onboarding_guard_suggested_header">ガード候補（トースタータイマー）</string>
+    <string name="onboarding_guard_none_suggested">代表的なSNS・動画・ゲームアプリは見つかりませんでした。下から選ぶかスキップできます。</string>
 </resources>

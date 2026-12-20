@@ -627,4 +627,12 @@
     <string name="home_rating_prompt_variant_2">7 dagen zonder boter · Beoordeel op Play</string>
     <string name="home_rating_prompt_variant_3">Week 1 voltooid · Beoordeel op Play</string>
     <string name="cd_dismiss_rating_prompt">Beoordelingsmelding sluiten</string>
+    <string name="onboarding_quick_start_step2_eyebrow">02 // SNELLE ACTIES</string>
+    <string name="onboarding_quick_start_step4_eyebrow">04 // ACTIVERING</string>
+    <string name="onboarding_guard_eyebrow">03 // AFLEIDING BEWAKEN</string>
+    <string name="onboarding_guard_title">Afleiding bewaken</string>
+    <string name="onboarding_guard_body">Aangevinkte apps openen na een korte Broodrooster-timerpauze. Vink werk-apps uit — je kunt dit altijd aanpassen.</string>
+    <string name="onboarding_guard_counter_format">%1$d BEWAAKT</string>
+    <string name="onboarding_guard_suggested_header">VOORGESTELD (BROODROOSTER-TIMER)</string>
+    <string name="onboarding_guard_none_suggested">Geen veelgebruikte social-, streaming- of game-apps gevonden. Kies hieronder een app of tik op Overslaan.</string>
 </resources>

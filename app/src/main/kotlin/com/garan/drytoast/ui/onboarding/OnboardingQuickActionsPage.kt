@@ -131,7 +131,7 @@ internal fun OnboardingQuickActionsPage(
                 .padding(horizontal = 24.dp, vertical = if (isCompactHeight) 16.dp else 24.dp),
         ) {
             Text(
-                text = stringResource(R.string.onboarding_step4_eyebrow),
+                text = stringResource(R.string.onboarding_quick_start_step2_eyebrow),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

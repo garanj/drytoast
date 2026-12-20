@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -35,19 +34,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -58,19 +49,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.garan.drytoast.R
-import com.garan.drytoast.core.model.FrictionChoice
+import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.port.HapticEngine
 import com.garan.drytoast.core.port.NoOpHapticEngine
-import com.garan.drytoast.ui.friction.CaretTracingSurface
-import com.garan.drytoast.ui.friction.DragSortSurface
-import com.garan.drytoast.ui.friction.TypedIntentionSurface
 import com.garan.drytoast.ui.motion.DryToastMotion
-import com.garan.drytoast.ui.settings.BaseToggleState
 import com.garan.drytoast.ui.settings.DryToastIcons
-import com.garan.drytoast.ui.settings.DryToastMultiStateToggle
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
@@ -88,19 +76,21 @@ object OnboardingTestTags {
     const val FINISH_BUTTON = "onboarding_finish_button"
     const val DEFAULT_LAUNCHER_STATUS = "onboarding_default_launcher_status"
     const val ROLE_REQUIRED_WARNING = "onboarding_role_required_warning"
-    const val INTERACTIVE_TOGGLE = "onboarding_interactive_toggle"
-    const val INTERACTIVE_TOGGLE_STATUS = "onboarding_interactive_toggle_status"
-    const val FRICTION_CHIP_PREFIX = "onboarding_friction_chip_"
-    const val FRICTION_PREVIEW_DESCRIPTION = "onboarding_friction_preview_description"
     const val QUICK_ACTIONS_COUNTER = "onboarding_quick_actions_counter"
     const val QUICK_ACTIONS_FILTER_INPUT = "onboarding_quick_actions_filter_input"
     const val QUICK_ACTION_CANDIDATE_PREFIX = "onboarding_quick_action_candidate_"
+    const val GUARD_COUNTER = "onboarding_guard_counter"
+    const val GUARD_FILTER_INPUT = "onboarding_guard_filter_input"
+    const val GUARD_CANDIDATE_PREFIX = "onboarding_guard_candidate_"
 
     fun quickActionCandidate(quickActionKey: String): String = QUICK_ACTION_CANDIDATE_PREFIX + quickActionKey
+
+    fun guardCandidate(componentId: String): String = GUARD_CANDIDATE_PREFIX + componentId
 }
 
-internal const val ONBOARDING_PAGE_COUNT = 5
-internal const val ONBOARDING_QUICK_ACTIONS_PAGE_INDEX = 3
+internal const val ONBOARDING_PAGE_COUNT = 4
+internal const val ONBOARDING_QUICK_ACTIONS_PAGE_INDEX = 1
+internal const val ONBOARDING_GUARD_DISTRACTIONS_PAGE_INDEX = 2
 internal val ONBOARDING_CEREMONIAL_MAX_WIDTH = 600.dp
 private val ONBOARDING_MAX_WIDTH = ONBOARDING_CEREMONIAL_MAX_WIDTH
 
@@ -114,12 +104,15 @@ fun OnboardingScreen(
     showRoleRequiredWarning: Boolean = false,
     hapticEngine: HapticEngine = NoOpHapticEngine,
     initialPage: Int = 0,
-    demoOverridePhrase: String? = null,
     availableApps: ImmutableList<InstalledApp> = persistentListOf(),
+    gamePackageNames: ImmutableSet<String> = persistentSetOf(),
     selectedQuickActions: ImmutableList<InstalledApp> = persistentListOf(),
+    selectedGuardedComponents: ImmutableSet<ComponentKey> = persistentSetOf(),
     dialerPackageName: String? = null,
     onRequestLoadApps: () -> Unit = {},
     onQuickActionsChanged: (List<InstalledApp>) -> Unit = {},
+    onEnterGuardDistractionsStep: () -> Unit = {},
+    onGuardedComponentsChanged: (Set<ComponentKey>) -> Unit = {},
 ) {
     val clampedInitialPage = initialPage.coerceIn(0, ONBOARDING_PAGE_COUNT - 1)
     val pagerState = rememberPagerState(
@@ -127,7 +120,6 @@ fun OnboardingScreen(
         pageCount = { ONBOARDING_PAGE_COUNT },
     )
     val coroutineScope = rememberCoroutineScope()
-    var isCheckpointDragActive by remember { mutableStateOf(false) }
 
     LaunchedEffect(clampedInitialPage) {
         if (pagerState.currentPage != clampedInitialPage) {
@@ -136,8 +128,16 @@ fun OnboardingScreen(
     }
 
     LaunchedEffect(pagerState.currentPage) {
-        if (pagerState.currentPage == ONBOARDING_QUICK_ACTIONS_PAGE_INDEX) {
+        if (pagerState.currentPage == ONBOARDING_QUICK_ACTIONS_PAGE_INDEX ||
+            pagerState.currentPage == ONBOARDING_GUARD_DISTRACTIONS_PAGE_INDEX
+        ) {
             onRequestLoadApps()
+        }
+    }
+
+    LaunchedEffect(pagerState.currentPage, availableApps.isNotEmpty()) {
+        if (pagerState.currentPage == ONBOARDING_GUARD_DISTRACTIONS_PAGE_INDEX && availableApps.isNotEmpty()) {
+            onEnterGuardDistractionsStep()
         }
     }
 
@@ -195,6 +195,8 @@ fun OnboardingScreen(
             }
         },
         bottomBar = {
+            val isSkippableStep = pagerState.currentPage == ONBOARDING_QUICK_ACTIONS_PAGE_INDEX ||
+                pagerState.currentPage == ONBOARDING_GUARD_DISTRACTIONS_PAGE_INDEX
             OnboardingBottomBar(
                 currentPage = pagerState.currentPage,
                 totalPages = ONBOARDING_PAGE_COUNT,
@@ -220,10 +222,13 @@ fun OnboardingScreen(
                         )
                     }
                 },
-                showSkip = pagerState.currentPage == ONBOARDING_QUICK_ACTIONS_PAGE_INDEX,
+                showSkip = isSkippableStep,
                 onSkipPage = {
                     hapticEngine.rotaryDetent()
-                    onQuickActionsChanged(emptyList())
+                    when (pagerState.currentPage) {
+                        ONBOARDING_QUICK_ACTIONS_PAGE_INDEX -> onQuickActionsChanged(emptyList())
+                        ONBOARDING_GUARD_DISTRACTIONS_PAGE_INDEX -> onGuardedComponentsChanged(emptySet())
+                    }
                     coroutineScope.launch {
                         pagerState.animateScrollToPage(
                             page = (pagerState.currentPage + 1).coerceAtMost(ONBOARDING_PAGE_COUNT - 1),
@@ -246,7 +251,6 @@ fun OnboardingScreen(
     ) { innerPadding ->
         HorizontalPager(
             state = pagerState,
-            userScrollEnabled = !isCheckpointDragActive,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
@@ -255,21 +259,23 @@ fun OnboardingScreen(
         ) { page ->
             when (page) {
                 0 -> InstrumentPhilosophyPage()
-                1 -> IntentionalFrictionPage(
-                    hapticEngine = hapticEngine,
-                    isDragActive = isCheckpointDragActive,
-                    onDragActiveChanged = { isCheckpointDragActive = it },
-                    demoOverridePhrase = demoOverridePhrase,
-                )
-                2 -> ProfilesAndSafeguardsPage()
-                3 -> OnboardingQuickActionsPage(
+                1 -> OnboardingQuickActionsPage(
                     availableApps = availableApps,
                     selectedQuickActions = selectedQuickActions,
                     dialerPackageName = dialerPackageName,
                     hapticEngine = hapticEngine,
                     onQuickActionsChanged = onQuickActionsChanged,
                 )
-                4 -> SetDefaultLauncherPage(
+                2 -> OnboardingGuardDistractionsPage(
+                    availableApps = availableApps,
+                    gamePackageNames = gamePackageNames,
+                    pinnedQuickActions = selectedQuickActions,
+                    selectedGuardedComponents = selectedGuardedComponents,
+                    dialerPackageName = dialerPackageName,
+                    hapticEngine = hapticEngine,
+                    onGuardedComponentsChanged = onGuardedComponentsChanged,
+                )
+                3 -> SetDefaultLauncherPage(
                     isDefaultLauncher = isDefaultLauncher,
                     showRoleRequiredWarning = showRoleRequiredWarning,
                 )
@@ -320,7 +326,9 @@ private fun OnboardingBottomBar(
                     OutlinedButton(
                         onClick = onPreviousPage,
                         shape = RoundedCornerShape(2.dp),
-                        modifier = Modifier.testTag(OnboardingTestTags.BACK_BUTTON),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag(OnboardingTestTags.BACK_BUTTON),
                     ) {
                         Text(
                             text = stringResource(R.string.onboarding_back),
@@ -388,7 +396,9 @@ private fun OnboardingPrimaryButton(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
         ),
-        modifier = modifier.testTag(testTag),
+        modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .testTag(testTag),
     ) {
         Text(
             text = text,
@@ -469,254 +479,9 @@ private fun InstrumentPhilosophyPage() {
 }
 
 @Composable
-private fun IntentionalFrictionPage(
-    hapticEngine: HapticEngine,
-    isDragActive: Boolean = false,
-    onDragActiveChanged: (Boolean) -> Unit = {},
-    demoOverridePhrase: String? = null,
-) {
-    var selectedToggleState by rememberSaveable { mutableStateOf(BaseToggleState.GUARD) }
-    var selectedFrictionChoice by rememberSaveable { mutableStateOf(FrictionChoice.TYPED_INTENTION) }
-    var demoResetNonce by rememberSaveable { mutableIntStateOf(0) }
-
-    val toggleStatusDescription = when (selectedToggleState) {
-        BaseToggleState.ALLOW -> stringResource(R.string.onboarding_p3_status_allow)
-        BaseToggleState.GUARD -> stringResource(R.string.onboarding_p3_status_guard)
-        BaseToggleState.BLOCK -> stringResource(R.string.onboarding_p3_status_block)
-    }
-
-    val frictionPreviewTitle = when (selectedFrictionChoice) {
-        FrictionChoice.TYPED_INTENTION -> stringResource(R.string.onboarding_p3_preview_typed_title)
-        FrictionChoice.DRAG_SORT -> stringResource(R.string.onboarding_p3_preview_drag_title)
-        FrictionChoice.CARET_TRACING -> stringResource(R.string.onboarding_p3_preview_caret_title)
-        FrictionChoice.RANDOM -> stringResource(R.string.onboarding_p3_preview_random_title)
-    }
-
-    val frictionPreviewDescription = when (selectedFrictionChoice) {
-        FrictionChoice.TYPED_INTENTION -> stringResource(R.string.onboarding_p3_preview_typed_desc)
-        FrictionChoice.DRAG_SORT -> stringResource(R.string.onboarding_p3_preview_drag_desc)
-        FrictionChoice.CARET_TRACING -> stringResource(R.string.onboarding_p3_preview_caret_desc)
-        FrictionChoice.RANDOM -> stringResource(R.string.onboarding_p3_preview_random_desc)
-    }
-
-    OnboardingPageContainer(
-        eyebrow = stringResource(R.string.onboarding_step2_eyebrow),
-        title = stringResource(R.string.onboarding_p3_title),
-        subtitle = stringResource(R.string.onboarding_p3_subtitle),
-        body = stringResource(R.string.onboarding_p3_body),
-        scrollEnabled = !isDragActive,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .padding(16.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.onboarding_p3_demo_app_name),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (selectedToggleState == BaseToggleState.BLOCK) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                )
-                Text(
-                    text = stringResource(R.string.onboarding_p3_demo_caption),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            DryToastMultiStateToggle(
-                options = BaseToggleState.entries,
-                selected = selectedToggleState,
-                onSelect = { selectedToggleState = it },
-                label = { stringResource(it.labelRes) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag(OnboardingTestTags.INTERACTIVE_TOGGLE),
-                hapticEngine = hapticEngine,
-                isResistanceState = { it == BaseToggleState.BLOCK },
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant,
-                thickness = 1.dp,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = toggleStatusDescription,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.testTag(OnboardingTestTags.INTERACTIVE_TOGGLE_STATUS),
-            )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Text(
-            text = stringResource(R.string.onboarding_p3_checkpoints_header),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        val previewChoices = remember {
-            listOf(
-                FrictionChoice.TYPED_INTENTION,
-                FrictionChoice.DRAG_SORT,
-                FrictionChoice.CARET_TRACING,
-            )
-        }
-
-        DryToastMultiStateToggle(
-            options = previewChoices,
-            selected = selectedFrictionChoice,
-            onSelect = { selectedFrictionChoice = it },
-            label = { choice ->
-                when (choice) {
-                    FrictionChoice.TYPED_INTENTION -> stringResource(R.string.friction_typed_intention)
-                    FrictionChoice.DRAG_SORT -> stringResource(R.string.friction_drag_sort)
-                    FrictionChoice.CARET_TRACING -> stringResource(R.string.friction_caret_tracing)
-                    FrictionChoice.RANDOM -> stringResource(R.string.friction_random)
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            height = 48.dp,
-            hapticEngine = hapticEngine,
-            maxLines = 2,
-            optionTestTag = { OnboardingTestTags.FRICTION_CHIP_PREFIX + it.name },
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .padding(16.dp),
-        ) {
-            Text(
-                text = frictionPreviewTitle,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = frictionPreviewDescription,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag(OnboardingTestTags.FRICTION_PREVIEW_DESCRIPTION),
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant,
-                thickness = 1.dp,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            val demoAppLabel = stringResource(R.string.onboarding_p3_demo_app_name)
-            key(selectedFrictionChoice, demoResetNonce) {
-                when (selectedFrictionChoice) {
-                    FrictionChoice.TYPED_INTENTION, FrictionChoice.RANDOM -> {
-                        TypedIntentionSurface(
-                            appLabel = demoAppLabel,
-                            onConfirmOpen = { demoResetNonce++ },
-                            onDismiss = { demoResetNonce++ },
-                            hapticEngine = hapticEngine,
-                            overridePhrase = demoOverridePhrase,
-                            embedded = true,
-                        )
-                    }
-                    FrictionChoice.DRAG_SORT -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(260.dp),
-                        ) {
-                            DragSortSurface(
-                                onConfirmOpen = { demoResetNonce++ },
-                                onDismiss = { demoResetNonce++ },
-                                hapticEngine = hapticEngine,
-                                pairCount = 3,
-                                embedded = true,
-                                onDragActiveChanged = onDragActiveChanged,
-                            )
-                        }
-                    }
-                    FrictionChoice.CARET_TRACING -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(312.dp),
-                        ) {
-                            CaretTracingSurface(
-                                onConfirmOpen = { demoResetNonce++ },
-                                onDismiss = { demoResetNonce++ },
-                                hapticEngine = hapticEngine,
-                                totalDurationMs = 8_000L,
-                                embedded = true,
-                                onInteractionActiveChanged = onDragActiveChanged,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProfilesAndSafeguardsPage() {
-    OnboardingPageContainer(
-        eyebrow = stringResource(R.string.onboarding_step3_eyebrow),
-        title = stringResource(R.string.onboarding_step3_title),
-        subtitle = stringResource(R.string.onboarding_step3_subtitle),
-        body = stringResource(R.string.onboarding_step3_body),
-    ) {
-        OnboardingCalloutItem(
-            label = stringResource(R.string.onboarding_p4_item1_label),
-            description = stringResource(R.string.onboarding_p4_item1_desc),
-            icon = DryToastIcons.Schedule,
-        )
-        OnboardingCalloutItem(
-            label = stringResource(R.string.onboarding_p4_item2_label),
-            description = stringResource(R.string.onboarding_p4_item2_desc),
-            icon = DryToastIcons.LocationOn,
-        )
-        OnboardingCalloutItem(
-            label = stringResource(R.string.onboarding_p4_item3_label),
-            description = stringResource(R.string.onboarding_p4_item3_desc),
-            icon = DryToastIcons.Nfc,
-        )
-        OnboardingCalloutItem(
-            label = stringResource(R.string.onboarding_p5_item1_label),
-            description = stringResource(R.string.onboarding_p5_item1_desc),
-        )
-        OnboardingCalloutItem(
-            label = stringResource(R.string.onboarding_p5_item2_label),
-            description = stringResource(R.string.onboarding_p5_item2_desc),
-            icon = DryToastIcons.Shield,
-        )
-    }
-}
-
-@Composable
 private fun SetDefaultLauncherPage(isDefaultLauncher: Boolean, showRoleRequiredWarning: Boolean) {
     OnboardingPageContainer(
-        eyebrow = stringResource(R.string.onboarding_step5_eyebrow),
+        eyebrow = stringResource(R.string.onboarding_quick_start_step4_eyebrow),
         title = stringResource(R.string.onboarding_p6_title),
         subtitle = stringResource(R.string.onboarding_p6_subtitle),
         body = stringResource(R.string.onboarding_p6_body),
@@ -776,7 +541,6 @@ private fun OnboardingPageContainer(
     title: String,
     subtitle: String,
     body: String,
-    scrollEnabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val isCompactHeight = LocalConfiguration.current.screenHeightDp < 440
@@ -790,7 +554,7 @@ private fun OnboardingPageContainer(
                 .fillMaxSize()
                 .imePadding()
                 .testTag(OnboardingTestTags.PAGE_CONTENT)
-                .verticalScroll(rememberScrollState(), enabled = scrollEnabled)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = if (isCompactHeight) 16.dp else 24.dp),
         ) {
             Text(
@@ -825,42 +589,29 @@ private fun OnboardingPageContainer(
 }
 
 @Composable
-private fun OnboardingCalloutItem(label: String, description: String, icon: ImageVector? = null) {
+private fun OnboardingCalloutItem(label: String, description: String) {
     Column(modifier = Modifier.fillMaxWidth()) {
         HorizontalDivider(
             color = MaterialTheme.colorScheme.outlineVariant,
             thickness = 1.dp,
         )
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 14.dp),
-            verticalAlignment = Alignment.Top,
         ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .padding(top = 2.dp, end = 12.dp)
-                        .size(20.dp),
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

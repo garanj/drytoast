@@ -23,7 +23,9 @@ import com.garan.drytoast.core.search.SearchItem
 import com.garan.drytoast.core.search.SearchResult
 import com.garan.drytoast.core.search.ShortcutSearchCandidate
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlin.random.Random
 
@@ -54,7 +56,10 @@ data class SearchUiState(
     val showRoleRequiredWarning: Boolean = false,
     val homeSetupPrompt: HomeSetupPromptKind? = null,
     val onboardingAvailableApps: ImmutableList<InstalledApp> = persistentListOf(),
+    val onboardingGamePackages: ImmutableSet<String> = persistentSetOf(),
     val onboardingSelectedQuickActions: ImmutableList<InstalledApp> = persistentListOf(),
+    val onboardingSelectedGuardedComponents: ImmutableSet<ComponentKey> = persistentSetOf(),
+    val hasInitializedOnboardingGuarded: Boolean = false,
     val onboardingDialerPackage: String? = null,
 ) {
     val isBreakGlassActive: Boolean get() = breakGlassRemainingMinutes > 0

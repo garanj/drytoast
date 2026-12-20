@@ -627,4 +627,12 @@
     <string name="home_rating_prompt_variant_2">7 dias sem manteiga · Avaliar no Play</string>
     <string name="home_rating_prompt_variant_3">Semana 1 concluída · Avaliar no Play</string>
     <string name="cd_dismiss_rating_prompt">Dispensar pedido de avaliação</string>
+    <string name="onboarding_quick_start_step2_eyebrow">02 // AÇÕES RÁPIDAS</string>
+    <string name="onboarding_quick_start_step4_eyebrow">04 // ATIVAÇÃO</string>
+    <string name="onboarding_guard_eyebrow">03 // PROTEGER DISTRAÇÕES</string>
+    <string name="onboarding_guard_title">Proteger distrações</string>
+    <string name="onboarding_guard_body">Apps marcados abrem após uma breve pausa do Timer Torradeira. Desmarque o que precisar para o trabalho.</string>
+    <string name="onboarding_guard_counter_format">%1$d PROTEGIDOS</string>
+    <string name="onboarding_guard_suggested_header">SUGERIDOS (TIMER TORRADEIRA)</string>
+    <string name="onboarding_guard_none_suggested">Nenhum app social, de streaming ou jogo detectado. Você ainda pode escolher abaixo ou tocar em Pular.</string>
 </resources>

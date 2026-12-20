@@ -339,10 +339,14 @@ internal fun DryToastNavHost(
                         hapticEngine = hapticEngine,
                         initialPage = onboardingInitialPage,
                         availableApps = searchUiState.onboardingAvailableApps,
+                        gamePackageNames = searchUiState.onboardingGamePackages,
                         selectedQuickActions = searchUiState.onboardingSelectedQuickActions,
+                        selectedGuardedComponents = searchUiState.onboardingSelectedGuardedComponents,
                         dialerPackageName = searchUiState.onboardingDialerPackage,
                         onRequestLoadApps = searchViewModel::loadOnboardingAppsIfNeeded,
                         onQuickActionsChanged = searchViewModel::setOnboardingQuickActions,
+                        onEnterGuardDistractionsStep = searchViewModel::initializeOnboardingGuardedDefaultsIfNeeded,
+                        onGuardedComponentsChanged = searchViewModel::setOnboardingGuardedComponents,
                     )
                 }
 

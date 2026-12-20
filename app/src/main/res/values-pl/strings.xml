@@ -627,4 +627,12 @@
     <string name="home_rating_prompt_variant_2">7 dni bez masła · Oceń w Play</string>
     <string name="home_rating_prompt_variant_3">Tydzień 1 ukończony · Oceń w Play</string>
     <string name="cd_dismiss_rating_prompt">Zamknij prośbę o ocenę</string>
+    <string name="onboarding_quick_start_step2_eyebrow">02 // SZYBKIE AKCJE</string>
+    <string name="onboarding_quick_start_step4_eyebrow">04 // AKTYWACJA</string>
+    <string name="onboarding_guard_eyebrow">03 // CHROŃ PRZED ROZPROSZENIEM</string>
+    <string name="onboarding_guard_title">Chroń przed rozproszeniem</string>
+    <string name="onboarding_guard_body">Zaznaczone aplikacje otwierają się po krótkiej pauzie Minutnika Tostera. Odznacz aplikacje potrzebne do pracy.</string>
+    <string name="onboarding_guard_counter_format">%1$d CHRONIONYCH</string>
+    <string name="onboarding_guard_suggested_header">SUGEROWANE (MINUTNIK TOSTERA)</string>
+    <string name="onboarding_guard_none_suggested">Nie wykryto typowych aplikacji społecznościowych, streamingowych ani gier. Wybierz poniżej lub pomiń.</string>
 </resources>

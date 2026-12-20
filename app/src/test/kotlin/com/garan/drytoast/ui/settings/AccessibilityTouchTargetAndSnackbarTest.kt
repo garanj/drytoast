@@ -406,6 +406,9 @@ class AccessibilityTouchTargetAndSnackbarTest {
                         onCompleteOnboarding = {},
                         availableApps = persistentListOf(sampleApps[0], sampleApps[1]),
                         selectedQuickActions = persistentListOf(sampleApps[0]),
+                        selectedGuardedComponents = kotlinx.collections.immutable.persistentSetOf(
+                            sampleApps[1].component,
+                        ),
                     )
                 }
             }
@@ -431,12 +434,12 @@ class AccessibilityTouchTargetAndSnackbarTest {
         assertThat(typedInputBounds.height).isAtLeast(min48Px)
         assertAllInteractiveNodesAtLeast48dp()
 
-        // OnboardingScreen (All 5 pages: 01 Philosophy, 02 Friction, 03 Profiles, 04 Quick Actions, 05 Activation)
+        // OnboardingScreen (All 4 pages: 01 Philosophy, 02 Quick Actions, 03 Guard Distractions, 04 Activation)
         surfaceMode = 3
         composeRule.waitForIdle()
         assertAllInteractiveNodesAtLeast48dp()
 
-        repeat(4) {
+        repeat(3) {
             composeRule.onNodeWithTag(OnboardingTestTags.NEXT_BUTTON).performClick()
             composeRule.waitForIdle()
             assertAllInteractiveNodesAtLeast48dp()

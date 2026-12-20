@@ -49,6 +49,12 @@ interface PackageIndexSource {
     suspend fun getInstalledComponents(): List<ComponentKey> = getInstalledApps().map { it.component }
 
     /**
+     * Returns package names of launchable applications classified by the OS as games
+     * (`ApplicationInfo.CATEGORY_GAME`), used once during Quick Start onboarding.
+     */
+    suspend fun getGamePackageNames(): Set<String> = emptySet()
+
+    /**
      * Retrieves an individual installed application matching [component], if present.
      */
     suspend fun getApp(component: ComponentKey): InstalledApp? = getInstalledApps().firstOrNull {

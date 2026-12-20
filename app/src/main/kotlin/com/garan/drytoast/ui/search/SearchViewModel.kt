@@ -5,12 +5,14 @@ import androidx.lifecycle.viewModelScope
 import com.garan.drytoast.core.cascading.CascadingResolutionEngine
 import com.garan.drytoast.core.gatekeeper.IntentGatekeeper
 import com.garan.drytoast.core.model.AppAccessState
+import com.garan.drytoast.core.model.AppAssignment
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.FrictionPolicy
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.Profile
+import com.garan.drytoast.core.onboarding.OnboardingDistractionSuggester
 import com.garan.drytoast.core.port.AppAccessController
 import com.garan.drytoast.core.port.ClockSource
 import com.garan.drytoast.core.port.HapticEngine
@@ -39,7 +41,9 @@ import com.garan.drytoast.core.settings.SettingsNormalizer
 import com.garan.drytoast.schedule.ScheduleTransitionNotifier
 import com.garan.drytoast.ui.launcher.DialerPackageResolver
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -116,6 +120,7 @@ class SearchViewModel(
     }
 
     private val isOnboardingAppsLoaded = AtomicBoolean(false)
+    private var onboardingManagedGuardedKeys: Set<ComponentKey> = emptySet()
 
     fun loadOnboardingAppsIfNeeded() {
         if (!isOnboardingAppsLoaded.compareAndSet(false, true)) return
@@ -125,10 +130,12 @@ class SearchViewModel(
                 .filterNot { it.component.packageName == dialerPkg }
                 .sortedBy { it.label.lowercase() }
                 .toImmutableList()
+            val gamePackages = packageIndexSource.getGamePackageNames().toImmutableSet()
             if (isOnboardingAppsLoaded.get()) {
                 _uiState.update { current ->
                     current.copy(
                         onboardingAvailableApps = apps,
+                        onboardingGamePackages = gamePackages,
                         onboardingDialerPackage = dialerPkg,
                     )
                 }
@@ -138,12 +145,14 @@ class SearchViewModel(
 
     fun releaseOnboardingApps() {
         if (!isOnboardingAppsLoaded.getAndSet(false)) return
+        onboardingManagedGuardedKeys = emptySet()
         _uiState.update { current ->
-            if (current.onboardingAvailableApps.isEmpty()) {
-                current
-            } else {
-                current.copy(onboardingAvailableApps = persistentListOf())
-            }
+            current.copy(
+                onboardingAvailableApps = persistentListOf(),
+                onboardingGamePackages = persistentSetOf(),
+                onboardingSelectedGuardedComponents = persistentSetOf(),
+                hasInitializedOnboardingGuarded = false,
+            )
         }
     }
 
@@ -155,6 +164,54 @@ class SearchViewModel(
         val repo = settingsRepository ?: return
         viewModelScope.launch(ioDispatcher) {
             repo.setQuickActions(normalized)
+        }
+    }
+
+    /**
+     * Pre-checks high-intent distraction suggestions once when the user reaches Onboarding Step 3
+     * ("Guard Distractions"), excluding any app already pinned as a Quick Action in Step 2.
+     * Subsequent visits back/forward preserve the user's explicit ticks/unticks.
+     */
+    fun initializeOnboardingGuardedDefaultsIfNeeded() {
+        val current = _uiState.value
+        if (current.hasInitializedOnboardingGuarded || current.onboardingAvailableApps.isEmpty()) return
+        val suggested = OnboardingDistractionSuggester.suggest(
+            installedApps = current.onboardingAvailableApps,
+            gamePackageNames = current.onboardingGamePackages,
+            pinnedQuickActions = current.onboardingSelectedQuickActions,
+            dialerPackageName = current.onboardingDialerPackage,
+        ).suggested.mapTo(LinkedHashSet()) { it.component }
+        setOnboardingGuardedComponents(suggested)
+    }
+
+    fun setOnboardingGuardedComponents(guardedComponents: Set<ComponentKey>) {
+        val dialerPkg = _uiState.value.onboardingDialerPackage
+        val sanitized = guardedComponents
+            .filterNot { dialerPkg != null && it.packageName == dialerPkg }
+            .toImmutableSet()
+        val previouslyManaged = onboardingManagedGuardedKeys
+        onboardingManagedGuardedKeys = sanitized
+
+        _uiState.update { current ->
+            current.copy(
+                onboardingSelectedGuardedComponents = sanitized,
+                hasInitializedOnboardingGuarded = true,
+            )
+        }
+        val repo = settingsRepository ?: return
+        viewModelScope.launch(ioDispatcher) {
+            repo.transformBaseProfile { base ->
+                val updatedAssignments = base.appAssignments.toMutableMap()
+                for (removed in previouslyManaged - sanitized) {
+                    if (updatedAssignments[removed] is AppAssignment.Guarded) {
+                        updatedAssignments.remove(removed)
+                    }
+                }
+                for (added in sanitized) {
+                    updatedAssignments[added] = AppAssignment.Guarded()
+                }
+                base.copy(appAssignments = updatedAssignments)
+            }
         }
     }
 
