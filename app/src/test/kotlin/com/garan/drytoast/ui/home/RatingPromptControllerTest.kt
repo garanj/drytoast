@@ -104,15 +104,18 @@ class RatingPromptControllerTest {
         val repo = FakeSettingsRepository()
         repo.updateGeneralSettings(GeneralSettings(hasCompletedOnboarding = true, hasDismissedHomeSetupPrompt = true))
 
-        // Europe/London springs forward on 2026-03-29 (23-hour day)
-        var nowMillis = ZonedDateTime.of(2026, 3, 29, 0, 30, 0, 0, londonZone).toInstant().toEpochMilli()
-        val installed14DaysAgo = nowMillis - TimeUnit.DAYS.toMillis(14)
+        // Europe/London springs forward on 2027-03-28 (23-hour day), post-cutoff install
+        var nowMillis = ZonedDateTime.of(2027, 3, 28, 0, 30, 0, 0, londonZone).toInstant().toEpochMilli()
+        val installedPostCutoff = ZonedDateTime.of(2026, 12, 16, 12, 0, 0, 0, londonZone).toInstant().toEpochMilli()
+        repo.transformRatingPromptState {
+            RatingPromptState(lastActiveEpochDay = 20_890L, activeLauncherDays = 5)
+        }
 
         val controller = RatingPromptController(
             settingsRepository = repo,
             isDefaultLauncherProvider = { true },
             installMetadataProvider = {
-                InstallMetadata(isPlayStoreInstall = true, firstInstallTimeMillis = installed14DaysAgo)
+                InstallMetadata(isPlayStoreInstall = true, firstInstallTimeMillis = installedPostCutoff)
             },
             scope = backgroundScope,
             ioDispatcher = dispatcher,
@@ -121,18 +124,66 @@ class RatingPromptControllerTest {
         )
 
         controller.onHomeResumed()
-        assertThat(repo.getSettings().ratingPromptState.activeLauncherDays).isEqualTo(1)
+        assertThat(repo.getSettings().ratingPromptState.activeLauncherDays).isEqualTo(6)
         assertThat(controller.calloutCopyVariant.value).isNull()
 
-        // 23h40m later -> 00:10 on 2026-03-30 (past the 23-hour DST day's local midnight!)
-        nowMillis = ZonedDateTime.of(2026, 3, 30, 0, 10, 0, 0, londonZone).toInstant().toEpochMilli()
+        // 23h40m later -> 00:10 on 2027-03-29 (past the 23-hour DST day's local midnight!)
+        nowMillis = ZonedDateTime.of(2027, 3, 29, 0, 10, 0, 0, londonZone).toInstant().toEpochMilli()
         controller.onHomeResumed()
-        assertThat(repo.getSettings().ratingPromptState.activeLauncherDays).isEqualTo(2)
+        assertThat(repo.getSettings().ratingPromptState.activeLauncherDays).isEqualTo(7)
         assertThat(controller.calloutCopyVariant.value).isNotNull()
 
         // Dismissing permanently retires and hides immediately
         controller.markDismissedOrRated()
         assertThat(controller.calloutCopyVariant.value).isNull()
         assertThat(repo.getSettings().ratingPromptState.permanentlyDone).isTrue()
+    }
+
+    @Test
+    fun legacyInstallOnDec15_showsOnDay1_whileDec16DoesNot() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val today = ZonedDateTime.of(2026, 12, 20, 12, 0, 0, 0, londonZone).toInstant().toEpochMilli()
+
+        // Installed ON 2026-12-15 -> shows on Day 1
+        val legacyRepo = FakeSettingsRepository()
+        legacyRepo.updateGeneralSettings(
+            GeneralSettings(hasCompletedOnboarding = true, hasDismissedHomeSetupPrompt = true),
+        )
+        val dec15Install = ZonedDateTime.of(2026, 12, 15, 23, 30, 0, 0, londonZone).toInstant().toEpochMilli()
+        val legacyController = RatingPromptController(
+            settingsRepository = legacyRepo,
+            isDefaultLauncherProvider = { true },
+            installMetadataProvider = {
+                InstallMetadata(isPlayStoreInstall = true, firstInstallTimeMillis = dec15Install)
+            },
+            scope = backgroundScope,
+            ioDispatcher = dispatcher,
+            nowEpochMillisProvider = { today },
+            zoneIdProvider = { londonZone },
+        )
+        legacyController.onHomeResumed()
+        assertThat(legacyRepo.getSettings().ratingPromptState.activeLauncherDays).isEqualTo(1)
+        assertThat(legacyController.calloutCopyVariant.value).isNotNull()
+
+        // Installed ON 2026-12-16 -> does NOT show on Day 1
+        val freshRepo = FakeSettingsRepository()
+        freshRepo.updateGeneralSettings(
+            GeneralSettings(hasCompletedOnboarding = true, hasDismissedHomeSetupPrompt = true),
+        )
+        val dec16Install = ZonedDateTime.of(2026, 12, 16, 0, 15, 0, 0, londonZone).toInstant().toEpochMilli()
+        val freshController = RatingPromptController(
+            settingsRepository = freshRepo,
+            isDefaultLauncherProvider = { true },
+            installMetadataProvider = {
+                InstallMetadata(isPlayStoreInstall = true, firstInstallTimeMillis = dec16Install)
+            },
+            scope = backgroundScope,
+            ioDispatcher = dispatcher,
+            nowEpochMillisProvider = { today },
+            zoneIdProvider = { londonZone },
+        )
+        freshController.onHomeResumed()
+        assertThat(freshRepo.getSettings().ratingPromptState.activeLauncherDays).isEqualTo(1)
+        assertThat(freshController.calloutCopyVariant.value).isNull()
     }
 }
