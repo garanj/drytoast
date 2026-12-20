@@ -1,0 +1,4 @@
+• Faster 4-step Quick Start onboarding with a new Guard Distractions step to pre-guard social, streaming, and game apps in seconds.
+• Hardened Mode: added Managed App Restrictions and reusable URL allow/blocklists for supported browsers (e.g. Chrome, Firefox) per profile.
+• Discreet, one-shot Play Store feedback footer for established users.
+• Security, DataStore, and DPC hardening fixes plus 10-language localization polish.
