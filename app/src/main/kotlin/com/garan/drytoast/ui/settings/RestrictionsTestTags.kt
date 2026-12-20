@@ -6,6 +6,7 @@ package com.garan.drytoast.ui.settings
  */
 object RestrictionsTestTags {
     const val MANAGED_APPS_LIST = "managed_apps_list"
+    const val MANAGED_APPS_LOADING = "managed_apps_loading"
     const val MANAGED_APPS_EMPTY = "managed_apps_empty"
     const val MANAGED_APPS_MANAGE_URL_LISTS = "managed_apps_manage_url_lists"
     const val PROFILE_MANAGED_RESTRICTIONS_ROW = "profile_managed_restrictions_row"
@@ -27,11 +28,15 @@ object RestrictionsTestTags {
     const val URL_LIST_DELETE_CANCEL = "url_list_delete_cancel"
 
     const val EDITOR_LIST = "restriction_editor_list"
+    const val EDITOR_LOADING = "restriction_editor_loading"
     const val EDITOR_EMPTY = "restriction_editor_empty"
     const val EDITOR_ALLOW_ALL_NOTICE = "restriction_editor_allow_all_notice"
     const val EDITOR_FILTER_COMMON = "restriction_editor_filter_common"
     const val EDITOR_FILTER_SET = "restriction_editor_filter_set"
     const val EDITOR_FILTER_ALL = "restriction_editor_filter_all"
+    const val EDITOR_SHEET = "restriction_editor_sheet"
+    const val EDITOR_DESCRIPTION_TEXT = "restriction_editor_description_text"
+    const val EDITOR_DESCRIPTION_TOGGLE = "restriction_editor_description_toggle"
     const val EDITOR_CHOICE_SHEET = "restriction_editor_choice_sheet"
     const val EDITOR_MULTI_SELECT_SHEET = "restriction_editor_multi_select_sheet"
 

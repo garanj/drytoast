@@ -635,4 +635,8 @@
     <string name="onboarding_guard_counter_format">%1$d GESCHÜTZT</string>
     <string name="onboarding_guard_suggested_header">VORSCHLÄGE (TOASTER-TIMER)</string>
     <string name="onboarding_guard_none_suggested">Keine typischen Social-, Streaming- oder Spiele-Apps gefunden. Du kannst unten beliebige Apps wählen oder überspringen.</string>
+    <string name="managed_apps_loading">Installierte Apps werden durchsucht…</string>
+    <string name="restrictions_loading">Einschränkungen werden geladen…</string>
+    <string name="restrictions_description_show_more">Mehr anzeigen</string>
+    <string name="restrictions_description_show_less">Weniger anzeigen</string>
 </resources>

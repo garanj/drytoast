@@ -635,4 +635,8 @@
     <string name="onboarding_guard_counter_format">%1$d PROTEGIDOS</string>
     <string name="onboarding_guard_suggested_header">SUGERIDOS (TIMER TORRADEIRA)</string>
     <string name="onboarding_guard_none_suggested">Nenhum app social, de streaming ou jogo detectado. Você ainda pode escolher abaixo ou tocar em Pular.</string>
+    <string name="managed_apps_loading">Verificando aplicativos instalados…</string>
+    <string name="restrictions_loading">Carregando restrições…</string>
+    <string name="restrictions_description_show_more">Mostrar mais</string>
+    <string name="restrictions_description_show_less">Mostrar menos</string>
 </resources>

@@ -635,4 +635,8 @@
     <string name="onboarding_guard_counter_format">%1$d PROTÉGÉES</string>
     <string name="onboarding_guard_suggested_header">SUGGÉRÉES (MINUTEUR GRILLE-PAIN)</string>
     <string name="onboarding_guard_none_suggested">Aucune appli sociale, de streaming ou de jeu détectée. Choisissez ci-dessous ou appuyez sur Ignorer.</string>
+    <string name="managed_apps_loading">Analyse des applications installées…</string>
+    <string name="restrictions_loading">Chargement des restrictions…</string>
+    <string name="restrictions_description_show_more">Afficher plus</string>
+    <string name="restrictions_description_show_less">Afficher moins</string>
 </resources>

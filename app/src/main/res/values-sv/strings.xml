@@ -635,4 +635,8 @@
     <string name="onboarding_guard_counter_format">%1$d SKYDDADE</string>
     <string name="onboarding_guard_suggested_header">FÖRSLAG (BRÖDROST-TIMER)</string>
     <string name="onboarding_guard_none_suggested">Inga vanliga sociala medier, streaming- eller spelappar hittades. Välj nedan eller tryck på Hoppa över.</string>
+    <string name="managed_apps_loading">Söker efter installerade appar…</string>
+    <string name="restrictions_loading">Läser in begränsningar…</string>
+    <string name="restrictions_description_show_more">Visa mer</string>
+    <string name="restrictions_description_show_less">Visa mindre</string>
 </resources>
