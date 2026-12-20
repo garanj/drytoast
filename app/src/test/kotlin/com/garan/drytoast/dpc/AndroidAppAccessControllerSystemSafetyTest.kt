@@ -339,6 +339,8 @@ class AndroidAppAccessControllerSystemSafetyTest {
 
         val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
         val shadowDpm = Shadows.shadowOf(dpm)
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+        val shadowImm = Shadows.shadowOf(imm)
         val otherAdmin = ComponentName("com.enterprise.companion", "com.enterprise.companion.AdminReceiver")
         val shadowPm = Shadows.shadowOf(context.packageManager)
 
@@ -348,12 +350,13 @@ class AndroidAppAccessControllerSystemSafetyTest {
                 Settings.Secure.DEFAULT_INPUT_METHOD,
                 "com.touchtype.swiftkey/com.touchtype.KeyboardService",
             )
-            Settings.Secure.putString(
-                resolver,
-                Settings.Secure.ENABLED_INPUT_METHODS,
-                "com.touchtype.swiftkey/com.touchtype.KeyboardService;101:" +
-                    "org.dslul.openboard.inputmethod.latin/.LatinIME",
+            val openBoardInfo = android.view.inputmethod.InputMethodInfo(
+                "org.dslul.openboard.inputmethod.latin",
+                ".LatinIME",
+                "OpenBoard",
+                null,
             )
+            shadowImm.setEnabledInputMethodInfoList(listOf(openBoardInfo))
             Settings.Secure.putString(
                 resolver,
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,

@@ -98,11 +98,15 @@ internal class AndroidDpcPolicyBridge(context: Context) : DpcPolicyBridge {
                     Settings.Secure.getString(resolver, Settings.Secure.DEFAULT_INPUT_METHOD),
                 ),
             )
-            addAll(
-                parseComponentPackageNames(
-                    Settings.Secure.getString(resolver, Settings.Secure.ENABLED_INPUT_METHODS),
-                ),
-            )
+            // Android 14+ (targetSdk >= 34) rejects reading ENABLED_INPUT_METHODS with SecurityException;
+            // InputMethodManager.enabledInputMethodList above already covers all API levels cleanly.
+            if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.TIRAMISU) {
+                addAll(
+                    parseComponentPackageNames(
+                        Settings.Secure.getString(resolver, Settings.Secure.ENABLED_INPUT_METHODS),
+                    ),
+                )
+            }
         }
 
         // 2. Enabled Accessibility Services (e.g. TalkBack, Switch Access, Voice Access)
