@@ -622,4 +622,9 @@
     <string name="backup_import_v1_warning_title">管理対象アプリの制限を置き換えますか？</string>
     <string name="backup_import_v1_warning_body">この古いバックアップ（v1）には管理対象アプリの制限やURLリストが含まれていません。インポートすると現在の制限とURLリストが消去されます。</string>
     <string name="backup_import_v1_warning_confirm">このままインポート</string>
+    <string name="home_rating_prompt_variant_0">静かな7日間 · Dry Toastを評価</string>
+    <string name="home_rating_prompt_variant_1">まだ退屈？ · Dry Toastを評価</string>
+    <string name="home_rating_prompt_variant_2">バターなしで7日間 · Playで評価</string>
+    <string name="home_rating_prompt_variant_3">1週間完了 · Playで評価</string>
+    <string name="cd_dismiss_rating_prompt">評価の案内を閉じる</string>
 </resources>

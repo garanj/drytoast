@@ -622,4 +622,9 @@
     <string name="backup_import_v1_warning_title">Remplacer les restrictions d\'apps gérées ?</string>
     <string name="backup_import_v1_warning_body">Cette sauvegarde ancienne (v1) n\'inclut pas les restrictions d\'apps gérées ni les listes d\'URL. L\'importer effacera vos restrictions et listes actuelles.</string>
     <string name="backup_import_v1_warning_confirm">Importer quand même</string>
+    <string name="home_rating_prompt_variant_0">7 jours calmes · Noter Dry Toast</string>
+    <string name="home_rating_prompt_variant_1">Toujours ennuyé ? · Noter Dry Toast</string>
+    <string name="home_rating_prompt_variant_2">7 jours sans beurre · Noter sur Play</string>
+    <string name="home_rating_prompt_variant_3">Semaine 1 terminée · Noter sur Play</string>
+    <string name="cd_dismiss_rating_prompt">Fermer l\'invitation à noter</string>
 </resources>

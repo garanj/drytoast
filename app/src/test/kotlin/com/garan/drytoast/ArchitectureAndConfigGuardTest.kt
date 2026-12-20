@@ -387,6 +387,7 @@ class ArchitectureAndConfigGuardTest {
             "app/src/main/kotlin/com/garan/drytoast/ui/home/DryToastHomeCanvas.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/home/HomeHeadersAndBadges.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/home/HomeLandscapeSplitLayout.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/home/HomeRatingCallout.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/ConfigureAppsScreen.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/ConfigureAppsRow.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/TriggerEditorSheet.kt",

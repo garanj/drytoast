@@ -1,0 +1,76 @@
+package com.garan.drytoast.ui.home
+
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import com.garan.drytoast.ui.theme.DryToastTheme
+import com.google.common.truth.Truth.assertThat
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w411dp-h900dp")
+class HomeRatingCalloutTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    @Test
+    fun homeRatingCallout_rendersVariantCopy_hasAccessible48dpTargets_andFiresCallbacks() {
+        var ratedCount = 0
+        var dismissedCount = 0
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                HomeRatingCallout(
+                    copyVariantIndex = 0,
+                    onRateTapped = { ratedCount++ },
+                    onDismiss = { dismissedCount++ },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag(HOME_RATING_CALLOUT_ROOT_TEST_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithText("7 quiet days · Rate Dry Toast").assertIsDisplayed()
+        composeTestRule.onNodeWithTag(HOME_RATING_CALLOUT_ACTION_TEST_TAG)
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        assertThat(ratedCount).isEqualTo(1)
+
+        composeTestRule.onNodeWithTag(HOME_RATING_CALLOUT_DISMISS_TEST_TAG)
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        assertThat(dismissedCount).isEqualTo(1)
+    }
+
+    @Test
+    fun homeRatingCallout_rendersAllFourDeadpanCopyVariants() {
+        val expected = listOf(
+            "7 quiet days · Rate Dry Toast",
+            "Still bored? · Rate Dry Toast",
+            "7 days unbuttered · Rate on Play",
+            "Week 1 complete · Rate on Play",
+        )
+        composeTestRule.setContent {
+            DryToastTheme {
+                androidx.compose.foundation.layout.Column {
+                    expected.indices.forEach { idx ->
+                        HomeRatingCallout(copyVariantIndex = idx, onRateTapped = {}, onDismiss = {})
+                    }
+                }
+            }
+        }
+        expected.forEach { line ->
+            composeTestRule.onNodeWithText(line).assertIsDisplayed()
+        }
+    }
+}

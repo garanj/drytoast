@@ -16,6 +16,7 @@ import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
+import com.garan.drytoast.core.model.RatingPromptState
 import com.garan.drytoast.core.model.RestrictionValue
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.SavedUrlList
@@ -67,6 +68,11 @@ internal object SettingsPreferenceKeys {
     val SETTINGS_LOCKED = booleanPreferencesKey("settings_locked")
     val DPC_SUSPENDED_PACKAGES = stringPreferencesKey("dpc_suspended_packages")
     val DPC_RESTRICTED_PACKAGES = stringPreferencesKey("dpc_restricted_packages")
+    val RATING_LAST_ACTIVE_EPOCH_DAY = longPreferencesKey("rating_last_active_epoch_day")
+    val RATING_ACTIVE_LAUNCHER_DAYS = intPreferencesKey("rating_active_launcher_days")
+    val RATING_SHOWN_DAYS = intPreferencesKey("rating_shown_days")
+    val RATING_LAST_SHOWN_EPOCH_DAY = longPreferencesKey("rating_last_shown_epoch_day")
+    val RATING_PERMANENTLY_DONE = booleanPreferencesKey("rating_permanently_done")
 }
 
 internal class DataStoreSettingsMapper {
@@ -295,6 +301,34 @@ internal class DataStoreSettingsMapper {
                 prefs[SettingsPreferenceKeys.BREAK_GLASS_UNTIL_EPOCH_MILLIS] = until
             }
         }
+        if (prevSettings.ratingPromptState != nextSettings.ratingPromptState) {
+            val rating = nextSettings.ratingPromptState
+            if (rating.lastActiveEpochDay == RatingPromptState.NO_EPOCH_DAY) {
+                prefs.remove(SettingsPreferenceKeys.RATING_LAST_ACTIVE_EPOCH_DAY)
+            } else {
+                prefs[SettingsPreferenceKeys.RATING_LAST_ACTIVE_EPOCH_DAY] = rating.lastActiveEpochDay
+            }
+            if (rating.activeLauncherDays <= 0) {
+                prefs.remove(SettingsPreferenceKeys.RATING_ACTIVE_LAUNCHER_DAYS)
+            } else {
+                prefs[SettingsPreferenceKeys.RATING_ACTIVE_LAUNCHER_DAYS] = rating.activeLauncherDays
+            }
+            if (rating.shownDays <= 0) {
+                prefs.remove(SettingsPreferenceKeys.RATING_SHOWN_DAYS)
+            } else {
+                prefs[SettingsPreferenceKeys.RATING_SHOWN_DAYS] = rating.shownDays
+            }
+            if (rating.lastShownEpochDay == RatingPromptState.NO_EPOCH_DAY) {
+                prefs.remove(SettingsPreferenceKeys.RATING_LAST_SHOWN_EPOCH_DAY)
+            } else {
+                prefs[SettingsPreferenceKeys.RATING_LAST_SHOWN_EPOCH_DAY] = rating.lastShownEpochDay
+            }
+            if (!rating.permanentlyDone) {
+                prefs.remove(SettingsPreferenceKeys.RATING_PERMANENTLY_DONE)
+            } else {
+                prefs[SettingsPreferenceKeys.RATING_PERMANENTLY_DONE] = true
+            }
+        }
 
         val nextShadow = nextSettings.stagedShadow
         if (nextShadow == null) {
@@ -511,6 +545,19 @@ internal class DataStoreSettingsMapper {
             )
         }.getOrElse { BaseProfileSettings(defaultFriction = defaultFriction, appAssignments = appAssignments) }
 
+        val ratingPromptState = runCatching {
+            RatingPromptState(
+                lastActiveEpochDay = prefs[SettingsPreferenceKeys.RATING_LAST_ACTIVE_EPOCH_DAY]
+                    ?: RatingPromptState.NO_EPOCH_DAY,
+                activeLauncherDays = (prefs[SettingsPreferenceKeys.RATING_ACTIVE_LAUNCHER_DAYS] ?: 0)
+                    .coerceAtLeast(0),
+                shownDays = (prefs[SettingsPreferenceKeys.RATING_SHOWN_DAYS] ?: 0).coerceAtLeast(0),
+                lastShownEpochDay = prefs[SettingsPreferenceKeys.RATING_LAST_SHOWN_EPOCH_DAY]
+                    ?: RatingPromptState.NO_EPOCH_DAY,
+                permanentlyDone = prefs[SettingsPreferenceKeys.RATING_PERMANENTLY_DONE] ?: false,
+            )
+        }.getOrDefault(RatingPromptState())
+
         return runCatching {
             DryToastSettings(
                 general = general,
@@ -524,9 +571,15 @@ internal class DataStoreSettingsMapper {
                 dpcSuspendedPackages = dpcSuspendedPackages,
                 dpcRestrictedPackages = dpcRestrictedPackages,
                 breakGlassUntilEpochMillis = breakGlassUntilEpochMillis,
+                ratingPromptState = ratingPromptState,
             )
         }.getOrElse {
-            DryToastSettings(general = general, baseProfile = baseProfile, isSettingsLocked = isSettingsLocked)
+            DryToastSettings(
+                general = general,
+                baseProfile = baseProfile,
+                isSettingsLocked = isSettingsLocked,
+                ratingPromptState = ratingPromptState,
+            )
         }
     }
 }

@@ -41,6 +41,7 @@ import com.garan.drytoast.core.port.HapticEngine
 import com.garan.drytoast.core.port.LocationSource
 import com.garan.drytoast.core.port.NoOpHapticEngine
 import com.garan.drytoast.ui.home.DryToastHomeScreen
+import com.garan.drytoast.ui.home.RatingPromptController
 import com.garan.drytoast.ui.launcher.AppLauncher
 import com.garan.drytoast.ui.motion.DryToastMotion
 import com.garan.drytoast.ui.onboarding.OnboardingScreen
@@ -110,6 +111,7 @@ internal fun DryToastNavHost(
     settingsViewModelFactory: ViewModelProvider.Factory? = null,
     hapticEngine: HapticEngine = NoOpHapticEngine,
     antiMetricsRepository: AntiMetricsRepository? = null,
+    ratingPromptController: RatingPromptController? = null,
     nowEpochMillisProvider: () -> Long = System::currentTimeMillis,
     resetTrigger: Int = 0,
     pendingDeepLink: String? = null,
@@ -351,6 +353,7 @@ internal fun DryToastNavHost(
                         hapticEngine = hapticEngine,
                         onDismissIme = hostActions.onDismissIme,
                         antiMetricsRepository = antiMetricsRepository,
+                        ratingPromptController = ratingPromptController,
                         onOpenSettings = {
                             if (searchUiState.isSettingsLocked) {
                                 hostActions.onShowSettingsLockedToast()
