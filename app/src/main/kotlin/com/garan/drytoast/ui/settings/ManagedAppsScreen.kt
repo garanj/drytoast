@@ -60,8 +60,14 @@ internal fun ManagedAppsRoute(
     val targetProfile = profileId?.let { id ->
         settingsUiState.customProfiles.firstOrNull { it.id == id }
     }
-    val configuredCountByPackage: Map<String, Int> = if (targetProfile != null) {
-        targetProfile.appRestrictions.mapValues { it.value.size }
+    val isAwaitingProfile = profileId != null && !settingsUiState.isSettingsLoaded
+    LaunchedEffect(profileId, settingsUiState.isSettingsLoaded, targetProfile) {
+        if (profileId != null && settingsUiState.isSettingsLoaded && targetProfile == null) {
+            onBack()
+        }
+    }
+    val configuredCountByPackage: Map<String, Int> = if (profileId != null) {
+        targetProfile?.appRestrictions?.mapValues { it.value.size }.orEmpty()
     } else {
         settingsUiState.baseProfile.appRestrictions.mapValues { it.value.size }
     }
@@ -69,7 +75,8 @@ internal fun ManagedAppsRoute(
     ManagedAppsScreen(
         managedApps = settingsUiState.managedApps,
         configuredCountByPackage = configuredCountByPackage,
-        isLoading = settingsUiState.isLoadingManagedApps && settingsUiState.managedApps.isEmpty(),
+        isLoading = isAwaitingProfile ||
+            (settingsUiState.isLoadingManagedApps && settingsUiState.managedApps.isEmpty()),
         customProfileName = targetProfile?.name,
         onSelectApp = onSelectApp,
         onNavigateToUrlLists = onNavigateToUrlLists,

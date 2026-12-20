@@ -8,6 +8,7 @@ import com.garan.drytoast.core.model.ResolvedRestrictionValue
 import com.garan.drytoast.core.model.RestrictionValue
 import com.garan.drytoast.ui.settings.FakeSettingsRepository
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
@@ -184,5 +185,74 @@ class AndroidAppAccessControllerRestrictionsTest {
         val chromeBundle = bridge.currentRestrictionsInOs[chromePkg]!!
         assertThat(chromeBundle.containsKey("CloudManagementEnrollmentToken")).isFalse()
         assertThat(chromeBundle.getBoolean("ForceGoogleSafeSearch")).isTrue()
+    }
+
+    @Test
+    fun reconcileAppRestrictions_transientUpdateFailure_retainsTrackingSoSubsequentBreakGlassClearsOs() = runTest {
+        // Reconcile 1: push initial restriction
+        controller.reconcileAppRestrictions(
+            effectiveRestrictions = mapOf(
+                chromePkg to mapOf("ForceGoogleSafeSearch" to ResolvedRestrictionValue.Bool(true)),
+            ),
+            defaultDialerPackage = dialerPkg,
+        )
+        assertThat(bridge.currentRestrictionsInOs).containsKey(chromePkg)
+        assertThat(fakeRepo.getSettings().dpcRestrictedPackages).containsExactly(chromePkg)
+
+        // Reconcile 2: update fails transiently (OS still holds old restriction)
+        bridge.packagesRefusedToSetRestrictions = setOf(chromePkg)
+        val appliedOnFailure = controller.reconcileAppRestrictions(
+            effectiveRestrictions = mapOf(
+                chromePkg to mapOf(
+                    "ForceGoogleSafeSearch" to ResolvedRestrictionValue.Bool(true),
+                    "IncognitoModeAvailability" to ResolvedRestrictionValue.Str("1"),
+                ),
+            ),
+            defaultDialerPackage = dialerPkg,
+        )
+        assertThat(appliedOnFailure).isEmpty()
+        assertThat(fakeRepo.getSettings().dpcRestrictedPackages).containsExactly(chromePkg)
+
+        // Reconcile 3 (Break-Glass / clear): must still clear Chrome's stuck OS restrictions
+        bridge.packagesRefusedToSetRestrictions = emptySet()
+        controller.reconcileAppRestrictions(
+            effectiveRestrictions = emptyMap(),
+            defaultDialerPackage = dialerPkg,
+        )
+        assertThat(bridge.currentRestrictionsInOs).isEmpty()
+        assertThat(fakeRepo.getSettings().dpcRestrictedPackages).isEmpty()
+    }
+
+    @Test
+    fun deactivateHardenedMode_executesBinderIpcOnInjectedIoDispatcher() = runTest {
+        val ioThreads = mutableListOf<String>()
+        val ioExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "drytoast-test-dpc-io")
+        }
+        try {
+            val ioDispatcher = ioExecutor.asCoroutineDispatcher()
+            val recordingBridge = RecordingDpcPolicyBridge(isDeviceOwner = true).apply {
+                onBeforeSetRestrictions = { _, _ -> ioThreads.add(Thread.currentThread().name) }
+            }
+            val ioController = AndroidAppAccessController(
+                context = androidx.test.core.app.ApplicationProvider.getApplicationContext(),
+                settingsRepository = fakeRepo,
+                bridge = recordingBridge,
+                selfPackageName = "com.garan.drytoast",
+                defaultDialerPackageProvider = { dialerPkg },
+                ioDispatcher = ioDispatcher,
+            )
+            ioController.reconcileAppRestrictions(
+                effectiveRestrictions = mapOf(
+                    chromePkg to mapOf("ForceGoogleSafeSearch" to ResolvedRestrictionValue.Bool(true)),
+                ),
+                defaultDialerPackage = dialerPkg,
+            )
+            ioController.deactivateHardenedMode()
+            assertThat(ioThreads).isNotEmpty()
+            assertThat(ioThreads.all { it == "drytoast-test-dpc-io" }).isTrue()
+        } finally {
+            ioExecutor.shutdownNow()
+        }
     }
 }

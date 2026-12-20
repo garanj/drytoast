@@ -304,4 +304,69 @@ class AppRestrictionResolverTest {
             RestrictionOverride.Set(RestrictionValue.UrlListRefs(listIds = emptyList(), blockAll = true)),
         )
     }
+
+    @Test
+    fun resolve_ignoresNonUrlListRefsOnCoupledUrlKeys_cannotBypassDenylist() {
+        val base = mapOf(
+            chrome to mapOf(
+                AppRestrictionDenylist.URL_BLOCKLIST_KEY to RestrictionValue.Str("""["chrome://settings"]"""),
+                AppRestrictionDenylist.URL_ALLOWLIST_KEY to RestrictionValue.StrList(listOf("chrome://flags")),
+            ),
+        )
+        val resolved = AppRestrictionResolver.resolve(
+            baseRestrictions = base,
+            activeProfiles = emptyList(),
+            savedUrlLists = emptyList(),
+            breakGlassActive = false,
+        )
+        assertThat(resolved.byPackage).isEmpty()
+    }
+
+    @Test
+    fun removeUrlListFromProfile_whenBlocklistEmpties_dropsCoupledAllowlistSoBaseBlocklistStillApplies() {
+        val baseList = SavedUrlList("base-social", "Base Social", listOf("reddit.com"))
+        val profileBlockList = SavedUrlList("prof-block", "Temp Block", listOf("tiktok.com"))
+        val profileAllowList = SavedUrlList("prof-allow", "Work Docs", listOf("docs.google.com"))
+
+        val profileRestrictions = mapOf(
+            chrome to mapOf(
+                AppRestrictionDenylist.URL_BLOCKLIST_KEY to RestrictionOverride.Set(
+                    RestrictionValue.UrlListRefs(listIds = listOf(profileBlockList.id), blockAll = false),
+                ),
+                AppRestrictionDenylist.URL_ALLOWLIST_KEY to RestrictionOverride.Set(
+                    RestrictionValue.UrlListRefs(listIds = listOf(profileAllowList.id), blockAll = false),
+                ),
+                "IncognitoModeAvailability" to RestrictionOverride.Set(RestrictionValue.Choice("1")),
+            ),
+        )
+
+        val updated = AppRestrictionResolver.removeUrlListFromProfile(profileRestrictions, profileBlockList.id)
+        // Both URLBlocklist and orphaned URLAllowlist are dropped, while unrelated keys remain
+        assertThat(updated[chrome]?.keys).containsExactly("IncognitoModeAvailability")
+
+        // Resolving with Base's blocklist must NOT fail open
+        val resolved = AppRestrictionResolver.resolve(
+            baseRestrictions = mapOf(
+                chrome to mapOf(
+                    AppRestrictionDenylist.URL_BLOCKLIST_KEY to RestrictionValue.UrlListRefs(
+                        listIds = listOf(baseList.id),
+                        blockAll = false,
+                    ),
+                ),
+            ),
+            activeProfiles = listOf(
+                ActiveProfileRestrictions(
+                    profileId = "p1",
+                    defaultRule = ProfileDefaultRule.FALLTHROUGH,
+                    appRestrictions = updated,
+                ),
+            ),
+            savedUrlLists = listOf(baseList, profileAllowList),
+            breakGlassActive = false,
+        )
+        assertThat(resolved.byPackage[chrome]?.get(AppRestrictionDenylist.URL_BLOCKLIST_KEY))
+            .isEqualTo(ResolvedRestrictionValue.Str("""["reddit.com"]"""))
+        assertThat(resolved.byPackage[chrome]?.get("IncognitoModeAvailability"))
+            .isEqualTo(ResolvedRestrictionValue.Str("1"))
+    }
 }

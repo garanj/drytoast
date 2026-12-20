@@ -71,6 +71,7 @@ class AndroidAppAccessControllerTest {
             settingsRepository = fakeRepository,
             bridge = recordingBridge,
             nowEpochMillisProvider = { currentNowMillis },
+            ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
         )
     }
 

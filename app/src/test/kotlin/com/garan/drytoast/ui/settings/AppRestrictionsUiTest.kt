@@ -1,7 +1,14 @@
 package com.garan.drytoast.ui.settings
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -10,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import com.garan.drytoast.core.model.AppRestrictionDefinition
 import com.garan.drytoast.core.model.AppRestrictionType
 import com.garan.drytoast.core.model.BaseProfileSettings
@@ -238,5 +246,150 @@ class AppRestrictionsUiTest {
         composeTestRule.onNodeWithTag(RestrictionsTestTags.IMPORT_V1_WARNING_DIALOG).assertIsDisplayed()
         composeTestRule.onNodeWithTag(RestrictionsTestTags.IMPORT_V1_WARNING_CONFIRM).performClick()
         assertThat(confirmedV1).isTrue()
+    }
+
+    @Test
+    fun appRestrictionEditor_debouncesTextAndIntegerEdits_andExposesAccessibilityRoles() {
+        val updates = mutableListOf<Pair<String, RestrictionValue?>>()
+        val defs = persistentListOf(
+            AppRestrictionDefinition(
+                key = "URLBlocklist",
+                title = "URL Blocklist",
+                description = "",
+                type = AppRestrictionType.STRING,
+            ),
+            AppRestrictionDefinition(
+                key = "ForceGoogleSafeSearch",
+                title = "Force SafeSearch",
+                description = "",
+                type = AppRestrictionType.BOOLEAN,
+            ),
+            AppRestrictionDefinition(
+                key = "CustomHomepage",
+                title = "Homepage",
+                description = "",
+                type = AppRestrictionType.STRING,
+            ),
+            AppRestrictionDefinition(
+                key = "MaxConnections",
+                title = "Max Connections",
+                description = "",
+                type = AppRestrictionType.INTEGER,
+            ),
+            AppRestrictionDefinition(
+                key = "IncognitoModeAvailability",
+                title = "Incognito Mode",
+                description = "",
+                type = AppRestrictionType.CHOICE,
+                choiceEntries = listOf("Enabled", "Disabled"),
+                choiceValues = listOf("0", "1"),
+            ),
+        )
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                AppRestrictionEditorScreen(
+                    appLabel = "Chrome",
+                    packageName = "com.android.chrome",
+                    definitions = defs,
+                    baseValues = mapOf(
+                        "URLBlocklist" to RestrictionValue.UrlListRefs(listIds = emptyList(), blockAll = false),
+                        "ForceGoogleSafeSearch" to RestrictionValue.Bool(true),
+                        "CustomHomepage" to RestrictionValue.Str(""),
+                        "MaxConnections" to RestrictionValue.IntVal(4),
+                        "IncognitoModeAvailability" to RestrictionValue.Choice("1"),
+                    ),
+                    profileOverrides = emptyMap(),
+                    savedUrlLists = persistentListOf(SavedUrlList("l1", "Social", listOf("reddit.com"))),
+                    isCustomProfile = false,
+                    onUpdateBaseValue = { k, v -> updates.add(k to v) },
+                    onUpdateProfileOverride = { _, _ -> },
+                    onNavigateToUrlLists = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        // Switch to ALL filter so CustomHomepage and MaxConnections are visible
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_FILTER_ALL).performClick()
+
+        // TalkBack Role.Switch on URL Block-all & Boolean switches
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.urlBlockAllSwitch("URLBlocklist"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+            .assertIsOff()
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_LIST)
+            .performScrollToNode(hasTestTag(RestrictionsTestTags.restrictionRow("ForceGoogleSafeSearch")))
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionBoolSwitch("ForceGoogleSafeSearch"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+            .assertIsOn()
+
+        // STRING field debounces keystrokes (no immediate write; single coalesced write after debounce)
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_LIST)
+            .performScrollToNode(hasTestTag(RestrictionsTestTags.restrictionRow("CustomHomepage")))
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionTextInput("CustomHomepage"))
+            .performTextReplacement("https://example.org")
+        assertThat(updates.filter { it.first == "CustomHomepage" }).isEmpty()
+        composeTestRule.mainClock.advanceTimeBy(RESTRICTION_TEXT_DEBOUNCE_MS + 100L)
+        composeTestRule.waitForIdle()
+        assertThat(updates.filter { it.first == "CustomHomepage" })
+            .containsExactly("CustomHomepage" to RestrictionValue.Str("https://example.org"))
+
+        // INTEGER field debounces keystrokes too
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_LIST)
+            .performScrollToNode(hasTestTag(RestrictionsTestTags.restrictionRow("MaxConnections")))
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionTextInput("MaxConnections"))
+            .performTextReplacement("12")
+        assertThat(updates.filter { it.first == "MaxConnections" }).isEmpty()
+        composeTestRule.mainClock.advanceTimeBy(RESTRICTION_TEXT_DEBOUNCE_MS + 100L)
+        composeTestRule.waitForIdle()
+        assertThat(updates.filter { it.first == "MaxConnections" })
+            .containsExactly("MaxConnections" to RestrictionValue.IntVal(12))
+
+        // ChoicePickerSheet exposes Role.RadioButton + selected state
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.EDITOR_LIST)
+            .performScrollToNode(hasTestTag(RestrictionsTestTags.restrictionRow("IncognitoModeAvailability")))
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionPickerTrigger("IncognitoModeAvailability"))
+            .performClick()
+        composeTestRule.onNodeWithTag(RestrictionsTestTags.restrictionPickerOption("1"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            .assertIsSelected()
+    }
+
+    @Test
+    fun formatRestrictionSummary_usesLocalizedResourcesNotHardcodedEnglish() {
+        val boolDef = AppRestrictionDefinition(
+            key = "ForceGoogleSafeSearch",
+            title = "SafeSearch",
+            description = "",
+            type = AppRestrictionType.BOOLEAN,
+        )
+        val urlDef = AppRestrictionDefinition(
+            key = "URLBlocklist",
+            title = "URL Blocklist",
+            description = "",
+            type = AppRestrictionType.STRING,
+        )
+        var boolSummary = ""
+        var oneListSummary = ""
+        var emptyUrlSummary = ""
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                boolSummary = formatRestrictionSummary(RestrictionValue.Bool(true), boolDef)
+                oneListSummary = formatRestrictionSummary(
+                    RestrictionValue.UrlListRefs(listIds = listOf("l1"), blockAll = false),
+                    urlDef,
+                )
+                emptyUrlSummary = formatRestrictionSummary(
+                    RestrictionValue.UrlListRefs(listIds = emptyList(), blockAll = false),
+                    urlDef,
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        assertThat(boolSummary).isEqualTo("On")
+        assertThat(oneListSummary).isEqualTo("1 list")
+        assertThat(emptyUrlSummary).isEqualTo("None selected")
     }
 }
