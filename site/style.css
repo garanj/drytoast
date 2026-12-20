@@ -417,21 +417,25 @@ code {
   overflow-x: auto;
 }
 
-.essay table {
+.essay table,
+.spec-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.92rem;
 }
 
 .essay th,
-.essay td {
+.essay td,
+.spec-table th,
+.spec-table td {
   text-align: left;
   vertical-align: top;
   padding: 0.75rem 0.9rem 0.75rem 0;
   border-bottom: 1px solid var(--border);
 }
 
-.essay th {
+.essay th,
+.spec-table th {
   font-family: var(--font-mono);
   font-size: 0.76rem;
   font-weight: 600;
@@ -440,14 +444,35 @@ code {
   color: var(--text);
 }
 
-.essay td {
+.essay td,
+.spec-table td {
   color: var(--muted);
   line-height: 1.5;
 }
 
-.essay td:first-child {
+.essay td:first-child,
+.spec-table td:first-child {
   color: var(--text);
   font-weight: 600;
+}
+
+.spec-table td:nth-child(2),
+.spec-table td:nth-child(3),
+.spec-table th:nth-child(2),
+.spec-table th:nth-child(3) {
+  white-space: nowrap;
+}
+
+.spec-table tr.spec-group-row td {
+  padding-top: 1.5rem;
+  padding-bottom: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--subtle);
+  border-bottom: 1px solid var(--border);
 }
 
 /* Footer */

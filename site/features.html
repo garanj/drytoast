@@ -66,10 +66,69 @@
       </section>
 
       <section class="item">
+        <h2>Managed App Restrictions &amp; Browser URL Blocking</h2>
+        <p>In <a href="/hardened">Hardened Mode</a> (Device Owner), configure Android Managed Configurations directly per profile &mdash; disable Incognito mode, enforce SafeSearch, or attach reusable URL allowlists and blocklists to supported browsers such as Chrome and Firefox.</p>
+      </section>
+
+      <section class="item">
         <h2>Offline by Design</h2>
         <p>Dry Toast does not declare <code>android.permission.INTERNET</code>. There are no accounts, no cloud sync, no analytics, and no ads. Your rules and activity never leave your phone.</p>
       </section>
     </div>
+
+    <section style="margin-top: 3rem;">
+      <h2>Full Specification</h2>
+      <p>Everything Dry Toast ships out of the box in Standard Mode, alongside the OS-level enforcement unlocked in optional <a href="/hardened">Hardened Mode</a>.</p>
+      <div class="table-wrap">
+        <table class="spec-table">
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th>Standard</th>
+              <th>Hardened (Device Owner)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="spec-group-row"><td colspan="3">Home, Search &amp; Ergonomics</td></tr>
+            <tr><td>Text-only home screen (up to 7 pinned Quick Actions)</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Instant fuzzy search, auto-launch &amp; <code>:commands</code></td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>OLED Pure Black &amp; Light / E-Ink themes</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Adaptive phone, foldable &amp; tablet layouts</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Subtle anti-metric readout (<code>REST</code> &amp; daily <code>UNLOCKS</code>)</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Tactile micro-haptics &amp; restrained optical motion</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>10 languages (EN, DE, ES, FR, IT, JA, NL, PL, PT-BR, SV)</td><td>Yes</td><td>Yes</td></tr>
+
+            <tr class="spec-group-row"><td colspan="3">App Gatekeeper &amp; Friction</td></tr>
+            <tr><td>Per-app rules: Allow, Guard, or Block</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>3 friction checkpoints: Toaster Timer, Drag-to-Match, Typed Intention</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>60-second Quick Start onboarding with distraction suggestions</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Default Dialer permanently allowlisted (safety invariant)</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>OS-level app suspension (blocks Recents, notifications &amp; deep links)</td><td>&mdash;</td><td>Yes</td></tr>
+            <tr><td>Managed App Restrictions &amp; browser URL allow/blocklists (Chrome, Firefox)</td><td>&mdash;</td><td>Yes</td></tr>
+
+            <tr class="spec-group-row"><td colspan="3">Profiles &amp; Triggers</td></tr>
+            <tr><td>Priority-ordered Focus Profiles with Base fallback</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Schedule triggers (time windows &amp; All-Day)</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Geofence / location triggers</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Physical NFC tag triggers (Toggle, Timed pass, daily limits)</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Composable AND / OR trigger rules</td><td>Yes</td><td>Yes</td></tr>
+
+            <tr class="spec-group-row"><td colspan="3">Tamper Resistance &amp; Backups</td></tr>
+            <tr><td>Reboot-to-Apply staged settings changes</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Settings Lock (ADB or offline QR challenge/response)</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Encrypted local configuration backup &amp; restore</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Uninstall protection &amp; offline Break-Glass recovery</td><td>&mdash;</td><td>Yes</td></tr>
+
+            <tr class="spec-group-row"><td colspan="3">Privacy &amp; Architecture</td></tr>
+            <tr><td>Price</td><td>Free (no ads/subs)</td><td>Free (no ads/subs)</td></tr>
+            <tr><td>License</td><td>Open Source (Apache 2.0)</td><td>Open Source (Apache 2.0)</td></tr>
+            <tr><td>Internet permission (<code>android.permission.INTERNET</code>)</td><td>None (100% offline)</td><td>None (100% offline)</td></tr>
+            <tr><td>Accessibility Service</td><td>Never used</td><td>Never used</td></tr>
+            <tr><td>Memory ceiling</td><td>&lt; 35 MB PSS</td><td>&lt; 35 MB PSS</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
 
     <p style="margin-top: 2.5rem;">
       Next: <a href="/configuration">Configuration &amp; Profiles &rarr;</a>
