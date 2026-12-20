@@ -1,0 +1,3 @@
+• Fixed tapping "Set" on Chrome URLBlocklist / URLAllowlist restrictions so the URL list picker opens immediately.
+• Redesigned the App Restrictions editor with compact rows and a clean bottom sheet with collapsible policy descriptions.
+• Faster managed-app discovery with a subtle loading indicator while scanning apps and policies.
