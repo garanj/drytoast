@@ -1,1 +1,1 @@
-Minimalistyczny bloker aplikacji i NFC. Darmowy, open source i 100% offline.
+Minimalistyczny bloker aplikacji i fokus NFC. Open source, E-Ink i offline.

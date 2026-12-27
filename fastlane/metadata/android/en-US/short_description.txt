@@ -1,1 +1,1 @@
-Minimalist app blocker & NFC focus lock. Free, open-source, no ads & offline.
+Minimalist app blocker & strict NFC focus lock. Open-source, offline & E-Ink.
