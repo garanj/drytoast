@@ -331,6 +331,16 @@ internal fun ProfileCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        profile.themeTintOverride?.let { tintOverride ->
+                            Text(
+                                text = stringResource(
+                                    R.string.profile_tint_override_summary,
+                                    themeTintLabel(tintOverride),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 },
                 trailingContent = {

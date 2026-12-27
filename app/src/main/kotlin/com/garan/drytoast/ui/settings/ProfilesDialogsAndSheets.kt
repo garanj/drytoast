@@ -93,6 +93,7 @@ internal fun ProfilesDialogsAndSheets(
         ProfileRulesEditorSheet(
             initialName = profile.name,
             initialRules = seedRules,
+            initialThemeTintOverride = profile.themeTintOverride,
             isNewProfile = false,
             savedTriggers = effectiveSavedTriggers,
             currentLocation = currentLocation,
@@ -106,12 +107,13 @@ internal fun ProfilesDialogsAndSheets(
                 onPersistTrigger(trigger)
                 onCheckPermissionsForTriggers(listOf(trigger.trigger))
             },
-            onSaveProfileRules = { updatedName, updatedRules ->
+            onSaveProfileRules = { updatedName, updatedRules, updatedTintOverride ->
                 val updatedProfile = profile.copy(
                     name = updatedName,
                     activationRules = updatedRules,
                     trigger = null,
                     enabled = if (updatedRules.isEmpty()) false else profile.enabled,
+                    themeTintOverride = updatedTintOverride,
                 )
                 onSaveProfile(updatedProfile)
                 if (updatedProfile.enabled) {
@@ -142,7 +144,7 @@ internal fun ProfilesDialogsAndSheets(
                 onPersistTrigger(trigger)
                 onCheckPermissionsForTriggers(listOf(trigger.trigger))
             },
-            onSaveProfileRules = { name, rules ->
+            onSaveProfileRules = { name, rules, tintOverride ->
                 val newProfile = CustomProfile(
                     id = UUID.randomUUID().toString(),
                     name = name,
@@ -151,6 +153,7 @@ internal fun ProfilesDialogsAndSheets(
                     activationRules = rules,
                     trigger = null,
                     colorIndex = CustomProfile.nextColorIndex(profiles),
+                    themeTintOverride = tintOverride,
                 )
                 onSaveProfile(newProfile)
                 if (newProfile.enabled) {

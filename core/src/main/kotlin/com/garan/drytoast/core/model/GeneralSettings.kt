@@ -50,6 +50,14 @@ data class GeneralSettings(
     val breakGlassTagUid: String? = null,
     val breakGlassDurationMinutes: Int = DEFAULT_BREAK_GLASS_DURATION_MINUTES,
     val themeMode: ThemeMode = ThemeMode.DARK,
+    val themeTint: ThemeTint = ThemeTint.NEUTRAL,
+    val homeTextAlignment: HomeTextAlignment = HomeTextAlignment.START,
+    val homeVerticalAnchor: HomeVerticalAnchor = HomeVerticalAnchor.TOP,
+    val homeTextScale: HomeTextScale = HomeTextScale.MEDIUM,
+    val homeTypeface: HomeTypeface = HomeTypeface.SANS,
+    val homeTextWeight: HomeTextWeight = HomeTextWeight.REGULAR,
+    val homeTextItalic: Boolean = false,
+    val showQuickActionNumbers: Boolean = true,
 ) {
     /**
      * Returns the normalized Break-Glass NFC UID, or `null` if unset/blank.
@@ -76,8 +84,8 @@ data class GeneralSettings(
 
     /**
      * Copies immediate runtime/visual flags ([hasSeenFirstRunHint], [hasCompletedOnboarding],
-     * [onboardingCompletedAtEpochMillis], [hasDismissedHomeSetupPrompt], and [themeMode]) from
-     * [source] onto this [GeneralSettings] instance.
+     * [onboardingCompletedAtEpochMillis], [hasDismissedHomeSetupPrompt], [themeMode], and
+     * home appearance preferences) from [source] onto this [GeneralSettings] instance.
      */
     fun withRuntimeFlagsFrom(source: GeneralSettings): GeneralSettings = copy(
         hasSeenFirstRunHint = source.hasSeenFirstRunHint,
@@ -85,6 +93,46 @@ data class GeneralSettings(
         onboardingCompletedAtEpochMillis = source.onboardingCompletedAtEpochMillis?.takeIf { it > 0L },
         hasDismissedHomeSetupPrompt = source.hasDismissedHomeSetupPrompt,
         themeMode = source.themeMode,
+        themeTint = source.themeTint,
+        homeTextAlignment = source.homeTextAlignment,
+        homeVerticalAnchor = source.homeVerticalAnchor,
+        homeTextScale = source.homeTextScale,
+        homeTypeface = source.homeTypeface,
+        homeTextWeight = source.homeTextWeight,
+        homeTextItalic = source.homeTextItalic,
+        showQuickActionNumbers = source.showQuickActionNumbers,
+    )
+
+    /**
+     * Copies all immediate visual appearance preferences ([themeMode], [themeTint], and Home
+     * typography/layout settings) from [source] onto this [GeneralSettings] instance.
+     */
+    fun withAppearanceFrom(source: GeneralSettings): GeneralSettings = copy(
+        themeMode = source.themeMode,
+        themeTint = source.themeTint,
+        homeTextAlignment = source.homeTextAlignment,
+        homeVerticalAnchor = source.homeVerticalAnchor,
+        homeTextScale = source.homeTextScale,
+        homeTypeface = source.homeTypeface,
+        homeTextWeight = source.homeTextWeight,
+        homeTextItalic = source.homeTextItalic,
+        showQuickActionNumbers = source.showQuickActionNumbers,
+    )
+
+    /**
+     * Resets all visual appearance preferences back to Dry Toast's default monochrome instrument
+     * configuration without touching non-visual settings.
+     */
+    fun withDefaultAppearance(): GeneralSettings = copy(
+        themeMode = ThemeMode.DARK,
+        themeTint = ThemeTint.NEUTRAL,
+        homeTextAlignment = HomeTextAlignment.START,
+        homeVerticalAnchor = HomeVerticalAnchor.TOP,
+        homeTextScale = HomeTextScale.MEDIUM,
+        homeTypeface = HomeTypeface.SANS,
+        homeTextWeight = HomeTextWeight.REGULAR,
+        homeTextItalic = false,
+        showQuickActionNumbers = true,
     )
 
     /**

@@ -20,6 +20,7 @@ import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.ScheduleTrigger
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
+import com.garan.drytoast.core.model.ThemeTint
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.TimeWindow
 import com.garan.drytoast.core.model.TriggerRule
@@ -345,6 +346,7 @@ internal object DataStoreSettingsJsonCodec {
             obj.put("colorIndex", profile.colorIndex)
             obj.put("defaultRule", profile.defaultRule.name)
             profile.frictionOverride?.let { obj.put("frictionOverride", it.name) }
+            profile.themeTintOverride?.let { obj.put("themeTintOverride", it.name) }
 
             val rulesArray = JSONArray()
             for (rule in profile.activationRules) {
@@ -382,6 +384,11 @@ internal object DataStoreSettingsJsonCodec {
                 }
                 val frictionOverride = if (obj.has("frictionOverride")) {
                     runCatching { FrictionChoice.valueOf(obj.getString("frictionOverride")) }.getOrNull()
+                } else {
+                    null
+                }
+                val themeTintOverride = if (obj.has("themeTintOverride")) {
+                    runCatching { ThemeTint.valueOf(obj.getString("themeTintOverride")) }.getOrNull()
                 } else {
                     null
                 }
@@ -425,6 +432,7 @@ internal object DataStoreSettingsJsonCodec {
                         defaultRule = defaultRule,
                         frictionOverride = frictionOverride,
                         colorIndex = obj.optInt("colorIndex", i % CustomProfile.PALETTE_SIZE),
+                        themeTintOverride = themeTintOverride,
                     ),
                 )
             }

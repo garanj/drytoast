@@ -48,6 +48,7 @@ object AdaptiveSettingsTestTags {
 enum class SettingsDetailSection {
     CONFIGURE_APPS,
     PROFILES,
+    APPEARANCE,
     HARDENED_MODE,
     BREAK_GLASS,
     MANAGED_APPS,

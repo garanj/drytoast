@@ -275,7 +275,7 @@ class DryToastSettingsScreenTest {
             .performScrollToNode(hasTestTag(SettingsTestTags.TOGGLE_SHOW_SETTINGS_ICON))
         composeRule.onNodeWithTag(SettingsTestTags.TOGGLE_SHOW_SETTINGS_ICON)
             .assertIsDisplayed()
-            .performClick()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
 
         assertThat(updatedValue).isFalse()
     }

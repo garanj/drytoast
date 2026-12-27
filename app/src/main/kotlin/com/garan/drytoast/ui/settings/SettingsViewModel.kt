@@ -10,6 +10,11 @@ import com.garan.drytoast.core.model.AppRestrictionDefinition
 import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.FrictionChoice
+import com.garan.drytoast.core.model.HomeTextAlignment
+import com.garan.drytoast.core.model.HomeTextScale
+import com.garan.drytoast.core.model.HomeTextWeight
+import com.garan.drytoast.core.model.HomeTypeface
+import com.garan.drytoast.core.model.HomeVerticalAnchor
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.RestrictionOverride
 import com.garan.drytoast.core.model.RestrictionValue
@@ -17,6 +22,7 @@ import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.ThemeMode
+import com.garan.drytoast.core.model.ThemeTint
 import com.garan.drytoast.core.port.AppAccessController
 import com.garan.drytoast.core.port.AppRestrictionSchemaSource
 import com.garan.drytoast.core.port.NoOpAppAccessController
@@ -231,6 +237,60 @@ class SettingsViewModel(
     fun updateThemeMode(themeMode: ThemeMode) {
         viewModelScope.launch(ioDispatcher) {
             settingsRepository.setThemeMode(themeMode)
+        }
+    }
+
+    fun updateThemeTint(themeTint: ThemeTint) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.transformGeneralSettings { it.copy(themeTint = themeTint) }
+        }
+    }
+
+    fun updateHomeTextAlignment(alignment: HomeTextAlignment) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.transformGeneralSettings { it.copy(homeTextAlignment = alignment) }
+        }
+    }
+
+    fun updateHomeVerticalAnchor(anchor: HomeVerticalAnchor) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.transformGeneralSettings { it.copy(homeVerticalAnchor = anchor) }
+        }
+    }
+
+    fun updateHomeTextScale(scale: HomeTextScale) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.transformGeneralSettings { it.copy(homeTextScale = scale) }
+        }
+    }
+
+    fun updateHomeTypeface(typeface: HomeTypeface) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.transformGeneralSettings { it.copy(homeTypeface = typeface) }
+        }
+    }
+
+    fun updateHomeTextWeight(weight: HomeTextWeight) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.transformGeneralSettings { it.copy(homeTextWeight = weight) }
+        }
+    }
+
+    fun updateHomeTextItalic(italic: Boolean) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.transformGeneralSettings { it.copy(homeTextItalic = italic) }
+        }
+    }
+
+    fun updateShowQuickActionNumbers(show: Boolean) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.transformGeneralSettings { it.copy(showQuickActionNumbers = show) }
+        }
+    }
+
+    fun resetAppearance() {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.transformGeneralSettings { it.withDefaultAppearance() }
         }
     }
 

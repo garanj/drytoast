@@ -47,6 +47,7 @@ import com.garan.drytoast.ui.motion.DryToastMotion
 import com.garan.drytoast.ui.onboarding.OnboardingScreen
 import com.garan.drytoast.ui.search.SearchViewModel
 import com.garan.drytoast.ui.settings.AppListFilter
+import com.garan.drytoast.ui.settings.AppearanceEditorRoute
 import com.garan.drytoast.ui.settings.BreakGlassScreen
 import com.garan.drytoast.ui.settings.ConfigureAppsRoute
 import com.garan.drytoast.ui.settings.DisableHardenedModeScreen
@@ -423,42 +424,43 @@ internal fun DryToastNavHost(
                             )
                         },
                         onNavigateToProfiles = {
-                            navigateFromSettingsMaster(
-                                backStack = backStack,
-                                target = DryToastRoute.Profiles,
-                                isExpanded = isExpandedSettings,
-                            )
+                            navigateFromSettingsMaster(backStack, DryToastRoute.Profiles, isExpandedSettings)
+                        },
+                        onNavigateToAppearance = {
+                            navigateFromSettingsMaster(backStack, DryToastRoute.Appearance, isExpandedSettings)
                         },
                         onNavigateToHardenedMode = {
-                            navigateFromSettingsMaster(
-                                backStack = backStack,
-                                target = DryToastRoute.HardenedMode,
-                                isExpanded = isExpandedSettings,
-                            )
+                            navigateFromSettingsMaster(backStack, DryToastRoute.HardenedMode, isExpandedSettings)
                         },
                         onNavigateToBreakGlass = {
-                            navigateFromSettingsMaster(
-                                backStack = backStack,
-                                target = DryToastRoute.BreakGlass,
-                                isExpanded = isExpandedSettings,
-                            )
+                            navigateFromSettingsMaster(backStack, DryToastRoute.BreakGlass, isExpandedSettings)
                         },
                         onNavigateToManagedApps = {
                             navigateFromSettingsMaster(
-                                backStack = backStack,
-                                target = DryToastRoute.ManagedApps(profileId = null),
-                                isExpanded = isExpandedSettings,
+                                backStack,
+                                DryToastRoute.ManagedApps(profileId = null),
+                                isExpandedSettings,
                             )
                         },
                         onNavigateToUrlLists = {
-                            navigateFromSettingsMaster(
-                                backStack = backStack,
-                                target = DryToastRoute.UrlLists,
-                                isExpanded = isExpandedSettings,
-                            )
+                            navigateFromSettingsMaster(backStack, DryToastRoute.UrlLists, isExpandedSettings)
                         },
                         onApplyPureBlackWallpaperAsync = hostActions.onApplyPureBlackWallpaperAsync,
                         onSendFeedback = hostActions.onSendFeedback,
+                        hapticEngine = hapticEngine,
+                    )
+                }
+
+                entry<DryToastRoute.Appearance>(
+                    metadata = SettingsTwoPaneSceneStrategy.detailMetadata(
+                        section = SettingsDetailSection.APPEARANCE,
+                    ),
+                ) {
+                    val activeSettingsVm = resolveSettingsGraphViewModel()
+                    AppearanceEditorRoute(
+                        viewModel = activeSettingsVm,
+                        activeProfiles = searchUiState.activeProfiles,
+                        onBack = popBackIfNotRoot,
                         hapticEngine = hapticEngine,
                     )
                 }

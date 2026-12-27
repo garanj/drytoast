@@ -26,16 +26,16 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.garan.drytoast.R
 import com.garan.drytoast.core.model.AppAccessState
+import com.garan.drytoast.core.model.HomeTextAlignment
 import com.garan.drytoast.core.search.SearchItem
 import com.garan.drytoast.core.search.SearchResult
+import com.garan.drytoast.ui.home.LocalHomeAppearance
 import com.garan.drytoast.ui.home.LocalHomeLandscapeSplitPane
 import com.garan.drytoast.ui.settings.DryToastIcons
 import java.util.Locale
@@ -215,21 +215,18 @@ fun QuickActionRow(
     compact: Boolean = false,
 ) {
     val isLandscapeSplit = LocalHomeLandscapeSplitPane.current
+    val appearance = LocalHomeAppearance.current
     val layoutDirection = LocalLayoutDirection.current
-    val labelTextAlign = if (layoutDirection == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
     val baseQuickActionStyle = if (isLandscapeSplit) {
         MaterialTheme.typography.titleLarge
     } else {
         MaterialTheme.typography.headlineMedium
     }
-    val slotTextStyle = remember(baseQuickActionStyle) {
-        baseQuickActionStyle.copy(textDirection = TextDirection.Ltr)
+    val slotTextStyle = remember(baseQuickActionStyle, appearance) {
+        appearance.applyToSlotNumberStyle(baseQuickActionStyle)
     }
-    val labelTextStyle = remember(baseQuickActionStyle, labelTextAlign) {
-        baseQuickActionStyle.copy(
-            textDirection = TextDirection.Content,
-            textAlign = labelTextAlign,
-        )
+    val labelTextStyle = remember(baseQuickActionStyle, appearance, layoutDirection) {
+        appearance.applyToQuickActionStyle(baseQuickActionStyle, layoutDirection)
     }
     val baseLabelMedium = MaterialTheme.typography.labelMedium
     val badgeTextStyle = remember(baseLabelMedium) {
@@ -250,6 +247,20 @@ fun QuickActionRow(
         compact -> 10.dp
         else -> 14.dp
     }
+    val showNumbers = appearance.showQuickActionNumbers
+    val isCentered = appearance.alignment == HomeTextAlignment.CENTER
+    val isEndAligned = appearance.alignment == HomeTextAlignment.END
+
+    val currentLocale = ComposeLocale.current.platformLocale
+    val trailingText = when {
+        isShortcut && isGuarded -> {
+            val parentUpper = item.parentAppLabel.orEmpty().uppercase(currentLocale)
+            "$parentUpper · ${stringResource(R.string.badge_guarded)}"
+        }
+        isShortcut -> item.parentAppLabel.orEmpty().uppercase(currentLocale)
+        isGuarded -> stringResource(R.string.badge_guarded)
+        else -> null
+    }
 
     Row(
         modifier = modifier
@@ -262,15 +273,27 @@ fun QuickActionRow(
             )
             .padding(vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = appearance.toHorizontalArrangement(),
     ) {
-        Text(
-            text = slotFormatted,
-            style = slotTextStyle,
-            color = textColor,
-            maxLines = 1,
-        )
+        if (isEndAligned && !trailingText.isNullOrBlank()) {
+            Text(
+                text = trailingText,
+                style = badgeTextStyle,
+                color = if (isBlocked) colorScheme.outline else colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+        }
 
-        Spacer(modifier = Modifier.width(if (isLandscapeSplit) 14.dp else 18.dp))
+        if (showNumbers && !isEndAligned) {
+            Text(
+                text = slotFormatted,
+                style = slotTextStyle,
+                color = textColor,
+                maxLines = 1,
+            )
+            Spacer(modifier = Modifier.width(if (isLandscapeSplit) 14.dp else 18.dp))
+        }
 
         if (isShortcut) {
             Icon(
@@ -290,25 +313,26 @@ fun QuickActionRow(
             color = textColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            modifier = if (isCentered) Modifier else Modifier.weight(1f),
         )
 
-        val currentLocale = ComposeLocale.current.platformLocale
-        val trailingText = when {
-            isShortcut && isGuarded -> {
-                val parentUpper = item.parentAppLabel.orEmpty().uppercase(currentLocale)
-                "$parentUpper · ${stringResource(R.string.badge_guarded)}"
-            }
-            isShortcut -> item.parentAppLabel.orEmpty().uppercase(currentLocale)
-            isGuarded -> stringResource(R.string.badge_guarded)
-            else -> null
-        }
-        if (!trailingText.isNullOrBlank()) {
+        if (!isEndAligned && !trailingText.isNullOrBlank()) {
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = trailingText,
                 style = badgeTextStyle,
                 color = if (isBlocked) colorScheme.outline else colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+
+        if (showNumbers && isEndAligned) {
+            Spacer(modifier = Modifier.width(if (isLandscapeSplit) 14.dp else 18.dp))
+            Text(
+                text = slotFormatted,
+                style = slotTextStyle,
+                color = textColor,
+                maxLines = 1,
             )
         }
     }

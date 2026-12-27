@@ -492,11 +492,10 @@ object SettingsStateReducer {
                 general = snapshot.general.withRuntimeFlagsFrom(current.general),
             )
         }
-        val importedThemeMode = snapshot.general.themeMode
         val updatedSettings = afterConfig.settings.copy(
-            general = afterConfig.settings.general.copy(themeMode = importedThemeMode),
+            general = afterConfig.settings.general.withAppearanceFrom(snapshot.general),
             stagedShadow = afterConfig.settings.stagedShadow?.let { shadow ->
-                shadow.copy(general = shadow.general.copy(themeMode = importedThemeMode))
+                shadow.copy(general = shadow.general.withAppearanceFrom(snapshot.general))
             },
         )
         return afterConfig.copy(settings = updatedSettings) to true
