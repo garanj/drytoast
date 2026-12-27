@@ -331,8 +331,8 @@ internal fun DryToastSearchListPane(
     val appearance = LocalHomeAppearance.current
     val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
     val baseLabelSmall = MaterialTheme.typography.labelSmall
-    val emptyStateTextStyle = remember(baseLabelSmall) {
-        baseLabelSmall.copy(
+    val emptyStateTextStyle = remember(baseLabelSmall, appearance.typeface) {
+        appearance.applyToHeaderStyle(baseLabelSmall).copy(
             letterSpacing = 1.5.sp,
             fontWeight = FontWeight.SemiBold,
         )
