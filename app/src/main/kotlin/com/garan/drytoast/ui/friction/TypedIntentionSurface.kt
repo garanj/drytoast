@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -34,16 +33,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -67,17 +69,21 @@ import com.garan.drytoast.core.friction.TypedIntentionSession
 import com.garan.drytoast.core.port.HapticEngine
 import com.garan.drytoast.core.port.NoOpHapticEngine
 import com.garan.drytoast.ui.motion.DryToastMotion
+import com.garan.drytoast.ui.util.ImeUtils
+import com.garan.drytoast.ui.util.ImeUtils.findActivity
 import kotlin.random.Random
 
 private val MAX_TYPED_INTENTION_WIDTH = 600.dp
 private const val MAX_COMPOSED_TOKEN_GRAPHEMES = 8
 
-internal fun typedIntentionKeyboardOptions(isComplete: Boolean): KeyboardOptions = KeyboardOptions(
+private val TypedIntentionKeyboardOptions = KeyboardOptions(
     capitalization = KeyboardCapitalization.None,
     autoCorrectEnabled = false,
     keyboardType = KeyboardType.Text,
-    imeAction = if (isComplete) ImeAction.Go else ImeAction.None,
+    imeAction = ImeAction.None,
 )
+
+internal fun typedIntentionKeyboardOptions(): KeyboardOptions = TypedIntentionKeyboardOptions
 
 internal fun processTypedIntentionInput(
     previousValue: TextFieldValue,
@@ -232,12 +238,26 @@ fun TypedIntentionSurface(
     }
     val isComplete = matchedCount >= session.targetPhrase.length && session.isComplete
 
+    val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val compactHeight = !embedded && LocalConfiguration.current.screenHeightDp < 440
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(embedded) {
+    val currentIsComplete by rememberUpdatedState(isComplete)
+    val currentEmbedded by rememberUpdatedState(embedded)
+
+    fun dismissCompletedIme() {
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+        context.findActivity()?.let(ImeUtils::dismissIme)
+    }
+
+    LaunchedEffect(embedded, isComplete) {
         if (!embedded) {
-            focusRequester.requestFocus()
+            if (isComplete) {
+                dismissCompletedIme()
+            } else {
+                focusRequester.requestFocus()
+            }
         }
     }
 
@@ -268,7 +288,9 @@ fun TypedIntentionSurface(
             .background(colorScheme.background)
             .pointerInput(Unit) {
                 detectTapGestures {
-                    focusRequester.requestFocus()
+                    if (!currentIsComplete) {
+                        focusRequester.requestFocus()
+                    }
                 }
             }
             .padding(horizontal = 16.dp, vertical = 20.dp)
@@ -280,7 +302,12 @@ fun TypedIntentionSurface(
             .imePadding()
             .pointerInput(Unit) {
                 detectTapGestures {
-                    focusRequester.requestFocus()
+                    if (!currentIsComplete) {
+                        focusRequester.requestFocus()
+                        if (!currentEmbedded) {
+                            keyboardController?.show()
+                        }
+                    }
                 }
             }
             .padding(horizontal = 24.dp, vertical = if (compactHeight) 8.dp else 24.dp)
@@ -391,12 +418,13 @@ fun TypedIntentionSurface(
                     hapticEngine = hapticEngine,
                     onCompleted = {
                         if (!embedded) {
-                            keyboardController?.hide()
+                            dismissCompletedIme()
                         }
                     },
                 )
                 matchedCount = session.matchedCount
             },
+            readOnly = isComplete,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
@@ -408,15 +436,11 @@ fun TypedIntentionSurface(
                     stateDescription = progressDescription
                 }
                 .testTag("typed_intention_input")
+                .focusProperties {
+                    canFocus = !isComplete
+                }
                 .focusRequester(focusRequester),
-            keyboardOptions = typedIntentionKeyboardOptions(isComplete),
-            keyboardActions = KeyboardActions(
-                onGo = {
-                    if (session.isComplete) {
-                        onConfirmOpen()
-                    }
-                },
-            ),
+            keyboardOptions = typedIntentionKeyboardOptions(),
         )
     }
 }

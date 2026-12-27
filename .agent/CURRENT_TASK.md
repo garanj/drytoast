@@ -1,13 +1,11 @@
-# Current Task: Issue #362 — 60-Second Quick Start Onboarding
+# Current Task: Issue #379 — Prevent Soft Keyboard Re-Appearing After Typed Intention Completion
 
-- **Issue:** https://github.com/garanj/drytoast/issues/362
-- **Branch:** `feat/362-quick-start-onboarding`
+- **Issue:** https://github.com/garanj/drytoast/issues/379
+- **Branch:** `fix/379-typed-intention-keyboard-flicker`
 - **Status:** PR open for review by `garanj`
 
 ## Scope Delivered
-- Condensed onboarding from 5 pages to 4 focused steps (`01 // PHILOSOPHY` → `02 // QUICK ACTIONS` → `03 // GUARD DISTRACTIONS` → `04 // ACTIVATION`).
-- Added pure Kotlin `OnboardingDistractionSuggester` in `:core` (Tier 1 social/short-form, Tier 2 video/streaming, OS `ApplicationInfo.CATEGORY_GAME` via `PackageIndexSource.getGamePackageNames()`, hard exclusions for Dialer, messengers, browsers, shortcuts, and Step 2 pinned Quick Actions).
-- Added M3 `OnboardingGuardDistractionsPage` (`Checkbox(onCheckedChange = null)` + `.toggleable(role = Role.Checkbox)`, `48.dp` touch targets, hairline filter bar, counter, Suggested + All Apps sections, Skip).
-- Wired one-shot default pre-checking and atomic `transformBaseProfile` persistence in `SearchViewModel` so Back/Forward navigation preserves explicit user unticks and Dialer is never guarded.
-- Localized all 8 new strings across all 10 locales, verified with `LocalizationOverflowTest`.
-- Added unit, Compose UI, ViewModel persistence, and Dark + Light/E-Ink Roborazzi golden tests covering all, some, none, and Skip selections on both Step 2 and Step 3.
+- Kept `typedIntentionKeyboardOptions()` invariant (`ImeAction.None`) so completing a Typed Intention phrase never mutates `ImeOptions` or triggers Compose `CoreTextField`'s `DisposableEffect(imeOptions)` `StartInput` session restart (`showKeyboard = true`).
+- Cleared focus (`focusManager.clearFocus(force = true)`), disabled post-completion focus/editing (`readOnly = isComplete`, `focusProperties { canFocus = !isComplete }`), and dismissed the window IME (`keyboardController?.hide()` + `ImeUtils.dismissIme`) upon non-embedded phrase completion while preserving TalkBack `"Phrase complete"` semantics and >= 48dp touch bounds.
+- Gated initial/restored `LaunchedEffect(embedded, isComplete)` focus and background tap-to-focus on `!isComplete` (explicitly calling `keyboardController?.show()` on mid-phrase background taps so manually minimized keyboards recover cleanly).
+- Added host JVM unit tests (`TypedIntentionSurfaceTest`) and a real-Gboard soft-keyboard touch instrumented regression test (`DryToastFrictionRotationInstrumentedTest`) covering phrase completion, a 1,000ms post-completion no-flicker settle window, post-completion background taps, and Portrait -> Landscape rotation.
