@@ -535,15 +535,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by container.themeModeFlow.collectAsStateWithLifecycle()
             val searchUiState by searchViewModel.uiState.collectAsStateWithLifecycle()
-            val effectiveThemeTint = remember(searchUiState.generalSettings.themeTint, searchUiState.activeProfiles) {
-                resolveEffectiveThemeTint(searchUiState.generalSettings.themeTint, searchUiState.activeProfiles)
+            val general = searchUiState.generalSettings
+            val effectiveThemeTint = remember(general.themeTint, searchUiState.activeProfiles) {
+                resolveEffectiveThemeTint(general.themeTint, searchUiState.activeProfiles)
             }
             val useDarkTheme = shouldUseDarkTheme(themeMode)
             LaunchedEffect(useDarkTheme, effectiveThemeTint) {
                 applyEdgeToEdgeSystemBars(useDarkTheme)
                 applyWindowDecorBackground(useDarkTheme, effectiveThemeTint)
             }
-            DryToastTheme(darkTheme = useDarkTheme, themeTint = effectiveThemeTint) {
+            DryToastTheme(darkTheme = useDarkTheme, themeTint = effectiveThemeTint, typeface = general.homeTypeface) {
                 val resetTrigger by homeIntentResetCounter
                 val pendingDeepLink by pendingDeepLinkTarget
                 val onboardingInitialPage by debugOnboardingInitialPage

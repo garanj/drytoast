@@ -251,6 +251,7 @@ fun AppearanceEditorScreen(
                     DryToastTheme(
                         darkTheme = previewDarkTheme,
                         themeTint = general.themeTint,
+                        typeface = general.homeTypeface,
                     ) {
                         CompositionLocalProvider(LocalHomeAppearance provides previewAppearance) {
                             AppearanceLiveHomePreview(
