@@ -1,7 +1,12 @@
 package com.garan.drytoast.ui.friction
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -9,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.core.port.HapticEngine
 import com.garan.drytoast.ui.theme.DryToastTheme
@@ -248,9 +254,9 @@ class TypedIntentionSurfaceTest {
 
     @Test
     fun nonAsciiAppLabels_supportsCjkImeCompositionArabicAccentsAndEmoji_withNonPasswordTalkBackSemantics() {
-        assertThat(typedIntentionKeyboardOptions(isComplete = false).keyboardType)
+        assertThat(typedIntentionKeyboardOptions().keyboardType)
             .isEqualTo(androidx.compose.ui.text.input.KeyboardType.Text)
-        assertThat(typedIntentionKeyboardOptions(isComplete = false).autoCorrectEnabled).isFalse()
+        assertThat(typedIntentionKeyboardOptions().autoCorrectEnabled).isFalse()
 
         val haptic = TestHapticEngine()
         var confirmed = false
@@ -485,6 +491,111 @@ class TypedIntentionSurfaceTest {
 
         composeTestRule.onNodeWithText("Open").assertIsDisplayed().performClick()
         assertThat(confirmed).isTrue()
+    }
+
+    @Test
+    fun completingPhrase_keepsImeOptionsInvariant_hidesKeyboardAndClearsFocus_andIgnoresPostCompletionBackgroundTaps() {
+        // Guard against mutating ImeOptions on completion (which triggers CoreTextField restartInput -> StartInput -> showSoftInput)
+        assertThat(typedIntentionKeyboardOptions().imeAction)
+            .isEqualTo(ImeAction.None)
+
+        val keyboardController = RecordingKeyboardController()
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalSoftwareKeyboardController provides keyboardController) {
+                DryToastTheme {
+                    TypedIntentionSurface(
+                        appLabel = "YouTube",
+                        overridePhrase = "Go",
+                        onConfirmOpen = {},
+                        onDismiss = {},
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Initially focused while incomplete
+        composeTestRule.onNodeWithTag("typed_intention_input").assertIsFocused()
+
+        // Tapping the background mid-phrase explicitly re-shows the keyboard if the user minimized it
+        keyboardController.events.clear()
+        composeTestRule.onNodeWithTag("typed_intention_phrase").performClick()
+        composeTestRule.waitForIdle()
+        assertThat(keyboardController.events).contains("show")
+        composeTestRule.onNodeWithTag("typed_intention_input").assertIsFocused()
+
+        // Type 'G' -> still incomplete and focused
+        keyboardController.events.clear()
+        composeTestRule.onNodeWithTag("typed_intention_input").performTextInput("G")
+        composeTestRule.waitForIdle()
+        assertThat(keyboardController.events).isEmpty()
+        composeTestRule.onNodeWithTag("typed_intention_input").assertIsFocused()
+
+        // Type 'o' -> phrase completes: keyboard hides, input focus is cleared, and no show() follows
+        composeTestRule.onNodeWithTag("typed_intention_input").performTextInput("o")
+        composeTestRule.waitForIdle()
+
+        assertThat(keyboardController.events).isNotEmpty()
+        assertThat(keyboardController.events).doesNotContain("show")
+        assertThat(keyboardController.events.last()).isEqualTo("hide")
+        composeTestRule.onNodeWithTag("typed_intention_input").assertIsNotFocused()
+
+        // TalkBack completion state remains intact
+        val completedNode = composeTestRule.onNodeWithTag("typed_intention_input").fetchSemanticsNode()
+        assertThat(completedNode.config[SemanticsProperties.StateDescription]).isEqualTo("Phrase complete")
+
+        // Tapping the background container after completion must NOT re-focus input or summon keyboard
+        keyboardController.events.clear()
+        composeTestRule.onNodeWithTag("typed_intention_phrase").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("typed_intention_input").assertIsNotFocused()
+        assertThat(keyboardController.events).doesNotContain("show")
+    }
+
+    @Test
+    fun completedPhrase_stateRestoration_doesNotReFocusInputOrShowKeyboard() {
+        val keyboardController = RecordingKeyboardController()
+        val restorationTester = StateRestorationTester(composeTestRule)
+
+        restorationTester.setContent {
+            CompositionLocalProvider(LocalSoftwareKeyboardController provides keyboardController) {
+                DryToastTheme {
+                    TypedIntentionSurface(
+                        appLabel = "Signal",
+                        overridePhrase = "Go",
+                        onConfirmOpen = {},
+                        onDismiss = {},
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("typed_intention_input").performTextInput("G")
+        composeTestRule.onNodeWithTag("typed_intention_input").performTextInput("o")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("typed_intention_input").assertIsNotFocused()
+
+        keyboardController.events.clear()
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Open").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("typed_intention_input").assertIsNotFocused()
+        assertThat(keyboardController.events).doesNotContain("show")
+    }
+
+    private class RecordingKeyboardController : SoftwareKeyboardController {
+        val events = mutableListOf<String>()
+
+        override fun show() {
+            events += "show"
+        }
+
+        override fun hide() {
+            events += "hide"
+        }
     }
 
     private class TestHapticEngine : HapticEngine {
