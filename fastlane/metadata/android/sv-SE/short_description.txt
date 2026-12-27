@@ -1,1 +1,1 @@
-Minimalistisk appblockerare & NFC-fokus. Gratis, öppen källkod & offline.
+Minimalistisk appblockerare & strikt NFC-fokus. Öppen källkod & offline.

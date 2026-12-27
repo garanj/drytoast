@@ -1,1 +1,1 @@
-Bloqueur d'applis minimaliste et NFC. Gratuit, open source, 100 % hors ligne.
+Bloqueur d'applis minimaliste et focus NFC. Open source, E-Ink et hors ligne.

@@ -1,1 +1,1 @@
-Bloqueador de apps minimalista y NFC. Gratis, código abierto, sin anuncios.
+Bloqueador de apps minimalista y enfoque NFC. Código abierto, E-Ink y offline.
