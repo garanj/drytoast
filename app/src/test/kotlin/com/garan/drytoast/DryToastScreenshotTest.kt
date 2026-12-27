@@ -1974,4 +1974,204 @@ class DryToastScreenshotTest {
         }
         verifyAndArchiveSnapshot("appearance_editor_toast_dark.png")
     }
+
+    @Test
+    fun snapshotHomeCanvasQuickActionsMonoAquaDark() {
+        val quickActions = persistentListOf(
+            com.garan.drytoast.ui.search.QuickActionUiItem(
+                slotNumber = 1,
+                component = ComponentKey("com.android.chrome", "Main"),
+                label = "Chrome",
+                accessState = AppAccessState.Direct,
+            ),
+            com.garan.drytoast.ui.search.QuickActionUiItem(
+                slotNumber = 2,
+                component = ComponentKey("com.google.android.deskclock", "DeskClock"),
+                label = "Clock",
+                accessState = AppAccessState.Direct,
+            ),
+            com.garan.drytoast.ui.search.QuickActionUiItem(
+                slotNumber = 3,
+                component = ComponentKey("com.google.android.gm", "ConversationListActivityGmail"),
+                label = "Gmail",
+                accessState = AppAccessState.Guarded(FrictionPolicy.TypedIntention),
+            ),
+            com.garan.drytoast.ui.search.QuickActionUiItem(
+                slotNumber = 4,
+                component = ComponentKey("com.example.notes", "MainActivity"),
+                label = "Notes",
+                accessState = AppAccessState.Direct,
+            ),
+        )
+        val appearance = com.garan.drytoast.ui.home.HomeAppearanceSpec(
+            typeface = com.garan.drytoast.core.model.HomeTypeface.MONO,
+            showQuickActionNumbers = true,
+            showDividers = false,
+        )
+
+        composeTestRule.setContent {
+            DryToastTheme(
+                darkTheme = true,
+                themeTint = com.garan.drytoast.core.model.ThemeTint.AQUA,
+                typeface = com.garan.drytoast.core.model.HomeTypeface.MONO,
+            ) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.garan.drytoast.ui.home.LocalHomeAppearance provides appearance,
+                ) {
+                    DryToastHomeCanvas(
+                        timeText = "10:09",
+                        dateText = "Monday, November 2",
+                        statusText = "",
+                    ) {
+                        Spacer(modifier = Modifier.height(24.dp))
+                        DryToastSearchSurface(
+                            query = "",
+                            onQueryChange = {},
+                            results = persistentListOf(),
+                            onItemClick = {},
+                            quickActions = quickActions,
+                        )
+                    }
+                }
+            }
+        }
+        verifyAndArchiveSnapshot("home_canvas_quick_actions_mono_aqua_dark.png")
+    }
+
+    @Test
+    fun snapshotSearchResultsMonoDark() {
+        val cameraKey = ComponentKey("com.android.camera", "com.android.camera.CameraActivity", 0L)
+        val calcKey = ComponentKey("com.android.calculator", "com.android.calculator.CalcActivity", 0L)
+        val calendarKey = ComponentKey("com.google.android.calendar", "com.android.calendar.AllInOneActivity", 0L)
+
+        val results = persistentListOf(
+            SearchResult(
+                item = SearchItem.App(cameraKey, "Camera", AppAccessState.Direct),
+                score = 100,
+                matchType = MatchType.PREFIX,
+            ),
+            SearchResult(
+                item = SearchItem.App(calcKey, "Calculator", AppAccessState.Direct),
+                score = 80,
+                matchType = MatchType.PREFIX,
+            ),
+            SearchResult(
+                item = SearchItem.App(
+                    calendarKey,
+                    "Calendar",
+                    AppAccessState.Guarded(FrictionPolicy.TypedIntention),
+                ),
+                score = 70,
+                matchType = MatchType.PREFIX,
+            ),
+        )
+        val appearance = com.garan.drytoast.ui.home.HomeAppearanceSpec(
+            typeface = com.garan.drytoast.core.model.HomeTypeface.MONO,
+        )
+
+        composeTestRule.setContent {
+            DryToastTheme(
+                darkTheme = true,
+                themeTint = com.garan.drytoast.core.model.ThemeTint.NEUTRAL,
+                typeface = com.garan.drytoast.core.model.HomeTypeface.MONO,
+            ) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.garan.drytoast.ui.home.LocalHomeAppearance provides appearance,
+                ) {
+                    DryToastHomeCanvas(
+                        timeText = "10:09",
+                        dateText = "Monday, November 2",
+                        statusText = "",
+                        showDialerIcon = false,
+                        showHelpIcon = false,
+                        showSettingsIcon = false,
+                    ) {
+                        Spacer(modifier = Modifier.height(24.dp))
+                        DryToastSearchSurface(
+                            query = "ca",
+                            onQueryChange = {},
+                            results = results,
+                            onItemClick = {},
+                        )
+                    }
+                }
+            }
+        }
+        verifyAndArchiveSnapshot("search_results_mono_dark.png")
+    }
+
+    @Test
+    fun snapshotTypedIntentionMonoToastDark() {
+        composeTestRule.setContent {
+            DryToastTheme(
+                darkTheme = true,
+                themeTint = com.garan.drytoast.core.model.ThemeTint.TOAST,
+                typeface = com.garan.drytoast.core.model.HomeTypeface.MONO,
+            ) {
+                TypedIntentionSurface(
+                    appLabel = "YouTube",
+                    overridePhrase = "I need to use YouTube right now",
+                    onConfirmOpen = {},
+                    onDismiss = {},
+                )
+            }
+        }
+        verifyAndArchiveSnapshot("typed_intention_mono_toast_dark.png")
+    }
+
+    @Test
+    fun snapshotSettingsScreenSerifSageLight() {
+        val chromeKey = ComponentKey("com.android.chrome", "Main")
+        val clockKey = ComponentKey("com.google.android.deskclock", "DeskClock")
+        val socialKey = ComponentKey("com.instagram.android", "MainActivity")
+
+        val uiState = com.garan.drytoast.ui.settings.SettingsUiState(
+            general = com.garan.drytoast.core.model.GeneralSettings(
+                themeMode = com.garan.drytoast.core.model.ThemeMode.LIGHT,
+                themeTint = com.garan.drytoast.core.model.ThemeTint.SAGE,
+                homeTypeface = com.garan.drytoast.core.model.HomeTypeface.SERIF,
+                showUnlocks = false,
+                showRest = false,
+                requireFullTypingOfGuardedApps = false,
+            ),
+            baseProfile = com.garan.drytoast.core.model.BaseProfileSettings(
+                defaultFriction = com.garan.drytoast.core.model.FrictionChoice.TYPED_INTENTION,
+                quickActions = listOf(
+                    com.garan.drytoast.core.model.InstalledApp(chromeKey, "Chrome"),
+                    com.garan.drytoast.core.model.InstalledApp(clockKey, "Clock"),
+                ),
+                appAssignments = mapOf(
+                    chromeKey to com.garan.drytoast.core.model.AppAssignment.Guarded(),
+                    socialKey to com.garan.drytoast.core.model.AppAssignment.Blocked,
+                ),
+            ),
+            availableApps = persistentListOf(
+                com.garan.drytoast.core.model.InstalledApp(chromeKey, "Chrome"),
+                com.garan.drytoast.core.model.InstalledApp(clockKey, "Clock"),
+                com.garan.drytoast.core.model.InstalledApp(socialKey, "Instagram"),
+            ),
+            isLoading = false,
+        )
+
+        composeTestRule.setContent {
+            DryToastTheme(
+                darkTheme = false,
+                themeTint = com.garan.drytoast.core.model.ThemeTint.SAGE,
+                typeface = com.garan.drytoast.core.model.HomeTypeface.SERIF,
+            ) {
+                com.garan.drytoast.ui.settings.DryToastSettingsScreen(
+                    uiState = uiState,
+                    onBack = {},
+                    onNavigateToConfigureApps = {},
+                    onUpdateShowUnlocks = {},
+                    onUpdateShowRest = {},
+                    onUpdateRequireFullTyping = {},
+                    onUpdateDefaultFriction = {},
+                    onAddQuickAction = {},
+                    onRemoveQuickAction = {},
+                )
+            }
+        }
+        verifyAndArchiveSnapshot("settings_screen_serif_sage_light.png")
+    }
 }
