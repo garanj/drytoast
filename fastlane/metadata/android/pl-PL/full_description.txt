@@ -1,0 +1,40 @@
+Koniec z doomscrollingiem bez kupowania starego telefonu z klawiaturą i bez miesięcznych subskrypcji. Dry Toast to darmowy, otwartoźródłowy bloker aplikacji i dumbphone launcher na Androida, stworzony do ograniczenia czasu przed ekranem i odzyskania skupienia. Traktuj smartfon jak precyzyjne narzędzie z natychmiastowym wyszukiwaniem, celowym oporem, tagami NFC i twardą blokadą ustawień: w 100% offline i bez reklam.
+
+SPOKOJNY EKRAN TEKSTOWY I BŁYSKAWICZNE WYSZUKIWANIE
+• Zero szumu wizualnego: Minimalistyczny launcher tekstowy bez ikon, kropek powiadomień i algorytmicznych tablic, tylko czytelna typografia i subtelna haptyka.
+• Edytor wyglądu i odcienie Instrument Tints: Wybierz krój Sans, Mono lub Serif w całej aplikacji, dopasuj grubość oraz wyrównanie tekstu i ustaw jeden z sześciu stonowanych odcieni (Neutral, Toast, Aqua, Sage, Amber, Dusk) z automatyczną zmianą dla aktywnego profilu.
+• Do 7 szybkich akcji: Przypnij najważniejsze narzędzia, takie jak Mapy, Portfel, Aparat czy skróty aplikacji.
+• Wyszukiwanie rozmyte bez opóźnień: Przesuń w górę lub dotknij, aby filtrować aplikacje i skróty (↳) z automatycznym uruchomieniem przy jednym dopasowaniu.
+
+BLOKER APLIKACJI I CELOWY OPÓR
+Przypisz każdej aplikacji stan Zezwalaj, Chroń lub Blokuj:
+• Zezwalaj: Niezbędne narzędzia otwierają się od razu.
+• Chroń: Wprowadza krótkie, świadome zadanie przed uruchomieniem, aby przerwać bezwiedny nawyk.
+• Blokuj: Całkowicie ukrywa rozpraszacze z ekranu głównego i wyszukiwarki.
+
+Wybierz punkt kontrolny lub tryb Losowy przeciw pamięci mięśniowej:
+• Timer tostera: Przytrzymaj dźwignię tostera na 8 kromek, aż wszystkie wyskoczą; wcześniejsze puszczenie resetuje odliczanie.
+• Wpisanie intencji: Przepisz krótkie zdanie znak po znaku, zanim aplikacja się otworzy.
+• Dopasowanie: Przeciągnij pary symboli geometrycznych w odpowiednie kontury.
+
+PROFILE SKUPIENIA I FIZYCZNY BLOKER NFC
+Układaj profile według priorytetu (Praca, Nauka, Wieczór, Sen) nad regułami bazowymi, łącząc wyzwalacze logiką ORAZ / LUB:
+• Harmonogramy: Cykliczne przedziały dzienne, weekendowe i nocne.
+• Lokalizacje: Automatyczna zmiana reguł w pracy, na uczelni lub w domu.
+• Fizyczne tagi NFC: Przyłóż zwykłą kartę lub naklejkę NFC, aby zablokować rozpraszacze lub włączyć czasową przerwę, bez drogich dedykowanych gadżetów.
+
+TWARDA BLOKADA BEZ FURTEK
+Zwykłe limity czasu zawodzą, bo kliknięcie „Jeszcze 5 minut” jest zbyt proste. Dry Toast daje realne narzędzia samokontroli:
+• Blokada ustawień (wyzwanie QR): Zablokuj ustawienia przez drytoast.app/console, aby nie dało się ich osłabić bez zeskanowania kodu QR z innego urządzenia.
+• Awaryjna karta NFC (Break-Glass): Przygotuj fizyczną kartę ratunkową (np. przekaż ją partnerowi) do tymczasowego odblokowania z automatycznym powrotem blokady.
+• Wymagaj restartu: Zmiany reguł wchodzą w życie dopiero po ponownym uruchomieniu telefonu.
+• Opcjonalny Tryb Utwardzony (Device Owner): Korzysta z natywnego API Device Owner Androida (nigdy z Usług ułatwień dostępu), zapewniając zawieszanie aplikacji na poziomie systemu, ochronę przed odinstalowaniem oraz blokowanie list URL w Chrome i Firefox.
+
+CZERŃ OLED, TRYB E-INK I ZERO ZUŻYCIA BATERII
+• Czysta czerń #000000 AMOLED oraz kontrastowy tryb Jasny / E-Ink dla telefonów z ekranem e-ink, składanych i tabletów.
+• Zero Usług ułatwień dostępu i zero procesów w tle: Nie czyta zawartości ekranu i nie rozładowuje baterii w tle (poniżej 35 MB RAM).
+• 100% offline i prywatnie: Brak uprawnienia INTERNET, brak kont, chmury, analityki i telemetrii.
+• Połączenia zawsze działają: Domyślna aplikacja telefonu jest trwale wyłączona z blokad.
+• Szyfrowane lokalne kopie zapasowe i otwarty kod Apache-2.0.
+
+Zamień swojego Androida w spokojny, niezawodny dumbphone i skuteczny launcher skupienia, całkowicie za darmo.
