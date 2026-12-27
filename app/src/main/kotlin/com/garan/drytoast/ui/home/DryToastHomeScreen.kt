@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -401,151 +402,156 @@ fun DryToastHomeScreen(
                 .fillMaxSize()
                 .semantics { testTagsAsResourceId = true },
         ) {
-            DryToastHomeCanvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag(HOME_CANVAS_TEST_TAG)
-                    .detectBareCanvasDiagnosticTaps(
-                        enabled = !inSearch &&
-                            !showCapabilityFaultSheet &&
-                            !showConfirmBlackWallpaperDialog &&
-                            !showHelpSheet,
-                        tracker = diagnosticTapTracker,
-                        onTriggered = {
-                            showHomeDiagnosticToast(
-                                context = context,
-                                isHardenedModeActive = currentIsHardenedModeActive
-                                    ?: viewModel.isHardenedModeActive(),
-                            )
-                        },
-                    )
-                    .swipeUpToOpenSearch(
-                        enabled = !inSearch,
-                        onSwipeUp = { currentOnSwipeUpSearch() },
-                    )
-                    .customLongClickable(
-                        longPressTimeoutMillis = SETTINGS_LONG_PRESS_TIMEOUT_MS,
-                        onLongClickLabel = stringResource(R.string.action_open_dry_toast_settings),
-                        onLongClick = {
-                            diagnosticTapTracker.reset()
-                            hapticEngine.rotaryDetent()
-                            if (!currentHasSeenFirstRunHint) {
-                                viewModel.markFirstRunHintSeen()
+            val homeAppearance = remember(uiState.generalSettings) {
+                HomeAppearanceSpec.fromGeneralSettings(uiState.generalSettings)
+            }
+            CompositionLocalProvider(LocalHomeAppearance provides homeAppearance) {
+                DryToastHomeCanvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag(HOME_CANVAS_TEST_TAG)
+                        .detectBareCanvasDiagnosticTaps(
+                            enabled = !inSearch &&
+                                !showCapabilityFaultSheet &&
+                                !showConfirmBlackWallpaperDialog &&
+                                !showHelpSheet,
+                            tracker = diagnosticTapTracker,
+                            onTriggered = {
+                                showHomeDiagnosticToast(
+                                    context = context,
+                                    isHardenedModeActive = currentIsHardenedModeActive
+                                        ?: viewModel.isHardenedModeActive(),
+                                )
+                            },
+                        )
+                        .swipeUpToOpenSearch(
+                            enabled = !inSearch,
+                            onSwipeUp = { currentOnSwipeUpSearch() },
+                        )
+                        .customLongClickable(
+                            longPressTimeoutMillis = SETTINGS_LONG_PRESS_TIMEOUT_MS,
+                            onLongClickLabel = stringResource(R.string.action_open_dry_toast_settings),
+                            onLongClick = {
+                                diagnosticTapTracker.reset()
+                                hapticEngine.rotaryDetent()
+                                if (!currentHasSeenFirstRunHint) {
+                                    viewModel.markFirstRunHintSeen()
+                                }
+                                currentOnOpenSettings()
+                            },
+                        ),
+                    statusText = effectiveStatusText,
+                    activeProfiles = uiState.activeProfiles,
+                    hasCapabilityIssues = uiState.capabilityIssues.isNotEmpty(),
+                    onCapabilityFaultClick = {
+                        diagnosticTapTracker.reset()
+                        showCapabilityFaultSheet = true
+                    },
+                    showDialerIcon = uiState.generalSettings.showDialerIcon && !inSearch && !isImeVisible,
+                    onDialerClick = {
+                        diagnosticTapTracker.reset()
+                        hapticEngine.rotaryDetent()
+                        val launched = appLauncher.launchDialer()
+                        if (launched) {
+                            resetSearchAndHideIme()
+                        }
+                    },
+                    showHelpIcon = uiState.generalSettings.showHelpIcon && !inSearch && !isImeVisible,
+                    onHelpClick = {
+                        diagnosticTapTracker.reset()
+                        hapticEngine.rotaryDetent()
+                        showHelpSheet = true
+                    },
+                    showSettingsIcon = uiState.generalSettings.showSettingsIcon &&
+                        !uiState.isSettingsLocked &&
+                        !inSearch &&
+                        !isImeVisible,
+                    onSettingsClick = {
+                        diagnosticTapTracker.reset()
+                        hapticEngine.rotaryDetent()
+                        if (!currentHasSeenFirstRunHint) {
+                            viewModel.markFirstRunHintSeen()
+                        }
+                        currentOnOpenSettings()
+                    },
+                    contentTopSpacing = 24.dp,
+                    onTimeTick = {
+                        antiMetricsRepository?.refreshForCurrentDate()
+                        viewModel.refreshScheduleEvaluation()
+                    },
+                    secondaryPaneContent = {
+                        DryToastSearchListPane(
+                            query = uiState.query,
+                            results = uiState.results,
+                            listState = searchListState,
+                            quickActions = uiState.quickActions,
+                            onQuickActionClick = onQuickActionClick,
+                            onItemClick = onSearchItemClick,
+                            onItemLongClick = onSearchItemLongClick,
+                            hapticEngine = hapticEngine,
+                        )
+                    },
+                    bottomBannerContent = run {
+                        val activeSetupPrompt = uiState.homeSetupPrompt?.takeIf { !inSearch && !isImeVisible }
+                        val activeRatingVariant = (ratingPromptCopyVariantOverride ?: collectedRatingVariant)
+                            ?.takeIf { !inSearch && !isImeVisible && activeSetupPrompt == null }
+                        when {
+                            activeSetupPrompt != null -> {
+                                {
+                                    HomeNextStepCallout(
+                                        promptKind = activeSetupPrompt,
+                                        onActivate = { kind ->
+                                            diagnosticTapTracker.reset()
+                                            hapticEngine.rotaryDetent()
+                                            onActivateHomeSetupPrompt(kind)
+                                        },
+                                        onDismiss = {
+                                            diagnosticTapTracker.reset()
+                                            hapticEngine.rotaryDetent()
+                                            viewModel.dismissHomeSetupPrompt()
+                                            ratingPromptController?.onSetupPromptDismissed()
+                                        },
+                                    )
+                                }
                             }
-                            currentOnOpenSettings()
-                        },
-                    ),
-                statusText = effectiveStatusText,
-                activeProfiles = uiState.activeProfiles,
-                hasCapabilityIssues = uiState.capabilityIssues.isNotEmpty(),
-                onCapabilityFaultClick = {
-                    diagnosticTapTracker.reset()
-                    showCapabilityFaultSheet = true
-                },
-                showDialerIcon = uiState.generalSettings.showDialerIcon && !inSearch && !isImeVisible,
-                onDialerClick = {
-                    diagnosticTapTracker.reset()
-                    hapticEngine.rotaryDetent()
-                    val launched = appLauncher.launchDialer()
-                    if (launched) {
-                        resetSearchAndHideIme()
-                    }
-                },
-                showHelpIcon = uiState.generalSettings.showHelpIcon && !inSearch && !isImeVisible,
-                onHelpClick = {
-                    diagnosticTapTracker.reset()
-                    hapticEngine.rotaryDetent()
-                    showHelpSheet = true
-                },
-                showSettingsIcon = uiState.generalSettings.showSettingsIcon &&
-                    !uiState.isSettingsLocked &&
-                    !inSearch &&
-                    !isImeVisible,
-                onSettingsClick = {
-                    diagnosticTapTracker.reset()
-                    hapticEngine.rotaryDetent()
-                    if (!currentHasSeenFirstRunHint) {
-                        viewModel.markFirstRunHintSeen()
-                    }
-                    currentOnOpenSettings()
-                },
-                contentTopSpacing = 24.dp,
-                onTimeTick = {
-                    antiMetricsRepository?.refreshForCurrentDate()
-                    viewModel.refreshScheduleEvaluation()
-                },
-                secondaryPaneContent = {
-                    DryToastSearchListPane(
+                            activeRatingVariant != null -> {
+                                {
+                                    HomeRatingCallout(
+                                        copyVariantIndex = activeRatingVariant,
+                                        onRateTapped = {
+                                            diagnosticTapTracker.reset()
+                                            hapticEngine.rotaryDetent()
+                                            ratingPromptController?.markDismissedOrRated()
+                                            if (onRateOnPlay != null) {
+                                                onRateOnPlay()
+                                            } else {
+                                                com.garan.drytoast.ui.settings.PlayStoreIntentFactory
+                                                    .launchRateOnPlay(context)
+                                            }
+                                        },
+                                        onDismiss = {
+                                            diagnosticTapTracker.reset()
+                                            hapticEngine.rotaryDetent()
+                                            ratingPromptController?.markDismissedOrRated()
+                                            onDismissRatingPrompt?.invoke()
+                                        },
+                                    )
+                                }
+                            }
+                            else -> null
+                        }
+                    },
+                ) {
+                    DryToastSearchInputBar(
                         query = uiState.query,
+                        onQueryChange = viewModel::onQueryChanged,
                         results = uiState.results,
-                        listState = searchListState,
-                        quickActions = uiState.quickActions,
-                        onQuickActionClick = onQuickActionClick,
                         onItemClick = onSearchItemClick,
-                        onItemLongClick = onSearchItemLongClick,
+                        isSearchActive = inSearch,
+                        onActivateSearch = viewModel::activateSearch,
                         hapticEngine = hapticEngine,
                     )
-                },
-                bottomBannerContent = run {
-                    val activeSetupPrompt = uiState.homeSetupPrompt?.takeIf { !inSearch && !isImeVisible }
-                    val activeRatingVariant = (ratingPromptCopyVariantOverride ?: collectedRatingVariant)
-                        ?.takeIf { !inSearch && !isImeVisible && activeSetupPrompt == null }
-                    when {
-                        activeSetupPrompt != null -> {
-                            {
-                                HomeNextStepCallout(
-                                    promptKind = activeSetupPrompt,
-                                    onActivate = { kind ->
-                                        diagnosticTapTracker.reset()
-                                        hapticEngine.rotaryDetent()
-                                        onActivateHomeSetupPrompt(kind)
-                                    },
-                                    onDismiss = {
-                                        diagnosticTapTracker.reset()
-                                        hapticEngine.rotaryDetent()
-                                        viewModel.dismissHomeSetupPrompt()
-                                        ratingPromptController?.onSetupPromptDismissed()
-                                    },
-                                )
-                            }
-                        }
-                        activeRatingVariant != null -> {
-                            {
-                                HomeRatingCallout(
-                                    copyVariantIndex = activeRatingVariant,
-                                    onRateTapped = {
-                                        diagnosticTapTracker.reset()
-                                        hapticEngine.rotaryDetent()
-                                        ratingPromptController?.markDismissedOrRated()
-                                        if (onRateOnPlay != null) {
-                                            onRateOnPlay()
-                                        } else {
-                                            com.garan.drytoast.ui.settings.PlayStoreIntentFactory
-                                                .launchRateOnPlay(context)
-                                        }
-                                    },
-                                    onDismiss = {
-                                        diagnosticTapTracker.reset()
-                                        hapticEngine.rotaryDetent()
-                                        ratingPromptController?.markDismissedOrRated()
-                                        onDismissRatingPrompt?.invoke()
-                                    },
-                                )
-                            }
-                        }
-                        else -> null
-                    }
-                },
-            ) {
-                DryToastSearchInputBar(
-                    query = uiState.query,
-                    onQueryChange = viewModel::onQueryChanged,
-                    results = uiState.results,
-                    onItemClick = onSearchItemClick,
-                    isSearchActive = inSearch,
-                    onActivateSearch = viewModel::activateSearch,
-                    hapticEngine = hapticEngine,
-                )
+                }
             }
 
             if (showCapabilityFaultSheet && uiState.capabilityIssues.isNotEmpty()) {

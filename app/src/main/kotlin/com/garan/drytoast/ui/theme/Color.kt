@@ -107,3 +107,205 @@ fun profileBaseColor(colorIndex: Int): Color {
     val normalizedIndex = ((colorIndex % size) + size) % size
     return ProfileColorPalette[normalizedIndex]
 }
+
+/**
+ * Low-saturation instrument tint colour tokens for [com.garan.drytoast.core.model.ThemeTint].
+ * All pairs maintain WCAG AAA primary contrast (>= 12:1) and AA+ secondary contrast (>= 4.5:1).
+ */
+internal data class InstrumentTintPalette(
+    val background: Color,
+    val ink: Color,
+    val mutedInk: Color,
+    val subtleInk: Color,
+    val surfaceVariant: Color,
+    val surfaceContainerLow: Color,
+    val surfaceContainer: Color,
+    val surfaceContainerHigh: Color,
+    val surfaceContainerHighest: Color,
+    val outline: Color,
+    val outlineVariant: Color,
+    val error: Color,
+    val errorContainer: Color,
+    val swatchGround: Color,
+    val swatchInk: Color,
+)
+
+internal val ToastDarkPalette = InstrumentTintPalette(
+    background = Color(0xFF140E0A),
+    ink = Color(0xFFF5EFE7),
+    mutedInk = Color(0xFFD2C6B8),
+    subtleInk = Color(0xFFB2A394),
+    surfaceVariant = Color(0xFF281E17),
+    surfaceContainerLow = Color(0xFF1A120D),
+    surfaceContainer = Color(0xFF201711),
+    surfaceContainerHigh = Color(0xFF261B14),
+    surfaceContainerHighest = Color(0xFF2C2018),
+    outline = Color(0xFF5E4B3E),
+    outlineVariant = Color(0xFF3A2C22),
+    error = Color(0xFFEBE0D4),
+    errorContainer = Color(0xFF2C2018),
+    swatchGround = Color(0xFF241913),
+    swatchInk = Color(0xFFF5EFE7),
+)
+
+internal val ToastLightPalette = InstrumentTintPalette(
+    background = Color(0xFFF6F0E6),
+    ink = Color(0xFF100B08),
+    mutedInk = Color(0xFF33271E),
+    subtleInk = Color(0xFF524539),
+    surfaceVariant = Color(0xFFE5DACB),
+    surfaceContainerLow = Color(0xFFF1EAE0),
+    surfaceContainer = Color(0xFFECE3D6),
+    surfaceContainerHigh = Color(0xFFE5DACB),
+    surfaceContainerHighest = Color(0xFFDDD2C2),
+    outline = Color(0xFF6E5E4E),
+    outlineVariant = Color(0xFFCBBBA5),
+    error = Color(0xFF1C140E),
+    errorContainer = Color(0xFFE5DACB),
+    swatchGround = Color(0xFFF4ECDF),
+    swatchInk = Color(0xFF1C140E),
+)
+
+internal val AquaDarkPalette = InstrumentTintPalette(
+    background = Color(0xFF081215),
+    ink = Color(0xFFE8F4F6),
+    mutedInk = Color(0xFFBED4D8),
+    subtleInk = Color(0xFF96B0B5),
+    surfaceVariant = Color(0xFF16272C),
+    surfaceContainerLow = Color(0xFF0D181C),
+    surfaceContainer = Color(0xFF121F24),
+    surfaceContainerHigh = Color(0xFF16262B),
+    surfaceContainerHighest = Color(0xFF1B2D33),
+    outline = Color(0xFF3F5B63),
+    outlineVariant = Color(0xFF243940),
+    error = Color(0xFFDCECEF),
+    errorContainer = Color(0xFF1B2D33),
+    swatchGround = Color(0xFF11252B),
+    swatchInk = Color(0xFFE8F4F6),
+)
+
+internal val AquaLightPalette = InstrumentTintPalette(
+    background = Color(0xFFEFF6F7),
+    ink = Color(0xFF091518),
+    mutedInk = Color(0xFF1E3338),
+    subtleInk = Color(0xFF3F565B),
+    surfaceVariant = Color(0xFFD9E7EA),
+    surfaceContainerLow = Color(0xFFE9F2F4),
+    surfaceContainer = Color(0xFFE1ECEE),
+    surfaceContainerHigh = Color(0xFFD9E7EA),
+    surfaceContainerHighest = Color(0xFFD0E0E3),
+    outline = Color(0xFF526A6F),
+    outlineVariant = Color(0xFFB1C7CB),
+    error = Color(0xFF102226),
+    errorContainer = Color(0xFFD9E7EA),
+    swatchGround = Color(0xFFE9F4F6),
+    swatchInk = Color(0xFF0D2126),
+)
+
+internal val SageDarkPalette = InstrumentTintPalette(
+    background = Color(0xFF0A130D),
+    ink = Color(0xFFEAF3EC),
+    mutedInk = Color(0xFFC0D4C4),
+    subtleInk = Color(0xFF98B09D),
+    surfaceVariant = Color(0xFF19291E),
+    surfaceContainerLow = Color(0xFF0F1912),
+    surfaceContainer = Color(0xFF142018),
+    surfaceContainerHigh = Color(0xFF18271D),
+    surfaceContainerHighest = Color(0xFF1D2E23),
+    outline = Color(0xFF425D4A),
+    outlineVariant = Color(0xFF263B2D),
+    error = Color(0xFFDFECE2),
+    errorContainer = Color(0xFF1D2E23),
+    swatchGround = Color(0xFF14261B),
+    swatchInk = Color(0xFFEAF3EC),
+)
+
+internal val SageLightPalette = InstrumentTintPalette(
+    background = Color(0xFFF1F5F0),
+    ink = Color(0xFF0B150E),
+    mutedInk = Color(0xFF213325),
+    subtleInk = Color(0xFF435747),
+    surfaceVariant = Color(0xFFDBE6DA),
+    surfaceContainerLow = Color(0xFFEBF0EA),
+    surfaceContainer = Color(0xFFE3EAE2),
+    surfaceContainerHigh = Color(0xFFDBE6DA),
+    surfaceContainerHighest = Color(0xFFD2DED1),
+    outline = Color(0xFF566A5A),
+    outlineVariant = Color(0xFFB5C6B6),
+    error = Color(0xFF121F16),
+    errorContainer = Color(0xFFDBE6DA),
+    swatchGround = Color(0xFFECF3EB),
+    swatchInk = Color(0xFF122417),
+)
+
+internal val AmberDarkPalette = InstrumentTintPalette(
+    background = Color(0xFF151008),
+    ink = Color(0xFFF7EEDB),
+    mutedInk = Color(0xFFD6C7A9),
+    subtleInk = Color(0xFFB8A787),
+    surfaceVariant = Color(0xFF2A2112),
+    surfaceContainerLow = Color(0xFF1B150B),
+    surfaceContainer = Color(0xFF221A0E),
+    surfaceContainerHigh = Color(0xFF281F11),
+    surfaceContainerHighest = Color(0xFF2E2414),
+    outline = Color(0xFF635031),
+    outlineVariant = Color(0xFF3E311D),
+    error = Color(0xFFEDE1C7),
+    errorContainer = Color(0xFF2E2414),
+    swatchGround = Color(0xFF291F0F),
+    swatchInk = Color(0xFFF7EEDB),
+)
+
+internal val AmberLightPalette = InstrumentTintPalette(
+    background = Color(0xFFF8F3E6),
+    ink = Color(0xFF120E06),
+    mutedInk = Color(0xFF352B18),
+    subtleInk = Color(0xFF564933),
+    surfaceVariant = Color(0xFFE7DEC9),
+    surfaceContainerLow = Color(0xFFF3EDE0),
+    surfaceContainer = Color(0xFFEDE5D4),
+    surfaceContainerHigh = Color(0xFFE7DEC9),
+    surfaceContainerHighest = Color(0xFFDFD5BE),
+    outline = Color(0xFF6F6046),
+    outlineVariant = Color(0xFFCDC0A3),
+    error = Color(0xFF20190C),
+    errorContainer = Color(0xFFE7DEC9),
+    swatchGround = Color(0xFFF7F0DF),
+    swatchInk = Color(0xFF241B0D),
+)
+
+internal val DuskDarkPalette = InstrumentTintPalette(
+    background = Color(0xFF120C15),
+    ink = Color(0xFFF3EEF8),
+    mutedInk = Color(0xFFCEC3D8),
+    subtleInk = Color(0xFFAC9EB9),
+    surfaceVariant = Color(0xFF251B2C),
+    surfaceContainerLow = Color(0xFF18101C),
+    surfaceContainer = Color(0xFF1E1423),
+    surfaceContainerHigh = Color(0xFF24192A),
+    surfaceContainerHighest = Color(0xFF2A1E31),
+    outline = Color(0xFF584664),
+    outlineVariant = Color(0xFF362840),
+    error = Color(0xFFE8E0F0),
+    errorContainer = Color(0xFF2A1E31),
+    swatchGround = Color(0xFF23182A),
+    swatchInk = Color(0xFFF3EEF8),
+)
+
+internal val DuskLightPalette = InstrumentTintPalette(
+    background = Color(0xFFF5F1F7),
+    ink = Color(0xFF100A14),
+    mutedInk = Color(0xFF2F2337),
+    subtleInk = Color(0xFF4E4158),
+    surfaceVariant = Color(0xFFE1D8E7),
+    surfaceContainerLow = Color(0xFFEFEAF3),
+    surfaceContainer = Color(0xFFE8E1EE),
+    surfaceContainerHigh = Color(0xFFE1D8E7),
+    surfaceContainerHighest = Color(0xFFD9CFE0),
+    outline = Color(0xFF675872),
+    outlineVariant = Color(0xFFC2B4CC),
+    error = Color(0xFF1B1221),
+    errorContainer = Color(0xFFE1D8E7),
+    swatchGround = Color(0xFFF1EBF5),
+    swatchInk = Color(0xFF1D1324),
+)

@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -51,6 +52,7 @@ import com.garan.drytoast.core.model.LocationFix
 import com.garan.drytoast.core.model.NfcTagRegistrationResult
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.ThemeTint
 import com.garan.drytoast.core.model.TriggerRule
 import com.garan.drytoast.core.port.HapticEngine
 import java.util.UUID
@@ -71,9 +73,10 @@ fun ProfileRulesEditorSheet(
     onUseCurrentLocation: ((onLocationResolved: (LocationFix) -> Unit) -> Unit)?,
     onOpenMapApp: (LocationFix?) -> Unit,
     onSaveTrigger: (SavedTrigger) -> Unit,
-    onSaveProfileRules: (name: String, rules: List<TriggerRule>) -> Unit,
+    onSaveProfileRules: (name: String, rules: List<TriggerRule>, themeTintOverride: ThemeTint?) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    initialThemeTintOverride: ThemeTint? = null,
     onRegisterNfcScanListener: (((String) -> Unit)?) -> Unit = {},
     onRegisterNfcRegistrationListener: (((NfcTagRegistrationResult) -> Unit)?) -> Unit = {},
     reservedBreakGlassTagUid: String? = null,
@@ -81,6 +84,10 @@ fun ProfileRulesEditorSheet(
     val sheetState = rememberRestorableModalBottomSheetState()
     var profileName by rememberSaveable { mutableStateOf(initialName) }
     var rules by rememberSaveable(stateSaver = TriggerRuleListSaver) { mutableStateOf(initialRules) }
+    var selectedTintOverrideName by rememberSaveable { mutableStateOf(initialThemeTintOverride?.name) }
+    val selectedTintOverride = selectedTintOverrideName?.let { raw ->
+        runCatching { ThemeTint.valueOf(raw) }.getOrNull()
+    }
 
     var sessionTriggers by remember { mutableStateOf<Map<String, SavedTrigger>>(emptyMap()) }
     val triggersById = remember(savedTriggers, sessionTriggers) {
@@ -286,6 +293,24 @@ fun ProfileRulesEditorSheet(
 
             Spacer(modifier = Modifier.height(20.dp))
 
+            Text(
+                text = stringResource(R.string.profile_tint_override_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            ThemeTintSwatchRow(
+                selectedTint = selectedTintOverride,
+                darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f,
+                includeInherit = true,
+                onSelectTint = { tint ->
+                    hapticEngine.rotaryDetent()
+                    selectedTintOverrideName = tint?.name
+                },
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
@@ -304,7 +329,7 @@ fun ProfileRulesEditorSheet(
                             ?.let { triggersById[it]?.name }
                             ?: defaultProfileName
                         val resolvedName = profileName.trim().ifBlank { fallbackName }
-                        onSaveProfileRules(resolvedName, rules)
+                        onSaveProfileRules(resolvedName, rules, selectedTintOverride)
                     },
                     shape = RoundedCornerShape(4.dp),
                     modifier = Modifier.testTag(ProfilesTestTags.PROFILE_EDITOR_SAVE_BUTTON),

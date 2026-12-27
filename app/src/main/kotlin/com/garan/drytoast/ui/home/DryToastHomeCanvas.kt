@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -513,7 +514,15 @@ fun DryToastHomeCanvas(
 
                         CompositionLocalProvider(LocalHomeCanvasCompact provides isCompactHeader) {
                             content()
-                            secondaryPaneContent?.invoke()
+                            if (secondaryPaneContent != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                ) {
+                                    secondaryPaneContent()
+                                }
+                            }
                         }
                     }
 

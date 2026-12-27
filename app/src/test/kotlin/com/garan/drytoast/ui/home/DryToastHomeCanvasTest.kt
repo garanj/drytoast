@@ -543,4 +543,51 @@ class DryToastHomeCanvasTest {
             ),
         ).isFalse()
     }
+
+    @Test
+    fun quickActionRow_honoursShowQuickActionNumbersAndEndAlignmentMirroring() {
+        val sampleItem = com.garan.drytoast.ui.search.QuickActionUiItem(
+            slotNumber = 1,
+            component = com.garan.drytoast.core.model.ComponentKey("com.example.msg", "Main", 0L),
+            label = "Messages",
+            accessState = com.garan.drytoast.core.model.AppAccessState.Direct,
+        )
+        var appearance by mutableStateOf(
+            HomeAppearanceSpec(
+                alignment = com.garan.drytoast.core.model.HomeTextAlignment.START,
+                showQuickActionNumbers = true,
+            ),
+        )
+
+        composeTestRule.setContent {
+            DryToastTheme {
+                CompositionLocalProvider(LocalHomeAppearance provides appearance) {
+                    com.garan.drytoast.ui.search.QuickActionRow(
+                        item = sampleItem,
+                        onClick = {},
+                    )
+                }
+            }
+        }
+
+        // Default START alignment places "01" to the left of "Messages"
+        val startSlotLeft = composeTestRule.onNodeWithText("01", useUnmergedTree = true).getUnclippedBoundsInRoot().left
+        val startLabelLeft = composeTestRule.onNodeWithText("Messages", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot().left
+        assertThat(startSlotLeft).isLessThan(startLabelLeft)
+
+        // END alignment mirrors "01" to the right of "Messages"
+        appearance = appearance.copy(alignment = com.garan.drytoast.core.model.HomeTextAlignment.END)
+        composeTestRule.waitForIdle()
+        val endSlotLeft = composeTestRule.onNodeWithText("01", useUnmergedTree = true).getUnclippedBoundsInRoot().left
+        val endLabelLeft = composeTestRule.onNodeWithText("Messages", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot().left
+        assertThat(endSlotLeft).isGreaterThan(endLabelLeft)
+
+        // Disabling showQuickActionNumbers removes "01" completely
+        appearance = appearance.copy(showQuickActionNumbers = false)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("01", useUnmergedTree = true).assertDoesNotExist()
+        composeTestRule.onNodeWithText("Messages", useUnmergedTree = true).assertIsDisplayed()
+    }
 }

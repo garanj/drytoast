@@ -18,6 +18,9 @@ sealed interface DryToastRoute : NavKey {
     data object Settings : DryToastRoute
 
     @Serializable
+    data object Appearance : DryToastRoute
+
+    @Serializable
     data object HardenedMode : DryToastRoute
 
     @Serializable

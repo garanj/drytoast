@@ -54,17 +54,24 @@ internal fun StandardHomeHeader(
     hasCapabilityIssues: Boolean,
     onCapabilityFaultClick: () -> Unit,
 ) {
+    val appearance = LocalHomeAppearance.current
+    val horizontalAlignment = appearance.toHorizontalAlignment()
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(HOME_HEADER_STANDARD_TEST_TAG),
+        horizontalAlignment = horizontalAlignment,
     ) {
         Spacer(modifier = Modifier.height(12.dp))
 
         // Digital clock with tabular figures and zero padding
+        val baseDisplayLarge = MaterialTheme.typography.displayLarge
+        val clockTextStyle = remember(baseDisplayLarge, appearance.typeface) {
+            appearance.applyToHeaderStyle(baseDisplayLarge)
+        }
         Text(
             text = displayTime,
-            style = MaterialTheme.typography.displayLarge,
+            style = clockTextStyle,
             color = MaterialTheme.colorScheme.onBackground,
         )
 
@@ -72,8 +79,8 @@ internal fun StandardHomeHeader(
 
         // Ambient calendar date
         val baseHeadlineSmall = MaterialTheme.typography.headlineSmall
-        val dateTextStyle = remember(baseHeadlineSmall) {
-            baseHeadlineSmall.copy(textDirection = TextDirection.Content)
+        val dateTextStyle = remember(baseHeadlineSmall, appearance.typeface) {
+            appearance.applyToHeaderStyle(baseHeadlineSmall).copy(textDirection = TextDirection.Content)
         }
         Text(
             text = displayDate,

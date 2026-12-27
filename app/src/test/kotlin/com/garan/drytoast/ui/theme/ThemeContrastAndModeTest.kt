@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.core.graphics.ColorUtils
 import com.garan.drytoast.core.model.ThemeMode
+import com.garan.drytoast.core.model.ThemeTint
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Rule
@@ -109,6 +110,33 @@ class ThemeContrastAndModeTest {
         assertThat(DarkColorScheme.background).isEqualTo(AmoledBlack)
         assertThat(LightColorScheme.background).isEqualTo(PaperWhite)
         assertThat(LightColorScheme.onBackground).isEqualTo(InkBlack)
+    }
+
+    @Test
+    fun allInstrumentTintSchemes_satisfyWcagContrastInBothDarkAndLightModes() {
+        for (tint in ThemeTint.entries) {
+            val darkScheme = colorSchemeFor(darkTheme = true, themeTint = tint)
+            val lightScheme = colorSchemeFor(darkTheme = false, themeTint = tint)
+
+            assertSchemeMeetsContrastAndEInkRules(
+                scheme = darkScheme,
+                label = "${tint.name}_DARK",
+                minOutlineContrast = 2.0,
+            )
+            assertSchemeMeetsContrastAndEInkRules(
+                scheme = lightScheme,
+                label = "${tint.name}_LIGHT",
+                minOutlineContrast = 3.0,
+            )
+            if (tint != ThemeTint.NEUTRAL) {
+                assertWithMessage("${tint.name}_DARK should differ from pure OLED black")
+                    .that(darkScheme.background)
+                    .isNotEqualTo(AmoledBlack)
+                assertWithMessage("${tint.name}_LIGHT should differ from pure white")
+                    .that(lightScheme.background)
+                    .isNotEqualTo(PaperWhite)
+            }
+        }
     }
 
     @Test

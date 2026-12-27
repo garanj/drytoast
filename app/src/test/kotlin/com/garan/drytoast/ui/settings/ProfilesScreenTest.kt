@@ -787,7 +787,7 @@ class ProfilesScreenTest {
                     onUseCurrentLocation = null,
                     onOpenMapApp = {},
                     onSaveTrigger = {},
-                    onSaveProfileRules = { _, _ -> },
+                    onSaveProfileRules = { _, _, _ -> },
                     onDismiss = {},
                 )
             }

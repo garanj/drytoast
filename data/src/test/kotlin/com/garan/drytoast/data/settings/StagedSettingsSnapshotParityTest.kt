@@ -13,6 +13,11 @@ import com.garan.drytoast.core.model.DayOfWeek
 import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.FrictionChoice
 import com.garan.drytoast.core.model.GeneralSettings
+import com.garan.drytoast.core.model.HomeTextAlignment
+import com.garan.drytoast.core.model.HomeTextScale
+import com.garan.drytoast.core.model.HomeTextWeight
+import com.garan.drytoast.core.model.HomeTypeface
+import com.garan.drytoast.core.model.HomeVerticalAnchor
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.ProfileDefaultRule
 import com.garan.drytoast.core.model.ProfileTrigger
@@ -23,6 +28,7 @@ import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.ScheduleTrigger
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.ThemeMode
+import com.garan.drytoast.core.model.ThemeTint
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.TimeWindow
 import com.garan.drytoast.core.model.TriggerRule
@@ -135,6 +141,7 @@ class StagedSettingsSnapshotParityTest {
             defaultRule = ProfileDefaultRule.GUARD_ALL,
             frictionOverride = FrictionChoice.CARET_TRACING,
             colorIndex = 4,
+            themeTintOverride = ThemeTint.AQUA,
         )
         return StagedSettingsSnapshot(
             general = GeneralSettings(
@@ -153,6 +160,14 @@ class StagedSettingsSnapshotParityTest {
                 breakGlassTagUid = "04:AA:BB:CC:DD",
                 breakGlassDurationMinutes = 60,
                 themeMode = ThemeMode.LIGHT,
+                themeTint = ThemeTint.TOAST,
+                homeTextAlignment = HomeTextAlignment.END,
+                homeVerticalAnchor = HomeVerticalAnchor.BOTTOM,
+                homeTextScale = HomeTextScale.LARGE,
+                homeTypeface = HomeTypeface.MONO,
+                homeTextWeight = HomeTextWeight.BOLD,
+                homeTextItalic = true,
+                showQuickActionNumbers = false,
             ),
             baseProfile = BaseProfileSettings(
                 defaultFriction = FrictionChoice.RANDOM,

@@ -13,6 +13,11 @@ import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.FrictionChoice
 import com.garan.drytoast.core.model.GeneralSettings
+import com.garan.drytoast.core.model.HomeTextAlignment
+import com.garan.drytoast.core.model.HomeTextScale
+import com.garan.drytoast.core.model.HomeTextWeight
+import com.garan.drytoast.core.model.HomeTypeface
+import com.garan.drytoast.core.model.HomeVerticalAnchor
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
@@ -22,6 +27,7 @@ import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.ThemeMode
+import com.garan.drytoast.core.model.ThemeTint
 import com.garan.drytoast.core.restrictions.RestrictionsJson
 import com.garan.drytoast.core.settings.PersistedSettingsState
 import com.garan.drytoast.core.settings.SettingsNormalizer
@@ -53,6 +59,14 @@ internal object SettingsPreferenceKeys {
     val BREAK_GLASS_TAG_UID = stringPreferencesKey("break_glass_tag_uid")
     val BREAK_GLASS_DURATION_MINUTES = intPreferencesKey("break_glass_duration_minutes")
     val THEME_MODE = stringPreferencesKey("theme_mode")
+    val THEME_TINT = stringPreferencesKey("theme_tint")
+    val HOME_TEXT_ALIGNMENT = stringPreferencesKey("home_text_alignment")
+    val HOME_VERTICAL_ANCHOR = stringPreferencesKey("home_vertical_anchor")
+    val HOME_TEXT_SCALE = stringPreferencesKey("home_text_scale")
+    val HOME_TYPEFACE = stringPreferencesKey("home_typeface")
+    val HOME_TEXT_WEIGHT = stringPreferencesKey("home_text_weight")
+    val HOME_TEXT_ITALIC = booleanPreferencesKey("home_text_italic")
+    val SHOW_QUICK_ACTION_NUMBERS = booleanPreferencesKey("show_quick_action_numbers")
     val BREAK_GLASS_UNTIL_EPOCH_MILLIS = longPreferencesKey("break_glass_until_epoch_millis")
     val DEFAULT_FRICTION = stringPreferencesKey("default_friction")
     val QUICK_ACTIONS = stringPreferencesKey("quick_actions")
@@ -225,6 +239,30 @@ internal class DataStoreSettingsMapper {
         if (prevGen.themeMode != nextGen.themeMode) {
             prefs[SettingsPreferenceKeys.THEME_MODE] = nextGen.themeMode.name
         }
+        if (prevGen.themeTint != nextGen.themeTint) {
+            prefs[SettingsPreferenceKeys.THEME_TINT] = nextGen.themeTint.name
+        }
+        if (prevGen.homeTextAlignment != nextGen.homeTextAlignment) {
+            prefs[SettingsPreferenceKeys.HOME_TEXT_ALIGNMENT] = nextGen.homeTextAlignment.name
+        }
+        if (prevGen.homeVerticalAnchor != nextGen.homeVerticalAnchor) {
+            prefs[SettingsPreferenceKeys.HOME_VERTICAL_ANCHOR] = nextGen.homeVerticalAnchor.name
+        }
+        if (prevGen.homeTextScale != nextGen.homeTextScale) {
+            prefs[SettingsPreferenceKeys.HOME_TEXT_SCALE] = nextGen.homeTextScale.name
+        }
+        if (prevGen.homeTypeface != nextGen.homeTypeface) {
+            prefs[SettingsPreferenceKeys.HOME_TYPEFACE] = nextGen.homeTypeface.name
+        }
+        if (prevGen.homeTextWeight != nextGen.homeTextWeight) {
+            prefs[SettingsPreferenceKeys.HOME_TEXT_WEIGHT] = nextGen.homeTextWeight.name
+        }
+        if (prevGen.homeTextItalic != nextGen.homeTextItalic) {
+            prefs[SettingsPreferenceKeys.HOME_TEXT_ITALIC] = nextGen.homeTextItalic
+        }
+        if (prevGen.showQuickActionNumbers != nextGen.showQuickActionNumbers) {
+            prefs[SettingsPreferenceKeys.SHOW_QUICK_ACTION_NUMBERS] = nextGen.showQuickActionNumbers
+        }
 
         if (prevSettings.baseProfile.defaultFriction != nextSettings.baseProfile.defaultFriction) {
             prefs[SettingsPreferenceKeys.DEFAULT_FRICTION] = nextSettings.baseProfile.defaultFriction.name
@@ -378,6 +416,26 @@ internal class DataStoreSettingsMapper {
                 themeMode = prefs[SettingsPreferenceKeys.THEME_MODE]?.let { raw ->
                     runCatching { ThemeMode.valueOf(raw) }.getOrNull()
                 } ?: ThemeMode.DARK,
+                themeTint = prefs[SettingsPreferenceKeys.THEME_TINT]?.let { raw ->
+                    runCatching { ThemeTint.valueOf(raw) }.getOrNull()
+                } ?: ThemeTint.NEUTRAL,
+                homeTextAlignment = prefs[SettingsPreferenceKeys.HOME_TEXT_ALIGNMENT]?.let { raw ->
+                    runCatching { HomeTextAlignment.valueOf(raw) }.getOrNull()
+                } ?: HomeTextAlignment.START,
+                homeVerticalAnchor = prefs[SettingsPreferenceKeys.HOME_VERTICAL_ANCHOR]?.let { raw ->
+                    runCatching { HomeVerticalAnchor.valueOf(raw) }.getOrNull()
+                } ?: HomeVerticalAnchor.TOP,
+                homeTextScale = prefs[SettingsPreferenceKeys.HOME_TEXT_SCALE]?.let { raw ->
+                    runCatching { HomeTextScale.valueOf(raw) }.getOrNull()
+                } ?: HomeTextScale.MEDIUM,
+                homeTypeface = prefs[SettingsPreferenceKeys.HOME_TYPEFACE]?.let { raw ->
+                    runCatching { HomeTypeface.valueOf(raw) }.getOrNull()
+                } ?: HomeTypeface.SANS,
+                homeTextWeight = prefs[SettingsPreferenceKeys.HOME_TEXT_WEIGHT]?.let { raw ->
+                    runCatching { HomeTextWeight.valueOf(raw) }.getOrNull()
+                } ?: HomeTextWeight.REGULAR,
+                homeTextItalic = prefs[SettingsPreferenceKeys.HOME_TEXT_ITALIC] ?: false,
+                showQuickActionNumbers = prefs[SettingsPreferenceKeys.SHOW_QUICK_ACTION_NUMBERS] ?: true,
             ).let(SettingsNormalizer::normalizeGeneral)
         }.getOrElse { GeneralSettings() }
 

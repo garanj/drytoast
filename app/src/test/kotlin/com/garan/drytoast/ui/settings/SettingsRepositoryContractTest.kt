@@ -398,6 +398,59 @@ abstract class SettingsRepositoryContractTest {
     }
 
     @Test
+    fun appearanceSettingsAndProfileTintOverride_applyImmediatelyAndRespectSettingsLock() = runTest(testDispatcher) {
+        repository.updateGeneralSettings(GeneralSettings(requireRebootForSettingsChange = true))
+
+        repository.transformGeneralSettings {
+            it.copy(
+                themeTint = com.garan.drytoast.core.model.ThemeTint.TOAST,
+                homeTextAlignment = com.garan.drytoast.core.model.HomeTextAlignment.END,
+                homeVerticalAnchor = com.garan.drytoast.core.model.HomeVerticalAnchor.BOTTOM,
+                homeTextScale = com.garan.drytoast.core.model.HomeTextScale.LARGE,
+                homeTypeface = com.garan.drytoast.core.model.HomeTypeface.MONO,
+                homeTextWeight = com.garan.drytoast.core.model.HomeTextWeight.BOLD,
+                homeTextItalic = true,
+                showQuickActionNumbers = false,
+            )
+        }
+        val afterEdit = repository.getSettings()
+        assertThat(afterEdit.hasPendingRebootChanges).isFalse()
+        assertThat(afterEdit.general.themeTint).isEqualTo(com.garan.drytoast.core.model.ThemeTint.TOAST)
+        assertThat(afterEdit.general.homeTextAlignment)
+            .isEqualTo(com.garan.drytoast.core.model.HomeTextAlignment.END)
+        assertThat(afterEdit.general.homeVerticalAnchor)
+            .isEqualTo(com.garan.drytoast.core.model.HomeVerticalAnchor.BOTTOM)
+        assertThat(afterEdit.general.homeTextScale)
+            .isEqualTo(com.garan.drytoast.core.model.HomeTextScale.LARGE)
+        assertThat(afterEdit.general.homeTypeface)
+            .isEqualTo(com.garan.drytoast.core.model.HomeTypeface.MONO)
+        assertThat(afterEdit.general.homeTextWeight)
+            .isEqualTo(com.garan.drytoast.core.model.HomeTextWeight.BOLD)
+        assertThat(afterEdit.general.homeTextItalic).isTrue()
+        assertThat(afterEdit.general.showQuickActionNumbers).isFalse()
+
+        // Settings Lock rejects appearance mutations
+        repository.setSettingsLocked(true)
+        repository.transformGeneralSettings { it.withDefaultAppearance() }
+        assertThat(repository.getSettings().general.themeTint)
+            .isEqualTo(com.garan.drytoast.core.model.ThemeTint.TOAST)
+        repository.setSettingsLocked(false)
+
+        // Profile themeTintOverride persists cleanly
+        val work = CustomProfile(
+            id = "work-tint",
+            name = "Work",
+            priority = 0,
+            themeTintOverride = com.garan.drytoast.core.model.ThemeTint.AQUA,
+        )
+        repository.saveCustomProfile(work)
+        val storedProfile = repository.getSettings().editableSnapshot.customProfiles
+            .firstOrNull { it.id == "work-tint" }
+        assertThat(storedProfile?.themeTintOverride)
+            .isEqualTo(com.garan.drytoast.core.model.ThemeTint.AQUA)
+    }
+
+    @Test
     fun removeApps_preservesAssignmentsAndEnabledState_acrossLiveAndShadow_whilePruningQuickActions() =
         runTest(testDispatcher) {
             val instagramComp = ComponentKey("com.instagram.android", "MainActivity", 0L)

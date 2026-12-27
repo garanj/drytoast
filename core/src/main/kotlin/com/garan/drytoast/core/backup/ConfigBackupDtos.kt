@@ -9,6 +9,11 @@ import com.garan.drytoast.core.model.FrictionChoice
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.GeoTrigger
 import com.garan.drytoast.core.model.GeoTriggerMode
+import com.garan.drytoast.core.model.HomeTextAlignment
+import com.garan.drytoast.core.model.HomeTextScale
+import com.garan.drytoast.core.model.HomeTextWeight
+import com.garan.drytoast.core.model.HomeTypeface
+import com.garan.drytoast.core.model.HomeVerticalAnchor
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.NfcTagEntry
 import com.garan.drytoast.core.model.NfcTrigger
@@ -19,6 +24,7 @@ import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.ScheduleTrigger
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.ThemeMode
+import com.garan.drytoast.core.model.ThemeTint
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.TimeWindow
 import com.garan.drytoast.core.model.TriggerRule
@@ -74,6 +80,14 @@ internal data class GeneralSettingsDto(
     val breakGlassTagUid: String? = null,
     val breakGlassDurationMinutes: Int = GeneralSettings.DEFAULT_BREAK_GLASS_DURATION_MINUTES,
     val themeMode: String = ThemeMode.DARK.name,
+    val themeTint: String = ThemeTint.NEUTRAL.name,
+    val homeTextAlignment: String = HomeTextAlignment.START.name,
+    val homeVerticalAnchor: String = HomeVerticalAnchor.TOP.name,
+    val homeTextScale: String = HomeTextScale.MEDIUM.name,
+    val homeTypeface: String = HomeTypeface.SANS.name,
+    val homeTextWeight: String = HomeTextWeight.REGULAR.name,
+    val homeTextItalic: Boolean = false,
+    val showQuickActionNumbers: Boolean = true,
 )
 
 @Serializable
@@ -108,6 +122,7 @@ internal data class CustomProfileDto(
     val defaultRule: String = ProfileDefaultRule.FALLTHROUGH.name,
     val frictionOverride: String? = null,
     val colorIndex: Int = 0,
+    val themeTintOverride: String? = null,
 )
 
 @Serializable
@@ -151,6 +166,14 @@ internal fun StagedSettingsSnapshot.toDto(): ConfigPayloadDto = ConfigPayloadDto
         breakGlassTagUid = general.normalizedBreakGlassTagUid(),
         breakGlassDurationMinutes = general.breakGlassDurationMinutes,
         themeMode = general.themeMode.name,
+        themeTint = general.themeTint.name,
+        homeTextAlignment = general.homeTextAlignment.name,
+        homeVerticalAnchor = general.homeVerticalAnchor.name,
+        homeTextScale = general.homeTextScale.name,
+        homeTypeface = general.homeTypeface.name,
+        homeTextWeight = general.homeTextWeight.name,
+        homeTextItalic = general.homeTextItalic,
+        showQuickActionNumbers = general.showQuickActionNumbers,
     ),
     baseProfile = BaseProfileDto(
         defaultFriction = baseProfile.defaultFriction.name,
@@ -186,6 +209,7 @@ internal fun StagedSettingsSnapshot.toDto(): ConfigPayloadDto = ConfigPayloadDto
             defaultRule = profile.defaultRule.name,
             frictionOverride = profile.frictionOverride?.name,
             colorIndex = profile.colorIndex,
+            themeTintOverride = profile.themeTintOverride?.name,
         )
     },
     savedTriggers = savedTriggers.map { saved ->
@@ -307,6 +331,9 @@ internal fun ConfigPayloadDto.toDomain(): StagedSettingsSnapshot {
         val frictionOverride = dto.frictionOverride?.let {
             parseEnum<FrictionChoice>(it, "profile '$trimmedId'.frictionOverride")
         }
+        val themeTintOverride = dto.themeTintOverride?.let {
+            parseEnum<ThemeTint>(it, "profile '$trimmedId'.themeTintOverride")
+        }
         CustomProfile(
             id = trimmedId,
             name = dto.name.trim(),
@@ -319,6 +346,7 @@ internal fun ConfigPayloadDto.toDomain(): StagedSettingsSnapshot {
             defaultRule = defaultRule,
             frictionOverride = frictionOverride,
             colorIndex = dto.colorIndex,
+            themeTintOverride = themeTintOverride,
         )
     }
 
@@ -370,6 +398,12 @@ private fun GeneralSettingsDto.toDomain(): GeneralSettings {
         NfcTagEntry.normalizeUid(raw).takeIf { it.isNotBlank() }
     }
     val parsedThemeMode = parseEnum<ThemeMode>(themeMode, "general.themeMode")
+    val parsedThemeTint = parseEnum<ThemeTint>(themeTint, "general.themeTint")
+    val parsedAlignment = parseEnum<HomeTextAlignment>(homeTextAlignment, "general.homeTextAlignment")
+    val parsedAnchor = parseEnum<HomeVerticalAnchor>(homeVerticalAnchor, "general.homeVerticalAnchor")
+    val parsedScale = parseEnum<HomeTextScale>(homeTextScale, "general.homeTextScale")
+    val parsedTypeface = parseEnum<HomeTypeface>(homeTypeface, "general.homeTypeface")
+    val parsedWeight = parseEnum<HomeTextWeight>(homeTextWeight, "general.homeTextWeight")
     return GeneralSettings(
         showUnlocks = showUnlocks,
         showRest = showRest,
@@ -386,6 +420,14 @@ private fun GeneralSettingsDto.toDomain(): GeneralSettings {
         breakGlassTagUid = normalizedBreakGlass,
         breakGlassDurationMinutes = breakGlassDurationMinutes,
         themeMode = parsedThemeMode,
+        themeTint = parsedThemeTint,
+        homeTextAlignment = parsedAlignment,
+        homeVerticalAnchor = parsedAnchor,
+        homeTextScale = parsedScale,
+        homeTypeface = parsedTypeface,
+        homeTextWeight = parsedWeight,
+        homeTextItalic = homeTextItalic,
+        showQuickActionNumbers = showQuickActionNumbers,
     )
 }
 

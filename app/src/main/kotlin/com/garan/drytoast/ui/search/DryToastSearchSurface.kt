@@ -67,6 +67,7 @@ import com.garan.drytoast.core.port.NoOpHapticEngine
 import com.garan.drytoast.core.search.MatchType
 import com.garan.drytoast.core.search.SearchItem
 import com.garan.drytoast.core.search.SearchResult
+import com.garan.drytoast.ui.home.LocalHomeAppearance
 import com.garan.drytoast.ui.home.LocalHomeCanvasCompact
 import com.garan.drytoast.ui.home.LocalHomeLandscapeSplitPane
 import com.garan.drytoast.ui.motion.DryToastMotion
@@ -309,6 +310,7 @@ internal fun DryToastSearchListPane(
 ) {
     val isCompact = LocalHomeCanvasCompact.current
     val isLandscapeSplit = LocalHomeLandscapeSplitPane.current
+    val appearance = LocalHomeAppearance.current
     val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
     val baseLabelSmall = MaterialTheme.typography.labelSmall
     val emptyStateTextStyle = remember(baseLabelSmall) {
@@ -318,7 +320,11 @@ internal fun DryToastSearchListPane(
         )
     }
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    val anchorQuickActions = query.isBlank() && quickActions.isNotEmpty() && !isLandscapeSplit
+    Column(
+        modifier = if (anchorQuickActions) modifier.fillMaxSize() else modifier.fillMaxWidth(),
+        verticalArrangement = if (anchorQuickActions) appearance.toVerticalArrangement() else Arrangement.Top,
+    ) {
         // Quick Actions (visible strictly when search query is blank)
         AnimatedVisibility(
             visible = query.isBlank() && quickActions.isNotEmpty(),

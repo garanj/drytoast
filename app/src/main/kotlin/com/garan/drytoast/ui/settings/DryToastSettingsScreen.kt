@@ -57,6 +57,7 @@ object SettingsTestTags {
     const val THEME_MODE_LIGHT = "settings_theme_mode_light"
     const val THEME_MODE_SYSTEM = "settings_theme_mode_system"
     const val NAV_PROFILES = "settings_nav_profiles"
+    const val NAV_APPEARANCE = "settings_nav_appearance"
     const val NAV_CONFIGURE_APPS = "settings_nav_configure_apps"
     const val NAV_MANAGED_APPS = "settings_nav_managed_apps"
     const val NAV_URL_LISTS = "settings_nav_url_lists"
@@ -118,6 +119,7 @@ fun DryToastSettingsScreen(
     onRemoveQuickAction: (ComponentKey) -> Unit,
     modifier: Modifier = Modifier,
     onNavigateToProfiles: () -> Unit = {},
+    onNavigateToAppearance: () -> Unit = {},
     onNavigateToHardenedMode: () -> Unit = {},
     onNavigateToBreakGlass: () -> Unit = {},
     onNavigateToManagedApps: () -> Unit = {},
@@ -335,6 +337,23 @@ fun DryToastSettingsScreen(
                 // SECTION 3: GENERAL
                 item(key = "header_general") {
                     SettingsSectionHeader(title = stringResource(R.string.section_general))
+                }
+
+                item(key = "nav_appearance") {
+                    val appearanceSummary = stringResource(
+                        R.string.appearance_nav_summary,
+                        themeTintLabel(uiState.general.themeTint),
+                        homeTypefaceLabel(uiState.general.homeTypeface),
+                        homeAlignmentLabel(uiState.general.homeTextAlignment),
+                    )
+                    SettingsMasterNavItem(
+                        headline = stringResource(R.string.appearance_title),
+                        summary = appearanceSummary,
+                        isMasterPane = isMasterPane,
+                        isSelected = isMasterPane && selectedDetail == SettingsDetailSection.APPEARANCE,
+                        testTag = SettingsTestTags.NAV_APPEARANCE,
+                        onClick = onNavigateToAppearance,
+                    )
                 }
 
                 item(key = "selector_theme_mode") {

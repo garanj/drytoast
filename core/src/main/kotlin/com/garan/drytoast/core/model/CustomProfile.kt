@@ -31,6 +31,7 @@ enum class ProfileDefaultRule {
  * @property defaultRule Fallback behavior for apps omitted from [appAssignments]. Defaults to [ProfileDefaultRule.FALLTHROUGH].
  * @property frictionOverride Optional profile-wide friction override for guarded apps in this profile.
  * @property colorIndex Index into the profile color palette assigned when the profile is created.
+ * @property themeTintOverride Optional subtle [ThemeTint] override applied across the app while this profile is active.
  */
 data class CustomProfile(
     val id: String,
@@ -44,6 +45,7 @@ data class CustomProfile(
     val defaultRule: ProfileDefaultRule = ProfileDefaultRule.FALLTHROUGH,
     val frictionOverride: FrictionChoice? = null,
     val colorIndex: Int = 0,
+    val themeTintOverride: ThemeTint? = null,
 ) {
     init {
         require(id.isNotBlank()) { "Profile id must not be blank" }

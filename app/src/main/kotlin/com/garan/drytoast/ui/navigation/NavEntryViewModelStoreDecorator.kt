@@ -39,6 +39,7 @@ internal fun createSettingsViewModelFactory(container: DryToastAppContainer): Vi
 
 internal fun NavKey.isSettingsGraphRoute(): Boolean = when (this) {
     is DryToastRoute.Settings,
+    is DryToastRoute.Appearance,
     is DryToastRoute.ConfigureApps,
     is DryToastRoute.Profiles,
     is DryToastRoute.HardenedMode,

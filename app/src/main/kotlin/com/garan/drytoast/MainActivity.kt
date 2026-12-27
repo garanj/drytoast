@@ -27,6 +27,7 @@ import com.garan.drytoast.core.model.DayOfWeek
 import com.garan.drytoast.core.model.LocationFix
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.TimeOfDay
+import com.garan.drytoast.core.model.resolveEffectiveThemeTint
 import com.garan.drytoast.core.port.ClockSource
 import com.garan.drytoast.core.port.LocalDayTime
 import com.garan.drytoast.core.search.ActionCandidate
@@ -533,16 +534,16 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val themeMode by container.themeModeFlow.collectAsStateWithLifecycle()
-            val useDarkTheme = shouldUseDarkTheme(themeMode)
-            var appliedUseDark by remember { mutableStateOf(initialUseDark) }
-            LaunchedEffect(useDarkTheme) {
-                if (useDarkTheme != appliedUseDark) {
-                    appliedUseDark = useDarkTheme
-                    applyEdgeToEdgeSystemBars(useDarkTheme)
-                    applyWindowDecorBackground(useDarkTheme)
-                }
+            val searchUiState by searchViewModel.uiState.collectAsStateWithLifecycle()
+            val effectiveThemeTint = remember(searchUiState.generalSettings.themeTint, searchUiState.activeProfiles) {
+                resolveEffectiveThemeTint(searchUiState.generalSettings.themeTint, searchUiState.activeProfiles)
             }
-            DryToastTheme(darkTheme = useDarkTheme) {
+            val useDarkTheme = shouldUseDarkTheme(themeMode)
+            LaunchedEffect(useDarkTheme, effectiveThemeTint) {
+                applyEdgeToEdgeSystemBars(useDarkTheme)
+                applyWindowDecorBackground(useDarkTheme, effectiveThemeTint)
+            }
+            DryToastTheme(darkTheme = useDarkTheme, themeTint = effectiveThemeTint) {
                 val resetTrigger by homeIntentResetCounter
                 val pendingDeepLink by pendingDeepLinkTarget
                 val onboardingInitialPage by debugOnboardingInitialPage

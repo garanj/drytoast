@@ -1938,4 +1938,40 @@ class DryToastScreenshotTest {
         }
         verifyAndArchiveSnapshot("home_rating_callout_light_eink.png")
     }
+
+    @Test
+    fun snapshotAppearanceEditorToastDark() {
+        val sampleQuickActions = listOf(
+            com.garan.drytoast.core.model.InstalledApp(ComponentKey("com.example.messages", "Main", 0L), "Messages"),
+            com.garan.drytoast.core.model.InstalledApp(ComponentKey("com.example.calendar", "Main", 0L), "Calendar"),
+            com.garan.drytoast.core.model.InstalledApp(ComponentKey("com.example.notes", "Main", 0L), "Notes"),
+            com.garan.drytoast.core.model.InstalledApp(ComponentKey("com.example.camera", "Main", 0L), "Camera"),
+        )
+        composeTestRule.setContent {
+            DryToastTheme(
+                darkTheme = true,
+                themeTint = com.garan.drytoast.core.model.ThemeTint.TOAST,
+            ) {
+                com.garan.drytoast.ui.settings.AppearanceEditorScreen(
+                    general = com.garan.drytoast.core.model.GeneralSettings(
+                        themeMode = com.garan.drytoast.core.model.ThemeMode.DARK,
+                        themeTint = com.garan.drytoast.core.model.ThemeTint.TOAST,
+                    ),
+                    quickActions = sampleQuickActions,
+                    onUpdateThemeMode = {},
+                    onUpdateThemeTint = {},
+                    onUpdateAlignment = {},
+                    onUpdateVerticalAnchor = {},
+                    onUpdateTextScale = {},
+                    onUpdateTypeface = {},
+                    onUpdateTextWeight = {},
+                    onUpdateItalic = {},
+                    onUpdateShowQuickActionNumbers = {},
+                    onResetAppearance = {},
+                    onBack = {},
+                )
+            }
+        }
+        verifyAndArchiveSnapshot("appearance_editor_toast_dark.png")
+    }
 }
