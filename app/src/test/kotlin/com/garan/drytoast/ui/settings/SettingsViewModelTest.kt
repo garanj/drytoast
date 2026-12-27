@@ -69,8 +69,9 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertThat(state.general.showUnlocks).isTrue()
-        assertThat(state.general.showRest).isTrue()
+        assertThat(state.general.showUnlocks).isFalse()
+        assertThat(state.general.showRest).isFalse()
+        assertThat(state.general.showHomeDividers).isFalse()
         assertThat(state.general.showDialerIcon).isTrue()
         assertThat(state.general.showHelpIcon).isTrue()
         assertThat(state.general.showSettingsIcon).isTrue()
@@ -260,7 +261,7 @@ class SettingsViewModelTest {
             assertThat(viewModel.uiState.value.hasPendingRebootChanges).isFalse()
 
             // Perform multi-step edits: toggle showUnlocks AND add a quick action AND stage disabling requireReboot
-            viewModel.updateShowUnlocks(false)
+            viewModel.updateShowUnlocks(true)
             advanceUntilIdle()
             viewModel.addQuickAction(chromeApp)
             advanceUntilIdle()
@@ -270,13 +271,13 @@ class SettingsViewModelTest {
             val stagedUi = viewModel.uiState.value
             assertThat(stagedUi.hasPendingRebootChanges).isTrue()
             assertThat(stagedUi.isRequireRebootActiveOnLive).isTrue()
-            assertThat(stagedUi.general.showUnlocks).isFalse()
+            assertThat(stagedUi.general.showUnlocks).isTrue()
             assertThat(stagedUi.general.requireRebootForSettingsChange).isFalse()
             assertThat(stagedUi.baseProfile.quickActions).containsExactly(chromeApp)
 
             // Active live settings in repository remain untouched until reboot
             val liveSettings = fakeRepository.getSettings()
-            assertThat(liveSettings.general.showUnlocks).isTrue()
+            assertThat(liveSettings.general.showUnlocks).isFalse()
             assertThat(liveSettings.general.requireRebootForSettingsChange).isTrue()
             assertThat(liveSettings.baseProfile.quickActions).isEmpty()
 
@@ -285,12 +286,12 @@ class SettingsViewModelTest {
             advanceUntilIdle()
             val afterDiscard = viewModel.uiState.value
             assertThat(afterDiscard.hasPendingRebootChanges).isFalse()
-            assertThat(afterDiscard.general.showUnlocks).isTrue()
+            assertThat(afterDiscard.general.showUnlocks).isFalse()
             assertThat(afterDiscard.general.requireRebootForSettingsChange).isTrue()
             assertThat(afterDiscard.baseProfile.quickActions).isEmpty()
 
             // Stage again and promote on boot
-            viewModel.updateShowRest(false)
+            viewModel.updateShowRest(true)
             advanceUntilIdle()
             assertThat(viewModel.uiState.value.hasPendingRebootChanges).isTrue()
             fakeRepository.promotePendingSettingsOnBoot()
@@ -298,8 +299,8 @@ class SettingsViewModelTest {
 
             val afterBoot = viewModel.uiState.value
             assertThat(afterBoot.hasPendingRebootChanges).isFalse()
-            assertThat(afterBoot.general.showRest).isFalse()
-            assertThat(fakeRepository.getSettings().general.showRest).isFalse()
+            assertThat(afterBoot.general.showRest).isTrue()
+            assertThat(fakeRepository.getSettings().general.showRest).isTrue()
         }
 
     @Test

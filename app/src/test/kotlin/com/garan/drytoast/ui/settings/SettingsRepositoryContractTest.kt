@@ -1139,7 +1139,7 @@ abstract class SettingsRepositoryContractTest {
             // Preserved across importConfiguration and discardPendingChanges
             repository.setSettingsLocked(false)
             repository.updateGeneralSettings(
-                afterTransform.general.copy(showUnlocks = false),
+                afterTransform.general.copy(showUnlocks = true),
             )
             assertThat(repository.getSettings().hasPendingRebootChanges).isTrue()
             repository.discardPendingChanges()
