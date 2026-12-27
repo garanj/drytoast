@@ -67,6 +67,7 @@ internal object SettingsPreferenceKeys {
     val HOME_TEXT_WEIGHT = stringPreferencesKey("home_text_weight")
     val HOME_TEXT_ITALIC = booleanPreferencesKey("home_text_italic")
     val SHOW_QUICK_ACTION_NUMBERS = booleanPreferencesKey("show_quick_action_numbers")
+    val SHOW_HOME_DIVIDERS = booleanPreferencesKey("show_home_dividers")
     val BREAK_GLASS_UNTIL_EPOCH_MILLIS = longPreferencesKey("break_glass_until_epoch_millis")
     val DEFAULT_FRICTION = stringPreferencesKey("default_friction")
     val QUICK_ACTIONS = stringPreferencesKey("quick_actions")
@@ -263,6 +264,9 @@ internal class DataStoreSettingsMapper {
         if (prevGen.showQuickActionNumbers != nextGen.showQuickActionNumbers) {
             prefs[SettingsPreferenceKeys.SHOW_QUICK_ACTION_NUMBERS] = nextGen.showQuickActionNumbers
         }
+        if (prevGen.showHomeDividers != nextGen.showHomeDividers) {
+            prefs[SettingsPreferenceKeys.SHOW_HOME_DIVIDERS] = nextGen.showHomeDividers
+        }
 
         if (prevSettings.baseProfile.defaultFriction != nextSettings.baseProfile.defaultFriction) {
             prefs[SettingsPreferenceKeys.DEFAULT_FRICTION] = nextSettings.baseProfile.defaultFriction.name
@@ -391,8 +395,8 @@ internal class DataStoreSettingsMapper {
     private fun readLiveSettingsOnly(prefs: Preferences): DryToastSettings {
         val general = runCatching {
             GeneralSettings(
-                showUnlocks = prefs[SettingsPreferenceKeys.SHOW_UNLOCKS] ?: true,
-                showRest = prefs[SettingsPreferenceKeys.SHOW_REST] ?: true,
+                showUnlocks = prefs[SettingsPreferenceKeys.SHOW_UNLOCKS] ?: false,
+                showRest = prefs[SettingsPreferenceKeys.SHOW_REST] ?: false,
                 showDialerIcon = prefs[SettingsPreferenceKeys.SHOW_DIALER_ICON] ?: true,
                 showHelpIcon = prefs[SettingsPreferenceKeys.SHOW_HELP_ICON] ?: true,
                 showSettingsIcon = prefs[SettingsPreferenceKeys.SHOW_SETTINGS_ICON] ?: true,
@@ -436,6 +440,7 @@ internal class DataStoreSettingsMapper {
                 } ?: HomeTextWeight.REGULAR,
                 homeTextItalic = prefs[SettingsPreferenceKeys.HOME_TEXT_ITALIC] ?: false,
                 showQuickActionNumbers = prefs[SettingsPreferenceKeys.SHOW_QUICK_ACTION_NUMBERS] ?: true,
+                showHomeDividers = prefs[SettingsPreferenceKeys.SHOW_HOME_DIVIDERS] ?: false,
             ).let(SettingsNormalizer::normalizeGeneral)
         }.getOrElse { GeneralSettings() }
 

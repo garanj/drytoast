@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import com.garan.drytoast.core.model.HomeTypeface
 import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.model.ThemeTint
 
@@ -239,6 +240,7 @@ fun ComponentActivity.applyWindowDecorBackground(useDarkTheme: Boolean, themeTin
 fun DryToastTheme(
     darkTheme: Boolean = true,
     themeTint: ThemeTint = ThemeTint.NEUTRAL,
+    typeface: HomeTypeface = HomeTypeface.SANS,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = colorSchemeFor(darkTheme, themeTint)
@@ -246,7 +248,7 @@ fun DryToastTheme(
     CompositionLocalProvider(LocalToasterSceneColors provides toasterColors) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = DryToastTypography,
+            typography = typographyFor(typeface),
             content = content,
         )
     }

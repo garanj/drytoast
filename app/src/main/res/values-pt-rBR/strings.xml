@@ -686,4 +686,6 @@
     <string name="style_italic">Itálico</string>
     <string name="profile_tint_override_label">SUBSTITUIR TONALIDADE</string>
     <string name="profile_tint_override_summary">Tonalidade: %1$s</string>
+    <string name="appearance_show_home_dividers">Mostrar linhas divisórias</string>
+    <string name="appearance_show_home_dividers_summary">Exibir linhas horizontais sutis na tela inicial</string>
 </resources>

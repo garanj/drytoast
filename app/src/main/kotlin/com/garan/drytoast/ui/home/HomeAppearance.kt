@@ -34,6 +34,7 @@ data class HomeAppearanceSpec(
     val textWeight: HomeTextWeight = HomeTextWeight.REGULAR,
     val italic: Boolean = false,
     val showQuickActionNumbers: Boolean = true,
+    val showDividers: Boolean = false,
 ) {
     fun toComposeFontFamily(): FontFamily = when (typeface) {
         HomeTypeface.SANS -> FontFamily.SansSerif
@@ -140,6 +141,7 @@ data class HomeAppearanceSpec(
             textWeight = general.homeTextWeight,
             italic = general.homeTextItalic,
             showQuickActionNumbers = general.showQuickActionNumbers,
+            showDividers = general.showHomeDividers,
         )
     }
 }

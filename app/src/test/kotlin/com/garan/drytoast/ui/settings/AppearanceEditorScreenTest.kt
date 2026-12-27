@@ -90,6 +90,7 @@ class AppearanceEditorScreenTest {
         var weight: HomeTextWeight? = null
         var italic: Boolean? = null
         var showNumbers: Boolean? = null
+        var showDividers: Boolean? = null
 
         composeRule.setContent {
             DryToastTheme(darkTheme = true) {
@@ -105,6 +106,7 @@ class AppearanceEditorScreenTest {
                     onUpdateTextWeight = { weight = it },
                     onUpdateItalic = { italic = it },
                     onUpdateShowQuickActionNumbers = { showNumbers = it },
+                    onUpdateShowHomeDividers = { showDividers = it },
                     onResetAppearance = {},
                     onBack = {},
                 )
@@ -145,5 +147,9 @@ class AppearanceEditorScreenTest {
         composeRule.onNodeWithTag(AppearanceEditorTestTags.SHOW_NUMBERS_TOGGLE)
             .performSemanticsAction(SemanticsActions.OnClick)
         assertThat(showNumbers).isEqualTo(false)
+
+        composeRule.onNodeWithTag(AppearanceEditorTestTags.SHOW_DIVIDERS_TOGGLE)
+            .performSemanticsAction(SemanticsActions.OnClick)
+        assertThat(showDividers).isEqualTo(true)
     }
 }

@@ -78,13 +78,14 @@ fun SearchResultRow(
             .padding(vertical = 12.dp)
     }
 
+    val appearance = LocalHomeAppearance.current
     val baseTitleMedium = MaterialTheme.typography.titleMedium
-    val primaryLabelTextStyle = remember(baseTitleMedium) {
-        baseTitleMedium.copy(textDirection = TextDirection.Content)
+    val primaryLabelTextStyle = remember(baseTitleMedium, appearance.typeface) {
+        appearance.applyToHeaderStyle(baseTitleMedium).copy(textDirection = TextDirection.Content)
     }
     val baseBodyLarge = MaterialTheme.typography.bodyLarge
-    val shortcutLabelTextStyle = remember(baseBodyLarge) {
-        baseBodyLarge.copy(textDirection = TextDirection.Content)
+    val shortcutLabelTextStyle = remember(baseBodyLarge, appearance.typeface) {
+        appearance.applyToHeaderStyle(baseBodyLarge).copy(textDirection = TextDirection.Content)
     }
 
     val colorScheme = MaterialTheme.colorScheme

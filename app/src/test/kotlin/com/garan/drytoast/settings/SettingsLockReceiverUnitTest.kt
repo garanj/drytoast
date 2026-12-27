@@ -49,15 +49,15 @@ class SettingsLockReceiverUnitTest {
         assertThat(fakeRepository.getSettings().isSettingsLocked).isTrue()
 
         // Attempt to mutate settings while locked -> rejected
-        fakeRepository.updateGeneralSettings(GeneralSettings(showUnlocks = false))
-        assertThat(fakeRepository.getSettings().general.showUnlocks).isTrue()
+        fakeRepository.updateGeneralSettings(GeneralSettings(showUnlocks = true))
+        assertThat(fakeRepository.getSettings().general.showUnlocks).isFalse()
 
         // Simulate `adb shell am broadcast -a com.garan.drytoast.action.UNLOCK_SETTINGS`
         receiver.onReceive(context, Intent(SettingsLockReceiver.ACTION_UNLOCK_SETTINGS))
         assertThat(fakeRepository.getSettings().isSettingsLocked).isFalse()
 
         // Mutations now succeed again
-        fakeRepository.updateGeneralSettings(GeneralSettings(showUnlocks = false))
-        assertThat(fakeRepository.getSettings().general.showUnlocks).isFalse()
+        fakeRepository.updateGeneralSettings(GeneralSettings(showUnlocks = true))
+        assertThat(fakeRepository.getSettings().general.showUnlocks).isTrue()
     }
 }

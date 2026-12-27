@@ -686,4 +686,6 @@
     <string name="style_italic">Cursiva</string>
     <string name="profile_tint_override_label">ANULACIÓN DE MATIZ</string>
     <string name="profile_tint_override_summary">Matiz: %1$s</string>
+    <string name="appearance_show_home_dividers">Mostrar líneas divisorias</string>
+    <string name="appearance_show_home_dividers_summary">Muestra sutiles líneas horizontales en la pantalla de inicio</string>
 </resources>

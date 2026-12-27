@@ -6,7 +6,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -547,8 +546,8 @@ class DryToastSettingsScreenTest {
     }
 
     @Test
-    fun themeSelector_displaysCurrentModeMeets48dpTouchTargetsAndInvokesCallback() {
-        val selectedModes = mutableListOf<ThemeMode>()
+    fun appearanceNavItem_displaysThemeSummaryAndHidesDuplicateInlineThemeSelector() {
+        var navigatedToAppearance = false
 
         composeRule.setContent {
             DryToastTheme {
@@ -559,40 +558,30 @@ class DryToastSettingsScreenTest {
                     ),
                     onBack = {},
                     onNavigateToConfigureApps = {},
+                    onNavigateToAppearance = { navigatedToAppearance = true },
                     onUpdateShowUnlocks = {},
                     onUpdateShowRest = {},
                     onUpdateRequireFullTyping = {},
                     onUpdateDefaultFriction = {},
                     onAddQuickAction = {},
                     onRemoveQuickAction = {},
-                    onUpdateThemeMode = { selectedModes.add(it) },
                 )
             }
         }
 
         composeRule.onNodeWithTag(SettingsTestTags.SETTINGS_LIST)
-            .performScrollToNode(hasTestTag(SettingsTestTags.TOGGLE_SHOW_DIALER_ICON))
+            .performScrollToNode(hasTestTag(SettingsTestTags.NAV_APPEARANCE))
 
-        val darkNode = composeRule.onNodeWithTag(SettingsTestTags.THEME_MODE_DARK)
-        val lightNode = composeRule.onNodeWithTag(SettingsTestTags.THEME_MODE_LIGHT)
-        val systemNode = composeRule.onNodeWithTag(SettingsTestTags.THEME_MODE_SYSTEM)
+        // Duplicate inline Dark/Light/System selector must not appear on main Settings
+        composeRule.onNodeWithTag(SettingsTestTags.THEME_MODE_DARK).assertDoesNotExist()
+        composeRule.onNodeWithTag(SettingsTestTags.THEME_MODE_LIGHT).assertDoesNotExist()
+        composeRule.onNodeWithTag(SettingsTestTags.THEME_MODE_SYSTEM).assertDoesNotExist()
 
-        darkNode.assertIsDisplayed()
-        lightNode.assertIsDisplayed()
-        lightNode.assertIsSelected()
-        systemNode.assertIsDisplayed()
+        composeRule.onNodeWithTag(SettingsTestTags.NAV_APPEARANCE)
+            .assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.OnClick)
 
-        // Enforce >= 48dp minimum touch target height on all three segmented options
-        with(composeRule.density) {
-            assertThat(darkNode.fetchSemanticsNode().boundsInRoot.height.toDp().value).isAtLeast(48f)
-            assertThat(lightNode.fetchSemanticsNode().boundsInRoot.height.toDp().value).isAtLeast(48f)
-            assertThat(systemNode.fetchSemanticsNode().boundsInRoot.height.toDp().value).isAtLeast(48f)
-        }
-
-        darkNode.performSemanticsAction(SemanticsActions.OnClick)
-        systemNode.performSemanticsAction(SemanticsActions.OnClick)
-
-        assertThat(selectedModes).containsExactly(ThemeMode.DARK, ThemeMode.SYSTEM).inOrder()
+        assertThat(navigatedToAppearance).isTrue()
     }
 
     @Test

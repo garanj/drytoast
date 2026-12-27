@@ -279,7 +279,7 @@ class HomeHelpBottomSheetTest {
         }
 
         repeat(9) {
-            composeTestRule.onNodeWithText("DRY TOAST").performClick()
+            composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         }
         composeTestRule.onNodeWithTag(HOME_HELP_BUTTON_TEST_TAG).performClick()
         composeTestRule.waitForIdle()
@@ -290,13 +290,13 @@ class HomeHelpBottomSheetTest {
         composeTestRule.waitForIdle()
 
         // 1 bare tap after closing Help sheet must NOT complete the earlier 9-tap streak
-        composeTestRule.onNodeWithText("DRY TOAST").performClick()
+        composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         composeTestRule.waitForIdle()
         assertThat(ShadowToast.getLatestToast()).isNull()
 
         // 9 more bare taps (10 fresh consecutive) triggers the diagnostic Toast
         repeat(9) {
-            composeTestRule.onNodeWithText("DRY TOAST").performClick()
+            composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         }
         composeTestRule.waitForIdle()
         assertThat(ShadowToast.getTextOfLatestToast())

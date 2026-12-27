@@ -37,6 +37,9 @@ class DryToastAntiMetricsInstrumentedTest {
         container.defaultLauncherOverrideForTesting = true
         kotlinx.coroutines.runBlocking {
             container.settingsRepository.setHasCompletedOnboarding(true)
+            container.settingsRepository.transformGeneralSettings {
+                it.copy(showUnlocks = true, showRest = true)
+            }
         }
     }
 

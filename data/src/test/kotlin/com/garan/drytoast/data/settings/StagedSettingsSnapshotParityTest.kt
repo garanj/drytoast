@@ -145,8 +145,8 @@ class StagedSettingsSnapshotParityTest {
         )
         return StagedSettingsSnapshot(
             general = GeneralSettings(
-                showUnlocks = false,
-                showRest = false,
+                showUnlocks = true,
+                showRest = true,
                 showDialerIcon = false,
                 showHelpIcon = false,
                 showSettingsIcon = false,
@@ -168,6 +168,7 @@ class StagedSettingsSnapshotParityTest {
                 homeTextWeight = HomeTextWeight.BOLD,
                 homeTextItalic = true,
                 showQuickActionNumbers = false,
+                showHomeDividers = true,
             ),
             baseProfile = BaseProfileSettings(
                 defaultFriction = FrictionChoice.RANDOM,

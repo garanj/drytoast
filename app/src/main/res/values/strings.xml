@@ -700,4 +700,6 @@
     <string name="style_italic">Italic</string>
     <string name="profile_tint_override_label">INSTRUMENT TINT OVERRIDE</string>
     <string name="profile_tint_override_summary">Tint: %1$s</string>
+    <string name="appearance_show_home_dividers">Show divider lines</string>
+    <string name="appearance_show_home_dividers_summary">Display subtle horizontal rules on the Home screen</string>
 </resources>

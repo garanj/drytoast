@@ -3,11 +3,14 @@ package com.garan.drytoast.ui.theme
 import android.content.res.Configuration
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.text.font.FontFamily
 import androidx.core.graphics.ColorUtils
+import com.garan.drytoast.core.model.HomeTypeface
 import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.model.ThemeTint
 import com.google.common.truth.Truth.assertThat
@@ -168,5 +171,42 @@ class ThemeContrastAndModeTest {
         assertThat(capturedScheme?.background).isEqualTo(PaperWhite)
         assertThat(capturedToasterColors).isEqualTo(LightToasterSceneColors)
         assertThat(capturedToasterColors?.primaryStroke).isEqualTo(InkBlack)
+    }
+
+    @Test
+    fun dryToastTheme_appliesSelectedTypefaceAppWideAndPreservesFontFeatures() {
+        val captured = mutableMapOf<HomeTypeface, Typography>()
+
+        composeRule.setContent {
+            for (typeface in HomeTypeface.entries) {
+                DryToastTheme(typeface = typeface) {
+                    captured[typeface] = MaterialTheme.typography
+                }
+            }
+        }
+
+        val expectedFamilies = mapOf(
+            HomeTypeface.SANS to FontFamily.Default,
+            HomeTypeface.MONO to FontFamily.Monospace,
+            HomeTypeface.SERIF to FontFamily.Serif,
+        )
+        for ((typeface, expectedFamily) in expectedFamilies) {
+            val typography = requireNotNull(captured[typeface])
+            assertWithMessage("$typeface displayLarge fontFamily")
+                .that(typography.displayLarge.fontFamily)
+                .isEqualTo(expectedFamily)
+            assertWithMessage("$typeface titleLarge fontFamily")
+                .that(typography.titleLarge.fontFamily)
+                .isEqualTo(expectedFamily)
+            assertWithMessage("$typeface bodyLarge fontFamily")
+                .that(typography.bodyLarge.fontFamily)
+                .isEqualTo(expectedFamily)
+            assertWithMessage("$typeface labelSmall fontFamily")
+                .that(typography.labelSmall.fontFamily)
+                .isEqualTo(expectedFamily)
+            assertWithMessage("$typeface preserves tabular/slashed-zero features")
+                .that(typography.bodyLarge.fontFeatureSettings)
+                .isEqualTo(DRY_TOAST_FONT_FEATURE_SETTINGS)
+        }
     }
 }

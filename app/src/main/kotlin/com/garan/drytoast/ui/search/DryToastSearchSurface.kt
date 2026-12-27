@@ -151,18 +151,34 @@ internal fun DryToastSearchInputBar(
     hapticEngine: HapticEngine = NoOpHapticEngine,
 ) {
     val isCompact = LocalHomeCanvasCompact.current
+    val appearance = LocalHomeAppearance.current
     val colorScheme = MaterialTheme.colorScheme
     val onSurfaceColor = colorScheme.onSurface
     val onSurfaceVariantColor = colorScheme.onSurfaceVariant
     val cursorBrush = remember(onSurfaceColor) { SolidColor(onSurfaceColor) }
     val layoutDirection = LocalLayoutDirection.current
     val inputTextAlign = if (layoutDirection == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
-    val baseBodyLarge = MaterialTheme.typography.bodyLarge
-    val placeholderTextStyle = remember(baseBodyLarge) {
-        baseBodyLarge.copy(textDirection = TextDirection.Content)
+    val idlePlaceholderAlign = appearance.toTextAlign(layoutDirection)
+    val idleBoxAlignment = when (appearance.alignment) {
+        com.garan.drytoast.core.model.HomeTextAlignment.START -> Alignment.CenterStart
+        com.garan.drytoast.core.model.HomeTextAlignment.CENTER -> Alignment.Center
+        com.garan.drytoast.core.model.HomeTextAlignment.END -> Alignment.CenterEnd
     }
-    val inputTextStyle = remember(baseBodyLarge, inputTextAlign, onSurfaceColor) {
-        baseBodyLarge.copy(
+    val baseBodyLarge = MaterialTheme.typography.bodyLarge
+    val placeholderTextStyle = remember(baseBodyLarge, appearance.typeface, idlePlaceholderAlign) {
+        appearance.applyToHeaderStyle(baseBodyLarge).copy(
+            textDirection = TextDirection.Content,
+            textAlign = idlePlaceholderAlign,
+        )
+    }
+    val activePlaceholderTextStyle = remember(baseBodyLarge, appearance.typeface, inputTextAlign) {
+        appearance.applyToHeaderStyle(baseBodyLarge).copy(
+            textDirection = TextDirection.Content,
+            textAlign = inputTextAlign,
+        )
+    }
+    val inputTextStyle = remember(baseBodyLarge, appearance.typeface, inputTextAlign, onSurfaceColor) {
+        appearance.applyToHeaderStyle(baseBodyLarge).copy(
             color = onSurfaceColor,
             textDirection = TextDirection.ContentOrLtr,
             textAlign = inputTextAlign,
@@ -193,7 +209,7 @@ internal fun DryToastSearchInputBar(
                             .defaultMinSize(minHeight = 48.dp)
                             .testTag(SEARCH_PLACEHOLDER_TEST_TAG)
                             .clickable(role = Role.Button, onClick = onActivateSearch),
-                        contentAlignment = Alignment.CenterStart,
+                        contentAlignment = idleBoxAlignment,
                     ) {
                         Text(
                             text = placeholderText,
@@ -273,7 +289,7 @@ internal fun DryToastSearchInputBar(
                                 if (query.isEmpty()) {
                                     Text(
                                         text = placeholderText,
-                                        style = placeholderTextStyle,
+                                        style = activePlaceholderTextStyle,
                                         color = onSurfaceVariantColor,
                                     )
                                 }
@@ -285,14 +301,15 @@ internal fun DryToastSearchInputBar(
             }
         }
 
-        Spacer(modifier = Modifier.height(if (isCompact) 0.dp else 2.dp))
-
-        // Hairline Shutter Wipe (1dp rule anchors transitions)
-        HorizontalDivider(
-            modifier = Modifier.fillMaxWidth(),
-            thickness = 1.dp,
-            color = colorScheme.outlineVariant,
-        )
+        // Hairline Shutter Wipe (1dp rule anchors active search transitions; optional on ambient home)
+        if (appearance.showDividers || isSearchActive || query.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(if (isCompact) 0.dp else 2.dp))
+            HorizontalDivider(
+                modifier = Modifier.fillMaxWidth(),
+                thickness = 1.dp,
+                color = colorScheme.outlineVariant,
+            )
+        }
     }
 }
 
@@ -302,6 +319,7 @@ internal fun DryToastSearchListPane(
     results: ImmutableList<SearchResult>,
     onItemClick: (SearchItem) -> Unit,
     modifier: Modifier = Modifier,
+    isSearchActive: Boolean = query.isNotEmpty(),
     onItemLongClick: ((SearchItem) -> Unit)? = null,
     hapticEngine: HapticEngine = NoOpHapticEngine,
     listState: LazyListState = rememberLazyListState(),
@@ -313,21 +331,22 @@ internal fun DryToastSearchListPane(
     val appearance = LocalHomeAppearance.current
     val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
     val baseLabelSmall = MaterialTheme.typography.labelSmall
-    val emptyStateTextStyle = remember(baseLabelSmall) {
-        baseLabelSmall.copy(
+    val emptyStateTextStyle = remember(baseLabelSmall, appearance.typeface) {
+        appearance.applyToHeaderStyle(baseLabelSmall).copy(
             letterSpacing = 1.5.sp,
             fontWeight = FontWeight.SemiBold,
         )
     }
 
-    val anchorQuickActions = query.isBlank() && quickActions.isNotEmpty() && !isLandscapeSplit
+    val showQuickActions = !isSearchActive && query.isBlank() && quickActions.isNotEmpty()
+    val anchorQuickActions = showQuickActions && !isLandscapeSplit
     Column(
         modifier = if (anchorQuickActions) modifier.fillMaxSize() else modifier.fillMaxWidth(),
         verticalArrangement = if (anchorQuickActions) appearance.toVerticalArrangement() else Arrangement.Top,
     ) {
-        // Quick Actions (visible strictly when search query is blank)
+        // Quick Actions (visible strictly when ambient home is at rest, preventing jump when IME opens)
         AnimatedVisibility(
-            visible = query.isBlank() && quickActions.isNotEmpty(),
+            visible = showQuickActions,
             enter = DryToastMotion.ResultRevealEnter,
             exit = DryToastMotion.ResultRevealExit,
         ) {

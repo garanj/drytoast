@@ -65,8 +65,8 @@ internal data class ConfigPayloadDto(
 
 @Serializable
 internal data class GeneralSettingsDto(
-    val showUnlocks: Boolean = true,
-    val showRest: Boolean = true,
+    val showUnlocks: Boolean = false,
+    val showRest: Boolean = false,
     val showDialerIcon: Boolean = true,
     val showHelpIcon: Boolean = true,
     val showSettingsIcon: Boolean = true,
@@ -88,6 +88,7 @@ internal data class GeneralSettingsDto(
     val homeTextWeight: String = HomeTextWeight.REGULAR.name,
     val homeTextItalic: Boolean = false,
     val showQuickActionNumbers: Boolean = true,
+    val showHomeDividers: Boolean = false,
 )
 
 @Serializable
@@ -174,6 +175,7 @@ internal fun StagedSettingsSnapshot.toDto(): ConfigPayloadDto = ConfigPayloadDto
         homeTextWeight = general.homeTextWeight.name,
         homeTextItalic = general.homeTextItalic,
         showQuickActionNumbers = general.showQuickActionNumbers,
+        showHomeDividers = general.showHomeDividers,
     ),
     baseProfile = BaseProfileDto(
         defaultFriction = baseProfile.defaultFriction.name,
@@ -428,6 +430,7 @@ private fun GeneralSettingsDto.toDomain(): GeneralSettings {
         homeTextWeight = parsedWeight,
         homeTextItalic = homeTextItalic,
         showQuickActionNumbers = showQuickActionNumbers,
+        showHomeDividers = showHomeDividers,
     )
 }
 

@@ -258,6 +258,7 @@ internal fun TypeAndLayoutControlDeck(
     onUpdateTextWeight: (HomeTextWeight) -> Unit,
     onUpdateItalic: (Boolean) -> Unit,
     onUpdateShowQuickActionNumbers: (Boolean) -> Unit,
+    onUpdateShowHomeDividers: (Boolean) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -427,6 +428,35 @@ internal fun TypeAndLayoutControlDeck(
             .fillMaxWidth()
             .clickable(role = Role.Switch) {
                 onUpdateShowQuickActionNumbers(!general.showQuickActionNumbers)
+            },
+    )
+
+    ListItem(
+        headlineContent = {
+            Text(
+                text = stringResource(R.string.appearance_show_home_dividers),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        },
+        supportingContent = {
+            Text(
+                text = stringResource(R.string.appearance_show_home_dividers_summary),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        trailingContent = {
+            Switch(
+                checked = general.showHomeDividers,
+                onCheckedChange = onUpdateShowHomeDividers,
+                modifier = Modifier.testTag(AppearanceEditorTestTags.SHOW_DIVIDERS_TOGGLE),
+            )
+        },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Switch) {
+                onUpdateShowHomeDividers(!general.showHomeDividers)
             },
     )
 }

@@ -67,8 +67,9 @@ class AndroidSettingsRepositoryTest {
     fun defaultSettings_matchesInitialSpecifications() = runTest(testDispatcher) {
         val settings = repository.getSettings()
 
-        assertThat(settings.general.showUnlocks).isTrue()
-        assertThat(settings.general.showRest).isTrue()
+        assertThat(settings.general.showUnlocks).isFalse()
+        assertThat(settings.general.showRest).isFalse()
+        assertThat(settings.general.showHomeDividers).isFalse()
         assertThat(settings.general.showDialerIcon).isTrue()
         assertThat(settings.general.showHelpIcon).isTrue()
         assertThat(settings.general.requireFullTypingOfGuardedApps).isFalse()
@@ -124,7 +125,7 @@ class AndroidSettingsRepositoryTest {
         repository.setHasSeenFirstRunHint(true)
         val settings = repository.getSettings()
         assertThat(settings.general.hasSeenFirstRunHint).isTrue()
-        assertThat(settings.general.showUnlocks).isTrue()
+        assertThat(settings.general.showUnlocks).isFalse()
     }
 
     @Test
@@ -666,14 +667,14 @@ class AndroidSettingsRepositoryTest {
             repository.updateGeneralSettings(
                 whileStaged.editableSnapshot.general.copy(
                     requireRebootForSettingsChange = false,
-                    showUnlocks = false,
+                    showUnlocks = true,
                 ),
             )
             val afterStagingDisable = repository.getSettings()
             assertThat(afterStagingDisable.general.requireRebootForSettingsChange).isTrue()
-            assertThat(afterStagingDisable.general.showUnlocks).isTrue()
+            assertThat(afterStagingDisable.general.showUnlocks).isFalse()
             assertThat(afterStagingDisable.editableSnapshot.general.requireRebootForSettingsChange).isFalse()
-            assertThat(afterStagingDisable.editableSnapshot.general.showUnlocks).isFalse()
+            assertThat(afterStagingDisable.editableSnapshot.general.showUnlocks).isTrue()
 
             // 4. Explicit promotion on boot applies shadow to live and clears pending flag
             val promoted = repository.promotePendingSettingsOnBoot()
@@ -681,7 +682,7 @@ class AndroidSettingsRepositoryTest {
             val afterBoot = repository.getSettings()
             assertThat(afterBoot.hasPendingRebootChanges).isFalse()
             assertThat(afterBoot.general.requireRebootForSettingsChange).isFalse()
-            assertThat(afterBoot.general.showUnlocks).isFalse()
+            assertThat(afterBoot.general.showUnlocks).isTrue()
             assertThat(afterBoot.baseProfile.defaultFriction).isEqualTo(FrictionChoice.DRAG_SORT)
             assertThat(afterBoot.baseProfile.appAssignments[socialKey]).isEqualTo(AppAssignment.Blocked)
         }
@@ -692,43 +693,43 @@ class AndroidSettingsRepositoryTest {
 
         // Stage a change to showUnlocks
         repository.updateGeneralSettings(
-            GeneralSettings(requireRebootForSettingsChange = true, showUnlocks = false),
+            GeneralSettings(requireRebootForSettingsChange = true, showUnlocks = true),
         )
         assertThat(repository.getSettings().hasPendingRebootChanges).isTrue()
 
         // Changing it back to match live automatically clears stagedShadow
         repository.updateGeneralSettings(
-            GeneralSettings(requireRebootForSettingsChange = true, showUnlocks = true),
+            GeneralSettings(requireRebootForSettingsChange = true, showUnlocks = false),
         )
         assertThat(repository.getSettings().hasPendingRebootChanges).isFalse()
         assertThat(repository.getSettings().stagedShadow).isNull()
 
         // Stage another change and discardPendingChanges()
         repository.updateGeneralSettings(
-            GeneralSettings(requireRebootForSettingsChange = true, showRest = false),
+            GeneralSettings(requireRebootForSettingsChange = true, showRest = true),
         )
         assertThat(repository.getSettings().hasPendingRebootChanges).isTrue()
         repository.discardPendingChanges()
         assertThat(repository.getSettings().hasPendingRebootChanges).isFalse()
-        assertThat(repository.getSettings().editableSnapshot.general.showRest).isTrue()
+        assertThat(repository.getSettings().editableSnapshot.general.showRest).isFalse()
     }
 
     @Test
     fun requireRebootForSettingsChange_bootCountIncrementAutoPromotesShadow() = runTest(testDispatcher) {
         repository.updateGeneralSettings(GeneralSettings(requireRebootForSettingsChange = true))
         repository.updateGeneralSettings(
-            GeneralSettings(requireRebootForSettingsChange = true, showUnlocks = false),
+            GeneralSettings(requireRebootForSettingsChange = true, showUnlocks = true),
         )
 
         // Same boot count (e.g., Force Stop and restart without reboot) -> still staged
         assertThat(repository.getSettings().hasPendingRebootChanges).isTrue()
-        assertThat(repository.getSettings().general.showUnlocks).isTrue()
+        assertThat(repository.getSettings().general.showUnlocks).isFalse()
 
         // Kernel boot count increments -> automatically promoted on read
         currentBootCount = 11
         val afterRebootRead = repository.getSettings()
         assertThat(afterRebootRead.hasPendingRebootChanges).isFalse()
-        assertThat(afterRebootRead.general.showUnlocks).isFalse()
+        assertThat(afterRebootRead.general.showUnlocks).isTrue()
     }
 
     @Test
@@ -738,7 +739,7 @@ class AndroidSettingsRepositoryTest {
             repository.setSettingsLocked(true)
             assertThat(repository.getSettings().isSettingsLocked).isTrue()
 
-            repository.updateGeneralSettings(GeneralSettings(showUnlocks = false))
+            repository.updateGeneralSettings(GeneralSettings(showUnlocks = true))
             repository.updateBaseProfile(
                 BaseProfileSettings(
                     defaultFriction = FrictionChoice.DRAG_SORT,
@@ -750,7 +751,7 @@ class AndroidSettingsRepositoryTest {
             )
 
             val lockedSettings = repository.getSettings()
-            assertThat(lockedSettings.general.showUnlocks).isTrue()
+            assertThat(lockedSettings.general.showUnlocks).isFalse()
             assertThat(lockedSettings.baseProfile.defaultFriction).isEqualTo(FrictionChoice.TYPED_INTENTION)
             assertThat(lockedSettings.baseProfile.appAssignments).isEmpty()
             assertThat(lockedSettings.customProfiles).isEmpty()
@@ -761,7 +762,7 @@ class AndroidSettingsRepositoryTest {
 
             repository.updateGeneralSettings(GeneralSettings(requireRebootForSettingsChange = true))
             repository.updateGeneralSettings(
-                GeneralSettings(requireRebootForSettingsChange = true, showUnlocks = false),
+                GeneralSettings(requireRebootForSettingsChange = true, showUnlocks = true),
             )
             assertThat(repository.getSettings().hasPendingRebootChanges).isTrue()
 
@@ -772,16 +773,16 @@ class AndroidSettingsRepositoryTest {
             repository.updateGeneralSettings(
                 GeneralSettings(
                     requireRebootForSettingsChange = true,
-                    showUnlocks = false,
-                    showRest = false,
+                    showUnlocks = true,
+                    showRest = true,
                 ),
             )
             repository.discardPendingChanges()
 
             val whileLockedWithShadow = repository.getSettings()
             assertThat(whileLockedWithShadow.hasPendingRebootChanges).isTrue()
-            assertThat(whileLockedWithShadow.editableSnapshot.general.showUnlocks).isFalse()
-            assertThat(whileLockedWithShadow.editableSnapshot.general.showRest).isTrue()
+            assertThat(whileLockedWithShadow.editableSnapshot.general.showUnlocks).isTrue()
+            assertThat(whileLockedWithShadow.editableSnapshot.general.showRest).isFalse()
 
             // Reboot promotes the pre-existing shadow even while settings remain locked
             val promoted = repository.promotePendingSettingsOnBoot()
@@ -789,7 +790,7 @@ class AndroidSettingsRepositoryTest {
             val afterBoot = repository.getSettings()
             assertThat(afterBoot.isSettingsLocked).isTrue()
             assertThat(afterBoot.hasPendingRebootChanges).isFalse()
-            assertThat(afterBoot.general.showUnlocks).isFalse()
+            assertThat(afterBoot.general.showUnlocks).isTrue()
         }
 
     @Test

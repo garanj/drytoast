@@ -209,14 +209,19 @@ private fun LandscapeSplitAmbientHeader(
     hasCapabilityIssues: Boolean,
     onCapabilityFaultClick: () -> Unit,
 ) {
+    val appearance = LocalHomeAppearance.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(HOME_HEADER_COMPACT_TEST_TAG),
     ) {
+        val baseDisplayMedium = MaterialTheme.typography.displayMedium
+        val clockStyle = remember(baseDisplayMedium, appearance.typeface) {
+            appearance.applyToHeaderStyle(baseDisplayMedium)
+        }
         Text(
             text = displayTime,
-            style = MaterialTheme.typography.displayMedium,
+            style = clockStyle,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
         )
@@ -224,8 +229,8 @@ private fun LandscapeSplitAmbientHeader(
         Spacer(modifier = Modifier.height(4.dp))
 
         val baseTitleMedium = MaterialTheme.typography.titleMedium
-        val dateTextStyle = remember(baseTitleMedium) {
-            baseTitleMedium.copy(textDirection = TextDirection.Content)
+        val dateTextStyle = remember(baseTitleMedium, appearance.typeface) {
+            appearance.applyToHeaderStyle(baseTitleMedium).copy(textDirection = TextDirection.Content)
         }
         Text(
             text = displayDate,
@@ -235,62 +240,67 @@ private fun LandscapeSplitAmbientHeader(
             overflow = TextOverflow.Ellipsis,
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        if (appearance.showDividers) {
+            Spacer(modifier = Modifier.height(12.dp))
 
-        HorizontalDivider(
-            modifier = Modifier.fillMaxWidth(),
-            thickness = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Layout(
-            modifier = Modifier.fillMaxWidth(),
-            content = {
-                Text(
-                    text = upperStatusText,
-                    style = statusTextStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                ProfileAndFaultBadgeCluster(
-                    activeProfiles = activeProfiles,
-                    hasCapabilityIssues = hasCapabilityIssues,
-                    onCapabilityFaultClick = onCapabilityFaultClick,
-                )
-
-                ActiveProfileSquareBadge(
-                    profile = SizerReferenceProfile,
-                    modifier = Modifier.clearAndSetSemantics {},
-                )
-            },
-        ) { measurables, constraints ->
-            val badgesPlaceable = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
-            val sizerHeight = if (badgesPlaceable.width == 0) {
-                measurables[2].measure(Constraints()).height
-            } else {
-                0
-            }
-            val badgeGapPx = if (badgesPlaceable.width > 0) 8.dp.roundToPx() else 0
-            val textMaxWidth = (constraints.maxWidth - badgesPlaceable.width - badgeGapPx).coerceAtLeast(0)
-            val textPlaceable = measurables[0].measure(
-                constraints.copy(minWidth = 0, minHeight = 0, maxWidth = textMaxWidth),
+            HorizontalDivider(
+                modifier = Modifier.fillMaxWidth(),
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
             )
+        }
 
-            val rowHeight = maxOf(textPlaceable.height, badgesPlaceable.height, sizerHeight)
-            layout(constraints.maxWidth, rowHeight) {
-                textPlaceable.placeRelative(
-                    x = 0,
-                    y = Alignment.CenterVertically.align(textPlaceable.height, rowHeight),
-                )
-                if (badgesPlaceable.width > 0) {
-                    badgesPlaceable.placeRelative(
-                        x = constraints.maxWidth - badgesPlaceable.width,
-                        y = Alignment.CenterVertically.align(badgesPlaceable.height, rowHeight),
+        val showStatusRow = upperStatusText.isNotBlank() || activeProfiles.isNotEmpty() || hasCapabilityIssues
+        if (showStatusRow) {
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Layout(
+                modifier = Modifier.fillMaxWidth(),
+                content = {
+                    Text(
+                        text = upperStatusText,
+                        style = statusTextStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+
+                    ProfileAndFaultBadgeCluster(
+                        activeProfiles = activeProfiles,
+                        hasCapabilityIssues = hasCapabilityIssues,
+                        onCapabilityFaultClick = onCapabilityFaultClick,
+                    )
+
+                    ActiveProfileSquareBadge(
+                        profile = SizerReferenceProfile,
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
+                },
+            ) { measurables, constraints ->
+                val badgesPlaceable = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
+                val sizerHeight = if (badgesPlaceable.width == 0) {
+                    measurables[2].measure(Constraints()).height
+                } else {
+                    0
+                }
+                val badgeGapPx = if (badgesPlaceable.width > 0) 8.dp.roundToPx() else 0
+                val textMaxWidth = (constraints.maxWidth - badgesPlaceable.width - badgeGapPx).coerceAtLeast(0)
+                val textPlaceable = measurables[0].measure(
+                    constraints.copy(minWidth = 0, minHeight = 0, maxWidth = textMaxWidth),
+                )
+
+                val rowHeight = maxOf(textPlaceable.height, badgesPlaceable.height, sizerHeight)
+                layout(constraints.maxWidth, rowHeight) {
+                    textPlaceable.placeRelative(
+                        x = 0,
+                        y = Alignment.CenterVertically.align(textPlaceable.height, rowHeight),
+                    )
+                    if (badgesPlaceable.width > 0) {
+                        badgesPlaceable.placeRelative(
+                            x = constraints.maxWidth - badgesPlaceable.width,
+                            y = Alignment.CenterVertically.align(badgesPlaceable.height, rowHeight),
+                        )
+                    }
                 }
             }
         }

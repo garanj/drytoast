@@ -288,6 +288,12 @@ class SettingsViewModel(
         }
     }
 
+    fun updateShowHomeDividers(show: Boolean) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.transformGeneralSettings { it.copy(showHomeDividers = show) }
+        }
+    }
+
     fun resetAppearance() {
         viewModelScope.launch(ioDispatcher) {
             settingsRepository.transformGeneralSettings { it.withDefaultAppearance() }

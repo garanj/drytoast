@@ -116,12 +116,12 @@ class HomeTapDiagnosticsTest {
         }
 
         repeat(9) {
-            composeTestRule.onNodeWithText("DRY TOAST").performClick()
+            composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         }
         composeTestRule.waitForIdle()
         assertThat(ShadowToast.getLatestToast()).isNull()
 
-        composeTestRule.onNodeWithText("DRY TOAST").performClick()
+        composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         composeTestRule.waitForIdle()
 
         assertThat(ShadowToast.getTextOfLatestToast())
@@ -129,7 +129,7 @@ class HomeTapDiagnosticsTest {
 
         // Counter resets after firing: an 11th tap does not show another Toast
         ShadowToast.reset()
-        composeTestRule.onNodeWithText("DRY TOAST").performClick()
+        composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         composeTestRule.waitForIdle()
         assertThat(ShadowToast.getLatestToast()).isNull()
     }
@@ -154,7 +154,7 @@ class HomeTapDiagnosticsTest {
         }
 
         repeat(10) {
-            composeTestRule.onNodeWithText("DRY TOAST").performClick()
+            composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         }
         composeTestRule.waitForIdle()
 
@@ -178,11 +178,11 @@ class HomeTapDiagnosticsTest {
         }
 
         repeat(9) {
-            composeTestRule.onNodeWithText("DRY TOAST").performClick()
+            composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         }
         // Intervening tap on Dialer button resets the streak
         composeTestRule.onNodeWithTag(HOME_DIALER_BUTTON_TEST_TAG).performClick()
-        composeTestRule.onNodeWithText("DRY TOAST").performClick()
+        composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         composeTestRule.waitForIdle()
 
         assertThat(launcher.dialerLaunchedCount).isEqualTo(1)
@@ -190,7 +190,7 @@ class HomeTapDiagnosticsTest {
 
         // 9 more bare-canvas taps (completing 10 fresh consecutive bare taps) triggers the Toast
         repeat(9) {
-            composeTestRule.onNodeWithText("DRY TOAST").performClick()
+            composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         }
         composeTestRule.waitForIdle()
 
@@ -230,10 +230,10 @@ class HomeTapDiagnosticsTest {
 
         // Case A: 9 bare taps -> Quick Action tap -> 1 bare tap -> no Toast
         repeat(9) {
-            composeTestRule.onNodeWithText("DRY TOAST").performClick()
+            composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         }
         composeTestRule.onNodeWithText("Camera").performClick()
-        composeTestRule.onNodeWithText("DRY TOAST").performClick()
+        composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         composeTestRule.waitForIdle()
 
         assertThat(launcher.launchedComponents).containsExactly(cameraComponent)
@@ -241,20 +241,20 @@ class HomeTapDiagnosticsTest {
 
         // Case B: 8 more bare taps (9 fresh total) -> Search bar tap -> dismiss -> 1 bare tap -> no Toast
         repeat(8) {
-            composeTestRule.onNodeWithText("DRY TOAST").performClick()
+            composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         }
         composeTestRule.onNodeWithTag(SEARCH_PLACEHOLDER_TEST_TAG).performClick()
         composeTestRule.waitForIdle()
         viewModel.dismissSearch()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("DRY TOAST").performClick()
+        composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         composeTestRule.waitForIdle()
 
         assertThat(ShadowToast.getLatestToast()).isNull()
 
         // 9 more bare taps (10 fresh consecutive) triggers the Toast
         repeat(9) {
-            composeTestRule.onNodeWithText("DRY TOAST").performClick()
+            composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         }
         composeTestRule.waitForIdle()
         assertThat(ShadowToast.getTextOfLatestToast())
@@ -280,7 +280,7 @@ class HomeTapDiagnosticsTest {
 
         // 9 bare taps -> upward swipe opens Search and resets streak
         repeat(9) {
-            composeTestRule.onNodeWithText("DRY TOAST").performClick()
+            composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         }
         composeTestRule.onNodeWithTag(HOME_CANVAS_TEST_TAG).performTouchInput {
             swipeUp()
@@ -294,15 +294,15 @@ class HomeTapDiagnosticsTest {
         composeTestRule.waitForIdle()
 
         // 1 bare tap after dismissing search does NOT complete the earlier 9-tap streak
-        composeTestRule.onNodeWithText("DRY TOAST").performClick()
+        composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         composeTestRule.waitForIdle()
         assertThat(ShadowToast.getLatestToast()).isNull()
 
         // Build up to 9 bare taps again -> 3-second long-press opens Settings and resets streak
         repeat(8) {
-            composeTestRule.onNodeWithText("DRY TOAST").performClick()
+            composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         }
-        composeTestRule.onNodeWithText("DRY TOAST").performTouchInput {
+        composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performTouchInput {
             longClick(durationMillis = 3_100L)
         }
         composeTestRule.waitForIdle()
@@ -311,12 +311,12 @@ class HomeTapDiagnosticsTest {
         assertThat(ShadowToast.getLatestToast()).isNull()
 
         // Next bare tap starts fresh at 1 rather than firing on 10
-        composeTestRule.onNodeWithText("DRY TOAST").performClick()
+        composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         composeTestRule.waitForIdle()
         assertThat(ShadowToast.getLatestToast()).isNull()
 
         repeat(9) {
-            composeTestRule.onNodeWithText("DRY TOAST").performClick()
+            composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         }
         composeTestRule.waitForIdle()
         assertThat(ShadowToast.getTextOfLatestToast())
@@ -339,7 +339,7 @@ class HomeTapDiagnosticsTest {
         }
 
         repeat(9) {
-            composeTestRule.onNodeWithText("DRY TOAST").performClick()
+            composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         }
         composeTestRule.waitForIdle()
 
@@ -347,12 +347,12 @@ class HomeTapDiagnosticsTest {
         composeTestRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("DRY TOAST").performClick()
+        composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         composeTestRule.waitForIdle()
         assertThat(ShadowToast.getLatestToast()).isNull()
 
         repeat(9) {
-            composeTestRule.onNodeWithText("DRY TOAST").performClick()
+            composeTestRule.onNodeWithTag(HOME_HEADER_STANDARD_TEST_TAG).performClick()
         }
         composeTestRule.waitForIdle()
         assertThat(ShadowToast.getTextOfLatestToast())

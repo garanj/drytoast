@@ -88,63 +88,79 @@ internal fun StandardHomeHeader(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        if (appearance.showDividers) {
+            Spacer(modifier = Modifier.height(16.dp))
 
-        // 1dp Hairline separator
-        HorizontalDivider(
-            modifier = Modifier.fillMaxWidth(),
-            thickness = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Ambient status readout + right-justified active profile & capability fault square indicators.
-        // Uses Layout to measure an unplaced reference badge when no badges are active so the row's
-        // vertical height never shifts when badges appear/disappear (at any font scale).
-        Layout(
-            modifier = Modifier.fillMaxWidth(),
-            content = {
-                Text(
-                    text = upperStatusText,
-                    style = statusTextStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                ProfileAndFaultBadgeCluster(
-                    activeProfiles = activeProfiles,
-                    hasCapabilityIssues = hasCapabilityIssues,
-                    onCapabilityFaultClick = onCapabilityFaultClick,
-                )
-
-                ActiveProfileSquareBadge(
-                    profile = SizerReferenceProfile,
-                    modifier = Modifier.clearAndSetSemantics {},
-                )
-            },
-        ) { measurables, constraints ->
-            val badgesPlaceable = measurables[1].measure(constraints.copy(minWidth = 0))
-            val sizerHeight = if (badgesPlaceable.width == 0) {
-                measurables[2].measure(Constraints()).height
-            } else {
-                0
-            }
-            val textMaxWidth = (constraints.maxWidth - badgesPlaceable.width).coerceAtLeast(0)
-            val textPlaceable = measurables[0].measure(
-                constraints.copy(minWidth = 0, maxWidth = textMaxWidth),
+            // 1dp Hairline separator
+            HorizontalDivider(
+                modifier = Modifier.fillMaxWidth(),
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
             )
+        }
 
-            val rowHeight = maxOf(textPlaceable.height, badgesPlaceable.height, sizerHeight)
-            layout(constraints.maxWidth, rowHeight) {
-                textPlaceable.placeRelative(
-                    x = 0,
-                    y = Alignment.CenterVertically.align(textPlaceable.height, rowHeight),
-                )
-                if (badgesPlaceable.width > 0) {
-                    badgesPlaceable.placeRelative(
-                        x = constraints.maxWidth - badgesPlaceable.width,
-                        y = Alignment.CenterVertically.align(badgesPlaceable.height, rowHeight),
+        val showStatusRow = upperStatusText.isNotBlank() || activeProfiles.isNotEmpty() || hasCapabilityIssues
+        if (showStatusRow) {
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Ambient status readout + right-justified active profile & capability fault square indicators.
+            // Uses Layout to measure an unplaced reference badge when no badges are active so the row's
+            // vertical height never shifts when badges appear/disappear (at any font scale).
+            Layout(
+                modifier = Modifier.fillMaxWidth(),
+                content = {
+                    Text(
+                        text = upperStatusText,
+                        style = statusTextStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+
+                    ProfileAndFaultBadgeCluster(
+                        activeProfiles = activeProfiles,
+                        hasCapabilityIssues = hasCapabilityIssues,
+                        onCapabilityFaultClick = onCapabilityFaultClick,
+                    )
+
+                    ActiveProfileSquareBadge(
+                        profile = SizerReferenceProfile,
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
+                },
+            ) { measurables, constraints ->
+                val badgesPlaceable = measurables[1].measure(constraints.copy(minWidth = 0))
+                val sizerHeight = if (badgesPlaceable.width == 0) {
+                    measurables[2].measure(Constraints()).height
+                } else {
+                    0
+                }
+                val textMaxWidth = (constraints.maxWidth - badgesPlaceable.width).coerceAtLeast(0)
+                val textPlaceable = measurables[0].measure(
+                    constraints.copy(minWidth = 0, maxWidth = textMaxWidth),
+                )
+
+                val rowHeight = maxOf(textPlaceable.height, badgesPlaceable.height, sizerHeight)
+                val textX = if (badgesPlaceable.width == 0) {
+                    when (appearance.alignment) {
+                        com.garan.drytoast.core.model.HomeTextAlignment.START -> 0
+                        com.garan.drytoast.core.model.HomeTextAlignment.CENTER ->
+                            ((constraints.maxWidth - textPlaceable.width) / 2).coerceAtLeast(0)
+                        com.garan.drytoast.core.model.HomeTextAlignment.END ->
+                            (constraints.maxWidth - textPlaceable.width).coerceAtLeast(0)
+                    }
+                } else {
+                    0
+                }
+                layout(constraints.maxWidth, rowHeight) {
+                    textPlaceable.placeRelative(
+                        x = textX,
+                        y = Alignment.CenterVertically.align(textPlaceable.height, rowHeight),
+                    )
+                    if (badgesPlaceable.width > 0) {
+                        badgesPlaceable.placeRelative(
+                            x = constraints.maxWidth - badgesPlaceable.width,
+                            y = Alignment.CenterVertically.align(badgesPlaceable.height, rowHeight),
+                        )
+                    }
                 }
             }
         }
@@ -162,6 +178,7 @@ internal fun CompactHomeHeader(
     onCapabilityFaultClick: () -> Unit,
     isUltraCompact: Boolean,
 ) {
+    val appearance = LocalHomeAppearance.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -170,15 +187,19 @@ internal fun CompactHomeHeader(
         Layout(
             modifier = Modifier.fillMaxWidth(),
             content = {
+                val baseHeadlineMedium = MaterialTheme.typography.headlineMedium
+                val compactTimeStyle = remember(baseHeadlineMedium, appearance.typeface) {
+                    appearance.applyToHeaderStyle(baseHeadlineMedium)
+                }
                 Text(
                     text = displayTime,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = compactTimeStyle,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                 )
                 val baseBodyMedium = MaterialTheme.typography.bodyMedium
-                val compactDateStyle = remember(baseBodyMedium) {
-                    baseBodyMedium.copy(textDirection = TextDirection.Content)
+                val compactDateStyle = remember(baseBodyMedium, appearance.typeface) {
+                    appearance.applyToHeaderStyle(baseBodyMedium).copy(textDirection = TextDirection.Content)
                 }
                 Text(
                     text = displayDate,
@@ -289,13 +310,15 @@ internal fun CompactHomeHeader(
             }
         }
 
-        Spacer(modifier = Modifier.height(if (isUltraCompact) 4.dp else 6.dp))
+        if (appearance.showDividers) {
+            Spacer(modifier = Modifier.height(if (isUltraCompact) 4.dp else 6.dp))
 
-        HorizontalDivider(
-            modifier = Modifier.fillMaxWidth(),
-            thickness = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
+            HorizontalDivider(
+                modifier = Modifier.fillMaxWidth(),
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+        }
     }
 }
 

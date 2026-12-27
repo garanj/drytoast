@@ -176,15 +176,15 @@ class DebugConfigImportReceiverTest {
         val receiver = newReceiver(repo, dispatcher)
         val appContext = ApplicationProvider.getApplicationContext<Context>()
 
-        val validJson = fastCodec.encode(StagedSettingsSnapshot(general = GeneralSettings(showUnlocks = false)))
+        val validJson = fastCodec.encode(StagedSettingsSnapshot(general = GeneralSettings(showUnlocks = true)))
         val (lockedCode, lockedMsg) = receiver.handleImport(appContext, null, validJson, null)
         assertThat(lockedCode).isEqualTo(DebugConfigImportReceiver.RESULT_ERROR)
         assertThat(lockedMsg).contains("SETTINGS_LOCKED")
-        assertThat(repo.getSettings().general.showUnlocks).isTrue()
+        assertThat(repo.getSettings().general.showUnlocks).isFalse()
 
         // Unlock and enable Reboot-to-Apply
         repo.setSettingsLocked(false)
-        repo.updateGeneralSettings(GeneralSettings(showUnlocks = true, requireRebootForSettingsChange = true))
+        repo.updateGeneralSettings(GeneralSettings(showUnlocks = false, requireRebootForSettingsChange = true))
 
         val (stagedCode, stagedMsg) = receiver.handleImport(appContext, null, validJson, null)
         assertThat(stagedCode).isEqualTo(DebugConfigImportReceiver.RESULT_OK)
