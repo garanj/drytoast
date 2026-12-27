@@ -1,11 +1,13 @@
-# Current Task
+# Current Task: #385 — Refresh Play Store & Website Image Assets + v0.8.0 Release Prep
 
-- **Issue:** #383 — `feat(ui): deduplicate theme selector, default anti-metrics & home dividers off, and remove idle 'Dry Toast' status text`
-- **Branch:** `feat/383-home-visual-polish`
-- **Status:** In Progress
+- **Issue:** https://github.com/garanj/drytoast/issues/385
+- **Branch:** `feat/385-v080-assets-and-release-prep`
+- **Status:** PR Ready for Review (`garanj`)
 
-## Scope
-1. Remove duplicate Dark/Light/System selector from main `DryToastSettingsScreen` (keep exclusively inside `AppearanceEditorScreen`), and include Theme Mode in the Appearance nav row summary.
-2. Default `GeneralSettings.showUnlocks` and `GeneralSettings.showRest` to `false`.
-3. Remove idle `"Dry Toast"` status text when unlocks & rest are hidden (and Break-Glass is inactive).
-4. Add `GeneralSettings.showHomeDividers: Boolean = false` toggle in Appearance -> Type & Layout (live preview + Home header & ambient search dividers), persisted in DataStore/backups and localized across all 10 locales.
+## Checklist
+- [x] Cycle `ThemeTint`, `HomeTypeface`, and `HomeTextAlignment` across Phone (7 reordered slots incl. Appearance Editor), Tablet (7"/10"), and Foldable Play Store screenshots in `PlayStoreAssetsScreenshotTest`.
+- [x] Add `SiteImagesScreenshotTest` to render crisp 2x HiDPI `site/images/*.png` (including `appearance.png`).
+- [x] Regenerate all Roborazzi Play Store & website assets and visually inspect them.
+- [x] Sync refreshed screenshots into `fastlane/metadata/android/en-US/images/`, update `site/index.html`, `site/configuration.html`, `site/features.html`, `README.md`, and add `fastlane/metadata/android/en-US/changelogs/800.txt`.
+- [x] Run `./gradlew spotlessCheck verifyArchitectureGuardrails test`.
+- [ ] Merge PR (`garanj`), tag `v0.8.0`, and deploy `site/` to Firebase Hosting.

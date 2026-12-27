@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -41,12 +42,15 @@ import com.garan.drytoast.core.model.DayOfWeek
 import com.garan.drytoast.core.model.FrictionChoice
 import com.garan.drytoast.core.model.FrictionPolicy
 import com.garan.drytoast.core.model.GeneralSettings
+import com.garan.drytoast.core.model.HomeTextAlignment
+import com.garan.drytoast.core.model.HomeTypeface
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.ProfileDefaultRule
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.ScheduleTrigger
 import com.garan.drytoast.core.model.ThemeMode
+import com.garan.drytoast.core.model.ThemeTint
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.TriggerRule
 import com.garan.drytoast.core.search.MatchType
@@ -54,8 +58,11 @@ import com.garan.drytoast.core.search.SearchItem
 import com.garan.drytoast.core.search.SearchResult
 import com.garan.drytoast.ui.friction.CaretTracingSurface
 import com.garan.drytoast.ui.home.DryToastHomeCanvas
+import com.garan.drytoast.ui.home.HomeAppearanceSpec
+import com.garan.drytoast.ui.home.LocalHomeAppearance
 import com.garan.drytoast.ui.search.DryToastSearchSurface
 import com.garan.drytoast.ui.search.QuickActionUiItem
+import com.garan.drytoast.ui.settings.AppearanceEditorScreen
 import com.garan.drytoast.ui.settings.ConfigureAppsScreen
 import com.garan.drytoast.ui.settings.DryToastSettingsScreen
 import com.garan.drytoast.ui.settings.ProfilesScreen
@@ -200,7 +207,7 @@ class PlayStoreAssetsScreenshotTest {
     }
 
     // -------------------------------------------------------------------------
-    // PHONE (1080 × 1920 px, 9:16 portrait) — 6 ordered scenes
+    // PHONE (1080 × 1920 px, 9:16 portrait) — 7 ordered scenes (#385)
     // -------------------------------------------------------------------------
 
     @Test
@@ -212,6 +219,8 @@ class PlayStoreAssetsScreenshotTest {
                 headline = "Quiet by default.",
                 darkTheme = true,
                 compact = true,
+                themeTint = ThemeTint.NEUTRAL,
+                typeface = HomeTypeface.SANS,
             ) {
                 SampleHomeContent(contentTopSpacing = 12.dp)
             }
@@ -221,45 +230,15 @@ class PlayStoreAssetsScreenshotTest {
 
     @Test
     @Config(sdk = [34], qualifiers = "w432dp-h768dp-400dpi")
-    fun playStore_phone_02_searchDark() {
-        composeTestRule.setContent {
-            PlayStoreMarketingFrame(
-                eyebrow = "INSTANT SEARCH",
-                headline = "Type what you intend.",
-                darkTheme = true,
-                compact = true,
-            ) {
-                SampleSearchContent(contentTopSpacing = 12.dp)
-            }
-        }
-        capturePlayAsset("phone/02_search_dark_1080x1920.png", expectedWidth = 1080, expectedHeight = 1920)
-    }
-
-    @Test
-    @Config(sdk = [34], qualifiers = "w432dp-h768dp-400dpi")
-    fun playStore_phone_03_homeLightEInk() {
-        composeTestRule.setContent {
-            PlayStoreMarketingFrame(
-                eyebrow = "LIGHT & E-INK MODE",
-                headline = "Crisp in daylight.",
-                darkTheme = false,
-                compact = true,
-            ) {
-                SampleHomeContent(contentTopSpacing = 12.dp)
-            }
-        }
-        capturePlayAsset("phone/03_home_light_eink_1080x1920.png", expectedWidth = 1080, expectedHeight = 1920)
-    }
-
-    @Test
-    @Config(sdk = [34], qualifiers = "w432dp-h768dp-400dpi")
-    fun playStore_phone_04_toasterLightEInk() {
+    fun playStore_phone_02_toasterToastLight() {
         composeTestRule.setContent {
             PlayStoreMarketingFrame(
                 eyebrow = "INTENTIONAL FRICTION",
                 headline = "Pause before you scroll.",
                 darkTheme = false,
                 compact = true,
+                themeTint = ThemeTint.TOAST,
+                typeface = HomeTypeface.MONO,
             ) {
                 CaretTracingSurface(
                     onConfirmOpen = {},
@@ -268,34 +247,51 @@ class PlayStoreAssetsScreenshotTest {
                 )
             }
         }
-        capturePlayAsset("phone/04_toaster_light_eink_1080x1920.png", expectedWidth = 1080, expectedHeight = 1920)
+        capturePlayAsset("phone/02_toaster_toast_light_1080x1920.png", expectedWidth = 1080, expectedHeight = 1920)
     }
 
     @Test
     @Config(sdk = [34], qualifiers = "w432dp-h768dp-400dpi")
-    fun playStore_phone_05_configureAppsDark() {
+    fun playStore_phone_03_appearanceToastDark() {
+        val appearanceGeneral = GeneralSettings(
+            themeMode = ThemeMode.DARK,
+            themeTint = ThemeTint.TOAST,
+            homeTypeface = HomeTypeface.SERIF,
+            homeTextAlignment = HomeTextAlignment.START,
+        )
         composeTestRule.setContent {
             PlayStoreMarketingFrame(
-                eyebrow = "APP GATEKEEPER",
-                headline = "Allow, Guard, or Block.",
+                eyebrow = "APPEARANCE EDITOR",
+                headline = "Tactile tints & typography.",
                 darkTheme = true,
                 compact = true,
+                themeTint = ThemeTint.TOAST,
+                typeface = HomeTypeface.SERIF,
             ) {
-                ConfigureAppsScreen(
-                    availableApps = sampleApps,
-                    initialAssignments = baseAssignments,
-                    defaultFriction = FrictionChoice.TYPED_INTENTION,
-                    onSave = {},
+                AppearanceEditorScreen(
+                    general = appearanceGeneral,
+                    quickActions = sampleApps.take(4),
+                    onUpdateThemeMode = {},
+                    onUpdateThemeTint = {},
+                    onUpdateAlignment = {},
+                    onUpdateVerticalAnchor = {},
+                    onUpdateTextScale = {},
+                    onUpdateTypeface = {},
+                    onUpdateTextWeight = {},
+                    onUpdateItalic = {},
+                    onUpdateShowQuickActionNumbers = {},
+                    onUpdateShowHomeDividers = {},
+                    onResetAppearance = {},
                     onBack = {},
                 )
             }
         }
-        capturePlayAsset("phone/05_configure_apps_dark_1080x1920.png", expectedWidth = 1080, expectedHeight = 1920)
+        capturePlayAsset("phone/03_appearance_toast_dark_1080x1920.png", expectedWidth = 1080, expectedHeight = 1920)
     }
 
     @Test
     @Config(sdk = [34], qualifiers = "w432dp-h768dp-400dpi")
-    fun playStore_phone_06_profilesDark() {
+    fun playStore_phone_04_profilesDuskDark() {
         val uiState = sampleSettingsUiState()
         composeTestRule.setContent {
             PlayStoreMarketingFrame(
@@ -303,6 +299,8 @@ class PlayStoreAssetsScreenshotTest {
                 headline = "Rules by time, place & NFC.",
                 darkTheme = true,
                 compact = true,
+                themeTint = ThemeTint.DUSK,
+                typeface = HomeTypeface.SANS,
             ) {
                 ProfilesScreen(
                     profiles = uiState.customProfiles,
@@ -315,7 +313,71 @@ class PlayStoreAssetsScreenshotTest {
                 )
             }
         }
-        capturePlayAsset("phone/06_profiles_dark_1080x1920.png", expectedWidth = 1080, expectedHeight = 1920)
+        capturePlayAsset("phone/04_profiles_dusk_dark_1080x1920.png", expectedWidth = 1080, expectedHeight = 1920)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w432dp-h768dp-400dpi")
+    fun playStore_phone_05_homeLightEInk() {
+        composeTestRule.setContent {
+            PlayStoreMarketingFrame(
+                eyebrow = "LIGHT & E-INK MODE",
+                headline = "Crisp in daylight.",
+                darkTheme = false,
+                compact = true,
+                themeTint = ThemeTint.NEUTRAL,
+                typeface = HomeTypeface.SERIF,
+                appearance = HomeAppearanceSpec(
+                    alignment = HomeTextAlignment.CENTER,
+                    typeface = HomeTypeface.SERIF,
+                ),
+            ) {
+                SampleHomeContent(contentTopSpacing = 12.dp)
+            }
+        }
+        capturePlayAsset("phone/05_home_light_eink_1080x1920.png", expectedWidth = 1080, expectedHeight = 1920)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w432dp-h768dp-400dpi")
+    fun playStore_phone_06_configureAppsAquaDark() {
+        composeTestRule.setContent {
+            PlayStoreMarketingFrame(
+                eyebrow = "APP GATEKEEPER",
+                headline = "Allow, Guard, or Block.",
+                darkTheme = true,
+                compact = true,
+                themeTint = ThemeTint.AQUA,
+                typeface = HomeTypeface.MONO,
+            ) {
+                ConfigureAppsScreen(
+                    availableApps = sampleApps,
+                    initialAssignments = baseAssignments,
+                    defaultFriction = FrictionChoice.TYPED_INTENTION,
+                    onSave = {},
+                    onBack = {},
+                )
+            }
+        }
+        capturePlayAsset("phone/06_configure_apps_aqua_dark_1080x1920.png", expectedWidth = 1080, expectedHeight = 1920)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w432dp-h768dp-400dpi")
+    fun playStore_phone_07_searchSageDark() {
+        composeTestRule.setContent {
+            PlayStoreMarketingFrame(
+                eyebrow = "INSTANT SEARCH",
+                headline = "Type what you intend.",
+                darkTheme = true,
+                compact = true,
+                themeTint = ThemeTint.SAGE,
+                typeface = HomeTypeface.MONO,
+            ) {
+                SampleSearchContent(contentTopSpacing = 12.dp)
+            }
+        }
+        capturePlayAsset("phone/07_search_sage_dark_1080x1920.png", expectedWidth = 1080, expectedHeight = 1920)
     }
 
     // -------------------------------------------------------------------------
@@ -348,6 +410,8 @@ class PlayStoreAssetsScreenshotTest {
                 headline = "Allow, Guard, or Block.",
                 darkTheme = true,
                 compact = false,
+                themeTint = ThemeTint.AQUA,
+                typeface = HomeTypeface.MONO,
             ) {
                 SampleSettingsTwoPane(uiState = uiState, showProfilesDetail = false)
             }
@@ -368,6 +432,12 @@ class PlayStoreAssetsScreenshotTest {
                 headline = "Crisp in daylight & e-ink.",
                 darkTheme = false,
                 compact = false,
+                themeTint = ThemeTint.NEUTRAL,
+                typeface = HomeTypeface.SERIF,
+                appearance = HomeAppearanceSpec(
+                    alignment = HomeTextAlignment.CENTER,
+                    typeface = HomeTypeface.SERIF,
+                ),
             ) {
                 SampleHomeContent(contentTopSpacing = 16.dp)
             }
@@ -384,6 +454,8 @@ class PlayStoreAssetsScreenshotTest {
                 headline = "Pause before you scroll.",
                 darkTheme = false,
                 compact = false,
+                themeTint = ThemeTint.TOAST,
+                typeface = HomeTypeface.MONO,
             ) {
                 CaretTracingSurface(
                     onConfirmOpen = {},
@@ -412,6 +484,8 @@ class PlayStoreAssetsScreenshotTest {
                 headline = "Type what you intend.",
                 darkTheme = true,
                 compact = false,
+                themeTint = ThemeTint.SAGE,
+                typeface = HomeTypeface.MONO,
             ) {
                 SampleSearchContent(contentTopSpacing = 24.dp)
             }
@@ -429,6 +503,8 @@ class PlayStoreAssetsScreenshotTest {
                 headline = "Rules by time, place & NFC.",
                 darkTheme = true,
                 compact = false,
+                themeTint = ThemeTint.DUSK,
+                typeface = HomeTypeface.SANS,
             ) {
                 SampleSettingsTwoPane(uiState = uiState, showProfilesDetail = true)
             }
@@ -449,6 +525,12 @@ class PlayStoreAssetsScreenshotTest {
                 headline = "Crisp in daylight & e-ink.",
                 darkTheme = false,
                 compact = false,
+                themeTint = ThemeTint.NEUTRAL,
+                typeface = HomeTypeface.SERIF,
+                appearance = HomeAppearanceSpec(
+                    alignment = HomeTextAlignment.CENTER,
+                    typeface = HomeTypeface.SERIF,
+                ),
             ) {
                 SampleHomeContent(contentTopSpacing = 24.dp)
             }
@@ -462,10 +544,12 @@ class PlayStoreAssetsScreenshotTest {
         val uiState = sampleSettingsUiState(themeMode = ThemeMode.LIGHT)
         composeTestRule.setContent {
             PlayStoreMarketingFrame(
-                eyebrow = "DARK · LIGHT · SYSTEM",
+                eyebrow = "DARK · LIGHT · TINTS",
                 headline = "Adaptive across every screen.",
                 darkTheme = false,
                 compact = false,
+                themeTint = ThemeTint.TOAST,
+                typeface = HomeTypeface.SANS,
             ) {
                 SampleSettingsTwoPane(uiState = uiState, showProfilesDetail = false)
             }
@@ -490,6 +574,8 @@ class PlayStoreAssetsScreenshotTest {
                 headline = "Quiet by default.",
                 darkTheme = true,
                 compact = false,
+                themeTint = ThemeTint.NEUTRAL,
+                typeface = HomeTypeface.SANS,
             ) {
                 SampleHomeContent(contentTopSpacing = 16.dp)
             }
@@ -511,6 +597,8 @@ class PlayStoreAssetsScreenshotTest {
                 headline = "Built for foldables.",
                 darkTheme = true,
                 compact = false,
+                themeTint = ThemeTint.AQUA,
+                typeface = HomeTypeface.MONO,
             ) {
                 SampleSettingsTwoPane(uiState = uiState, showProfilesDetail = false)
             }
@@ -531,6 +619,12 @@ class PlayStoreAssetsScreenshotTest {
                 headline = "Crisp in daylight.",
                 darkTheme = false,
                 compact = false,
+                themeTint = ThemeTint.NEUTRAL,
+                typeface = HomeTypeface.SERIF,
+                appearance = HomeAppearanceSpec(
+                    alignment = HomeTextAlignment.CENTER,
+                    typeface = HomeTypeface.SERIF,
+                ),
             ) {
                 SampleHomeContent(contentTopSpacing = 16.dp)
             }
@@ -551,6 +645,8 @@ class PlayStoreAssetsScreenshotTest {
                 headline = "Type what you intend.",
                 darkTheme = true,
                 compact = true,
+                themeTint = ThemeTint.SAGE,
+                typeface = HomeTypeface.MONO,
             ) {
                 SampleSearchContent(contentTopSpacing = 12.dp)
             }
@@ -572,6 +668,8 @@ class PlayStoreAssetsScreenshotTest {
                 headline = "Rules by time, place & NFC.",
                 darkTheme = true,
                 compact = false,
+                themeTint = ThemeTint.DUSK,
+                typeface = HomeTypeface.SANS,
             ) {
                 ProfilesScreen(
                     profiles = uiState.customProfiles,
@@ -601,63 +699,72 @@ class PlayStoreAssetsScreenshotTest {
         headline: String,
         darkTheme: Boolean,
         compact: Boolean,
+        themeTint: ThemeTint = ThemeTint.NEUTRAL,
+        typeface: HomeTypeface = HomeTypeface.SANS,
+        appearance: HomeAppearanceSpec = HomeAppearanceSpec(typeface = typeface),
         content: @Composable () -> Unit,
     ) {
-        DryToastTheme(darkTheme = darkTheme) {
-            val colors = MaterialTheme.colorScheme
-            val matBackground = if (darkTheme) colors.surfaceContainerLow else colors.surfaceContainer
-            val bezelColor = if (darkTheme) colors.surfaceContainerHigh else colors.onSurface
-            val bezelBorderColor = if (darkTheme) colors.outline else colors.onSurface
-            val outerCorner = if (compact) 26.dp else 20.dp
-            val innerCorner = if (compact) 20.dp else 14.dp
-            val horizontalPad = if (compact) 18.dp else 28.dp
-            val topPad = if (compact) 22.dp else 20.dp
-            val bottomPad = if (compact) 18.dp else 22.dp
-            val headerBottomGap = if (compact) 16.dp else 14.dp
+        DryToastTheme(
+            darkTheme = darkTheme,
+            themeTint = themeTint,
+            typeface = typeface,
+        ) {
+            CompositionLocalProvider(LocalHomeAppearance provides appearance) {
+                val colors = MaterialTheme.colorScheme
+                val matBackground = if (darkTheme) colors.surfaceContainerLow else colors.surfaceContainer
+                val bezelColor = if (darkTheme) colors.surfaceContainerHigh else colors.onSurface
+                val bezelBorderColor = if (darkTheme) colors.outline else colors.onSurface
+                val outerCorner = if (compact) 26.dp else 20.dp
+                val innerCorner = if (compact) 20.dp else 14.dp
+                val horizontalPad = if (compact) 18.dp else 28.dp
+                val topPad = if (compact) 22.dp else 20.dp
+                val bottomPad = if (compact) 18.dp else 22.dp
+                val headerBottomGap = if (compact) 16.dp else 14.dp
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(matBackground)
-                    .padding(start = horizontalPad, end = horizontalPad, top = topPad, bottom = bottomPad),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = eyebrow,
-                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp),
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = headline,
-                    style = if (compact) {
-                        MaterialTheme.typography.headlineMedium
-                    } else {
-                        MaterialTheme.typography.headlineLarge
-                    },
-                    fontWeight = FontWeight.Medium,
-                    color = colors.onBackground,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(modifier = Modifier.height(headerBottomGap))
-                Surface(
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    shape = RoundedCornerShape(outerCorner),
-                    color = bezelColor,
-                    border = BorderStroke(1.5.dp, bezelBorderColor),
+                        .fillMaxSize()
+                        .background(matBackground)
+                        .padding(start = horizontalPad, end = horizontalPad, top = topPad, bottom = bottomPad),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(
+                    Text(
+                        text = eyebrow,
+                        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp),
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = headline,
+                        style = if (compact) {
+                            MaterialTheme.typography.headlineMedium
+                        } else {
+                            MaterialTheme.typography.headlineLarge
+                        },
+                        fontWeight = FontWeight.Medium,
+                        color = colors.onBackground,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(modifier = Modifier.height(headerBottomGap))
+                    Surface(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(6.dp)
-                            .clip(RoundedCornerShape(innerCorner))
-                            .background(colors.background),
+                            .fillMaxWidth()
+                            .weight(1f),
+                        shape = RoundedCornerShape(outerCorner),
+                        color = bezelColor,
+                        border = BorderStroke(1.5.dp, bezelBorderColor),
                     ) {
-                        content()
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(6.dp)
+                                .clip(RoundedCornerShape(innerCorner))
+                                .background(colors.background),
+                        ) {
+                            content()
+                        }
                     }
                 }
             }

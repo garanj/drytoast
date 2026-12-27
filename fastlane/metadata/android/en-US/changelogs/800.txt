@@ -1,0 +1,3 @@
+• New Appearance Editor with live Home preview, typography controls (Sans, Mono, Serif), alignment, weight, and subtle whole-app Instrument Tints (Neutral, Toast, Aqua, Sage, Amber, Dusk).
+• Per-Profile Instrument Tint overrides so active profiles like Work or Evening shift the look automatically.
+• Cleaner default Home screen with dividers and anti-metrics off by default, plus fixes for Typed Intention keyboard flicker and Android 14+ Device Owner IME guards.
