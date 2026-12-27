@@ -482,6 +482,7 @@ fun DryToastHomeScreen(
                         DryToastSearchListPane(
                             query = uiState.query,
                             results = uiState.results,
+                            isSearchActive = inSearch,
                             listState = searchListState,
                             quickActions = uiState.quickActions,
                             onQuickActionClick = onQuickActionClick,
