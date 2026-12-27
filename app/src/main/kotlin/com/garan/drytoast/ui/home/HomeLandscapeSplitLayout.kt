@@ -216,8 +216,8 @@ private fun LandscapeSplitAmbientHeader(
             .testTag(HOME_HEADER_COMPACT_TEST_TAG),
     ) {
         val baseDisplayMedium = MaterialTheme.typography.displayMedium
-        val clockStyle = remember(baseDisplayMedium, appearance.typeface) {
-            appearance.applyToHeaderStyle(baseDisplayMedium)
+        val clockStyle = remember(baseDisplayMedium, appearance.typeface, appearance.textWeight) {
+            appearance.applyToClockStyle(baseDisplayMedium)
         }
         Text(
             text = displayTime,
@@ -229,8 +229,8 @@ private fun LandscapeSplitAmbientHeader(
         Spacer(modifier = Modifier.height(4.dp))
 
         val baseTitleMedium = MaterialTheme.typography.titleMedium
-        val dateTextStyle = remember(baseTitleMedium, appearance.typeface) {
-            appearance.applyToHeaderStyle(baseTitleMedium).copy(textDirection = TextDirection.Content)
+        val dateTextStyle = remember(baseTitleMedium, appearance.typeface, appearance.textWeight) {
+            appearance.applyToDateStyle(baseTitleMedium).copy(textDirection = TextDirection.Content)
         }
         Text(
             text = displayDate,

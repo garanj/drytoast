@@ -66,8 +66,8 @@ internal fun StandardHomeHeader(
 
         // Digital clock with tabular figures and zero padding
         val baseDisplayLarge = MaterialTheme.typography.displayLarge
-        val clockTextStyle = remember(baseDisplayLarge, appearance.typeface) {
-            appearance.applyToHeaderStyle(baseDisplayLarge)
+        val clockTextStyle = remember(baseDisplayLarge, appearance.typeface, appearance.textWeight) {
+            appearance.applyToClockStyle(baseDisplayLarge)
         }
         Text(
             text = displayTime,
@@ -79,8 +79,8 @@ internal fun StandardHomeHeader(
 
         // Ambient calendar date
         val baseHeadlineSmall = MaterialTheme.typography.headlineSmall
-        val dateTextStyle = remember(baseHeadlineSmall, appearance.typeface) {
-            appearance.applyToHeaderStyle(baseHeadlineSmall).copy(textDirection = TextDirection.Content)
+        val dateTextStyle = remember(baseHeadlineSmall, appearance.typeface, appearance.textWeight) {
+            appearance.applyToDateStyle(baseHeadlineSmall).copy(textDirection = TextDirection.Content)
         }
         Text(
             text = displayDate,
@@ -188,8 +188,8 @@ internal fun CompactHomeHeader(
             modifier = Modifier.fillMaxWidth(),
             content = {
                 val baseHeadlineMedium = MaterialTheme.typography.headlineMedium
-                val compactTimeStyle = remember(baseHeadlineMedium, appearance.typeface) {
-                    appearance.applyToHeaderStyle(baseHeadlineMedium)
+                val compactTimeStyle = remember(baseHeadlineMedium, appearance.typeface, appearance.textWeight) {
+                    appearance.applyToClockStyle(baseHeadlineMedium)
                 }
                 Text(
                     text = displayTime,
@@ -198,8 +198,8 @@ internal fun CompactHomeHeader(
                     maxLines = 1,
                 )
                 val baseBodyMedium = MaterialTheme.typography.bodyMedium
-                val compactDateStyle = remember(baseBodyMedium, appearance.typeface) {
-                    appearance.applyToHeaderStyle(baseBodyMedium).copy(textDirection = TextDirection.Content)
+                val compactDateStyle = remember(baseBodyMedium, appearance.typeface, appearance.textWeight) {
+                    appearance.applyToDateStyle(baseBodyMedium).copy(textDirection = TextDirection.Content)
                 }
                 Text(
                     text = displayDate,
