@@ -97,7 +97,7 @@ class DryToastHomeScreenTest {
             }
         }
 
-        composeTestRule.onNodeWithText("DRY TOAST").assertIsDisplayed()
+        composeTestRule.onNodeWithText("DRY TOAST").assertDoesNotExist()
         composeTestRule.onNodeWithText("Type to launch...").assertIsDisplayed()
 
         // Press back via activity back dispatcher
@@ -111,7 +111,7 @@ class DryToastHomeScreenTest {
             assertThat(activity.isFinishing).isFalse()
         }
         assertThat(imeDismissed).isFalse()
-        composeTestRule.onNodeWithText("DRY TOAST").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Type to launch...").assertIsDisplayed()
     }
 
     @Test
@@ -151,7 +151,7 @@ class DryToastHomeScreenTest {
         assertThat(viewModel.uiState.value.query).isEmpty()
         assertThat(imeDismissed).isTrue()
         composeTestRule.onNodeWithText("Type to launch...").assertIsDisplayed()
-        composeTestRule.onNodeWithText("DRY TOAST").assertIsDisplayed()
+        composeTestRule.onNodeWithText("DRY TOAST").assertDoesNotExist()
     }
 
     @Test
@@ -502,7 +502,18 @@ class DryToastHomeScreenTest {
 
     @Test
     fun antiMetrics_whenRepositoryProvided_displaysFormattedStatus() {
-        val viewModel = SearchViewModel(packageIndexSource = fakePackageIndexSource)
+        val fakeSettingsRepo = com.garan.drytoast.ui.settings.FakeSettingsRepository(
+            initialSettings = com.garan.drytoast.core.model.DryToastSettings(
+                general = com.garan.drytoast.core.model.GeneralSettings(
+                    showUnlocks = true,
+                    showRest = true,
+                ),
+            ),
+        )
+        val viewModel = SearchViewModel(
+            packageIndexSource = fakePackageIndexSource,
+            settingsRepository = fakeSettingsRepo,
+        )
         val launcher = FakeAppLauncher()
         val metricsFlow = kotlinx.coroutines.flow.MutableStateFlow(
             com.garan.drytoast.core.model.AntiMetrics(
@@ -547,7 +558,7 @@ class DryToastHomeScreenTest {
         }
 
         // Hold below SETTINGS_LONG_PRESS_TIMEOUT_MS must NOT open Settings
-        composeTestRule.onNodeWithText("DRY TOAST").performTouchInput {
+        composeTestRule.onNodeWithTag(HOME_CANVAS_TEST_TAG).performTouchInput {
             down(center)
             advanceEventTime(SETTINGS_LONG_PRESS_TIMEOUT_MS - 150L)
             up()
@@ -1442,7 +1453,7 @@ class DryToastHomeScreenTest {
         assertThat(settingsOpenedCount).isEqualTo(1)
 
         // 2. Dragging pointer past touchSlop before 3,000ms must cancel the long-press even if held > 3,000ms
-        composeTestRule.onNodeWithText("DRY TOAST").performTouchInput {
+        composeTestRule.onNodeWithTag(HOME_CANVAS_TEST_TAG).performTouchInput {
             down(center)
             advanceEventTime(300L)
             moveBy(Offset(x = 64f, y = 0f))

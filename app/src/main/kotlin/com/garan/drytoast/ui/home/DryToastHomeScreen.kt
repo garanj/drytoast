@@ -143,11 +143,10 @@ fun DryToastHomeScreen(
         ?: if (uiState.isBreakGlassActive) {
             stringResource(R.string.status_break_glass_format, uiState.breakGlassRemainingMinutes)
         } else if (!showUnlocks && !showRest) {
-            stringResource(R.string.app_name)
+            ""
         } else {
             metrics?.let { AntiMetricsFormatter.formatStatus(it, showUnlocks = showUnlocks, showRest = showRest) }
-                ?.ifBlank { stringResource(R.string.app_name) }
-                ?: stringResource(R.string.app_name)
+                .orEmpty()
         }
 
     val activeFriction = uiState.activeFriction

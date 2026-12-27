@@ -43,7 +43,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -55,7 +54,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
-import com.garan.drytoast.R
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.ui.util.ImeUtils.findActivity
 import kotlinx.collections.immutable.ImmutableList
@@ -131,7 +129,7 @@ fun DryToastHomeCanvas(
     modifier: Modifier = Modifier,
     timeText: String? = null,
     dateText: String? = null,
-    statusText: String = stringResource(R.string.app_name),
+    statusText: String = "",
     activeProfiles: ImmutableList<CustomProfile> = persistentListOf(),
     hasCapabilityIssues: Boolean = false,
     onCapabilityFaultClick: () -> Unit = {},

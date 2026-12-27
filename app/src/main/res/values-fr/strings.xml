@@ -686,4 +686,6 @@
     <string name="style_italic">Italique</string>
     <string name="profile_tint_override_label">TEINTE DU PROFIL</string>
     <string name="profile_tint_override_summary">Teinte : %1$s</string>
+    <string name="appearance_show_home_dividers">Afficher les lignes de séparation</string>
+    <string name="appearance_show_home_dividers_summary">Afficher de fines lignes horizontales sur l\'écran d\'accueil</string>
 </resources>

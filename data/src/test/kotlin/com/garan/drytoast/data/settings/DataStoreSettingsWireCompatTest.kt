@@ -644,13 +644,13 @@ class DataStoreSettingsWireCompatTest {
 
             // 1. Read self-heals to default DryToastSettings instead of crashing
             val recovered = guardedRepo.getSettings()
-            assertThat(recovered.general.showUnlocks).isTrue()
+            assertThat(recovered.general.showUnlocks).isFalse()
 
             // 2. Subsequent atomic RMW edit succeeds instead of throwing CorruptionException forever!
-            guardedRepo.transformGeneralSettings { it.copy(showUnlocks = false, hardenedOwnerName = "Recovered") }
+            guardedRepo.transformGeneralSettings { it.copy(showUnlocks = true, hardenedOwnerName = "Recovered") }
 
             val afterWrite = guardedRepo.getSettings()
-            assertThat(afterWrite.general.showUnlocks).isFalse()
+            assertThat(afterWrite.general.showUnlocks).isTrue()
             assertThat(afterWrite.general.hardenedOwnerName).isEqualTo("Recovered")
         }
 }

@@ -686,4 +686,6 @@
     <string name="style_italic">斜体</string>
     <string name="profile_tint_override_label">ティント上書き</string>
     <string name="profile_tint_override_summary">ティント: %1$s</string>
+    <string name="appearance_show_home_dividers">区切り線を表示</string>
+    <string name="appearance_show_home_dividers_summary">ホーム画面に細い水平線を表示します</string>
 </resources>

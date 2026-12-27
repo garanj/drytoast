@@ -686,4 +686,6 @@
     <string name="style_italic">Corsivo</string>
     <string name="profile_tint_override_label">SOSTITUZIONE TINTA</string>
     <string name="profile_tint_override_summary">Tinta: %1$s</string>
+    <string name="appearance_show_home_dividers">Mostra linee divisorie</string>
+    <string name="appearance_show_home_dividers_summary">Mostra sottili linee orizzontali nella schermata Home</string>
 </resources>

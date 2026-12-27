@@ -285,14 +285,16 @@ internal fun DryToastSearchInputBar(
             }
         }
 
-        Spacer(modifier = Modifier.height(if (isCompact) 0.dp else 2.dp))
-
-        // Hairline Shutter Wipe (1dp rule anchors transitions)
-        HorizontalDivider(
-            modifier = Modifier.fillMaxWidth(),
-            thickness = 1.dp,
-            color = colorScheme.outlineVariant,
-        )
+        // Hairline Shutter Wipe (1dp rule anchors active search transitions; optional on ambient home)
+        val appearance = LocalHomeAppearance.current
+        if (appearance.showDividers || isSearchActive || query.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(if (isCompact) 0.dp else 2.dp))
+            HorizontalDivider(
+                modifier = Modifier.fillMaxWidth(),
+                thickness = 1.dp,
+                color = colorScheme.outlineVariant,
+            )
+        }
     }
 }
 

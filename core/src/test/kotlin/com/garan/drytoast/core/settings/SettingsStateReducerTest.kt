@@ -132,13 +132,13 @@ class SettingsStateReducerTest {
             it.copy(requireRebootForSettingsChange = true)
         }
         state = SettingsStateReducer.transformGeneralSettings(state, 50) {
-            it.copy(showUnlocks = false)
+            it.copy(showUnlocks = true)
         }
         state = SettingsStateReducer.setSettingsLocked(state, true)
 
         // User config mutations & imports & discard are rejected while locked
         assertThat(
-            SettingsStateReducer.transformGeneralSettings(state, 50) { it.copy(showRest = false) },
+            SettingsStateReducer.transformGeneralSettings(state, 50) { it.copy(showRest = true) },
         ).isEqualTo(state)
         assertThat(
             SettingsStateReducer.transformBaseProfile(state, 50) {
@@ -149,7 +149,7 @@ class SettingsStateReducerTest {
         val (afterImport, importApplied) = SettingsStateReducer.importConfiguration(
             state = state,
             currentBootCount = 50,
-            snapshot = StagedSettingsSnapshot(general = GeneralSettings(showRest = false)),
+            snapshot = StagedSettingsSnapshot(general = GeneralSettings(showRest = true)),
         )
         assertThat(importApplied).isFalse()
         assertThat(afterImport).isEqualTo(state)
@@ -168,7 +168,7 @@ class SettingsStateReducerTest {
 
         val (bootPromoted, promoted) = SettingsStateReducer.promotePendingSettingsOnBoot(state)
         assertThat(promoted).isTrue()
-        assertThat(bootPromoted.settings.general.showUnlocks).isFalse()
+        assertThat(bootPromoted.settings.general.showUnlocks).isTrue()
         assertThat(bootPromoted.settings.isSettingsLocked).isTrue()
     }
 

@@ -686,4 +686,6 @@
     <string name="style_italic">Cursief</string>
     <string name="profile_tint_override_label">TINT OVERSCHRIJVEN</string>
     <string name="profile_tint_override_summary">Tint: %1$s</string>
+    <string name="appearance_show_home_dividers">Scheidingslijnen tonen</string>
+    <string name="appearance_show_home_dividers_summary">Toon subtiele horizontale lijnen op het startscherm</string>
 </resources>

@@ -686,4 +686,6 @@
     <string name="style_italic">Kursiv</string>
     <string name="profile_tint_override_label">FARBTÖNUNG ÜBERSCHREIBEN</string>
     <string name="profile_tint_override_summary">Tönung: %1$s</string>
+    <string name="appearance_show_home_dividers">Trennlinien anzeigen</string>
+    <string name="appearance_show_home_dividers_summary">Dezente horizontale Linien auf dem Startbildschirm anzeigen</string>
 </resources>

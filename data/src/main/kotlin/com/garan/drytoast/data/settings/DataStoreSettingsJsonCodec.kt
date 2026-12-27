@@ -82,8 +82,8 @@ internal object DataStoreSettingsJsonCodec {
             val knownUrlListIds = savedUrlLists.mapTo(HashSet()) { it.id }
             val parsed = StagedSettingsSnapshot(
                 general = GeneralSettings(
-                    showUnlocks = obj.optBoolean("showUnlocks", true),
-                    showRest = obj.optBoolean("showRest", true),
+                    showUnlocks = obj.optBoolean("showUnlocks", false),
+                    showRest = obj.optBoolean("showRest", false),
                     showDialerIcon = obj.optBoolean("showDialerIcon", true),
                     showHelpIcon = obj.optBoolean("showHelpIcon", true),
                     showSettingsIcon = obj.optBoolean("showSettingsIcon", true),

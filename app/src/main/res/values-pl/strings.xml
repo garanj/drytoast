@@ -686,4 +686,6 @@
     <string name="style_italic">Kursywa</string>
     <string name="profile_tint_override_label">NADPISANIE ODCIENIA</string>
     <string name="profile_tint_override_summary">Odcień: %1$s</string>
+    <string name="appearance_show_home_dividers">Pokaż linie podziału</string>
+    <string name="appearance_show_home_dividers_summary">Wyświetlaj subtelne poziome linie na ekranie głównym</string>
 </resources>

@@ -340,11 +340,16 @@ fun DryToastSettingsScreen(
                 }
 
                 item(key = "nav_appearance") {
+                    val modeLabel = when (uiState.general.themeMode) {
+                        ThemeMode.DARK -> stringResource(R.string.theme_mode_dark)
+                        ThemeMode.LIGHT -> stringResource(R.string.theme_mode_light)
+                        ThemeMode.SYSTEM -> stringResource(R.string.theme_mode_system)
+                    }
                     val appearanceSummary = stringResource(
                         R.string.appearance_nav_summary,
+                        modeLabel,
                         themeTintLabel(uiState.general.themeTint),
                         homeTypefaceLabel(uiState.general.homeTypeface),
-                        homeAlignmentLabel(uiState.general.homeTextAlignment),
                     )
                     SettingsMasterNavItem(
                         headline = stringResource(R.string.appearance_title),
@@ -353,13 +358,6 @@ fun DryToastSettingsScreen(
                         isSelected = isMasterPane && selectedDetail == SettingsDetailSection.APPEARANCE,
                         testTag = SettingsTestTags.NAV_APPEARANCE,
                         onClick = onNavigateToAppearance,
-                    )
-                }
-
-                item(key = "selector_theme_mode") {
-                    SettingsThemeModeSelector(
-                        selectedMode = uiState.general.themeMode,
-                        onSelectMode = onUpdateThemeMode,
                     )
                 }
 

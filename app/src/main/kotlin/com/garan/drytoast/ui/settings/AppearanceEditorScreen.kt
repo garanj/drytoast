@@ -79,6 +79,7 @@ object AppearanceEditorTestTags {
     const val TAB_TYPE_LAYOUT = "appearance_tab_type_layout"
     const val ITALIC_CHIP = "appearance_italic_chip"
     const val SHOW_NUMBERS_TOGGLE = "appearance_show_numbers_toggle"
+    const val SHOW_DIVIDERS_TOGGLE = "appearance_show_dividers_toggle"
     const val ACTIVE_OVERRIDE_BANNER = "appearance_active_override_banner"
 
     fun themeModeButton(mode: ThemeMode): String = "appearance_mode_${mode.name.lowercase(Locale.ROOT)}"
@@ -149,6 +150,10 @@ fun AppearanceEditorRoute(
             hapticEngine.rotaryDetent()
             viewModel.updateShowQuickActionNumbers(it)
         },
+        onUpdateShowHomeDividers = {
+            hapticEngine.rotaryDetent()
+            viewModel.updateShowHomeDividers(it)
+        },
         onResetAppearance = {
             hapticEngine.rotaryDetent()
             viewModel.resetAppearance()
@@ -173,6 +178,7 @@ fun AppearanceEditorScreen(
     onUpdateTextWeight: (HomeTextWeight) -> Unit,
     onUpdateItalic: (Boolean) -> Unit,
     onUpdateShowQuickActionNumbers: (Boolean) -> Unit,
+    onUpdateShowHomeDividers: (Boolean) -> Unit = {},
     onResetAppearance: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -310,6 +316,7 @@ fun AppearanceEditorScreen(
                             onUpdateTextWeight = onUpdateTextWeight,
                             onUpdateItalic = onUpdateItalic,
                             onUpdateShowQuickActionNumbers = onUpdateShowQuickActionNumbers,
+                            onUpdateShowHomeDividers = onUpdateShowHomeDividers,
                         )
                     }
                 }
@@ -385,8 +392,10 @@ private fun AppearanceLiveHomePreview(quickActions: List<InstalledApp>, modifier
             }
 
             Spacer(modifier = Modifier.height(6.dp))
-            HorizontalDivider(thickness = 1.dp, color = outlineColor)
-            Spacer(modifier = Modifier.height(6.dp))
+            if (appearance.showDividers) {
+                HorizontalDivider(thickness = 1.dp, color = outlineColor)
+                Spacer(modifier = Modifier.height(6.dp))
+            }
 
             Column(
                 modifier = Modifier

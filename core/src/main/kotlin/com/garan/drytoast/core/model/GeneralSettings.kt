@@ -31,8 +31,8 @@ package com.garan.drytoast.core.model
  *   Applies immediately on live settings without staging for reboot.
  */
 data class GeneralSettings(
-    val showUnlocks: Boolean = true,
-    val showRest: Boolean = true,
+    val showUnlocks: Boolean = false,
+    val showRest: Boolean = false,
     val showDialerIcon: Boolean = true,
     val showHelpIcon: Boolean = true,
     val showSettingsIcon: Boolean = true,
@@ -58,6 +58,7 @@ data class GeneralSettings(
     val homeTextWeight: HomeTextWeight = HomeTextWeight.REGULAR,
     val homeTextItalic: Boolean = false,
     val showQuickActionNumbers: Boolean = true,
+    val showHomeDividers: Boolean = false,
 ) {
     /**
      * Returns the normalized Break-Glass NFC UID, or `null` if unset/blank.
@@ -101,6 +102,7 @@ data class GeneralSettings(
         homeTextWeight = source.homeTextWeight,
         homeTextItalic = source.homeTextItalic,
         showQuickActionNumbers = source.showQuickActionNumbers,
+        showHomeDividers = source.showHomeDividers,
     )
 
     /**
@@ -117,6 +119,7 @@ data class GeneralSettings(
         homeTextWeight = source.homeTextWeight,
         homeTextItalic = source.homeTextItalic,
         showQuickActionNumbers = source.showQuickActionNumbers,
+        showHomeDividers = source.showHomeDividers,
     )
 
     /**
@@ -133,6 +136,7 @@ data class GeneralSettings(
         homeTextWeight = HomeTextWeight.REGULAR,
         homeTextItalic = false,
         showQuickActionNumbers = true,
+        showHomeDividers = false,
     )
 
     /**

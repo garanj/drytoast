@@ -57,7 +57,7 @@ class DryToastHomeCanvasTest {
 
         composeTestRule.onNodeWithText("10:09").assertIsDisplayed()
         composeTestRule.onNodeWithText("Monday, November 2").assertIsDisplayed()
-        composeTestRule.onNodeWithText("DRY TOAST").assertIsDisplayed()
+        composeTestRule.onNodeWithText("DRY TOAST").assertDoesNotExist()
 
         // Advance clock across minute boundary and send ACTION_TIME_TICK broadcast
         simulatedNow = simulatedNow.plusSeconds(1)
@@ -66,7 +66,7 @@ class DryToastHomeCanvasTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("10:10").assertIsDisplayed()
-        composeTestRule.onNodeWithText("DRY TOAST").assertIsDisplayed()
+        composeTestRule.onNodeWithText("DRY TOAST").assertDoesNotExist()
     }
 
     @Test
