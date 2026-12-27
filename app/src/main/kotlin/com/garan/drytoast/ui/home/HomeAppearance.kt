@@ -127,10 +127,34 @@ data class HomeAppearanceSpec(
     }
 
     /**
-     * Applies [typeface] to the Home clock / date header when a non-default typeface is chosen.
+     * Applies [typeface] to header/search text when a non-default typeface is chosen.
      */
     fun applyToHeaderStyle(base: TextStyle): TextStyle =
         if (typeface == HomeTypeface.SANS) base else base.copy(fontFamily = toComposeFontFamily())
+
+    /**
+     * Applies [typeface] and a restrained weight step (`ExtraLight` / base / `Medium`) to the
+     * Home clock readout so display-size numerals respond to [textWeight] without turning heavy.
+     */
+    fun applyToClockStyle(base: TextStyle): TextStyle {
+        val clockWeight = when (textWeight) {
+            HomeTextWeight.LIGHT -> FontWeight.ExtraLight
+            HomeTextWeight.REGULAR -> base.fontWeight
+            HomeTextWeight.BOLD -> FontWeight.Medium
+        }
+        return base.copy(
+            fontFamily = if (typeface == HomeTypeface.SANS) base.fontFamily else toComposeFontFamily(),
+            fontWeight = clockWeight,
+        )
+    }
+
+    /**
+     * Applies [typeface] and [textWeight] (`Light` / base / `Bold`) to the Home date readout.
+     */
+    fun applyToDateStyle(base: TextStyle): TextStyle = base.copy(
+        fontFamily = if (typeface == HomeTypeface.SANS) base.fontFamily else toComposeFontFamily(),
+        fontWeight = if (textWeight == HomeTextWeight.REGULAR) base.fontWeight else toComposeFontWeight(),
+    )
 
     companion object {
         fun fromGeneralSettings(general: GeneralSettings): HomeAppearanceSpec = HomeAppearanceSpec(

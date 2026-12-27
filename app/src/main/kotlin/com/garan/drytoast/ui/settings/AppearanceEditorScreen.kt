@@ -356,8 +356,8 @@ private fun AppearanceLiveHomePreview(quickActions: List<InstalledApp>, modifier
         }
     }
 
-    val clockStyle = appearance.applyToHeaderStyle(MaterialTheme.typography.titleLarge)
-    val dateStyle = appearance.applyToHeaderStyle(MaterialTheme.typography.labelSmall)
+    val clockStyle = appearance.applyToClockStyle(MaterialTheme.typography.titleLarge)
+    val dateStyle = appearance.applyToDateStyle(MaterialTheme.typography.labelSmall)
     val itemStyle = appearance.applyToQuickActionStyle(MaterialTheme.typography.bodySmall, layoutDirection)
     val slotStyle = appearance.applyToSlotNumberStyle(MaterialTheme.typography.bodySmall)
     val isEndAligned = appearance.alignment == HomeTextAlignment.END
