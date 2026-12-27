@@ -1,0 +1,1 @@
+Minimalistische app-blocker & NFC-focus. Gratis, open source, 100% offline.

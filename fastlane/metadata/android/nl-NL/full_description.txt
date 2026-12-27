@@ -1,0 +1,40 @@
+Stop met doomscrollen zonder een losse dumbphone te kopen of een maandabonnement te betalen. Dry Toast is een gratis, open-source app-blocker en dumbphone launcher voor Android waarmee je schermtijd verlaagt en rust terugvindt. Gebruik je telefoon als een precies stuk gereedschap met directe zoekfunctie, bewuste drempels, fysieke NFC-tags en strikte vergrendeling: 100% offline en zonder advertenties.
+
+RUSTIG TEKSTSCHERM & DIRECT ZOEKEN
+• Geen visuele prikkels: Minimalistische tekst-launcher zonder app-iconen, notificatiebolletjes of algoritmische feeds, alleen heldere typografie en subtiele haptiek.
+• Weergave-editor & Instrument Tints: Kies app-breed tussen Sans, Mono of Serif, pas letterdikte en uitlijning aan en kies uit zes subtiele tinten (Neutral, Toast, Aqua, Sage, Amber, Dusk) met automatische tintwissel per profiel.
+• Tot 7 snelle acties: Zet essentiële apps zoals Kaarten, Wallet, Camera of snelkoppelingen vast voor directe toegang.
+• Razendsnel zoeken: Veeg omhoog of tik om apps, snelkoppelingen (↳) en acties te filteren, met automatische start bij één treffer.
+
+APP-BLOCKER & BEWUSTE FRICTIE
+Stel elke geïnstalleerde app in op Toestaan, Bewaken of Blokkeren:
+• Toestaan: Nuttige apps openen direct zonder vertraging.
+• Bewaken: Plaatst een korte, bewuste tussenstap vóór het openen om automatische gewoontes te doorbreken.
+• Blokkeren: Verbergt afleidende apps volledig uit je startscherm en zoekresultaten.
+
+Kies een controlepunt of Willekeurig om spiergeheugen te voorkomen:
+• Broodroostertimer: Houd de hendel van het broodrooster met 8 sneetjes ingedrukt tot alles omhoog springt; eerder loslaten reset de timer.
+• Intentie typen: Typ een korte zin teken voor teken over om bewust te bevestigen.
+• Koppelen: Sleep geometrische symbolen naar hun bijpassende contouren.
+
+FOCUSPROFIELEN & FYSIEKE NFC-APP-BLOCKER
+Stapel focusprofielen op prioriteit (Werk, Studie, Avond, Slaap) boven op je basisregels met EN / OF-triggers:
+• Tijdschema's: Terugkerende dag-, weekend- of nachtvensters.
+• Locaties: Schakel regels automatisch om op kantoor, op school of thuis.
+• Fysieke NFC-tags: Tik een gewone NFC-kaart of sticker aan om afleiding te vergrendelen of een tijdelijke pauze te starten, zonder dure eigen hardware.
+
+STRIKTE VERGRENDELING ZONDER ACHTERDEURTJES
+Gewone schermtijdtimers werken zelden omdat "Nog 5 minuten" te makkelijk is. Dry Toast biedt echte zelfbinding:
+• Instellingenslot (QR-uitdaging): Vergrendel je instellingen via drytoast.app/console zodat regels alleen met een QR-scan vanaf een ander apparaat aangepast kunnen worden.
+• Break-Glass NFC-noodkaart: Bewaar een fysieke noodkaart (of geef hem aan je partner) voor tijdelijke toegang die zichzelf weer vergrendelt.
+• Herstart vereist: Wijzigingen worden pas actief na het opnieuw opstarten van je toestel.
+• Optionele Geharde Modus (Device Owner): Gebruikt Androids ingebouwde Device Owner-API (nooit Toegankelijkheidsservices) voor app-opschorting op systeemniveau, verwijderbeveiliging en URL-blokkeerlijsten in Chrome en Firefox.
+
+OLED-ZWART, E-INK-LICHT & GEEN BATTERIJVERBRUIK
+• Puur #000000 AMOLED-zwart en een contrastrijke Licht / E-Ink-modus voor e-ink-telefoons, foldables en tablets.
+• Geen Toegankelijkheidsservices & geen achtergrondprocessen: Leest nooit mee op je scherm en verbruikt geen batterij op de achtergrond (minder dan 35 MB RAM).
+• 100% offline & privé: Geen INTERNET-machtiging, geen accounts, geen cloud en geen telemetrie.
+• Bellen werkt altijd: Je standaard telefoon-app blijft permanent vrijgesteld.
+• Versleutelde lokale back-ups & Apache-2.0 open source.
+
+Maak van je Android een rustige, betrouwbare dumbphone en strikte focus-launcher, volledig gratis.

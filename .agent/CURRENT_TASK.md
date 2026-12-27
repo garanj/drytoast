@@ -1,13 +1,11 @@
-# Current Task: #385 — Refresh Play Store & Website Image Assets + v0.8.0 Release Prep
+# Current Task: #387 - Update Play Store ASO Metadata Across All 10 Locales (v0.8.0)
 
-- **Issue:** https://github.com/garanj/drytoast/issues/385
-- **Branch:** `feat/385-v080-assets-and-release-prep`
+- **Issue:** https://github.com/garanj/drytoast/issues/387
+- **Branch:** `feat/387-localized-play-store-aso`
 - **Status:** PR Ready for Review (`garanj`)
 
 ## Checklist
-- [x] Cycle `ThemeTint`, `HomeTypeface`, and `HomeTextAlignment` across Phone (7 reordered slots incl. Appearance Editor), Tablet (7"/10"), and Foldable Play Store screenshots in `PlayStoreAssetsScreenshotTest`.
-- [x] Add `SiteImagesScreenshotTest` to render crisp 2x HiDPI `site/images/*.png` (including `appearance.png`).
-- [x] Regenerate all Roborazzi Play Store & website assets and visually inspect them.
-- [x] Sync refreshed screenshots into `fastlane/metadata/android/en-US/images/`, update `site/index.html`, `site/configuration.html`, `site/features.html`, `README.md`, and add `fastlane/metadata/android/en-US/changelogs/800.txt`.
-- [x] Run `./gradlew spotlessCheck verifyArchitectureGuardrails test`.
-- [ ] Merge PR (`garanj`), tag `v0.8.0`, and deploy `site/` to Firebase Hosting.
+- [x] Validate localized Play SERP keywords and in-app localized feature terminology across all 10 locales (`en-US`, `de-DE`, `es-ES`, `fr-FR`, `it-IT`, `ja-JP`, `nl-NL`, `pl-PL`, `pt-BR`, `sv-SE`).
+- [x] Write and programmatically validate `title.txt` (`<= 30`), `short_description.txt` (`<= 80`), and `full_description.txt` (`<= 4,000`) with zero em dashes across all 10 locales under `fastlane/metadata/android/`.
+- [x] Verify static guardrails (`./gradlew spotlessCheck verifyArchitectureGuardrails`).
+- [ ] Merge PR (`garanj`) and paste updated copy into Google Play Console.

@@ -1,33 +1,40 @@
-Turn your Android smartphone into a calm, distraction-free dumb phone.
+Stop doomscrolling without buying a brick phone or paying a monthly subscription. Dry Toast is a free, open-source Android app blocker and dumb phone launcher built to cut screen time and restore deep focus. Treat your smartphone like a precision instrument with instant search, intentional friction, physical NFC triggers, and strict anti-bypass locks: 100% offline with zero ads.
 
-Dry Toast is a minimalist, text-only Android launcher engineered like a precision instrument rather than an entertainment console. No icon grids, no notification badges, no feeds, no subscriptions, and zero internet permission.
+CALM HOME SCREEN & INSTANT SEARCH
+• Zero visual noise: Text-only minimalist launcher with no app icons, no notification badges, and no algorithmic feeds, just crisp typography and subtle micro-haptics.
+• Custom Appearance & Instrument Tints: Choose Sans, Mono, or Serif typefaces, adjust weight and alignment, and pick from six restrained whole-app tints (Neutral, Toast, Aqua, Sage, Amber, Dusk) with automatic per-profile tint shifts.
+• Up to 7 Quick Actions: Pin essential daily tools like Maps, Wallet, Camera, or Android app shortcuts for one-tap access.
+• Zero-latency fuzzy search: Swipe up or tap to filter apps, shortcuts (↳), and built-in actions, auto-launching on a single match.
 
-QUIET BY DEFAULT
-• Text-only home screen with clock, date, optional unlock/rest counter, and up to 7 pinned daily tools.
-• Instant fuzzy search: type a few letters to launch any allowed app, app shortcut, or built-in action.
-• Dark AMOLED (pure black) and Light / E-Ink (high-contrast daylight & e-ink paper) themes, plus System Auto.
-• Adaptive layouts for phones, 7-inch and 10-inch tablets, and foldables (two-pane Settings).
+APP BLOCKER & INTENTIONAL FRICTION
+Set every installed app to Allow, Guard, or Block:
+• Allow: Essential utilities open immediately with zero delay.
+• Guard: Pauses impulsive opens behind a brief, tactile checkpoint to break muscle-memory scrolling.
+• Block: Hides distracting apps completely from your home screen and search index.
 
-ALLOW, GUARD, OR BLOCK
-Every installed app sits in one of three clear states:
-• Allow: opens immediately with zero delay.
-• Guard: introduces deliberate, tactile friction before opening — type your intention, trace the mechanical toaster lever, or solve a brief puzzle to break autopilot scrolling.
-• Block: hidden completely from your home screen and search index.
-• Your system Dialer is permanently allowlisted for emergency calls.
+Pick a friction checkpoint, or Random mode so habits never go on autopilot:
+• Toaster Timer: Hold the 8-slice mechanical toaster lever down until every slice pops; letting go early resets the timer.
+• Typed Intention: Type a short deliberate phrase character-for-character to confirm why you are opening the app.
+• Drag-to-Match: Pair geometric glyphs into their target outlines.
 
-PRIORITY FOCUS PROFILES (TIME, PLACE & NFC)
-Create stacked focus profiles (Deep Work, Bedtime, Weekend, Study) with deterministic top-down priority:
-• Schedule triggers (days of week and time windows, including overnight ranges).
-• Geofence triggers (automatically switch rules at home, office, or library).
-• NFC tag triggers (tap a physical desk or bedside NFC sticker to snap into a profile).
-• Manual overrides when you need immediate focus.
+FOCUS PROFILES & PHYSICAL NFC APP BLOCKER
+Stack priority-ordered focus profiles (Work, Study, Evening, Bedtime) above your base rules using AND / OR triggers:
+• Time schedules: Recurring daily, weekend, or overnight windows.
+• Location geofences: Switch rules automatically when arriving at work, class, or home.
+• NFC app blocker tags: Tap any standard NFC card or desk sticker to lock distractions or start a timed break, with no proprietary hardware puck required.
 
-COMMITMENT LAYERS (OPTIONAL)
-• Reboot-to-apply staging: edits to rules or profiles take effect only after restarting your phone.
-• Settings Lock: lock Settings behind a second-device QR + 6-digit offline challenge code (or ADB).
-• Optional Hardened Mode (Device Owner): enforces OS-level package suspension (setPackagesSuspended) and persistent default home protection without any Accessibility Service.
+STRICT ANTI-BYPASS & HARDENED LOCKS
+Most digital wellbeing timers fail because tapping "5 more minutes" is effortless. Dry Toast gives you real self-binding commitment layers:
+• Settings Lock (QR Challenge): Lock Settings via drytoast.app/console so rules cannot be weakened without scanning a QR code from another device.
+• Break-Glass NFC Card: Keep an emergency recovery card (or hand it to a partner) for temporary, auto-relocking access when life demands it.
+• Reboot-to-Apply: Stage rule edits so changes only take effect after a full device restart.
+• Optional Hardened Mode (Device Owner): Uses Android's native Device Owner API (never Accessibility Services) for OS-level app suspension, persistent default launcher lock, uninstall protection, and Managed App Restrictions (including Chrome and Firefox URL blocklists and disabling Incognito).
 
-100% OFFLINE & OPEN SOURCE
-• Zero android.permission.INTERNET — technically incapable of sending telemetry, analytics, or crash reports.
-• Zero Accessibility Service for app blocking — no screen scraping or persistent overlays.
-• Lightweight memory footprint (< 30 MB PSS) and Apache-2.0 licensed open source.
+OLED DARK, E-INK LIGHT & ZERO BATTERY DRAIN
+• Pure #000000 AMOLED Dark mode and high-contrast Light / E-Ink mode tuned for e-ink phones, foldables, and tablets.
+• Zero Accessibility Services & zero background services: Never scrapes screens, draws overlays, or drains battery in the background (under 35 MB RAM).
+• 100% offline & private: Declares zero INTERNET permission, with no accounts, no cloud servers, no analytics, and no telemetry.
+• Emergency-safe: Your default phone dialer is permanently allowlisted so calls always work.
+• Local encrypted backups and Apache-2.0 open source.
+
+Turn your Android into a calm, reliable dumbphone and strict focus launcher, completely free.

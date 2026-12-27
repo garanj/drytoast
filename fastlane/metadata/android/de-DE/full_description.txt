@@ -1,0 +1,40 @@
+Schluss mit Doomscrolling, ganz ohne Zweithandy oder teures Monatsabo. Dry Toast ist ein kostenloser, quelloffener Android App-Blocker und Dumbphone Launcher, der deine Bildschirmzeit senkt und echten Fokus zurückbringt. Nutze dein Smartphone wie ein präzises Werkzeug mit Sofortsuche, bewussten Reibungspunkten, physischen NFC-Triggern und konsequentem Manipulationsschutz: 100 % offline und werbefrei.
+
+RUHIGER STARTSCHIRM & SOFORTSUCHE
+• Kein visueller Lärm: Minimalistischer Text-Launcher ohne App-Icons, Benachrichtigungspunkte oder Feeds, nur klare Typografie und feine Haptik.
+• Erscheinungsbild & Instrument-Tints: Wähle Sans, Mono oder Serif systemweit, passe Stärke und Ausrichtung an und nutze sechs dezente Tints (Neutral, Toast, Aqua, Sage, Amber, Dusk) samt Farbwechsel pro Profil.
+• Bis zu 7 Schnellaktionen: Pinne Werkzeuge wie Karten, Wallet, Kamera oder App-Verknüpfungen direkt auf den Startschirm.
+• Verzögerungsfreie Fuzzy-Suche: Wische hoch oder tippe, um Apps und Verknüpfungen (↳) sofort zu filtern und bei eindeutigem Treffer direkt zu starten.
+
+APP-BLOCKER & BEWUSSTE REIBUNG
+Weise jeder installierten App eine klare Regel zu (Erlauben, Schützen oder Blockieren):
+• Erlauben: Wichtige Alltags-Apps öffnen sich ohne Verzögerung.
+• Schützen: Unterbricht impulsives Öffnen durch eine kurze Aufgabe, um automatische Gewohnheiten zu durchbrechen.
+• Blockieren: Blendet ablenkende Apps komplett aus Startschirm und Suche aus.
+
+Wähle eine Aufgabe oder den Zufallsmodus gegen das Muskelgedächtnis:
+• Toaster-Timer: Halte den Hebel des 8-Scheiben-Toasters gedrückt, bis alle Scheiben herausspringen; frühes Loslassen setzt den Timer zurück.
+• Absicht eintippen: Tippe einen kurzen Satz Zeichen für Zeichen ab, bevor sich die App öffnet.
+• Zuordnen: Ziehe geometrische Symbole passgenau in ihre Zielformen.
+
+FOKUS-PROFILE & PHYSISCHER NFC-APP-BLOCKER
+Schichte priorisierte Fokus-Profile (Arbeit, Studium, Abend, Schlafenszeit) mit UND-/ODER-Regeln über deine Basisregeln:
+• Zeitpläne: Wiederkehrende Tages-, Wochenend- oder Nachtfenster.
+• Standorte (Geofences): Automatischer Profilwechsel im Büro, in der Uni oder zu Hause.
+• NFC-Tags: Tippe eine normale NFC-Karte oder einen Sticker an, um Ablenkungen zu sperren oder eine zeitbegrenzte Pause zu starten, ganz ohne teure Spezial-Hardware.
+
+KONSEQUENTER SELBSTSCHUTZ (KEIN SCHUMMELN)
+Gewöhnliche Bildschirmzeit-Timer scheitern, weil „Noch 5 Minuten“ nur einen Tipp entfernt ist. Dry Toast bietet echte Verbindlichkeit:
+• Einstellungssperre (QR-Code): Sperre die Einstellungen über drytoast.app/console, sodass Regeln nur per QR-Scan von einem zweiten Gerät gelockert werden können.
+• Notfall-NFC-Karte (Break-Glass): Hinterlege eine physische Notfallkarte (z. B. bei deinem Partner) für vorübergehenden Vollzugriff, der sich automatisch wieder sperrt.
+• Neustart erforderlich: Regeländerungen werden erst nach einem Geräteneustart wirksam.
+• Optionaler Gehärteter Modus (Device Owner): Nutzt Androids native Device-Owner-API (niemals Bedienungshilfen / Accessibility Services) für App-Sperren auf Betriebssystemebene, Deinstallationsschutz und verwaltete Browser-Richtlinien (inkl. URL-Blocklisten für Chrome & Firefox und Inkognito-Sperre).
+
+OLED-DUNKEL, E-INK-HELL & KEIN AKKUVERBRAUCH
+• Echtes #000000 AMOLED-Schwarz sowie kontrastreicher Hell- / E-Ink-Modus für E-Ink-Telefone, Foldables und Tablets.
+• Keine Bedienungshilfen & keine Hintergrunddienste: Liest niemals fremde Bildschirme mit, legt keine Overlays darüber und verbraucht im Hintergrund keinen Akku (unter 35 MB RAM).
+• 100 % offline & privat: Keine INTERNET-Berechtigung, keine Konten, keine Cloud, keine Analyse oder Telemetrie.
+• Notrufsicher: Deine Standard-Telefon-App bleibt dauerhaft freigeschaltet.
+• Lokale verschlüsselte Backups & Open Source unter Apache-2.0.
+
+Mach dein Android zum ruhigen, verlässlichen Dumbphone und Fokus-Launcher, dauerhaft kostenlos.
