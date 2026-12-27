@@ -346,11 +346,10 @@ private fun AppearanceLiveHomePreview(quickActions: List<InstalledApp>, modifier
         stringResource(R.string.appearance_preview_sample_messages),
         stringResource(R.string.appearance_preview_sample_calendar),
         stringResource(R.string.appearance_preview_sample_notes),
-        stringResource(R.string.appearance_preview_sample_camera),
     )
     val previewLabels = remember(quickActions, sampleNames) {
         if (quickActions.isNotEmpty()) {
-            quickActions.take(4).map { it.label }
+            quickActions.take(3).map { it.label }
         } else {
             sampleNames
         }

@@ -278,12 +278,13 @@ fun DryToastHomeCanvas(
             }
     }
 
+    val appearance = LocalHomeAppearance.current
     val displayTime = timeText ?: liveTime
     val displayDate = dateText ?: liveDate
     val upperStatusText = remember(statusText) { statusText.uppercase() }
     val baseLabelSmall = MaterialTheme.typography.labelSmall
-    val statusTextStyle = remember(baseLabelSmall) {
-        baseLabelSmall.copy(
+    val statusTextStyle = remember(baseLabelSmall, appearance.typeface) {
+        appearance.applyToHeaderStyle(baseLabelSmall).copy(
             letterSpacing = 1.5.sp,
             fontWeight = FontWeight.SemiBold,
         )

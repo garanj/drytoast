@@ -139,9 +139,20 @@ internal fun StandardHomeHeader(
                 )
 
                 val rowHeight = maxOf(textPlaceable.height, badgesPlaceable.height, sizerHeight)
+                val textX = if (badgesPlaceable.width == 0) {
+                    when (appearance.alignment) {
+                        com.garan.drytoast.core.model.HomeTextAlignment.START -> 0
+                        com.garan.drytoast.core.model.HomeTextAlignment.CENTER ->
+                            ((constraints.maxWidth - textPlaceable.width) / 2).coerceAtLeast(0)
+                        com.garan.drytoast.core.model.HomeTextAlignment.END ->
+                            (constraints.maxWidth - textPlaceable.width).coerceAtLeast(0)
+                    }
+                } else {
+                    0
+                }
                 layout(constraints.maxWidth, rowHeight) {
                     textPlaceable.placeRelative(
-                        x = 0,
+                        x = textX,
                         y = Alignment.CenterVertically.align(textPlaceable.height, rowHeight),
                     )
                     if (badgesPlaceable.width > 0) {
@@ -167,6 +178,7 @@ internal fun CompactHomeHeader(
     onCapabilityFaultClick: () -> Unit,
     isUltraCompact: Boolean,
 ) {
+    val appearance = LocalHomeAppearance.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -175,15 +187,19 @@ internal fun CompactHomeHeader(
         Layout(
             modifier = Modifier.fillMaxWidth(),
             content = {
+                val baseHeadlineMedium = MaterialTheme.typography.headlineMedium
+                val compactTimeStyle = remember(baseHeadlineMedium, appearance.typeface) {
+                    appearance.applyToHeaderStyle(baseHeadlineMedium)
+                }
                 Text(
                     text = displayTime,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = compactTimeStyle,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                 )
                 val baseBodyMedium = MaterialTheme.typography.bodyMedium
-                val compactDateStyle = remember(baseBodyMedium) {
-                    baseBodyMedium.copy(textDirection = TextDirection.Content)
+                val compactDateStyle = remember(baseBodyMedium, appearance.typeface) {
+                    appearance.applyToHeaderStyle(baseBodyMedium).copy(textDirection = TextDirection.Content)
                 }
                 Text(
                     text = displayDate,
@@ -294,13 +310,15 @@ internal fun CompactHomeHeader(
             }
         }
 
-        Spacer(modifier = Modifier.height(if (isUltraCompact) 4.dp else 6.dp))
+        if (appearance.showDividers) {
+            Spacer(modifier = Modifier.height(if (isUltraCompact) 4.dp else 6.dp))
 
-        HorizontalDivider(
-            modifier = Modifier.fillMaxWidth(),
-            thickness = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
+            HorizontalDivider(
+                modifier = Modifier.fillMaxWidth(),
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+        }
     }
 }
 
