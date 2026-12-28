@@ -1,11 +1,11 @@
-# Current Task: #390 - Add Visual Dumbphone Pros and Cons Guide to drytoast.app
+# Current Task
 
-- **Issue:** https://github.com/garanj/drytoast/issues/390
-- **Branch:** `feat/390-dumbphone-pros-and-cons-guide`
-- **Status:** PR Ready for Review (`garanj`)
+- **Issue:** #392 — Site tidy-up: align homepage metadata with Play listing, refresh sitemap dates, and cross-link guides
+- **Branch:** `fix/392-site-metadata-and-crosslinks`
+- **Status:** In progress
 
-## Checklist
-- [x] Add `site/guides/dumbphone-pros-and-cons.html` with 3 inline hairline SVG diagrams / trade-off matrix, plain UK English, zero em dashes, and `Article` JSON-LD.
-- [x] Add the new guide to `site/guides/index.html`.
-- [x] Update `site/sitemap.xml` with `/guides/dumbphone-pros-and-cons` and refreshed `lastmod` dates.
-- [ ] Merge PR (`garanj`) and deploy `site/` to Firebase Hosting (`drytoast.app`).
+## Scope
+1. Align `site/index.html` metadata and JSON-LD `alternateName` with `Dry Toast: Dumb Phone Launcher` and app blocker positioning.
+2. Update `site/guides/index.html` meta/OG/Twitter descriptions to include the Dumbphone Pros and Cons guide.
+3. Refresh `lastmod` dates in `site/sitemap.xml` for recently updated pages.
+4. Add/update concise related-guide cross-links at the bottom of each guide in `site/guides/`.
