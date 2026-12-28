@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dumbphone Pros and Cons: Keeping Maps, Wallet and a Good Camera | Dry Toast</title>
+  <meta name="description" content="An honest, visual breakdown of hardware dumbphone pros and cons versus hardening the Android phone you already own: keep Camera, Maps, Wallet, and banking while blocking doomscrolling.">
+  <link rel="canonical" href="https://drytoast.app/guides/dumbphone-pros-and-cons">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Dry Toast">
+  <meta property="og:title" content="Dumbphone Pros and Cons: Keeping Maps, Wallet and a Good Camera">
+  <meta property="og:description" content="What a real hardware dumbphone does well, what you actually give up, and how hardening your existing Android compares.">
+  <meta property="og:url" content="https://drytoast.app/guides/dumbphone-pros-and-cons">
+  <meta property="og:image" content="https://drytoast.app/images/demo-poster.jpg">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="720">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Dumbphone Pros and Cons: Keeping Maps, Wallet and a Good Camera">
+  <meta name="twitter:description" content="What a real hardware dumbphone does well, what you actually give up, and how hardening your existing Android compares.">
+  <meta name="twitter:image" content="https://drytoast.app/images/demo-poster.jpg">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .guide-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.65rem;
+    }
+    .diagram-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem 1.25rem;
+      margin: 1.75rem 0 2rem;
+    }
+    .diagram-caption {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 1rem;
+      text-align: center;
+    }
+    .tradeoff-wrap {
+      overflow-x: auto;
+      margin: 1.5rem 0 2rem;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    .tradeoff-matrix {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    .tradeoff-matrix th,
+    .tradeoff-matrix td {
+      padding: 0.85rem 1rem;
+      text-align: left;
+      border-bottom: 1px solid #1b1b1b;
+      vertical-align: top;
+    }
+    .tradeoff-matrix th {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      background: #111111;
+    }
+    .tradeoff-matrix tr:last-child td { border-bottom: none; }
+    .tradeoff-matrix td:first-child { color: var(--text); font-weight: 500; width: 30%; }
+    .tradeoff-pill {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+      border: 1px solid #333333;
+    }
+    .pill-yes { background: #13251b; color: #9ae6b4; border-color: #244a34; }
+    .pill-part { background: #261f12; color: #f6d38b; border-color: #4a3b1f; }
+    .pill-no { background: #261414; color: #f4a3a3; border-color: #4a2424; }
+    .tradeoff-note {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .two-col-guide {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin: 1.5rem 0 2rem;
+    }
+    .guide-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+    .guide-box h3 {
+      margin: 0 0 0.75rem;
+      font-size: 1rem;
+      color: var(--text);
+    }
+    .guide-box ul {
+      margin: 0;
+      padding-left: 1.15rem;
+      color: #c8c8c8;
+      font-size: 14.5px;
+    }
+    .guide-box li { margin-bottom: 0.5rem; }
+    .quiet-closing {
+      margin-top: 2.5rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 15px;
+    }
+    @media (max-width: 640px) {
+      .two-col-guide { grid-template-columns: 1fr; }
+      .tradeoff-matrix th, .tradeoff-matrix td { padding: 0.7rem 0.65rem; font-size: 13px; }
+    }
+  </style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "Dumbphone Pros and Cons: Keeping Maps, Wallet and a Good Camera",
+    "description": "An honest, visual breakdown of hardware dumbphone pros and cons versus hardening the Android phone you already own.",
+    "datePublished": "2026-12-28",
+    "dateModified": "2026-12-28",
+    "mainEntityOfPage": "https://drytoast.app/guides/dumbphone-pros-and-cons",
+    "image": "https://drytoast.app/images/demo-poster.jpg",
+    "publisher": {
+      "@type": "Organization",
+      "name": "Dry Toast",
+      "url": "https://drytoast.app/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header>
+    <a href="/" class="logo-link">
+      <svg class="logo-caret" viewBox="22 25 64 56" aria-hidden="true">
+        <path fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linejoin="round" d="M35,77 C33.3,77 32,75.7 32,74 L32,48 C27.5,46.8 25.5,43 26.5,38.5 C27.8,32.5 36.5,29 54,29 C71.5,29 80.2,32.5 81.5,38.5 C82.5,43 80.5,46.8 76,48 L76,74 C76,75.7 74.7,77 73,77 Z"/>
+      </svg>
+      <span>Dry Toast</span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="/why">Why</a>
+      <a href="/features">Features</a>
+      <a href="/configuration">Configuration</a>
+      <a href="/hardened">Hardened Mode</a>
+      <a href="/guides" class="active" aria-current="page">Guides</a>
+      <a href="/console">Console</a>
+      <a href="https://play.google.com/store/apps/details?id=com.garan.drytoast" class="nav-cta">Get it on Play</a>
+    </nav>
+  </header>
+
+  <main class="essay">
+    <div class="guide-eyebrow">Guide / Practical Trade-Offs</div>
+    <h1>Dumbphone pros and cons: what you gain, and what you actually give up</h1>
+
+    <p>A lot of people miss the old Nokia days, when a phone sat quietly in your pocket until you needed to make a call or send a text. Switching to a hardware dumbphone is an appealing idea, and for some people it works brilliantly.</p>
+
+    <p>The catch is that modern life leans fairly heavily on a few genuinely useful smartphone features: a decent camera for family photos, Google Maps when you are lost, tap-to-pay Wallet, banking apps, parking apps, and two-factor logins. None of those apps pull you into an hour of mindless scrolling, yet buying a basic brick phone usually means giving most of them up.</p>
+
+    <p>This guide looks honestly at both sides: what a real dumbphone does well, where it gets frustrating, and how hardening the Android phone you already own compares.</p>
+
+    <div class="diagram-card">
+      <svg viewBox="0 0 720 265" width="100%" height="auto" role="img" aria-label="Comparison of a standard smartphone, a hardware dumbphone, and a hardened Android phone">
+        <g transform="translate(20, 12)">
+          <rect x="0" y="0" width="190" height="210" rx="18" fill="#050505" stroke="#3a3a3a" stroke-width="1.5"/>
+          <text x="95" y="24" text-anchor="middle" fill="#9e9e9e" font-family="monospace" font-size="10" letter-spacing="1">STANDARD PHONE</text>
+          <rect x="22" y="42" width="34" height="34" rx="8" fill="#1b1b1b" stroke="#333"/>
+          <circle cx="56" cy="42" r="6" fill="#e05252"/>
+          <rect x="78" y="42" width="34" height="34" rx="8" fill="#1b1b1b" stroke="#333"/>
+          <circle cx="112" cy="42" r="6" fill="#e05252"/>
+          <rect x="134" y="42" width="34" height="34" rx="8" fill="#1b1b1b" stroke="#333"/>
+          <rect x="22" y="92" width="34" height="34" rx="8" fill="#1b1b1b" stroke="#333"/>
+          <rect x="78" y="92" width="34" height="34" rx="8" fill="#1b1b1b" stroke="#333"/>
+          <circle cx="112" cy="92" r="6" fill="#e05252"/>
+          <rect x="134" y="92" width="34" height="34" rx="8" fill="#1b1b1b" stroke="#333"/>
+          <rect x="22" y="144" width="146" height="44" rx="8" fill="#141414" stroke="#2c2c2c"/>
+          <text x="95" y="164" text-anchor="middle" fill="#888" font-family="sans-serif" font-size="10">Endless feeds &amp; badges</text>
+          <text x="95" y="179" text-anchor="middle" fill="#666" font-family="sans-serif" font-size="9.5">Useful tools mixed with traps</text>
+          <text x="95" y="236" text-anchor="middle" fill="#9e9e9e" font-family="sans-serif" font-size="12">High utility, low peace</text>
+        </g>
+
+        <g transform="translate(265, 12)">
+          <rect x="22" y="0" width="146" height="210" rx="20" fill="#050505" stroke="#555555" stroke-width="1.5"/>
+          <text x="95" y="24" text-anchor="middle" fill="#9e9e9e" font-family="monospace" font-size="10" letter-spacing="1">BRICK PHONE</text>
+          <rect x="38" y="36" width="114" height="62" rx="6" fill="#111111" stroke="#333"/>
+          <text x="95" y="64" text-anchor="middle" fill="#e5e5e5" font-family="monospace" font-size="16">10:09</text>
+          <text x="95" y="83" text-anchor="middle" fill="#888" font-family="monospace" font-size="9">Calls · SMS</text>
+          <g fill="#161616" stroke="#2d2d2d">
+            <rect x="42" y="114" width="30" height="16" rx="4"/><rect x="80" y="114" width="30" height="16" rx="4"/><rect x="118" y="114" width="30" height="16" rx="4"/>
+            <rect x="42" y="138" width="30" height="16" rx="4"/><rect x="80" y="138" width="30" height="16" rx="4"/><rect x="118" y="138" width="30" height="16" rx="4"/>
+            <rect x="42" y="162" width="30" height="16" rx="4"/><rect x="80" y="162" width="30" height="16" rx="4"/><rect x="118" y="162" width="30" height="16" rx="4"/>
+            <rect x="80" y="186" width="30" height="14" rx="4"/>
+          </g>
+          <text x="95" y="236" text-anchor="middle" fill="#9e9e9e" font-family="sans-serif" font-size="12">High peace, low utility</text>
+        </g>
+
+        <g transform="translate(510, 12)">
+          <rect x="0" y="0" width="190" height="210" rx="18" fill="#0d0a08" stroke="#c8b39a" stroke-width="1.5"/>
+          <text x="95" y="24" text-anchor="middle" fill="#c8b39a" font-family="monospace" font-size="10" letter-spacing="1">HARDENED ANDROID</text>
+          <text x="24" y="58" fill="#ffffff" font-family="sans-serif" font-size="22" font-weight="300">10:09</text>
+          <text x="24" y="74" fill="#9e9e9e" font-family="sans-serif" font-size="10">Sun, 28 Dec</text>
+          <text x="24" y="102" fill="#e5e5e5" font-family="sans-serif" font-size="12">01  Maps</text>
+          <text x="24" y="122" fill="#e5e5e5" font-family="sans-serif" font-size="12">02  Wallet</text>
+          <text x="24" y="142" fill="#e5e5e5" font-family="sans-serif" font-size="12">03  Camera</text>
+          <text x="24" y="162" fill="#e5e5e5" font-family="sans-serif" font-size="12">04  Messages</text>
+          <line x1="24" y1="176" x2="166" y2="176" stroke="#2c241d" stroke-width="1"/>
+          <text x="24" y="194" fill="#9e9e9e" font-family="monospace" font-size="9">NFC · FRICTION · QR LOCK</text>
+          <text x="95" y="236" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="12">Useful tools, strict guardrails</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">Three ways to handle a phone: keep everything open, strip the hardware down, or keep the hardware and lock down the software.</div>
+    </div>
+
+    <h2>What you keep vs. what you give up</h2>
+
+    <p>Most people do not actually hate their smartphone. They hate the three or four apps on it that swallow evenings without asking. Looking at day-to-day tasks side by side makes the trade-off clearer.</p>
+
+    <div class="tradeoff-wrap">
+      <table class="tradeoff-matrix">
+        <thead>
+          <tr>
+            <th>Everyday need</th>
+            <th>Hardware dumbphone</th>
+            <th>Hardened Android (Dry Toast)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Decent camera</td>
+            <td><span class="tradeoff-pill pill-no">Usually poor</span><span class="tradeoff-note">Fine for snapping a parking bay, not great for family photos or low light.</span></td>
+            <td><span class="tradeoff-pill pill-yes">Full camera</span><span class="tradeoff-note">Keeps the exact camera hardware you already paid for.</span></td>
+          </tr>
+          <tr>
+            <td>Maps and live transit</td>
+            <td><span class="tradeoff-pill pill-no">Missing or clunky</span><span class="tradeoff-note">Basic turn-by-turn on pricier models; no live bus times or cycling routes.</span></td>
+            <td><span class="tradeoff-pill pill-yes">Full Maps</span><span class="tradeoff-note">Available immediately with zero friction.</span></td>
+          </tr>
+          <tr>
+            <td>Wallet, banking and 2FA</td>
+            <td><span class="tradeoff-pill pill-no">Missing</span><span class="tradeoff-note">No tap-to-pay, no banking apps, and work authenticator apps will not run.</span></td>
+            <td><span class="tradeoff-pill pill-yes">Works normally</span><span class="tradeoff-note">No AccessibilityService involved, so banking apps stay happy.</span></td>
+          </tr>
+          <tr>
+            <td>WhatsApp and family logistics</td>
+            <td><span class="tradeoff-pill pill-part">Patchy</span><span class="tradeoff-note">Some KaiOS/Android flip phones run it, though typing on T9 gets old quickly.</span></td>
+            <td><span class="tradeoff-pill pill-yes">Works normally</span><span class="tradeoff-note">Full keyboard for group chats, school updates, and calendars.</span></td>
+          </tr>
+          <tr>
+            <td>No mindless scrolling</td>
+            <td><span class="tradeoff-pill pill-yes">Built in</span><span class="tradeoff-note">Hard to scroll a feed on a 2.8-inch screen with physical buttons.</span></td>
+            <td><span class="tradeoff-pill pill-yes">Layered rules</span><span class="tradeoff-note">Boring text home screen, friction pauses, and OS-level app blocking.</span></td>
+          </tr>
+          <tr>
+            <td>Resisting weak moments</td>
+            <td><span class="tradeoff-pill pill-yes">Physical limit</span><span class="tradeoff-note">Nothing to bypass because the apps are not on the device.</span></td>
+            <td><span class="tradeoff-pill pill-yes">QR lock + Break-Glass</span><span class="tradeoff-note">Settings lock behind a second-device QR code; optional Device Owner prevents uninstalling.</span></td>
+          </tr>
+          <tr>
+            <td>Controlled "naughty" apps</td>
+            <td><span class="tradeoff-pill pill-no">All or nothing</span><span class="tradeoff-note">If you want to read the news on the sofa at 8pm, you need a second device.</span></td>
+            <td><span class="tradeoff-pill pill-yes">Time or NFC card</span><span class="tradeoff-note">Keep news or social apps blocked all day, then unlock them with an Evening profile or living-room NFC card.</span></td>
+          </tr>
+          <tr>
+            <td>Multi-day battery and size</td>
+            <td><span class="tradeoff-pill pill-yes">Clear winner</span><span class="tradeoff-note">Small, cheap to drop, and often lasts 3 to 7 days on a charge.</span></td>
+            <td><span class="tradeoff-pill pill-part">Better, not magic</span><span class="tradeoff-note">Screen time drops sharply so battery lasts longer, but it is still a smartphone.</span></td>
+          </tr>
+          <tr>
+            <td>Upfront cost and setup</td>
+            <td><span class="tradeoff-pill pill-part">£50 to £400</span><span class="tradeoff-note">New hardware and SIM swap, though almost zero software setup.</span></td>
+            <td><span class="tradeoff-pill pill-yes">£0 (5 to 10 min setup)</span><span class="tradeoff-note">Runs on your current phone, free and open-source; takes a few minutes to configure.</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Why normal phone blockers usually fail</h2>
+
+    <p>Plenty of people try Digital Wellbeing or a timer app first, then give up after a week. The problem is rarely the timer itself. It is that tapping "5 more minutes" or opening Settings to switch the block off takes two seconds when you are tired.</p>
+
+    <p>That is why a software alternative to a dumbphone only really works if it starts by making the phone dull, puts real friction in front of habits, and stops you from quietly undoing your own rules at 11pm.</p>
+
+    <div class="diagram-card">
+      <svg viewBox="0 0 720 185" width="100%" height="auto" role="img" aria-label="Four layers of control: Dissuasion, Friction, Context Profiles, and Hardened Lock">
+        <line x1="85" y1="54" x2="635" y2="54" stroke="#2c2c2c" stroke-width="1.5"/>
+
+        <g transform="translate(15, 16)">
+          <rect x="0" y="0" width="155" height="145" rx="10" fill="#101010" stroke="#2b2b2b"/>
+          <circle cx="24" cy="24" r="10" fill="#1e1e1e" stroke="#666"/>
+          <text x="24" y="28" text-anchor="middle" fill="#fff" font-family="monospace" font-size="11">1</text>
+          <text x="42" y="28" fill="#fff" font-family="sans-serif" font-size="13" font-weight="600">Dissuasion</text>
+          <text x="16" y="58" fill="#b5b5b5" font-family="sans-serif" font-size="11.5">Plain text home screen.</text>
+          <text x="16" y="76" fill="#b5b5b5" font-family="sans-serif" font-size="11.5">No icons, no red dots,</text>
+          <text x="16" y="94" fill="#b5b5b5" font-family="sans-serif" font-size="11.5">nothing pulling your</text>
+          <text x="16" y="112" fill="#b5b5b5" font-family="sans-serif" font-size="11.5">eye when you unlock.</text>
+        </g>
+
+        <g transform="translate(193, 16)">
+          <rect x="0" y="0" width="155" height="145" rx="10" fill="#101010" stroke="#2b2b2b"/>
+          <circle cx="24" cy="24" r="10" fill="#1e1e1e" stroke="#666"/>
+          <text x="24" y="28" text-anchor="middle" fill="#fff" font-family="monospace" font-size="11">2</text>
+          <text x="42" y="28" fill="#fff" font-family="sans-serif" font-size="13" font-weight="600">Friction</text>
+          <text x="16" y="58" fill="#b5b5b5" font-family="sans-serif" font-size="11.5">Guarded apps ask for a</text>
+          <text x="16" y="76" fill="#b5b5b5" font-family="sans-serif" font-size="11.5">short pause or typed</text>
+          <text x="16" y="94" fill="#b5b5b5" font-family="sans-serif" font-size="11.5">intention first, breaking</text>
+          <text x="16" y="112" fill="#b5b5b5" font-family="sans-serif" font-size="11.5">autopilot thumb taps.</text>
+        </g>
+
+        <g transform="translate(371, 16)">
+          <rect x="0" y="0" width="155" height="145" rx="10" fill="#101010" stroke="#2b2b2b"/>
+          <circle cx="24" cy="24" r="10" fill="#1e1e1e" stroke="#666"/>
+          <text x="24" y="28" text-anchor="middle" fill="#fff" font-family="monospace" font-size="11">3</text>
+          <text x="42" y="28" fill="#fff" font-family="sans-serif" font-size="13" font-weight="600">Context</text>
+          <text x="16" y="58" fill="#b5b5b5" font-family="sans-serif" font-size="11.5">Work, Evening, or NFC</text>
+          <text x="16" y="76" fill="#b5b5b5" font-family="sans-serif" font-size="11.5">card profiles let you</text>
+          <text x="16" y="94" fill="#b5b5b5" font-family="sans-serif" font-size="11.5">open chosen apps at</text>
+          <text x="16" y="112" fill="#b5b5b5" font-family="sans-serif" font-size="11.5">the right time of day.</text>
+        </g>
+
+        <g transform="translate(549, 16)">
+          <rect x="0" y="0" width="155" height="145" rx="10" fill="#14100d" stroke="#8a745c"/>
+          <circle cx="24" cy="24" r="10" fill="#2b2118" stroke="#c8b39a"/>
+          <text x="24" y="28" text-anchor="middle" fill="#fff" font-family="monospace" font-size="11">4</text>
+          <text x="42" y="28" fill="#fff" font-family="sans-serif" font-size="13" font-weight="600">Hard Lock</text>
+          <text x="16" y="58" fill="#d4c6b6" font-family="sans-serif" font-size="11.5">QR-locked Settings,</text>
+          <text x="16" y="76" fill="#d4c6b6" font-family="sans-serif" font-size="11.5">partner Break-Glass</text>
+          <text x="16" y="94" fill="#d4c6b6" font-family="sans-serif" font-size="11.5">card, and optional</text>
+          <text x="16" y="112" fill="#d4c6b6" font-family="sans-serif" font-size="11.5">Device Owner mode.</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">How Dry Toast layers boundaries: start with boredom, add friction, allow controlled evening windows, and lock settings properly.</div>
+    </div>
+
+    <h2>Honest pros and cons of both paths</h2>
+
+    <div class="two-col-guide">
+      <div class="guide-box">
+        <h3>A real hardware dumbphone is better if...</h3>
+        <ul>
+          <li>You want the physical habit of carrying a tiny, rugged device that lasts all week on one charge.</li>
+          <li>You already carry a separate camera or do not need mobile banking, Wallet, or live maps on the move.</li>
+          <li>You prefer zero configuration and want a clean hardware break, such as a weekend-only SIM.</li>
+        </ul>
+      </div>
+      <div class="guide-box">
+        <h3>Hardening your existing Android is better if...</h3>
+        <ul>
+          <li>You still rely daily on Maps, tap-to-pay Wallet, banking, 2FA, family messaging, and a good camera.</li>
+          <li>You want strict boundaries during the day, but still like browsing news apps for half an hour in the evening.</li>
+          <li>You would rather spend £0 and keep one device in your pocket instead of juggling two phones.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="quiet-closing">
+      <p>If you want to try the second approach on an Android phone you already own, <a href="/">Dry Toast</a> is free, open-source (Apache-2.0), and works completely offline with no internet permission, no background services, and no AccessibilityService. Your dialler is always exempt, and you can set it up in a few minutes without committing to <a href="/hardened">Hardened Mode</a> unless you want it later.</p>
+    </div>
+
+    <p style="margin-top: 2rem;"><a href="/guides">&larr; Back to all Guides</a></p>
+  </main>
+
+  <footer>
+    <span>Dry Toast</span>
+    <div>
+      <a href="/privacy-policy">Privacy Policy</a>
+      <a href="https://github.com/garanj/drytoast/issues" data-feedback>Feedback</a>
+      <a href="https://github.com/garanj/drytoast">GitHub</a>
+    </div>
+  </footer>
+  <script src="/feedback.js" defer></script>
+</body>
+</html>
