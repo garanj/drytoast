@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FAQ | Dry Toast</title>
+  <meta name="description" content="Plain-English answers about Dry Toast: emergency calls, blocking URLs in Chrome, combining triggers with AND/OR logic, Settings Lock unlock, Hardened Mode, NFC stickers, privacy, and why it is free.">
+  <link rel="canonical" href="https://drytoast.app/faq">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Dry Toast">
+  <meta property="og:title" content="FAQ | Dry Toast">
+  <meta property="og:description" content="Plain-English answers about Dry Toast: emergency calls, blocking URLs in Chrome, combining triggers with AND/OR logic, Settings Lock unlock, Hardened Mode, NFC stickers, privacy, and why it is free.">
+  <meta property="og:url" content="https://drytoast.app/faq">
+  <meta property="og:image" content="https://drytoast.app/images/demo-poster.jpg">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="720">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="FAQ | Dry Toast">
+  <meta name="twitter:description" content="Plain-English answers about Dry Toast: emergency calls, blocking URLs in Chrome, combining triggers with AND/OR logic, Settings Lock unlock, Hardened Mode, NFC stickers, privacy, and why it is free.">
+  <meta name="twitter:image" content="https://drytoast.app/images/demo-poster.jpg">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Can I still make emergency calls if everything is locked down?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Your phone's default dialler app is permanently exempt regardless of active profiles, bedtime rules, friction settings, or Hardened Mode. Emergency and ordinary phone calls are never blocked or delayed."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does Dry Toast work with Google Maps, Google Wallet, banking apps, and my camera?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Any app you leave on Allow runs completely normally, including Maps, contactless Wallet payments, banking apps, 2FA authenticators, and your native camera. Because Dry Toast does not use AccessibilityService or screen overlays, banking apps do not flag or block it."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I block specific URLs in Chrome?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes, in optional Hardened Mode (Android Device Owner). Chrome supports Android Managed App Restrictions, so Dry Toast can push URLBlocklist and URLAllowlist policies (and other Chrome policies such as SafeSearch) directly to Chrome with zero AccessibilityService, zero VPN, and zero internet permission. You can attach different URL lists to different profiles so specific sites are blocked or allowed automatically by time schedule, location, or NFC tap. In Standard Mode (without Device Owner), Dry Toast works at the app level, where you can Guard or Block Chrome itself."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Do I need a PC, root, or a factory reset to use Dry Toast?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No for Standard Mode: just install Dry Toast and set it as your default home app. You never need root. If you later opt into Hardened Mode (Android Device Owner) for OS-level app suspension, it is a one-time USB step using the browser-based Hardened Mode Console on a computer, with no factory reset required."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I combine triggers for profiles, such as Schedule AND NFC, or Schedule OR Location?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. You can save reusable Schedule, Location, and NFC triggers and combine them with AND and OR logic inside any profile. For example, you can activate a Work profile on Mon-Fri 09:00-17:30 AND inside your office, or open an Evening profile via a 19:30 schedule OR by tapping a living-room NFC card. Profiles also stack in priority order so a top profile like Bedtime overrides everything below it."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I use any cheap NFC sticker, or do I need a special subscription tag?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Any generic NTAG213 or NTAG215 NFC sticker (usually around $0.50 each) or spare contactless card works. Dry Toast reads the tag's hardware UID directly on your phone with no account, cloud sync, or subscription."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What happens if I lose an NFC tag or Break-Glass card, or get locked out of Settings?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Settings Lock has no password to forget and no account to lose. To unlock Settings, open drytoast.app/console on a computer or second screen (or open the downloadable offline HTML copy), scan the QR code on screen with your phone, enter your phone's 3-digit challenge code into the console, and type the resulting 6-digit verification code back on your phone. Once unlocked, you can remove or replace a lost NFC trigger tag or register a new Break-Glass card. In Hardened Mode, keeping a Break-Glass NFC card with a partner or in your wallet gives you an immediate temporary override when you are away from a second screen."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I turn off Hardened Mode or uninstall Dry Toast if I change my mind?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "In Standard Mode, switch your default home app back in Android Settings and uninstall Dry Toast like any normal app. If you enabled optional Hardened Mode, connect your phone to a computer and open drytoast.app/console/hardening to deactivate Device Owner cleanly without wiping your phone."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why does Dry Toast not use Android's AccessibilityService?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "AccessibilityService lets an app read everything drawn on your screen and watch every window change continuously. That drains battery, can cause banking apps to refuse to open, and requires far more trust than an app blocker should ask for. Dry Toast instead hides blocked apps at the launcher level in Standard Mode, and uses Android's built-in Device Owner package suspension in optional Hardened Mode."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does it really have zero internet permission? How do NFC, location, and Settings Lock work offline?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Dry Toast does not declare android.permission.INTERNET in its manifest, so Android itself prevents the app from making any network connection. Schedules use Android alarms, NFC reads the tag's local hardware ID, locations use on-device geofencing, and Settings Lock uses a local HMAC-SHA256 challenge-response QR flow with no server."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How much battery and memory does it use?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Very little. Dry Toast runs no persistent background services, no WorkManager jobs, and no screen-watching loops, and is engineered to stay under 30 MB of memory."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I back up or move my rules to a new phone?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Inside Dry Toast Settings you can export all of your rules, profiles, Quick Actions, and triggers to a local JSON file, either as plaintext or encrypted with a passphrase, and import that file on another phone."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why is Dry Toast free?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Dry Toast is an open-source project (Apache-2.0) built to solve a genuine day-to-day problem. Because it runs 100% offline on your phone with no cloud servers, accounts, or analytics, there is no ongoing backend bill to cover and no need for subscriptions or ads."
+        }
+      }
+    ]
+  }
+  </script>
+  <style>
+    .faq-group {
+      margin-top: 2.25rem;
+    }
+    .faq-group-label {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #9a9a9a;
+      margin: 0 0 0.75rem;
+    }
+    .faq-item {
+      border-top: 1px solid #222222;
+      padding: 1.25rem 0;
+    }
+    .faq-item:last-child {
+      border-bottom: 1px solid #222222;
+    }
+    .faq-item h2 {
+      font-size: 1.12rem;
+      margin: 0 0 0.5rem;
+      font-weight: 600;
+    }
+    .faq-item p {
+      margin: 0 0 0.65rem;
+    }
+    .faq-item p:last-child {
+      margin-bottom: 0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/" class="logo-link">
+      <svg class="logo-caret" viewBox="22 25 64 56" aria-hidden="true">
+        <path fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linejoin="round" d="M35,77 C33.3,77 32,75.7 32,74 L32,48 C27.5,46.8 25.5,43 26.5,38.5 C27.8,32.5 36.5,29 54,29 C71.5,29 80.2,32.5 81.5,38.5 C82.5,43 80.5,46.8 76,48 L76,74 C76,75.7 74.7,77 73,77 Z"/>
+      </svg>
+      <span>Dry Toast</span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="/why">Why</a>
+      <a href="/features">Features</a>
+      <a href="/configuration">Configuration</a>
+      <a href="/hardened">Hardened Mode</a>
+      <a href="/guides">Guides</a>
+      <a href="/console">Console</a>
+      <a href="https://play.google.com/store/apps/details?id=com.garan.drytoast" class="nav-cta">Get it on Play</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>Frequently Asked Questions</h1>
+    <p>Straightforward answers to the practical things people check before switching their launcher or locking down their phone.</p>
+
+    <section class="faq-group">
+      <p class="faq-group-label">Everyday Use &amp; Blocking</p>
+
+      <div class="faq-item" id="emergency-calls">
+        <h2>Can I still make emergency calls if everything is locked down?</h2>
+        <p>Yes. Your phone's default dialler app is permanently exempt regardless of active profiles, bedtime rules, friction settings, or Hardened Mode. Emergency and ordinary phone calls are never blocked or delayed.</p>
+      </div>
+
+      <div class="faq-item" id="everyday-apps">
+        <h2>Does Dry Toast work with Google Maps, Google Wallet, banking apps, and my camera?</h2>
+        <p>Yes. Any app you leave on <strong>Allow</strong> runs completely normally, including Maps, contactless Wallet payments, banking apps, 2FA authenticators, and your native camera. Because Dry Toast never uses <code>AccessibilityService</code> or screen overlays, banking apps do not flag or block it.</p>
+      </div>
+
+      <div class="faq-item" id="block-chrome-urls">
+        <h2>Can I block specific URLs in Chrome?</h2>
+        <p><strong>Yes, in optional <a href="/hardened">Hardened Mode</a> (Android Device Owner).</strong> Chrome supports Android Managed App Restrictions, so Dry Toast can pass reusable URL lists (<code>URLBlocklist</code> and <code>URLAllowlist</code>, plus other Chrome policies) straight to Chrome with zero <code>AccessibilityService</code>, zero VPN, and zero internet permission.</p>
+        <p>Because restrictions cascade per profile just like app rules, you can selectively block or allow websites by <strong>time schedule, location, or NFC tap</strong> (for example, blocking news sites in Chrome during the workday and lifting them automatically in the evening). In Standard Mode (without Device Owner), Android does not permit app restrictions, so you can Guard Chrome behind a friction checkpoint or Block Chrome per profile instead.</p>
+      </div>
+
+      <div class="faq-item" id="pc-root-reset">
+        <h2>Do I need a PC, root, or a factory reset to use Dry Toast?</h2>
+        <p>No for Standard Mode: just install Dry Toast and set it as your default home app. You never need root. If you later decide to enable optional <a href="/hardened">Hardened Mode</a> (Android Device Owner) for OS-level app suspension, it is a one-time USB step using the browser-based <a href="/console/hardening">Hardened Mode Console</a> on a computer, with no factory reset required.</p>
+      </div>
+    </section>
+
+    <section class="faq-group">
+      <p class="faq-group-label">Profiles, NFC &amp; Locks</p>
+
+      <div class="faq-item" id="combine-triggers">
+        <h2>Can I combine triggers for profiles, such as Schedule AND NFC, or Schedule OR Location?</h2>
+        <p>Yes. You can save reusable <strong>Schedule</strong>, <strong>Location</strong>, and <strong>NFC</strong> triggers and combine them with <strong>AND</strong> / <strong>OR</strong> logic inside any profile. For example, you can activate a Work profile on <code>Mon-Fri 09:00-17:30 AND inside your office</code>, or open an Evening profile via a <code>19:30 schedule OR a living-room NFC card</code>.</p>
+        <p>Profiles also stack in priority order, so a top profile such as Bedtime cleanly overrides lower profiles. See <a href="/guides/starter-setups">Four Starter Setups</a> for concrete examples.</p>
+      </div>
+
+      <div class="faq-item" id="nfc-stickers">
+        <h2>Can I use any cheap NFC sticker, or do I need a special subscription tag?</h2>
+        <p>Any generic NTAG213 or NTAG215 NFC sticker (usually around $0.50 each) or spare contactless card works. Dry Toast reads the tag's hardware UID directly on your phone with no account, cloud sync, or subscription. See the <a href="/guides/diy-nfc-app-blocker">DIY NFC sticker guide</a> for the full walkthrough.</p>
+      </div>
+
+      <div class="faq-item" id="lost-tag-or-locked-out">
+        <h2>What happens if I lose an NFC tag or Break-Glass card, or get locked out of Settings?</h2>
+        <p><strong>Settings Lock</strong> has no password to forget and no account to lose. To unlock Settings, open <a href="/console">drytoast.app/console</a> on a computer or second screen (or open the downloadable offline HTML copy saved from that page), scan the QR code on screen with your phone, enter your phone's 3-digit challenge code into the console, and type the resulting 6-digit verification code back on your phone.</p>
+        <p>Once Settings are unlocked, you can remove or replace a lost NFC trigger tag or register a new Break-Glass card. If you use Hardened Mode, keeping one physical <strong>Break-Glass NFC card</strong> with your partner or in your wallet gives you an immediate, auto-relocking override when you are away from a second screen.</p>
+      </div>
+
+      <div class="faq-item" id="turn-off-hardened">
+        <h2>How do I turn off Hardened Mode or uninstall Dry Toast if I change my mind?</h2>
+        <p>In Standard Mode, switch your default home app back in Android Settings and uninstall Dry Toast like any ordinary app. If you turned on optional <a href="/hardened">Hardened Mode</a>, plug your phone into a computer and open <a href="/console/hardening">drytoast.app/console/hardening</a> to deactivate Device Owner cleanly without wiping your phone.</p>
+      </div>
+    </section>
+
+    <section class="faq-group">
+      <p class="faq-group-label">Privacy, Performance &amp; Cost</p>
+
+      <div class="faq-item" id="no-accessibility">
+        <h2>Why does Dry Toast not use Android's AccessibilityService?</h2>
+        <p><code>AccessibilityService</code> lets an app read everything drawn on your screen and watch every window change continuously. That drains battery, can cause banking apps to refuse to open, and requires far more trust than an app blocker should ask for. Dry Toast hides blocked apps at the launcher level in Standard Mode, and uses Android's built-in Device Owner package suspension in optional Hardened Mode. Read the full explanation in <a href="/guides/block-apps-without-accessibility">blocking apps without AccessibilityService</a>.</p>
+      </div>
+
+      <div class="faq-item" id="zero-internet">
+        <h2>Does it really have zero internet permission? How do NFC, location, and Settings Lock work offline?</h2>
+        <p>Yes. Dry Toast does not declare <code>android.permission.INTERNET</code> in its manifest, so Android itself prevents the app from making any network connection. Schedules use Android alarms, NFC reads the tag's local hardware ID, locations use on-device geofencing, and Settings Lock uses a local HMAC-SHA256 challenge-response QR flow with no server.</p>
+      </div>
+
+      <div class="faq-item" id="battery-memory">
+        <h2>How much battery and memory does it use?</h2>
+        <p>Very little. Dry Toast runs no persistent background services, no WorkManager jobs, and no screen-watching loops, and is engineered to stay under 30 MB of memory.</p>
+      </div>
+
+      <div class="faq-item" id="backup-restore">
+        <h2>How do I back up or move my rules to a new phone?</h2>
+        <p>Inside Dry Toast Settings you can export all of your rules, profiles, Quick Actions, and triggers to a local JSON file, either as plaintext or encrypted with a passphrase, and import that file on another phone.</p>
+      </div>
+
+      <div class="faq-item" id="why-free">
+        <h2>Why is Dry Toast free?</h2>
+        <p>Dry Toast is an open-source project (Apache-2.0) built to solve a real day-to-day problem. Because it runs 100% offline on your phone with no cloud servers, accounts, or analytics, there is no ongoing backend bill to cover and no need for subscriptions or ads. You can inspect the source or file feedback on <a href="https://github.com/garanj/drytoast">GitHub</a>.</p>
+      </div>
+    </section>
+
+    <p style="margin-top: 2rem;">
+      Still unsure about something? Browse <a href="/guides">all Guides</a> or open a question on <a href="https://github.com/garanj/drytoast/issues">GitHub</a>.
+    </p>
+  </main>
+
+  <footer>
+    <span>Dry Toast</span>
+    <div>
+      <a href="/faq">FAQ</a>
+      <a href="/privacy-policy">Privacy Policy</a>
+      <a href="https://github.com/garanj/drytoast/issues" data-feedback>Feedback</a>
+      <a href="https://github.com/garanj/drytoast">GitHub</a>
+    </div>
+  </footer>
+  <script src="/feedback.js" defer></script>
+</body>
+</html>

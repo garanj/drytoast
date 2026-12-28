@@ -1,11 +1,10 @@
 # Current Task
 
-- **Issue:** #394 — Add visual Starter Setups guide and 4 rotating-style screenshots to drytoast.app
-- **Branch:** `feat/394-starter-setups-guide`
+- **Issue:** #396 — Add plain-English FAQ page (drytoast.app/faq) with FAQPage schema
+- **Branch:** `feat/396-faq-page`
 - **Status:** In progress
 
 ## Scope
-1. Add 4 rotating-style screenshot tests to `SiteImagesScreenshotTest.kt` generating `site/images/setup-*.png`.
-2. Add `site/guides/starter-setups.html` (`https://drytoast.app/guides/starter-setups`).
-3. Link from `site/guides/index.html`, `site/configuration.html`, and `site/guides/dumbphone-pros-and-cons.html`.
-4. Update `site/sitemap.xml`.
+1. Add `site/faq.html` (`https://drytoast.app/faq`) with 13 practical questions and `FAQPage` JSON-LD schema.
+2. Link `/faq` from `site/guides/index.html` and the `site/index.html` footer.
+3. Add `https://drytoast.app/faq` to `site/sitemap.xml`.
