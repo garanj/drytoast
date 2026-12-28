@@ -21,9 +21,13 @@ import com.garan.drytoast.core.model.FrictionChoice
 import com.garan.drytoast.core.model.FrictionPolicy
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.HomeTextAlignment
+import com.garan.drytoast.core.model.HomeTextScale
+import com.garan.drytoast.core.model.HomeTextWeight
 import com.garan.drytoast.core.model.HomeTypeface
+import com.garan.drytoast.core.model.HomeVerticalAnchor
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.NfcTrigger
+import com.garan.drytoast.core.model.NfcTriggerMode
 import com.garan.drytoast.core.model.ProfileDefaultRule
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
@@ -330,5 +334,188 @@ class SiteImagesScreenshotTest {
             }
         }
         captureSiteImage("hardened.png")
+    }
+
+    @Test
+    fun siteImage_setup_daily_driver() {
+        val walletKey = ComponentKey("com.google.android.apps.walletnfcrel", "WalletActivity")
+        val dailyQuickActions = persistentListOf(
+            QuickActionUiItem(1, messagesKey, "Messages", AppAccessState.Direct),
+            QuickActionUiItem(2, mapsKey, "Maps", AppAccessState.Direct),
+            QuickActionUiItem(3, walletKey, "Wallet", AppAccessState.Direct),
+            QuickActionUiItem(4, cameraKey, "Camera", AppAccessState.Direct),
+        )
+        val appearance = HomeAppearanceSpec(
+            alignment = HomeTextAlignment.START,
+            textScale = HomeTextScale.SMALL,
+            typeface = HomeTypeface.SERIF,
+            textWeight = HomeTextWeight.REGULAR,
+            showQuickActionNumbers = true,
+            showDividers = true,
+        )
+        composeTestRule.setContent {
+            SiteFrame(
+                darkTheme = true,
+                themeTint = ThemeTint.TOAST,
+                typeface = HomeTypeface.SERIF,
+                appearance = appearance,
+            ) {
+                DryToastHomeCanvas(
+                    timeText = "09:15",
+                    dateText = "Tuesday 29 December",
+                    statusText = "",
+                    activeProfiles = persistentListOf(sampleProfiles[0]),
+                    contentTopSpacing = 8.dp,
+                ) {
+                    DryToastSearchSurface(
+                        query = "",
+                        onQueryChange = {},
+                        results = persistentListOf(),
+                        onItemClick = {},
+                        quickActions = dailyQuickActions,
+                    )
+                }
+            }
+        }
+        captureSiteImage("setup-daily-driver.png")
+    }
+
+    @Test
+    fun siteImage_setup_office_commuter() {
+        val appearance = HomeAppearanceSpec(
+            alignment = HomeTextAlignment.CENTER,
+            typeface = HomeTypeface.SANS,
+        )
+        composeTestRule.setContent {
+            SiteFrame(
+                darkTheme = false,
+                themeTint = ThemeTint.SAGE,
+                typeface = HomeTypeface.SANS,
+                appearance = appearance,
+            ) {
+                DragSortSurface(
+                    onConfirmOpen = {},
+                    onDismiss = {},
+                    pairCount = 4,
+                    seed = 17L,
+                    embedded = true,
+                )
+            }
+        }
+        captureSiteImage("setup-office-commuter.png")
+    }
+
+    @Test
+    fun siteImage_setup_nfc_break() {
+        val nfcTriggers = listOf(
+            SavedTrigger(
+                id = "t-fridge-break",
+                name = "Fridge NFC Tag",
+                trigger = ProfileTrigger.Nfc(
+                    NfcTrigger(
+                        mode = NfcTriggerMode.TIMED_SESSION,
+                        durationMinutes = 15,
+                        maxDailyUses = 2,
+                    ),
+                ),
+            ),
+            SavedTrigger(
+                id = "t-living-room",
+                name = "Living Room Card",
+                trigger = ProfileTrigger.Nfc(
+                    NfcTrigger(
+                        mode = NfcTriggerMode.TOGGLE_ON_TAP,
+                    ),
+                ),
+            ),
+        )
+        val nfcProfiles = listOf(
+            CustomProfile(
+                id = "break-15",
+                name = "15-Min Break",
+                priority = 0,
+                enabled = true,
+                colorIndex = 1,
+                activationRules = listOf(TriggerRule(listOf("t-fridge-break"))),
+                appAssignments = mapOf(newsKey to AppAssignment.Standard),
+            ),
+            CustomProfile(
+                id = "evening-nfc",
+                name = "Evening News",
+                priority = 1,
+                enabled = true,
+                colorIndex = 2,
+                activationRules = listOf(TriggerRule(listOf("t-living-room"))),
+                appAssignments = mapOf(newsKey to AppAssignment.Standard),
+            ),
+        )
+        composeTestRule.setContent {
+            SiteFrame(
+                darkTheme = true,
+                themeTint = ThemeTint.AQUA,
+                typeface = HomeTypeface.SANS,
+            ) {
+                ProfilesScreen(
+                    profiles = nfcProfiles,
+                    savedTriggers = nfcTriggers,
+                    onSaveProfile = {},
+                    onDeleteProfile = {},
+                    onReorderProfiles = {},
+                    onConfigureProfileApps = {},
+                    onBack = {},
+                )
+            }
+        }
+        captureSiteImage("setup-nfc-break.png")
+    }
+
+    @Test
+    fun siteImage_setup_bedtime_hardened() {
+        val bedtimeProfile = CustomProfile(
+            id = "bedtime",
+            name = "Bedtime",
+            priority = 0,
+            enabled = true,
+            colorIndex = 3,
+            defaultRule = ProfileDefaultRule.BLOCK_ALL,
+            appAssignments = mapOf(clockKey to AppAssignment.Standard),
+        )
+        val bedtimeQuickActions = persistentListOf(
+            QuickActionUiItem(1, clockKey, "Clock", AppAccessState.Direct),
+            QuickActionUiItem(2, notesKey, "Notes", AppAccessState.Direct),
+        )
+        val appearance = HomeAppearanceSpec(
+            alignment = HomeTextAlignment.CENTER,
+            verticalAnchor = HomeVerticalAnchor.CENTER,
+            typeface = HomeTypeface.MONO,
+            textWeight = HomeTextWeight.LIGHT,
+            showQuickActionNumbers = false,
+            showDividers = false,
+        )
+        composeTestRule.setContent {
+            SiteFrame(
+                darkTheme = true,
+                themeTint = ThemeTint.AMBER,
+                typeface = HomeTypeface.MONO,
+                appearance = appearance,
+            ) {
+                DryToastHomeCanvas(
+                    timeText = "22:15",
+                    dateText = "Tuesday 29 December",
+                    statusText = "11 unlocks · 2h 14m rest",
+                    activeProfiles = persistentListOf(bedtimeProfile),
+                    contentTopSpacing = 16.dp,
+                ) {
+                    DryToastSearchSurface(
+                        query = "",
+                        onQueryChange = {},
+                        results = persistentListOf(),
+                        onItemClick = {},
+                        quickActions = bedtimeQuickActions,
+                    )
+                }
+            }
+        }
+        captureSiteImage("setup-bedtime-hardened.png")
     }
 }

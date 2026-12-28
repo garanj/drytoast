@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Four Starter Setups for Dry Toast | Dry Toast Guides</title>
+  <meta name="description" content="Four practical ways to configure Dry Toast on Android: workday utility with evening news, location plus schedule office focus, 15-minute NFC break stickers, and a hardened bedtime boundary.">
+  <link rel="canonical" href="https://drytoast.app/guides/starter-setups">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Dry Toast">
+  <meta property="og:title" content="Four Starter Setups for Dry Toast">
+  <meta property="og:description" content="Four practical ways to configure Dry Toast on Android: workday utility with evening news, location plus schedule office focus, 15-minute NFC break stickers, and a hardened bedtime boundary.">
+  <meta property="og:url" content="https://drytoast.app/guides/starter-setups">
+  <meta property="og:image" content="https://drytoast.app/images/setup-daily-driver.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Four Starter Setups for Dry Toast">
+  <meta name="twitter:description" content="Four practical ways to configure Dry Toast on Android: workday utility with evening news, location plus schedule office focus, 15-minute NFC break stickers, and a hardened bedtime boundary.">
+  <meta name="twitter:image" content="https://drytoast.app/images/setup-daily-driver.png">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "Four Starter Setups for Dry Toast",
+    "description": "Four practical ways to configure Dry Toast on Android: workday utility with evening news, location plus schedule office focus, 15-minute NFC break stickers, and a hardened bedtime boundary.",
+    "url": "https://drytoast.app/guides/starter-setups",
+    "datePublished": "2026-12-28",
+    "dateModified": "2026-12-28",
+    "author": {
+      "@type": "Organization",
+      "name": "Dry Toast",
+      "url": "https://drytoast.app/"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Dry Toast",
+      "url": "https://drytoast.app/"
+    }
+  }
+  </script>
+  <style>
+    .setup-card {
+      border-top: 1px solid #222222;
+      padding: 2.25rem 0;
+    }
+    .setup-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      color: #9a9a9a;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 0.35rem;
+    }
+    .setup-card h2 {
+      margin-top: 0;
+    }
+    .setup-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(220px, 0.9fr);
+      gap: 1.75rem;
+      align-items: start;
+      margin-top: 1.25rem;
+    }
+    @media (max-width: 720px) {
+      .setup-grid {
+        grid-template-columns: 1fr;
+      }
+      .setup-shot {
+        max-width: 280px;
+        margin: 0 auto;
+      }
+    }
+    .wiring-box {
+      background: #0b0b0b;
+      border: 1px solid #222222;
+      border-radius: 10px;
+      padding: 0.9rem;
+      margin-bottom: 1.25rem;
+    }
+    .wiring-box svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .steps-title {
+      font-size: 0.8rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #9a9a9a;
+      margin: 0 0 0.6rem;
+    }
+    .steps {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .steps li {
+      margin-bottom: 0.55rem;
+    }
+    .setup-shot {
+      margin: 0;
+    }
+    .setup-shot img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 12px;
+      border: 1px solid #222222;
+    }
+    .setup-shot figcaption {
+      margin-top: 0.55rem;
+      font-size: 0.8rem;
+      color: #9a9a9a;
+      text-align: center;
+      line-height: 1.4;
+    }
+    .quiet-closing {
+      margin-top: 1.5rem;
+      padding: 1.25rem 1.4rem;
+      background: #0b0b0b;
+      border: 1px solid #222222;
+      border-radius: 10px;
+    }
+    .quiet-closing p:last-child {
+      margin-bottom: 0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/" class="logo-link">
+      <svg class="logo-caret" viewBox="22 25 64 56" aria-hidden="true">
+        <path fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linejoin="round" d="M35,77 C33.3,77 32,75.7 32,74 L32,48 C27.5,46.8 25.5,43 26.5,38.5 C27.8,32.5 36.5,29 54,29 C71.5,29 80.2,32.5 81.5,38.5 C82.5,43 80.5,46.8 76,48 L76,74 C76,75.7 74.7,77 73,77 Z"/>
+      </svg>
+      <span>Dry Toast</span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="/why">Why</a>
+      <a href="/features">Features</a>
+      <a href="/configuration">Configuration</a>
+      <a href="/hardened">Hardened Mode</a>
+      <a href="/guides" class="active" aria-current="page">Guides</a>
+      <a href="/console">Console</a>
+      <a href="https://play.google.com/store/apps/details?id=com.garan.drytoast" class="nav-cta">Get it on Play</a>
+    </nav>
+  </header>
+
+  <main>
+    <article>
+      <h1>Four Starter Setups for Dry Toast</h1>
+      <p>
+        A blank minimal launcher can be hard to picture in daily life. Here are four practical ways to set up Dry Toast, ranging from a light workday filter to a locked-down bedtime boundary. Mix and match whichever pieces fit your own routine.
+      </p>
+
+      <section class="setup-card">
+        <div class="setup-num">Setup 01 &middot; Daily Driver</div>
+        <h2>Brick phone by day, news in the evening</h2>
+        <p>
+          Keep your everyday utility apps one tap away during the day, hide everything that pulls you into a feed, and let an evening schedule or living-room NFC card open your news apps once work is done.
+        </p>
+
+        <div class="setup-grid">
+          <div>
+            <div class="wiring-box">
+              <svg viewBox="0 0 440 165" role="img" aria-label="Wiring diagram for Daily Driver setup">
+                <rect x="10" y="12" width="126" height="140" rx="8" fill="#12100d" stroke="#4a3d2f"/>
+                <text x="22" y="34" fill="#c8b39a" font-family="monospace" font-size="10">BASE RULES</text>
+                <text x="22" y="56" fill="#ffffff" font-family="sans-serif" font-size="12" font-weight="600">All Day Default</text>
+                <text x="22" y="78" fill="#b8b8b8" font-family="sans-serif" font-size="11">Allow: Maps, Wallet,</text>
+                <text x="22" y="94" fill="#b8b8b8" font-family="sans-serif" font-size="11">Camera, Messages</text>
+                <text x="22" y="114" fill="#9a9a9a" font-family="sans-serif" font-size="11">Block: News, Social,</text>
+                <text x="22" y="130" fill="#9a9a9a" font-family="sans-serif" font-size="11">Short-form video</text>
+
+                <path d="M136 82 L156 82" stroke="#555" stroke-width="1.5"/>
+                <polygon points="156,78 163,82 156,86" fill="#555"/>
+
+                <rect x="163" y="12" width="132" height="140" rx="8" fill="#111111" stroke="#333333"/>
+                <text x="175" y="34" fill="#9a9a9a" font-family="monospace" font-size="10">EVENING PROFILE</text>
+                <text x="175" y="56" fill="#ffffff" font-family="sans-serif" font-size="12" font-weight="600">19:30 or NFC Tap</text>
+                <text x="175" y="78" fill="#b8b8b8" font-family="sans-serif" font-size="11">Schedule: 19:30-22:00</text>
+                <text x="175" y="94" fill="#b8b8b8" font-family="sans-serif" font-size="11">OR Living-Room Card</text>
+                <text x="175" y="114" fill="#d4d4d4" font-family="sans-serif" font-size="11">Override: Allow News</text>
+                <text x="175" y="130" fill="#9a9a9a" font-family="sans-serif" font-size="11">&amp; Podcasts</text>
+
+                <path d="M295 82 L315 82" stroke="#555" stroke-width="1.5"/>
+                <polygon points="315,78 322,82 315,86" fill="#555"/>
+
+                <rect x="322" y="12" width="108" height="140" rx="8" fill="#111111" stroke="#333333"/>
+                <text x="334" y="34" fill="#9a9a9a" font-family="monospace" font-size="10">COMMITMENT</text>
+                <text x="334" y="56" fill="#ffffff" font-family="sans-serif" font-size="12" font-weight="600">Settings Lock</text>
+                <text x="334" y="78" fill="#b8b8b8" font-family="sans-serif" font-size="11">QR unlock from</text>
+                <text x="334" y="94" fill="#b8b8b8" font-family="sans-serif" font-size="11">another device</text>
+                <text x="334" y="116" fill="#9a9a9a" font-family="sans-serif" font-size="11">Dialler always</text>
+                <text x="334" y="132" fill="#9a9a9a" font-family="sans-serif" font-size="11">exempt</text>
+              </svg>
+            </div>
+
+            <div class="steps-title">How to build it</div>
+            <ol class="steps">
+              <li>Pin your 3 to 5 true daily tools as <strong>Quick Actions</strong> (Messages, Maps, Wallet, Camera).</li>
+              <li>In <strong>Base Rules</strong>, set distracting feeds and news apps to <strong>Block</strong> so they stay out of your search index during the day.</li>
+              <li>Create an <strong>Evening</strong> profile triggered by a <strong>19:30 to 22:00 Schedule</strong> (or a living-room NFC card) that overrides your news apps back to <strong>Allow</strong>.</li>
+              <li>Optional: turn on <a href="/console">Settings Lock</a> so you cannot casually tweak rules during a bored afternoon.</li>
+            </ol>
+          </div>
+
+          <figure class="setup-shot">
+            <img src="/images/setup-daily-driver.png" alt="Dry Toast Home screen in Dark AMOLED mode with Toast tint, Serif typeface, left alignment, and hairline dividers" width="640" height="940" loading="lazy">
+            <figcaption>Dark AMOLED &middot; Toast tint &middot; Serif &middot; Left-aligned &middot; Hairline dividers</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="setup-card">
+        <div class="setup-num">Setup 02 &middot; Office &amp; Study</div>
+        <h2>Quiet at your desk, normal on the commute</h2>
+        <p>
+          Only tighten the phone when you are actually at work or in the library during working hours. Grey-area apps like your browser or messaging stay reachable, but sit behind a short friction checkpoint so you only open them on purpose.
+        </p>
+
+        <div class="setup-grid">
+          <div>
+            <div class="wiring-box">
+              <svg viewBox="0 0 440 165" role="img" aria-label="Wiring diagram for Office Commuter setup">
+                <rect x="10" y="12" width="132" height="140" rx="8" fill="#0d1410" stroke="#365341"/>
+                <text x="22" y="34" fill="#9cc2aa" font-family="monospace" font-size="10">AND TRIGGER</text>
+                <text x="22" y="56" fill="#ffffff" font-family="sans-serif" font-size="12" font-weight="600">Time + Place</text>
+                <text x="22" y="78" fill="#b8b8b8" font-family="sans-serif" font-size="11">Mon-Fri 09:00-17:30</text>
+                <text x="22" y="96" fill="#9cc2aa" font-family="monospace" font-size="10">AND</text>
+                <text x="22" y="114" fill="#b8b8b8" font-family="sans-serif" font-size="11">Inside saved place:</text>
+                <text x="22" y="130" fill="#d4d4d4" font-family="sans-serif" font-size="11">Office / Library</text>
+
+                <path d="M142 82 L162 82" stroke="#555" stroke-width="1.5"/>
+                <polygon points="162,78 169,82 162,86" fill="#555"/>
+
+                <rect x="169" y="12" width="136" height="140" rx="8" fill="#111111" stroke="#333333"/>
+                <text x="181" y="34" fill="#9a9a9a" font-family="monospace" font-size="10">GUARDED APPS</text>
+                <text x="181" y="56" fill="#ffffff" font-family="sans-serif" font-size="12" font-weight="600">Random Friction</text>
+                <text x="181" y="78" fill="#b8b8b8" font-family="sans-serif" font-size="11">Guard: Browser, Chat,</text>
+                <text x="181" y="94" fill="#b8b8b8" font-family="sans-serif" font-size="11">YouTube, Email</text>
+                <text x="181" y="114" fill="#9a9a9a" font-family="sans-serif" font-size="11">Rotates Drag-to-Match,</text>
+                <text x="181" y="130" fill="#9a9a9a" font-family="sans-serif" font-size="11">Toaster &amp; Typed Phrase</text>
+
+                <path d="M305 82 L325 82" stroke="#555" stroke-width="1.5"/>
+                <polygon points="325,78 332,82 325,86" fill="#555"/>
+
+                <rect x="332" y="12" width="98" height="140" rx="8" fill="#111111" stroke="#333333"/>
+                <text x="344" y="34" fill="#9a9a9a" font-family="monospace" font-size="10">OUTCOME</text>
+                <text x="344" y="56" fill="#ffffff" font-family="sans-serif" font-size="12" font-weight="600">Auto-Lift</text>
+                <text x="344" y="78" fill="#b8b8b8" font-family="sans-serif" font-size="11">Step outside</text>
+                <text x="344" y="94" fill="#b8b8b8" font-family="sans-serif" font-size="11">at 17:30 and</text>
+                <text x="344" y="110" fill="#b8b8b8" font-family="sans-serif" font-size="11">normal rules</text>
+                <text x="344" y="126" fill="#b8b8b8" font-family="sans-serif" font-size="11">return</text>
+              </svg>
+            </div>
+
+            <div class="steps-title">How to build it</div>
+            <ol class="steps">
+              <li>Under <strong>Triggers</strong>, create a <strong>Workday</strong> schedule (Mon to Fri, 09:00 to 17:30) and a <strong>Location</strong> trigger for your office or library.</li>
+              <li>Create a <strong>Desk Focus</strong> profile and combine both triggers in a single <strong>AND</strong> rule, so it stays off when you are on holiday or working from a cafe.</li>
+              <li>Set half-useful apps (Browser, YouTube, messaging) to <strong>Guard</strong> with <strong>Random</strong> checkpoints so your thumb cannot build autopilot muscle memory.</li>
+              <li>Optional: enable <strong>Require Full Name</strong> for guarded apps so you have to type <code>Browser</code> in search rather than tapping a single letter.</li>
+            </ol>
+          </div>
+
+          <figure class="setup-shot">
+            <img src="/images/setup-office-commuter.png" alt="Dry Toast Drag-to-Match friction checkpoint in Light E-Ink mode with Sage tint" width="640" height="940" loading="lazy">
+            <figcaption>Light / E-Ink &middot; Sage tint &middot; Sans &middot; Drag-to-Match checkpoint</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="setup-card">
+        <div class="setup-num">Setup 03 &middot; Physical NFC Ritual</div>
+        <h2>Two 15-minute breaks a day via a $0.50 NFC sticker</h2>
+        <p>
+          Stick a generic NTAG213 or NTAG215 sticker on the fridge or by the kettle. Tapping your phone unlocks your blocked apps for 15 minutes, capped at two taps a day, before snapping shut automatically.
+        </p>
+
+        <div class="setup-grid">
+          <div>
+            <div class="wiring-box">
+              <svg viewBox="0 0 440 165" role="img" aria-label="Wiring diagram for Budgeted-Break NFC Ritual">
+                <rect x="10" y="12" width="134" height="140" rx="8" fill="#0d1416" stroke="#2f525c"/>
+                <text x="22" y="34" fill="#92c2cf" font-family="monospace" font-size="10">TIMED NFC TAG</text>
+                <text x="22" y="56" fill="#ffffff" font-family="sans-serif" font-size="12" font-weight="600">Fridge Sticker</text>
+                <text x="22" y="78" fill="#b8b8b8" font-family="sans-serif" font-size="11">Mode: Timed Session</text>
+                <text x="22" y="96" fill="#d4d4d4" font-family="sans-serif" font-size="11">Duration: 15 minutes</text>
+                <text x="22" y="114" fill="#92c2cf" font-family="sans-serif" font-size="11">Limit: Max 2 taps / day</text>
+                <text x="22" y="132" fill="#9a9a9a" font-family="sans-serif" font-size="11">Resets at midnight</text>
+
+                <path d="M144 82 L164 82" stroke="#555" stroke-width="1.5"/>
+                <polygon points="164,78 171,82 164,86" fill="#555"/>
+
+                <rect x="171" y="12" width="132" height="140" rx="8" fill="#111111" stroke="#333333"/>
+                <text x="183" y="34" fill="#9a9a9a" font-family="monospace" font-size="10">PRIORITY #1</text>
+                <text x="183" y="56" fill="#ffffff" font-family="sans-serif" font-size="12" font-weight="600">15-Min Break</text>
+                <text x="183" y="78" fill="#b8b8b8" font-family="sans-serif" font-size="11">Temporarily opens</text>
+                <text x="183" y="94" fill="#b8b8b8" font-family="sans-serif" font-size="11">Reddit, News, or</text>
+                <text x="183" y="110" fill="#b8b8b8" font-family="sans-serif" font-size="11">Social apps above</text>
+                <text x="183" y="126" fill="#b8b8b8" font-family="sans-serif" font-size="11">your Base Rules</text>
+
+                <path d="M303 82 L323 82" stroke="#555" stroke-width="1.5"/>
+                <polygon points="323,78 330,82 323,86" fill="#555"/>
+
+                <rect x="330" y="12" width="100" height="140" rx="8" fill="#111111" stroke="#333333"/>
+                <text x="342" y="34" fill="#9a9a9a" font-family="monospace" font-size="10">AUTO-RELOCK</text>
+                <text x="342" y="56" fill="#ffffff" font-family="sans-serif" font-size="12" font-weight="600">Snap Back</text>
+                <text x="342" y="78" fill="#b8b8b8" font-family="sans-serif" font-size="11">Ends cleanly</text>
+                <text x="342" y="94" fill="#b8b8b8" font-family="sans-serif" font-size="11">after 15 min</text>
+                <text x="342" y="110" fill="#b8b8b8" font-family="sans-serif" font-size="11">(or tap again</text>
+                <text x="342" y="126" fill="#b8b8b8" font-family="sans-serif" font-size="11">to end early)</text>
+              </svg>
+            </div>
+
+            <div class="steps-title">How to build it</div>
+            <ol class="steps">
+              <li>Keep your distracting apps set to <strong>Block</strong> in <strong>Base Rules</strong>.</li>
+              <li>Create an <strong>NFC Trigger</strong> in <strong>Timed Session</strong> mode: set duration to <strong>15 minutes</strong> and <strong>Max daily uses</strong> to <strong>2</strong>, then scan your sticker.</li>
+              <li>Attach that trigger to a priority #1 profile called <strong>15-Min Break</strong> that sets your chosen break apps to <strong>Allow</strong>.</li>
+              <li>Put the sticker somewhere you have to stand up to reach. You can also add a second toggle card in the living room for relaxed evening browsing.</li>
+            </ol>
+          </div>
+
+          <figure class="setup-shot">
+            <img src="/images/setup-nfc-break.png" alt="Dry Toast Profiles screen in Dark mode with Aqua tint showing 15-Min Break NFC timed session" width="640" height="940" loading="lazy">
+            <figcaption>Dark mode &middot; Aqua tint &middot; Sans &middot; Timed NFC profile with daily cap</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="setup-card">
+        <div class="setup-num">Setup 04 &middot; Bedtime &amp; Hard Lock</div>
+        <h2>No midnight scrolling, and no easy escape hatches</h2>
+        <p>
+          Built for anyone who has tried Android's built-in Digital Wellbeing and found themselves tapping "Ignore limit" at 11:30pm. An overnight top-priority profile shuts everything down, while Reboot-to-Apply, Settings Lock, and optional Hardened Mode close the loopholes.
+        </p>
+
+        <div class="setup-grid">
+          <div>
+            <div class="wiring-box">
+              <svg viewBox="0 0 440 165" role="img" aria-label="Wiring diagram for Bedtime and Hardened setup">
+                <rect x="10" y="12" width="130" height="140" rx="8" fill="#14110b" stroke="#5c4724"/>
+                <text x="22" y="34" fill="#d4b27a" font-family="monospace" font-size="10">PRIORITY #1</text>
+                <text x="22" y="56" fill="#ffffff" font-family="sans-serif" font-size="12" font-weight="600">Bedtime</text>
+                <text x="22" y="78" fill="#b8b8b8" font-family="sans-serif" font-size="11">Schedule: 22:00-07:00</text>
+                <text x="22" y="96" fill="#b8b8b8" font-family="sans-serif" font-size="11">Default: Block All</text>
+                <text x="22" y="114" fill="#d4d4d4" font-family="sans-serif" font-size="11">Allow: Clock, Notes</text>
+                <text x="22" y="130" fill="#9a9a9a" font-family="sans-serif" font-size="11">+ Dialler (always on)</text>
+
+                <path d="M140 82 L160 82" stroke="#555" stroke-width="1.5"/>
+                <polygon points="160,78 167,82 160,86" fill="#555"/>
+
+                <rect x="167" y="12" width="136" height="140" rx="8" fill="#111111" stroke="#333333"/>
+                <text x="179" y="34" fill="#9a9a9a" font-family="monospace" font-size="10">ENFORCEMENT</text>
+                <text x="179" y="56" fill="#ffffff" font-family="sans-serif" font-size="12" font-weight="600">Closed Loopholes</text>
+                <text x="179" y="78" fill="#b8b8b8" font-family="sans-serif" font-size="11">Reboot-to-Apply OR</text>
+                <text x="179" y="94" fill="#b8b8b8" font-family="sans-serif" font-size="11">QR Settings Lock</text>
+                <text x="179" y="114" fill="#d4d4d4" font-family="sans-serif" font-size="11">Optional Hardened</text>
+                <text x="179" y="130" fill="#9a9a9a" font-family="sans-serif" font-size="11">Mode (Device Owner)</text>
+
+                <path d="M303 82 L323 82" stroke="#555" stroke-width="1.5"/>
+                <polygon points="323,78 330,82 323,86" fill="#555"/>
+
+                <rect x="330" y="12" width="100" height="140" rx="8" fill="#111111" stroke="#333333"/>
+                <text x="342" y="34" fill="#9a9a9a" font-family="monospace" font-size="10">SAFETY VALVE</text>
+                <text x="342" y="56" fill="#ffffff" font-family="sans-serif" font-size="12" font-weight="600">Break-Glass</text>
+                <text x="342" y="78" fill="#b8b8b8" font-family="sans-serif" font-size="11">One spare NFC</text>
+                <text x="342" y="94" fill="#b8b8b8" font-family="sans-serif" font-size="11">card kept with</text>
+                <text x="342" y="110" fill="#b8b8b8" font-family="sans-serif" font-size="11">your partner</text>
+                <text x="342" y="126" fill="#b8b8b8" font-family="sans-serif" font-size="11">or in a wallet</text>
+              </svg>
+            </div>
+
+            <div class="steps-title">How to build it</div>
+            <ol class="steps">
+              <li>Create a <strong>Bedtime</strong> profile at the very top of your Profiles list (priority #1) with an overnight <strong>22:00 to 07:00</strong> schedule and default rule set to <strong>Block All</strong>.</li>
+              <li>Explicitly allow only your alarm clock and notes; your phone dialler is permanently exempt automatically for emergency calls.</li>
+              <li>Turn on <strong>Require Reboot for Settings Changes</strong> (light commitment) or <a href="/console">Settings Lock</a> (requires scanning a QR code on another device to edit rules).</li>
+              <li>If you want OS-level suspension that even closes notifications and Recent Apps, enable optional <a href="/hardened">Hardened Mode</a> and register one physical <strong>Break-Glass NFC card</strong> for real emergencies.</li>
+            </ol>
+          </div>
+
+          <figure class="setup-shot">
+            <img src="/images/setup-bedtime-hardened.png" alt="Dry Toast Home screen in Bedtime mode with Amber tint, Mono Light typeface, centred layout, and unlock readout" width="640" height="940" loading="lazy">
+            <figcaption>Dark AMOLED &middot; Amber tint &middot; Mono Light &middot; Centred &middot; Calm status readout</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <div class="quiet-closing">
+        <p>
+          You do not need to set all of this up on day one. A good way to start is with a plain home screen and 4 Quick Actions, then add a schedule, an NFC sticker, or Settings Lock a week later once you notice where your attention actually slips. Whenever you are happy with your setup, you can export it as a local plaintext or passphrase-encrypted JSON backup.
+        </p>
+      </div>
+
+      <hr>
+
+      <p>
+        <strong>Related guides:</strong> Weigh up <a href="/guides/dumbphone-pros-and-cons">dumbphone pros and cons versus hardening Android</a>, set up a <a href="/guides/diy-nfc-app-blocker">$0.50 NFC sticker trigger</a>, read <a href="/guides/block-apps-without-accessibility">how Dry Toast blocks apps without AccessibilityService</a>, or browse <a href="/guides">all Guides</a>.
+      </p>
+    </article>
+  </main>
+
+  <footer>
+    <span>Dry Toast</span>
+    <div>
+      <a href="/privacy-policy">Privacy Policy</a>
+      <a href="https://github.com/garanj/drytoast/issues" data-feedback>Feedback</a>
+      <a href="https://github.com/garanj/drytoast">GitHub</a>
+    </div>
+  </footer>
+  <script src="/feedback.js" defer></script>
+</body>
+</html>
