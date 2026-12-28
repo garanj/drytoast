@@ -46,7 +46,7 @@
         "name": "Can I block specific URLs in Chrome?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "No. Dry Toast operates strictly at the app level and never inspects what happens inside other apps. Blocking individual URLs in Chrome would require an AccessibilityService to read your browser address bar, a local VPN tunnel, or internet-filtering permissions, all of which Dry Toast intentionally avoids. Instead, you can put Chrome behind a friction checkpoint (such as Typed Intention or the Toaster Timer), or block Chrome during focus and bedtime profiles."
+          "text": "Yes, in optional Hardened Mode (Android Device Owner). Chrome supports Android Managed App Restrictions, so Dry Toast can push URLBlocklist and URLAllowlist policies (and other Chrome policies such as SafeSearch) directly to Chrome with zero AccessibilityService, zero VPN, and zero internet permission. You can attach different URL lists to different profiles so specific sites are blocked or allowed automatically by time schedule, location, or NFC tap. In Standard Mode (without Device Owner), Dry Toast works at the app level, where you can Guard or Block Chrome itself."
         }
       },
       {
@@ -202,8 +202,8 @@
 
       <div class="faq-item" id="block-chrome-urls">
         <h2>Can I block specific URLs in Chrome?</h2>
-        <p>No. Dry Toast works strictly at the app level and never looks inside other apps. Blocking individual URLs in Chrome would require an <code>AccessibilityService</code> to read your browser address bar, a local VPN tunnel, or internet-filtering permissions, all of which Dry Toast intentionally avoids.</p>
-        <p>What you can do instead is put Chrome on <strong>Guard</strong> behind a friction checkpoint (such as Typed Intention or the Toaster Timer), or <strong>Block</strong> Chrome during focus and bedtime profiles while keeping your utility apps open.</p>
+        <p><strong>Yes, in optional <a href="/hardened">Hardened Mode</a> (Android Device Owner).</strong> Chrome supports Android Managed App Restrictions, so Dry Toast can pass reusable URL lists (<code>URLBlocklist</code> and <code>URLAllowlist</code>, plus other Chrome policies) straight to Chrome with zero <code>AccessibilityService</code>, zero VPN, and zero internet permission.</p>
+        <p>Because restrictions cascade per profile just like app rules, you can selectively block or allow websites by <strong>time schedule, location, or NFC tap</strong> (for example, blocking news sites in Chrome during the workday and lifting them automatically in the evening). In Standard Mode (without Device Owner), Android does not permit app restrictions, so you can Guard Chrome behind a friction checkpoint or Block Chrome per profile instead.</p>
       </div>
 
       <div class="faq-item" id="pc-root-reset">
