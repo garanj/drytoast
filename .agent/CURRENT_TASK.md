@@ -1,11 +1,11 @@
 # Current Task
 
-- **Issue:** #392 — Site tidy-up: align homepage metadata with Play listing, refresh sitemap dates, and cross-link guides
-- **Branch:** `fix/392-site-metadata-and-crosslinks`
+- **Issue:** #394 — Add visual Starter Setups guide and 4 rotating-style screenshots to drytoast.app
+- **Branch:** `feat/394-starter-setups-guide`
 - **Status:** In progress
 
 ## Scope
-1. Align `site/index.html` metadata and JSON-LD `alternateName` with `Dry Toast: Dumb Phone Launcher` and app blocker positioning.
-2. Update `site/guides/index.html` meta/OG/Twitter descriptions to include the Dumbphone Pros and Cons guide.
-3. Refresh `lastmod` dates in `site/sitemap.xml` for recently updated pages.
-4. Add/update concise related-guide cross-links at the bottom of each guide in `site/guides/`.
+1. Add 4 rotating-style screenshot tests to `SiteImagesScreenshotTest.kt` generating `site/images/setup-*.png`.
+2. Add `site/guides/starter-setups.html` (`https://drytoast.app/guides/starter-setups`).
+3. Link from `site/guides/index.html`, `site/configuration.html`, and `site/guides/dumbphone-pros-and-cons.html`.
+4. Update `site/sitemap.xml`.
