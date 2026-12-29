@@ -75,7 +75,7 @@ class DryToastSearchScrollResetTest {
         }
 
         // 1. Activate search input
-        composeTestRule.onNodeWithText("Type to launch...").performClick()
+        composeTestRule.onNodeWithText("Swipe up or type...").performClick()
         composeTestRule.waitForIdle()
 
         // 2. Type 'c', 'h', 'r' as individual keystrokes
@@ -134,7 +134,7 @@ class DryToastSearchScrollResetTest {
         }
 
         // 1. Activate search and type "c" -> 5 apps in results
-        composeTestRule.onNodeWithText("Type to launch...").performClick()
+        composeTestRule.onNodeWithText("Swipe up or type...").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNode(hasSetTextAction()).performTextInput("c")
@@ -179,7 +179,7 @@ class DryToastSearchScrollResetTest {
         }
 
         // 1. Activate search and type "c"
-        composeTestRule.onNodeWithText("Type to launch...").performClick()
+        composeTestRule.onNodeWithText("Swipe up or type...").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNode(hasSetTextAction()).performTextInput("c")

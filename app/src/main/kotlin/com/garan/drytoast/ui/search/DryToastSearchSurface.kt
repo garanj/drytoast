@@ -101,6 +101,7 @@ fun DryToastSearchSurface(
     onItemClick: (SearchItem) -> Unit,
     modifier: Modifier = Modifier,
     placeholderText: String = stringResource(R.string.search_placeholder),
+    idlePlaceholderText: String = stringResource(R.string.search_placeholder_idle),
     isSearchActive: Boolean = query.isNotEmpty(),
     onActivateSearch: () -> Unit = {},
     onItemLongClick: ((SearchItem) -> Unit)? = null,
@@ -120,6 +121,7 @@ fun DryToastSearchSurface(
             results = results,
             onItemClick = onItemClick,
             placeholderText = placeholderText,
+            idlePlaceholderText = idlePlaceholderText,
             isSearchActive = isSearchActive,
             onActivateSearch = onActivateSearch,
             hapticEngine = hapticEngine,
@@ -146,6 +148,7 @@ internal fun DryToastSearchInputBar(
     onItemClick: (SearchItem) -> Unit,
     modifier: Modifier = Modifier,
     placeholderText: String = stringResource(R.string.search_placeholder),
+    idlePlaceholderText: String = stringResource(R.string.search_placeholder_idle),
     isSearchActive: Boolean = query.isNotEmpty(),
     onActivateSearch: () -> Unit = {},
     hapticEngine: HapticEngine = NoOpHapticEngine,
@@ -212,7 +215,7 @@ internal fun DryToastSearchInputBar(
                         contentAlignment = idleBoxAlignment,
                     ) {
                         Text(
-                            text = placeholderText,
+                            text = idlePlaceholderText,
                             style = placeholderTextStyle,
                             color = onSurfaceVariantColor,
                         )

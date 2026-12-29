@@ -4,6 +4,7 @@
 
     <!-- Search Surface -->
     <string name="search_placeholder">Type to launch...</string>
+    <string name="search_placeholder_idle">Swipe up or type...</string>
     <string name="search_no_matching_apps">NO MATCHING APPS</string>
     <string name="badge_guarded">GUARDED</string>
     <string name="badge_action">ACTION</string>

@@ -4,6 +4,7 @@
 
     <!-- Search Surface -->
     <string name="search_placeholder">入力して起動…</string>
+    <string name="search_placeholder_idle">上スワイプまたは入力…</string>
     <string name="search_no_matching_apps">一致するアプリなし</string>
     <string name="badge_guarded">保護中</string>
     <string name="badge_action">操作</string>

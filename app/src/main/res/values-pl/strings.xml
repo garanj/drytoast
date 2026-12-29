@@ -4,6 +4,7 @@
 
     <!-- Search Surface -->
     <string name="search_placeholder">Wpisz, aby uruchomić…</string>
+    <string name="search_placeholder_idle">Przesuń w górę lub wpisz…</string>
     <string name="search_no_matching_apps">BRAK PASUJĄCYCH APLIKACJI</string>
     <string name="badge_guarded">CHRONIONA</string>
     <string name="badge_action">AKCJA</string>

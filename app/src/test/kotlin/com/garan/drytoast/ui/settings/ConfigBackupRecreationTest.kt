@@ -78,7 +78,7 @@ class ConfigBackupRecreationTest {
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithTag(HOME_CANVAS_TEST_TAG).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Type to launch...").performClick()
+        composeRule.onNodeWithText("Swipe up or type...").performClick()
         composeRule.onNode(hasSetTextAction()).performTextInput("settings")
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("Dry Toast Settings").fetchSemanticsNodes().isNotEmpty()
