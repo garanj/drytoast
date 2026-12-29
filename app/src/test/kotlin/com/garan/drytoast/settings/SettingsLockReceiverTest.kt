@@ -94,7 +94,7 @@ class SettingsLockReceiverTest {
 
         // 4. Tapping "Dry Toast Settings" in Search while locked does NOT open Settings and shows Toast
         ShadowToast.reset()
-        composeRule.onNodeWithText("Type to launch...")
+        composeRule.onNodeWithText("Swipe up or type...")
             .performClick()
         composeRule.waitForIdle()
         composeRule.onNode(hasSetTextAction())

@@ -143,7 +143,7 @@ class DryToastSearchInternationalInputTest {
         }
         composeRule.waitForIdle()
 
-        // 1. Placeholder "Type to launch..." keeps 'T' on the left of trailing '...' under RTL BiDi
+        // 1. Placeholder "Swipe up or type..." keeps 'S' on the left of trailing '...' under RTL BiDi
         val placeholderLayouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
         composeRule.onNodeWithTag(SEARCH_PLACEHOLDER_TEST_TAG, useUnmergedTree = true)
             .fetchSemanticsNode()
@@ -155,7 +155,7 @@ class DryToastSearchInternationalInputTest {
         assertThat(placeholderLayouts).hasSize(1)
         val placeholderLayout = placeholderLayouts.single()
         val firstCharBox = placeholderLayout.getBoundingBox(0)
-        val ellipsisCharBox = placeholderLayout.getBoundingBox("Type to launch...".lastIndex)
+        val ellipsisCharBox = placeholderLayout.getBoundingBox("Swipe up or type...".lastIndex)
         assertThat(firstCharBox.left).isLessThan(ellipsisCharBox.left)
 
         // 2. QuickActionRow separates "01" and "Chrome" into 2 columns with "01" at RTL Start

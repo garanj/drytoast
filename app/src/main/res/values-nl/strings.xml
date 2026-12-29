@@ -4,6 +4,7 @@
 
     <!-- Search Surface -->
     <string name="search_placeholder">Typ om te openen…</string>
+    <string name="search_placeholder_idle">Veeg omhoog of typ…</string>
     <string name="search_no_matching_apps">GEEN OVEREENKOMENDE APPS</string>
     <string name="badge_guarded">BESCHERMD</string>
     <string name="badge_action">ACTIE</string>

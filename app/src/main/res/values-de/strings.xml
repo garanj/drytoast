@@ -4,6 +4,7 @@
 
     <!-- Search Surface -->
     <string name="search_placeholder">Tippen zum Starten…</string>
+    <string name="search_placeholder_idle">Hochwischen oder tippen…</string>
     <string name="search_no_matching_apps">KEINE PASSENDEN APPS</string>
     <string name="badge_guarded">GESCHÜTZT</string>
     <string name="badge_action">AKTION</string>

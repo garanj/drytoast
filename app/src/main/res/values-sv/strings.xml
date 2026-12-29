@@ -4,6 +4,7 @@
 
     <!-- Search Surface -->
     <string name="search_placeholder">Skriv för att öppna…</string>
+    <string name="search_placeholder_idle">Svep upp eller skriv…</string>
     <string name="search_no_matching_apps">INGA MATCHANDE APPAR</string>
     <string name="badge_guarded">SKYDDAD</string>
     <string name="badge_action">ÅTGÄRD</string>

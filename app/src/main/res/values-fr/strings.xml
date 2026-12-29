@@ -4,6 +4,7 @@
 
     <!-- Search Surface -->
     <string name="search_placeholder">Taper pour lancer…</string>
+    <string name="search_placeholder_idle">Glisser ou taper…</string>
     <string name="search_no_matching_apps">AUCUNE APPLI TROUVÉE</string>
     <string name="badge_guarded">PROTÉGÉE</string>
     <string name="badge_action">ACTION</string>

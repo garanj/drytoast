@@ -4,6 +4,7 @@
 
     <!-- Search Surface -->
     <string name="search_placeholder">Escribe para abrir…</string>
+    <string name="search_placeholder_idle">Desliza o escribe…</string>
     <string name="search_no_matching_apps">SIN APPS COINCIDENTES</string>
     <string name="badge_guarded">PAUSADA</string>
     <string name="badge_action">ACCIÓN</string>

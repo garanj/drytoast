@@ -4,6 +4,7 @@
 
     <!-- Search Surface -->
     <string name="search_placeholder">Digite para abrir…</string>
+    <string name="search_placeholder_idle">Deslize ou digite…</string>
     <string name="search_no_matching_apps">NENHUM APP ENCONTRADO</string>
     <string name="badge_guarded">PAUSADO</string>
     <string name="badge_action">AÇÃO</string>

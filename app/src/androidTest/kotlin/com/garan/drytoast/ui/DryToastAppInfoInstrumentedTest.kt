@@ -123,7 +123,7 @@ class DryToastAppInfoInstrumentedTest {
         // returns cleanly to the foreground.
         device.pressBack()
         device.executeShellCommand("am force-stop com.android.settings")
-        val restoredPlaceholder = device.waitForFresh(By.text("Type to launch..."), 10000L)
+        val restoredPlaceholder = device.waitForFresh(By.text("Swipe up or type..."), 10000L)
         assertThat(restoredPlaceholder).isNotNull()
     }
 }

@@ -98,7 +98,7 @@ class DryToastHomeScreenTest {
         }
 
         composeTestRule.onNodeWithText("DRY TOAST").assertDoesNotExist()
-        composeTestRule.onNodeWithText("Type to launch...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Swipe up or type...").assertIsDisplayed()
 
         // Press back via activity back dispatcher
         composeTestRule.activityRule.scenario.onActivity { activity ->
@@ -111,7 +111,7 @@ class DryToastHomeScreenTest {
             assertThat(activity.isFinishing).isFalse()
         }
         assertThat(imeDismissed).isFalse()
-        composeTestRule.onNodeWithText("Type to launch...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Swipe up or type...").assertIsDisplayed()
     }
 
     @Test
@@ -131,7 +131,7 @@ class DryToastHomeScreenTest {
         }
 
         // Tap search placeholder to activate search
-        composeTestRule.onNodeWithText("Type to launch...").performClick()
+        composeTestRule.onNodeWithText("Swipe up or type...").performClick()
         composeTestRule.waitForIdle()
 
         // Type query into the editable text field
@@ -150,7 +150,7 @@ class DryToastHomeScreenTest {
         // Verify query cleared, IME dismissed, and back to ambient placeholder
         assertThat(viewModel.uiState.value.query).isEmpty()
         assertThat(imeDismissed).isTrue()
-        composeTestRule.onNodeWithText("Type to launch...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Swipe up or type...").assertIsDisplayed()
         composeTestRule.onNodeWithText("DRY TOAST").assertDoesNotExist()
     }
 
@@ -168,7 +168,7 @@ class DryToastHomeScreenTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Type to launch...").performClick()
+        composeTestRule.onNodeWithText("Swipe up or type...").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNode(hasSetTextAction()).performTextInput("cam")
@@ -180,7 +180,7 @@ class DryToastHomeScreenTest {
 
         assertThat(launcher.launchedComponents).containsExactly(cameraComponent)
         assertThat(viewModel.uiState.value.query).isEmpty()
-        composeTestRule.onNodeWithText("Type to launch...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Swipe up or type...").assertIsDisplayed()
     }
 
     @Test
@@ -197,7 +197,7 @@ class DryToastHomeScreenTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Type to launch...").performClick()
+        composeTestRule.onNodeWithText("Swipe up or type...").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNode(hasSetTextAction()).performTextInput("cam")
@@ -211,7 +211,7 @@ class DryToastHomeScreenTest {
 
         assertThat(launcher.appInfoComponents).containsExactly(cameraComponent)
         assertThat(viewModel.uiState.value.query).isEmpty()
-        composeTestRule.onNodeWithText("Type to launch...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Swipe up or type...").assertIsDisplayed()
     }
 
     @Test
@@ -245,7 +245,7 @@ class DryToastHomeScreenTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Type to launch...").performClick()
+        composeTestRule.onNodeWithText("Swipe up or type...").performClick()
         composeTestRule.waitForIdle()
 
         // Type partial prefix "soc" and press IME Go
@@ -291,7 +291,7 @@ class DryToastHomeScreenTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Type to launch...").performClick()
+        composeTestRule.onNodeWithText("Swipe up or type...").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNode(hasSetTextAction()).performTextInput("soc")
@@ -320,7 +320,7 @@ class DryToastHomeScreenTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Type to launch...").performClick()
+        composeTestRule.onNodeWithText("Swipe up or type...").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNode(hasSetTextAction()).performTextInput("cam")
@@ -426,7 +426,7 @@ class DryToastHomeScreenTest {
         }
 
         // Open friction screen
-        composeTestRule.onNodeWithText("Type to launch...").performClick()
+        composeTestRule.onNodeWithText("Swipe up or type...").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNode(hasSetTextAction()).performTextInput("You")
         composeTestRule.waitForIdle()
@@ -473,7 +473,7 @@ class DryToastHomeScreenTest {
         }
 
         // 1. Activate search and type "You"
-        composeTestRule.onNodeWithText("Type to launch...").performClick()
+        composeTestRule.onNodeWithText("Swipe up or type...").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNode(hasSetTextAction()).performTextInput("You")
         composeTestRule.waitForIdle()
@@ -798,7 +798,7 @@ class DryToastHomeScreenTest {
         composeTestRule.onNodeWithTag(HOME_DIALER_BUTTON_TEST_TAG).assertIsDisplayed()
 
         // Activate search -> dialer icon hides while searching
-        composeTestRule.onNodeWithText("Type to launch...").performClick()
+        composeTestRule.onNodeWithText("Swipe up or type...").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag(HOME_DIALER_BUTTON_TEST_TAG).assertDoesNotExist()
 
@@ -1195,7 +1195,7 @@ class DryToastHomeScreenTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Type to launch...").performClick()
+        composeTestRule.onNodeWithText("Swipe up or type...").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag(SEARCH_INPUT_TEST_TAG).performTextInput("ca")
         composeTestRule.waitForIdle()

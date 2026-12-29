@@ -1,10 +1,10 @@
 # Current Task
 
-- **Issue:** #396 — Add plain-English FAQ page (drytoast.app/faq) with FAQPage schema
-- **Branch:** `feat/396-faq-page`
+- **Issue:** #398 — Show 'Swipe up or type...' placeholder when home search is idle
+- **Branch:** `feat/398-swipe-up-search-placeholder`
 - **Status:** In progress
 
 ## Scope
-1. Add `site/faq.html` (`https://drytoast.app/faq`) with 13 practical questions and `FAQPage` JSON-LD schema.
-2. Link `/faq` from `site/guides/index.html` and the `site/index.html` footer.
-3. Add `https://drytoast.app/faq` to `site/sitemap.xml`.
+1. Add `search_placeholder_idle` across all 10 `values*/strings.xml` files (`Swipe up or type...`).
+2. Update `DryToastSearchSurface` / `DryToastSearchInputBar` to show `idlePlaceholderText` when idle and `placeholderText` (`Type to launch...`) when search is active.
+3. Add unit test coverage and update affected test assertions and Roborazzi goldens.
