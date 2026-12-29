@@ -1,10 +1,12 @@
 # Current Task
 
-- **Issue:** #398 — Show 'Swipe up or type...' placeholder when home search is idle
-- **Branch:** `feat/398-swipe-up-search-placeholder`
+- **Issue:** #400 — Add Hindi (hi / hi-IN) in-app localization and Play Store listing
+- **Branch:** `feat/400-hindi-localization`
 - **Status:** In progress
 
 ## Scope
-1. Add `search_placeholder_idle` across all 10 `values*/strings.xml` files (`Swipe up or type...`).
-2. Update `DryToastSearchSurface` / `DryToastSearchInputBar` to show `idlePlaceholderText` when idle and `placeholderText` (`Type to launch...`) when search is active.
-3. Add unit test coverage and update affected test assertions and Roborazzi goldens.
+1. Add `app/src/main/res/values-hi/strings.xml` covering all 625 translatable strings and `typed_intention_phrases`.
+2. Register `<locale android:name="hi" />` in `app/src/main/res/xml/locales_config.xml`.
+3. Add `fastlane/metadata/android/hi-IN/{title.txt,short_description.txt,full_description.txt}`.
+4. Independent subagent linguistic audit of Hindi UI & Play Store translations.
+5. Verify XML validity, key/format-specifier parity, Spotless, guardrails, lintRelease, and JVM tests.
