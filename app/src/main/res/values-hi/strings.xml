@@ -1,0 +1,699 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dry Toast</string>
+
+    <!-- Search Surface -->
+    <string name="search_placeholder">खोलने के लिए टाइप करें…</string>
+    <string name="search_placeholder_idle">ऊपर स्वाइप करें या टाइप करें…</string>
+    <string name="search_no_matching_apps">कोई मिलता-जुलता ऐप नहीं</string>
+    <string name="badge_guarded">गार्ड</string>
+    <string name="badge_action">एक्शन</string>
+
+    <!-- Onboarding Hints -->
+    <string name="hint_long_press_to_configure">सेटअप के लिए दबाए रखें</string>
+
+    <!-- Onboarding Wizard -->
+    <string name="onboarding_step_indicator_format">%1$02d / %2$02d</string>
+    <string name="onboarding_back">पीछे</string>
+    <string name="onboarding_next">आगे</string>
+    <string name="onboarding_set_default_launcher">Dry Toast को डिफ़ॉल्ट लॉन्चर बनाएं</string>
+    <string name="onboarding_enter_drytoast">Dry Toast शुरू करें</string>
+    <string name="onboarding_default_launcher_required_warning">सेटअप पूरा करने के लिए डिफ़ॉल्ट होम लॉन्चर चुनना ज़रूरी है।</string>
+    <string name="onboarding_default_launcher_active">डिफ़ॉल्ट होम लॉन्चर सक्रिय</string>
+    <string name="onboarding_default_launcher_pending">स्थिति: डिफ़ॉल्ट लॉन्चर सेट नहीं है</string>
+
+    <!-- Onboarding Page 01: Dry Toast -->
+    <string name="onboarding_p1_eyebrow">01 // विचार</string>
+    <string name="onboarding_p1_title">DRY TOAST</string>
+    <string name="onboarding_p1_subtitle">डिफ़ॉल्ट रूप से शांत।</string>
+    <string name="onboarding_p1_body">Dry Toast ऐप ग्रिड, नोटिफ़िकेशन बैज और फ़ीड हटाकर एक सादी और शांत स्क्रीन देता है। यह आपके फ़ोन को ध्यान भटकाने वाले जाल के बजाय एक शांत और सटीक टूल बनाता है।</string>
+    <string name="onboarding_p1_item1_label">शून्य विज़ुअल शोर</string>
+    <string name="onboarding_p1_item1_desc">कोई रंग-बिरंगे ऐप आइकन, अनरीड काउंटर या अनगिनत होम स्क्रीन पेज नहीं।</string>
+    <string name="onboarding_p1_item2_label">इंटेंट गेटकीपर</string>
+    <string name="onboarding_p1_item2_desc">रोके गए ऐप्स बिना किसी दखल देने वाली बैकग्राउंड सर्विस के सीधे होम स्क्रीन और सर्च से फ़िल्टर हो जाते हैं।</string>
+    <string name="onboarding_p1_item3_label">ऑफ़लाइन और निजी</string>
+    <string name="onboarding_p1_item3_desc">कोई इंटरनेट अनुमति नहीं और कोई डेटा ट्रैकिंग नहीं। हर नियम आपके फ़ोन पर ही रहता है।</string>
+
+    <!-- Onboarding Page 02: Deliberate Launch -->
+    <string name="onboarding_p2_eyebrow">02 // नेविगेशन</string>
+    <string name="onboarding_p2_title">सोच-समझकर लॉन्च</string>
+    <string name="onboarding_p2_subtitle">वही टाइप करें जो आप खोलना चाहते हैं।</string>
+    <string name="onboarding_p2_body">इंस्टॉल किए गए ऐप्स तुरंत खोजने के लिए होम स्क्रीन पर सर्च बार टैप करें या ऊपर स्वाइप करें, और नीचे 7 तक ज़रूरी रोज़मर्रा के ऐप्स पिन करें।</string>
+    <string name="onboarding_p2_item1_label">तुरंत फ़ज़ी सर्च</string>
+    <string name="onboarding_p2_item1_desc">किसी भी अनुमत ऐप के कुछ अक्षर टाइप करते ही उसे बिना देरी खोलें।</string>
+    <string name="onboarding_p2_item2_label">7 तक क्विक एक्शन्स</string>
+    <string name="onboarding_p2_item2_desc">एक टैप में खोलने के लिए अपने सबसे काम के टूल्स सर्च के ठीक नीचे पिन करें।</string>
+    <string name="onboarding_p2_item3_label">बिल्ट-इन एक्शन्स</string>
+    <string name="onboarding_p2_item3_desc">सेटिंग्स खोलने के लिए settings या शुद्ध काला वॉलपेपर लगाने के लिए wallpaper खोजें।</string>
+
+    <!-- Onboarding Page 03: Intentional Friction -->
+    <string name="onboarding_p3_eyebrow">03 // नियंत्रण</string>
+    <string name="onboarding_p3_title">सोच-समझकर रुकावट</string>
+    <string name="onboarding_p3_subtitle">हर ऐप के लिए तीन स्तर।</string>
+    <string name="onboarding_p3_body">हर ऐप को अनुमति, गार्ड या ब्लॉक पर सेट करें। नीचे दिए गए टॉगल को टैप करके हर स्तर का हल्का हैप्टिक अनुभव करें:</string>
+    <string name="onboarding_p3_demo_app_name">Social Feed</string>
+    <string name="onboarding_p3_demo_caption">इंटरैक्टिव डेमो</string>
+    <string name="onboarding_p3_status_allow">अनुमति: सर्च और क्विक एक्शन्स से बिना किसी देरी के तुरंत खुलता है।</string>
+    <string name="onboarding_p3_status_guard">गार्ड: खुलने से पहले एक छोटे चेकपॉइंट पर रोकता है ताकि आदतन खोलने पर ब्रेक लगे।</string>
+    <string name="onboarding_p3_status_block">ब्लॉक: सर्च नतीजों से छिपा रहता है और क्विक एक्शन्स में बंद रहता है।</string>
+    <string name="onboarding_p3_checkpoints_header">चेकपॉइंट विकल्प</string>
+    <string name="onboarding_p3_preview_typed_title">टाइप्ड इंटेंशन</string>
+    <string name="onboarding_p3_preview_typed_desc">ऐप खोलने के लिए एक रैंडम छोटा वाक्य अक्षर-दर-अक्षर टाइप करें (जैसे \"सोच समझकर Social Feed खोलना है\")।</string>
+    <string name="onboarding_p3_preview_drag_title">ड्रैग-टू-मैच</string>
+    <string name="onboarding_p3_preview_drag_desc">आकृतियों के जोड़ों को खींचकर उनके सही खांचों में मिलाएं।</string>
+    <string name="onboarding_p3_preview_caret_title">टोस्टर टाइमर</string>
+    <string name="onboarding_p3_preview_caret_desc">टोस्टर लीवर को तब तक दबाए रखें जब तक आठों स्लाइस बाहर न आ जाएं। बीच में छोड़ने पर टाइमर रीसेट हो जाता है।</string>
+    <string name="onboarding_p3_preview_random_title">रैंडम</string>
+    <string name="onboarding_p3_preview_random_desc">हर बार ऐप खोलने पर अपने-आप अलग चेकपॉइंट चुनता है।</string>
+
+    <!-- Onboarding Page 04: Contextual Profiles -->
+    <string name="onboarding_p4_eyebrow">04 // ऑटोमेशन</string>
+    <string name="onboarding_p4_title">फ़ोकस प्रोफ़ाइल</string>
+    <string name="onboarding_p4_subtitle">समय, जगह और NFC के अनुसार बदलने वाले नियम।</string>
+    <string name="onboarding_p4_body">अपने बेस नियमों के ऊपर Deep Work या Bedtime जैसी कस्टम प्रोफ़ाइल लगाएं। प्रोफ़ाइल प्राथमिकता क्रम में AND / OR ट्रिगर्स के साथ काम करती हैं:</string>
+    <string name="onboarding_p4_item1_label">शेड्यूल</string>
+    <string name="onboarding_p4_item1_desc">रोज़ाना या रात भर के तय समय पर प्रोफ़ाइल अपने-आप चालू करें।</string>
+    <string name="onboarding_p4_item2_label">लोकेशन ज़ोन</string>
+    <string name="onboarding_p4_item2_desc">घर या ऑफ़िस जैसी सेव की गई जगह के अंदर या बाहर होने पर नियम अपने-आप बदलें।</string>
+    <string name="onboarding_p4_item3_label">फ़िज़िकल NFC टैग</string>
+    <string name="onboarding_p4_item3_desc">प्रोफ़ाइल चालू/बंद करने या दैनिक सीमा वाला तय समय का सत्र शुरू करने के लिए NFC टैग टैप करें।</string>
+
+    <!-- Onboarding Page 05: Tamper Resistance -->
+    <string name="onboarding_p5_eyebrow">05 // आत्म-नियंत्रण</string>
+    <string name="onboarding_p5_title">बायपास से सुरक्षा</string>
+    <string name="onboarding_p5_subtitle">सेटिंग्स के लिए दबाए रखें।</string>
+    <string name="onboarding_p5_body">Dry Toast रोज़मर्रा के उपयोग में सेटिंग्स को नज़र से दूर रखता है और जल्दबाज़ी में बदलाव रोकने के लिए वैकल्पिक लॉक देता है:</string>
+    <string name="onboarding_p5_item1_label">3-सेकंड तक दबाए रखें</string>
+    <string name="onboarding_p5_item1_desc">सेटिंग्स खोलने के लिए होम स्क्रीन पर 3 सेकंड तक दबाए रखें (या Dry Toast सेटिंग्स खोजें)।</string>
+    <string name="onboarding_p5_item2_label">रीबूट के बाद बदलाव</string>
+    <string name="onboarding_p5_item2_desc">इसे चालू करने पर नियमों या प्रोफ़ाइल में किए गए बदलाव फ़ोन रीस्टार्ट करने के बाद ही लागू होते हैं।</string>
+    <string name="onboarding_p5_item3_label">सेटिंग्स लॉक</string>
+    <string name="onboarding_p5_item3_desc">दूसरे डिवाइस या ADB के ज़रिए सेटिंग्स में बदलाव को पूरी तरह लॉक और अनलॉक किया जा सकता है।</string>
+
+    <!-- Onboarding Page 06: Set Default Launcher -->
+    <string name="onboarding_p6_eyebrow">06 // सक्रियण</string>
+    <string name="onboarding_p6_title">डिफ़ॉल्ट लॉन्चर सेट करें</string>
+    <string name="onboarding_p6_subtitle">सेटअप पूरा करने के लिए आवश्यक।</string>
+    <string name="onboarding_p6_body">आपकी होम स्क्रीन और इंटेंट गेटकीपर के रूप में काम करने के लिए Dry Toast को सिस्टम का डिफ़ॉल्ट होम ऐप बनाना ज़रूरी है। यदि इसे डिफ़ॉल्ट नहीं बनाया गया, तो अगली बार ऐप खोलने पर यह सेटअप फिर चलेगा।</string>
+
+    <!-- Settings & App Configuration -->
+    <string name="settings_title">सेटिंग्स</string>
+    <string name="section_quick_actions">क्विक एक्शन्स</string>
+    <string name="section_general">सामान्य</string>
+    <string name="setting_theme">थीम</string>
+    <string name="theme_mode_dark">डार्क</string>
+    <string name="theme_mode_light">लाइट</string>
+    <string name="theme_mode_system">सिस्टम</string>
+    <string name="setting_show_unlocks">अनलॉक संख्या दिखाएं</string>
+    <string name="setting_show_rest">फ़ोन आराम का समय दिखाएं</string>
+    <string name="setting_show_dialer_icon">होम स्क्रीन पर डायलर आइकन दिखाएं</string>
+    <string name="setting_show_help_icon">होम स्क्रीन पर सहायता आइकन दिखाएं</string>
+    <string name="setting_show_settings_icon">होम स्क्रीन पर सेटिंग्स आइकन दिखाएं</string>
+    <string name="setting_show_app_shortcuts">सर्च में ऐप शॉर्टकट दिखाएं</string>
+    <string name="setting_require_full_typing">गार्ड किए गए ऐप्स का पूरा नाम टाइप करना अनिवार्य करें</string>
+    <string name="setting_require_reboot">सेटिंग्स बदलाव के लिए रीबूट अनिवार्य करें</string>
+    <string name="setting_require_reboot_summary">सेटिंग्स, ऐप्स, प्रोफ़ाइल और ट्रिगर के बदलाव फ़ोन रीस्टार्ट होने के बाद लागू होंगे</string>
+    <string name="setting_hardened_mode">हार्डन्ड मोड</string>
+    <string name="setting_hardened_mode_active_summary">सक्रिय · OS स्तर पर सख़्त नियंत्रण</string>
+    <string name="setting_hardened_mode_inactive_summary">बंद · सामान्य इंटेंट गेटकीपर</string>
+    <string name="setting_guarded_grace_period">गार्ड किए गए ऐप की छूट अवधि</string>
+    <string name="setting_guarded_grace_period_sheet_subtitle">हार्डन्ड मोड में चेकपॉइंट पार करने के बाद होम लौटने या स्क्रीन बंद होने पर दोबारा सस्पेंड होने से पहले गार्ड किया गया ऐप कितनी देर खुला रहे।</string>
+    <string name="guarded_grace_immediate">तुरंत (होम लौटने / स्क्रीन बंद होने पर सस्पेंड)</string>
+    <string name="guarded_grace_minutes_one">1 मिनट</string>
+    <string name="guarded_grace_minutes_format">%1$d मिनट</string>
+    <string name="dpc_admin_description">OS स्तर पर ऐप सस्पेंशन और सुरक्षा के लिए Dry Toast हार्डन्ड मोड सक्षम करता है।</string>
+    <string name="hardened_mode_title">हार्डन्ड मोड</string>
+    <string name="hardened_mode_status_active_label">स्थिति: हार्डन्ड मोड सक्रिय</string>
+    <string name="hardened_mode_status_inactive_label">स्थिति: सामान्य मोड (हार्डन्ड बंद)</string>
+    <string name="hardened_mode_status_active_body">Dry Toast के पास Device Owner अधिकार हैं। ब्लॉक और गार्ड किए गए ऐप्स OS स्तर पर सस्पेंड रहते हैं और लॉन्चर सुरक्षा सक्रिय है।</string>
+    <string name="hardened_mode_status_inactive_body">Dry Toast सामान्य इंटेंट गेटकीपर के रूप में चल रहा है। ब्लॉक किए गए ऐप्स Dry Toast की होम स्क्रीन से छिपे रहते हैं, लेकिन Android Recents, नोटिफ़िकेशन या बाहरी लिंक से खुल सकते हैं।</string>
+    <string name="hardened_mode_section_controls">हार्डन्ड मोड नियंत्रण</string>
+    <string name="setting_block_new_app_installs_title">नए ऐप इंस्टॉल रोकें</string>
+    <string name="setting_block_new_app_installs_summary">सक्रिय रहने पर Google Play या अन्य स्रोतों से नए ऐप इंस्टॉल होने से रोकता है</string>
+    <string name="setting_lock_screen_text_title">लॉक स्क्रीन टेक्स्ट</string>
+    <string name="setting_lock_screen_owner_preview">यह डिवाइस %1$s का है</string>
+    <string name="setting_lock_screen_owner_name_label">मालिक का नाम</string>
+    <string name="setting_lock_screen_info_label">अतिरिक्त लॉक स्क्रीन पंक्ति (वैकल्पिक)</string>
+    <string name="setting_lock_screen_info_placeholder">जैसे: मिलने पर कृपया कॉल करें…</string>
+    <string name="hardened_mode_section_capabilities">हार्डन्ड मोड क्या लागू करता है</string>
+    <string name="hardened_mode_cap_suspend_title">OS स्तर पर ऐप सस्पेंशन</string>
+    <string name="hardened_mode_cap_suspend_body">Android OS में ब्लॉक और गार्ड किए गए ऐप्स को सस्पेंड करता है (setPackagesSuspended)। नियम सक्रिय रहने तक ब्लॉक किए गए ऐप्स लगातार सस्पेंड रहते हैं। गार्ड किए गए ऐप्स सामान्यतः सस्पेंड रहते हैं ताकि Recents से न खुलें, चेकपॉइंट पार करने पर खुलते हैं और तय समय बाद होम लौटने या स्क्रीन लॉक होने पर फिर सस्पेंड हो जाते हैं।</string>
+    <string name="hardened_mode_cap_home_title">स्थायी डिफ़ॉल्ट लॉन्चर</string>
+    <string name="hardened_mode_cap_home_body">Dry Toast को स्थायी सिस्टम होम ऐप के रूप में लॉक करता है ताकि सिस्टम सेटिंग्स से दूसरा लॉन्चर चुनकर नियम बायपास न किए जा सकें।</string>
+    <string name="hardened_mode_cap_tamper_title">अनइंस्टॉल और फ़ोर्स-स्टॉप सुरक्षा</string>
+    <string name="hardened_mode_cap_tamper_body">हार्डन्ड मोड सक्रिय रहने तक सिस्टम सेटिंग्स में Dry Toast के लिए Uninstall, Force Stop और Clear Storage बंद रखता है।</string>
+    <string name="hardened_mode_section_companion">साथी सुरक्षा परतें</string>
+    <string name="hardened_mode_companion_intro">हार्डन्ड मोड Android OS के बायपास रास्ते बंद करता है। इसके साथ सेटिंग्स लॉक जोड़ें ताकि Dry Toast के अंदर से नियम ढीले न किए जा सकें:</string>
+    <string name="hardened_mode_companion_reboot_title">बदलाव के लिए रीबूट अनिवार्य करें</string>
+    <string name="hardened_mode_companion_reboot_body">ऐप नियमों, प्रोफ़ाइल या ट्रिगर में किए गए बदलाव फ़ोन रीस्टार्ट होने तक लागू नहीं होते।</string>
+    <string name="hardened_mode_companion_adb_title">सेटिंग्स लॉक कंसोल</string>
+    <string name="hardened_mode_companion_adb_body">दूसरे डिवाइस पर drytoast.app/console से अनलॉक किए बिना फ़ोन पर Dry Toast सेटिंग्स खुलने से पूरी तरह रोकता है।</string>
+    <string name="hardened_mode_section_setup">सेटअप और हटाना</string>
+    <string name="hardened_mode_setup_intro">हार्डन्ड मोड को सामान्य मेन्यू से चालू या बंद नहीं किया जा सकता। इसे drytoast.app/console ब्राउज़र कंसोल (बिना सर्वर लोकल चलता है; ऑफ़लाइन कॉपी भी सेव की जा सकती है) या कंप्यूटर से USB डिबगिंग (ADB) के ज़रिए चालू या बंद करें।</string>
+    <string name="action_open_hardened_mode_website">हार्डन्ड मोड सेटअप गाइड खोलें</string>
+    <string name="section_guide_and_console">गाइड और कंसोल</string>
+    <string name="setting_docs_title">डॉक्यूमेंटेशन और गाइड</string>
+    <string name="setting_docs_summary">प्रोफ़ाइल, ट्रिगर, सेटिंग्स लॉक और हार्डन्ड मोड</string>
+    <string name="setting_console_title">सेटिंग्स लॉक कंसोल</string>
+    <string name="setting_console_summary">कंप्यूटर या दूसरे डिवाइस पर drytoast.app/console खोलें</string>
+    <string name="second_device_sheet_title">दूसरे डिवाइस पर खोलें</string>
+    <string name="second_device_sheet_body">यह कंसोल QR कोड (या कंप्यूटर से USB) का उपयोग करता है ताकि आप इस फ़ोन से स्कैन कर सकें। यह बिना किसी सर्वर या अकाउंट के आपके ब्राउज़र में लोकल चलता है; इसे कभी भी ऑनलाइन खोलें या कंप्यूटर पर ऑफ़लाइन कॉपी सेव करें:</string>
+    <string name="action_share_link">लिंक शेयर करें</string>
+    <string name="action_copy_link">लिंक कॉपी करें</string>
+    <string name="action_open_on_this_phone">इसी फ़ोन पर खोलें</string>
+    <string name="toast_link_copied">लिंक कॉपी हो गया</string>
+    <string name="disable_hardened_mode_title">हार्डन्ड मोड बंद करें</string>
+    <string name="disable_hardened_mode_headline">Device Owner सुरक्षा हटाएं?</string>
+    <string name="disable_hardened_mode_body">हार्डन्ड मोड बंद करने से तुरंत:\n\n• Android OS में सभी ब्लॉक किए गए ऐप्स अनसस्पेंड हो जाएंगे\n• Dry Toast के लिए डिफ़ॉल्ट होम ऐप बदलाव, Force Stop, Clear Storage और Uninstall खुल जाएंगे\n• Device Owner अधिकार स्थायी रूप से हट जाएंगे (बाद में हार्डन्ड मोड दोबारा चालू करने के लिए फ़ोन फ़ैक्टरी रीसेट करना पड़ेगा)</string>
+    <string name="disable_hardened_mode_inactive_body">इस डिवाइस पर अभी हार्डन्ड मोड (Device Owner) सक्रिय नहीं है।</string>
+    <string name="action_disable_hardened_mode">निष्क्रिय करें</string>
+    <string name="toast_hardened_mode_disabled">हार्डन्ड मोड बंद कर दिया गया</string>
+    <string name="challenge_code_label">चैलेंज</string>
+    <string name="challenge_code_supporting">यह 3-अंकों का कोड Dry Toast वेबसाइट पर दर्ज करें। इस स्क्रीन से बाहर जाने पर कोड बदल जाता है।</string>
+    <string name="challenge_response_label">6-अंकों का कोड</string>
+    <string name="challenge_error_invalid_code">गलत या समाप्त कोड। 3-अंकों का चैलेंज जांचें और फिर कोशिश करें।</string>
+    <string name="challenge_multi_window_blocked">फ़ुल-स्क्रीन मोड ज़रूरी है। आगे बढ़ने के लिए स्प्लिट-स्क्रीन या फ़्लोटिंग विंडो बंद करें।</string>
+    <string name="challenge_keypad_clear">CLR</string>
+    <string name="challenge_keypad_backspace">DEL</string>
+    <string name="settings_lock_title">सेटिंग्स लॉक</string>
+    <string name="settings_lock_headline_unlocked">Dry Toast सेटिंग्स लॉक करें?</string>
+    <string name="settings_lock_headline_locked">Dry Toast सेटिंग्स अनलॉक करें?</string>
+    <string name="settings_lock_body_unlocked">ब्राउज़र कंसोल (ऑनलाइन या सेव की गई ऑफ़लाइन कॉपी) या ADB से अनलॉक करने तक सेटिंग्स खुलने से रोकता है।</string>
+    <string name="settings_lock_body_locked">सेटिंग्स अभी लॉक हैं। अनलॉक करने के लिए वेबसाइट कोड से सत्यापित करें।</string>
+    <string name="action_lock_settings">सेटिंग्स लॉक करें</string>
+    <string name="action_unlock_settings">सेटिंग्स अनलॉक करें</string>
+    <string name="toast_settings_lock_enabled">सेटिंग्स लॉक हो गईं</string>
+    <string name="toast_settings_lock_disabled">सेटिंग्स अनलॉक हो गईं</string>
+    <string name="dialog_require_reboot_title">सेटिंग्स बदलाव के लिए रीबूट अनिवार्य करें?</string>
+    <string name="dialog_require_reboot_message">चालू होने पर सेटिंग्स, ऐप नियमों, प्रोफ़ाइल या ट्रिगर में आगे किए गए सभी बदलाव (इसे बंद करने सहित) फ़ोन रीस्टार्ट करने के बाद ही लागू होंगे।</string>
+    <string name="action_enable">चालू करें</string>
+    <string name="action_cancel">रद्द करें</string>
+    <string name="banner_pending_reboot_title">बदलाव रीस्टार्ट की प्रतीक्षा में</string>
+    <string name="banner_pending_reboot_body">तैयार किए गए बदलाव लागू करने के लिए अपना फ़ोन रीस्टार्ट करें।</string>
+    <string name="action_discard_pending_changes">बदलाव हटाएं</string>
+    <string name="toast_settings_locked">सेटिंग्स लॉक हैं</string>
+    <string name="toast_home_diagnostics_format">Dry Toast %1$s (%2$d) · हार्डन्ड मोड: %3$s</string>
+    <string name="hardened_mode_diagnostic_active">सक्रिय</string>
+    <string name="hardened_mode_diagnostic_inactive">बंद</string>
+    <string name="action_set_black_wallpaper">शुद्ध काला वॉलपेपर लगाएं</string>
+    <string name="action_set_black_wallpaper_summary">सिस्टम और लॉक स्क्रीन पर गहरा AMOLED काला रंग लगाएं</string>
+    <string name="dialog_black_wallpaper_title">शुद्ध काला वॉलपेपर लगाएं?</string>
+    <string name="dialog_black_wallpaper_message">यह आपके वर्तमान सिस्टम और लॉक स्क्रीन वॉलपेपर को शुद्ध AMOLED काले रंग से बदल देगा।</string>
+    <string name="action_apply">लागू करें</string>
+    <string name="toast_black_wallpaper_applied">शुद्ध काला वॉलपेपर लग गया</string>
+    <string name="action_dry_toast_settings">Dry Toast सेटिंग्स</string>
+    <string name="action_set_black_wallpaper_command">शुद्ध काला वॉलपेपर लगाएं</string>
+    <string name="action_send_feedback">फ़ीडबैक भेजें</string>
+    <string name="action_feedback_is_a_gift">आपकी राय अनमोल है!</string>
+    <string name="action_rate_on_play">Google Play पर रेट करें</string>
+    <string name="feedback_email_subject">Dry Toast फ़ीडबैक</string>
+    <string name="feedback_email_body_template">ऐप संस्करण: %1$s\nAndroid संस्करण: %2$s\nडिवाइस: %3$s\n\nअपना फ़ीडबैक यहां लिखें।</string>
+    <string name="toast_no_email_app">कोई ईमेल ऐप नहीं मिला</string>
+    <string name="section_app_configuration">ऐप नियम</string>
+    <string name="card_guarded_apps">गार्ड किए गए ऐप्स</string>
+    <string name="card_blocked_apps">ब्लॉक किए गए ऐप्स</string>
+    <string name="label_default_friction">डिफ़ॉल्ट फ्रिक्शन</string>
+    <string name="friction_typed_intention">टाइप्ड इंटेंशन</string>
+    <string name="friction_drag_sort">ड्रैग-टू-मैच</string>
+    <string name="friction_caret_tracing">टोस्टर टाइमर</string>
+    <string name="toaster_hint_idle">टोस्ट करने के लिए लीवर नीचे दबाए रखें</string>
+    <string name="toaster_hint_holding">%1$d / %2$d स्लाइस तैयार</string>
+    <string name="toaster_hint_ready">सभी %1$d स्लाइस टोस्ट हो गए</string>
+    <string name="cd_toaster_lever">टोस्टर लीवर। टोस्ट करने के लिए नीचे दबाए रखें।</string>
+    <string name="action_latch_toaster_lever">टोस्टर लीवर नीचे दबाएं</string>
+    <string name="action_release_toaster_lever">टोस्टर लीवर छोड़ें</string>
+    <string name="cd_drag_sort_canvas">ड्रैग-टू-मैच चेकपॉइंट</string>
+    <string name="drag_sort_progress_state">%1$d / %2$d जोड़े मिले</string>
+    <string name="drag_sort_complete_state">सभी %1$d जोड़े मिल गए</string>
+    <string name="action_match_next_pair">अगला जोड़ा मिलाएं</string>
+    <string name="action_match_glyph_format">%1$s मिलाएं</string>
+    <string name="glyph_name_toast">टोस्ट</string>
+    <string name="glyph_name_plate">प्लेट</string>
+    <string name="glyph_name_jam_jar">जैम जार</string>
+    <string name="glyph_name_egg_cup">एग कप</string>
+    <string name="glyph_name_knife">चाकू</string>
+    <string name="glyph_name_mug">मग</string>
+    <string name="action_open_dry_toast_settings">Dry Toast सेटिंग्स खोलें</string>
+    <string name="friction_random">रैंडम</string>
+    <string name="action_configure_default_apps">डिफ़ॉल्ट ऐप व्यवहार सेट करें</string>
+    <string name="action_save">सेव करें</string>
+    <string name="tier_blocked">ब्लॉक</string>
+    <string name="tier_guarded">गार्ड</string>
+    <string name="tier_standard">सामान्य</string>
+    <string name="tier_allow">अनुमति</string>
+    <string name="toggle_allow">अनुमति</string>
+    <string name="toggle_guard">गार्ड</string>
+    <string name="toggle_block">ब्लॉक</string>
+    <string name="toggle_default">डिफ़ॉल्ट</string>
+    <string name="filter_all">सभी</string>
+    <string name="setting_override_friction">फ्रिक्शन बदलें</string>
+    <string name="guarded_subtitle_default_format">गार्ड · डिफ़ॉल्ट (%1$s)</string>
+    <string name="guarded_subtitle_override_format">गार्ड · %1$s (अलग नियम)</string>
+    <string name="app_not_installed">इंस्टॉल नहीं है</string>
+    <string name="app_not_installed_with_detail_format">इंस्टॉल नहीं है · %1$s</string>
+    <string name="label_empty">खाली</string>
+    <string name="label_apps_count">%d ऐप्स</string>
+    <string name="label_one_app">1 ऐप</string>
+    <string name="cd_block">ब्लॉक करें</string>
+    <string name="cd_guard">गार्ड करें</string>
+    <string name="cd_reset">सामान्य पर रीसेट करें</string>
+    <string name="cd_delete">हटाएं</string>
+    <string name="cd_add">जोड़ें</string>
+    <string name="cd_open_dialer">डायलर खोलें</string>
+    <string name="cd_open_help">त्वरित सहायता</string>
+    <string name="cd_open_settings">सेटिंग्स खोलें</string>
+    <string name="home_help_sheet_title">त्वरित गाइड</string>
+    <string name="home_help_sheet_subtitle">ऑफ़लाइन लॉन्चर जेस्चर, कमांड और स्थिति संकेत।</string>
+    <string name="home_help_item_search_title">लॉन्च और सर्च</string>
+    <string name="home_help_item_search_body">होम स्क्रीन पर कहीं भी ऊपर स्वाइप करें या \"ऊपर स्वाइप करें या टाइप करें…\" पर टैप करें।</string>
+    <string name="home_help_item_settings_title">सेटिंग्स खोलें</string>
+    <string name="home_help_item_settings_body">सेटिंग्स आइकन टैप करें, होम स्क्रीन पर दबाए रखें, या settings खोजें। बिल्ड और हार्डन्ड मोड स्थिति देखने के लिए खाली स्क्रीन पर 10 बार टैप करें।</string>
+    <string name="home_help_item_commands_title">बिल्ट-इन एक्शन्स</string>
+    <string name="home_help_item_commands_body">सेटिंग्स खोलने के लिए settings खोजें · शुद्ध AMOLED काला रंग लगाने के लिए wallpaper · फ़ीडबैक ईमेल लिखने के लिए feedback।</string>
+    <string name="home_help_item_badges_title">स्थिति और बैज</string>
+    <string name="home_help_item_badges_body">रंगीन चौकोर बैज सक्रिय प्रोफ़ाइल दिखाते हैं; [!] किसी प्रोफ़ाइल की छूटी हुई अनुमति दर्शाता है (ठीक करने के लिए टैप करें)।</string>
+    <string name="home_help_open_docs">पूरी कॉन्फ़िगरेशन गाइड</string>
+    <string name="action_close">बंद करें</string>
+    <string name="cd_time_picker_switch_to_input">कीबोर्ड से समय दर्ज करें</string>
+    <string name="cd_time_picker_switch_to_dial">घड़ी डायल पर जाएं</string>
+    <string name="cd_active_profile">सक्रिय प्रोफ़ाइल: %1$s</string>
+    <string name="cd_missing_profile_permissions">प्रोफ़ाइल अनुमतियां बाकी हैं</string>
+    <string name="capability_fault_sheet_title">प्रोफ़ाइल अनुमतियां आवश्यक हैं</string>
+    <string name="capability_fault_sheet_body">नीचे दी गई सक्रिय प्रोफ़ाइल को सही से काम करने के लिए इन अनुमतियों की ज़रूरत है:</string>
+    <string name="capability_fault_exact_alarm">सटीक शेड्यूल अलार्म अनुमति आवश्यक है</string>
+    <string name="capability_fault_background_location">लोकेशन अनुमति और लोकेशन सर्विस आवश्यक हैं</string>
+    <string name="capability_fault_nfc_hardware">सिस्टम सेटिंग्स में NFC चालू होना चाहिए</string>
+    <string name="action_dismiss">बंद करें</string>
+    <string name="action_grant_permission">अनुमति दें</string>
+
+    <!-- Action Labels -->
+    <string name="action_go_back">वापस जाएं</string>
+    <string name="action_open">खोलें</string>
+
+    <!-- Friction Headers -->
+    <string name="friction_typed_intention_header">टाइप्ड इंटेंशन</string>
+    <string name="friction_typed_intention_input_label">वाक्य टाइप करें: %1$s</string>
+    <string name="friction_typed_intention_progress">%2$d में से %1$d अक्षर टाइप किए गए</string>
+    <string name="friction_typed_intention_complete">वाक्य पूरा हुआ</string>
+
+    <string-array name="typed_intention_phrases">
+        <!-- Category A: App-Conscious (gender-neutral, nukta-free & chandrabindu-free for smooth Gboard typing) -->
+        <item>मुझे अभी %s इस्तेमाल करना है</item>
+        <item>सोच समझकर %s खोलना है</item>
+        <item>%s में मेरा एक तय काम है</item>
+        <item>%s में ध्यान से काम करना है</item>
+        <item>अपनी मर्जी से %s खोलना है</item>
+        <item>साफ मकसद के साथ %s का उपयोग</item>
+        <item>एक खास वजह से %s खोलना है</item>
+        <item>%s में बस जरूरी काम करना है</item>
+
+        <!-- Category B: Task & Purpose Focused -->
+        <item>मुझे एक जरूरी काम पूरा करना है</item>
+        <item>एक तय काम निपटाना जरूरी है</item>
+        <item>यहां मेरा एक साफ लक्ष्य है</item>
+        <item>काम करने के लिए इसे खोलना है</item>
+        <item>मैं यहां बस एक काम से हूं</item>
+        <item>सिर्फ एक काम पर ध्यान देना है</item>
+        <item>सोचा हुआ काम पूरा करना है</item>
+        <item>मुझे ठीक पता है क्या करना है</item>
+        <item>कुछ देर का काम और फिर बंद</item>
+        <item>एक काम करके तुरंत बाहर निकलना है</item>
+
+        <!-- Category C: Time & Boundary Awareness -->
+        <item>काम पूरा होते ही बंद करना है</item>
+        <item>इसमें बस एक पल लगेगा</item>
+        <item>आज मेरा समय बहुत कीमती है</item>
+        <item>यहां बेवजह स्क्रॉल नहीं करना है</item>
+        <item>सिर्फ जरूरी चीज ही देखनी है</item>
+        <item>काम खत्म होते ही फोन रख देना है</item>
+        <item>अपने ध्यान के प्रति सचेत हूं</item>
+        <item>यहां बेवजह देर नहीं लगानी है</item>
+
+        <!-- Category D: Mental Friction & Presence -->
+        <item>यह एक सोचा समझा कदम है</item>
+        <item>पूरी जागरूकता के साथ उपयोग</item>
+        <item>शुरू करने से पहले एक छोटा विराम</item>
+        <item>इसे सादा और सीमित रखना है</item>
+    </string-array>
+
+    <!-- Break-Glass NFC Override -->
+    <string name="status_break_glass_format">ब्रेक-ग्लास · %1$d मि बाकी</string>
+    <string name="setting_break_glass">ब्रेक-ग्लास कार्ड</string>
+    <string name="setting_break_glass_unconfigured">सेट नहीं है</string>
+    <string name="setting_break_glass_configured_summary">कार्ड पंजीकृत · %1$d मिनट छूट</string>
+    <string name="setting_break_glass_active_summary">सक्रिय · %1$d मिनट बाकी</string>
+    <string name="break_glass_title">ब्रेक-ग्लास कार्ड</string>
+    <string name="break_glass_description">एक फ़िज़िकल NFC कार्ड रजिस्टर करें (इसे अपने पर्स में या किसी भरोसेमंद व्यक्ति के पास रखें)। इसे टैप करने पर अस्थायी रूप से सभी ऐप्स और नए इंस्टॉल खुल जाते हैं, और समय पूरा होने पर अपने-आप लॉक हो जाते हैं। सेटिंग्स लॉक और हार्डन्ड मोड लागू रहते हैं।</string>
+    <string name="break_glass_active_banner_title">ब्रेक-ग्लास सक्रिय</string>
+    <string name="break_glass_active_banner_body">सभी ऐप्स और नए इंस्टॉल अस्थायी रूप से खुले हैं (%1$d मिनट बाकी)। पहले बंद करने के लिए ब्रेक-ग्लास कार्ड दोबारा टैप करें या नीचे रीलॉक दबाएं।</string>
+    <string name="break_glass_action_relock_now">अभी दोबारा लॉक करें</string>
+    <string name="break_glass_section_card">पंजीकृत कार्ड</string>
+    <string name="break_glass_no_card_headline">कोई ब्रेक-ग्लास कार्ड पंजीकृत नहीं है</string>
+    <string name="break_glass_no_card_supporting">एक फ़िज़िकल NFC कार्ड रजिस्टर किया जा सकता है।</string>
+    <string name="break_glass_card_registered_headline">ब्रेक-ग्लास NFC कार्ड</string>
+    <string name="break_glass_card_uid_format">UID: %1$s</string>
+    <string name="break_glass_action_register">NFC कार्ड रजिस्टर करें</string>
+    <string name="break_glass_action_replace">कार्ड बदलें</string>
+    <string name="break_glass_action_remove">हटाएं</string>
+    <string name="break_glass_action_cancel_scan">स्कैन रद्द करें</string>
+    <string name="break_glass_scanning_prompt">फ़ोन के पीछे NFC कार्ड सटाकर रखें…</string>
+    <string name="break_glass_section_duration">छूट की अवधि</string>
+    <string name="break_glass_duration_supporting">यह समय समाप्त होते ही अपने-आप दोबारा लॉक हो जाता है।</string>
+    <string name="break_glass_duration_option_format">%1$d मि</string>
+    <string name="break_glass_error_collision">यह कार्ड पहले से किसी प्रोफ़ाइल NFC ट्रिगर से जुड़ा है। ब्रेक-ग्लास के लिए अलग कार्ड चुनें।</string>
+    <string name="break_glass_error_unsupported">यह कार्ड NDEF सपोर्ट नहीं करता। राइट करने योग्य NFC स्टिकर या कार्ड इस्तेमाल करें।</string>
+    <string name="break_glass_error_read_only">यह कार्ड रीड-ओनली है और Dry Toast के लिए तैयार नहीं किया जा सकता।</string>
+    <string name="break_glass_error_too_small">Dry Toast के NDEF टैग के लिए इस कार्ड की मेमोरी बहुत कम है।</string>
+    <string name="break_glass_error_write_failed">कार्ड पर डेटा नहीं लिखा जा सका। इसे स्थिर रखें और फिर कोशिश करें।</string>
+    <string name="break_glass_locked_notice">सेटिंग्स लॉक सक्रिय है। ब्रेक-ग्लास कार्ड जोड़ने, बदलने या हटाने के लिए सेटिंग्स अनलॉक करें।</string>
+
+    <!-- Per-profile default rule for unspecified apps -->
+    <string name="profile_default_rule_header">अन्य ऐप्स के लिए डिफ़ॉल्ट नियम</string>
+    <string name="profile_default_rule_fallthrough">निचले नियम</string>
+    <string name="profile_default_rule_allow_all">अनुमति</string>
+    <string name="profile_default_rule_guard_all">गार्ड</string>
+    <string name="profile_default_rule_block_all">ब्लॉक</string>
+    <string name="profile_default_rule_fallthrough_desc">जिन ऐप्स को यहां चुना नहीं गया है, उन पर निचली प्रोफ़ाइल या बेस नियम लागू होंगे।</string>
+    <string name="profile_default_rule_allow_all_desc">अन्य सभी ऐप्स को खुलने की अनुमति होगी और निचली प्रोफ़ाइल व बेस नियम ओवरराइड हो जाएंगे।</string>
+    <string name="profile_default_rule_guard_all_desc">अन्य सभी ऐप्स खुलने से पहले फ्रिक्शन चेकपॉइंट मांगेंगे।</string>
+    <string name="profile_default_rule_block_all_desc">अन्य सभी ऐप्स ब्लॉक रहेंगे (आपका फ़ोन डायलर हमेशा चालू रहता है)।</string>
+    <string name="profile_default_rule_summary_allow_all">डिफ़ॉल्ट: सभी को अनुमति</string>
+    <string name="profile_default_rule_summary_guard_all">डिफ़ॉल्ट: सभी गार्ड</string>
+    <string name="profile_default_rule_summary_block_all">डिफ़ॉल्ट: सभी ब्लॉक</string>
+    <string name="profile_apps_inherit_default">सभी ऐप्स डिफ़ॉल्ट नियम अपनाते हैं</string>
+    <string name="profile_app_rule_counts_format">%1$d ब्लॉक · %2$d गार्ड · %3$d अनुमति</string>
+    <string name="profile_app_summary_with_default_format">%1$s · %2$s</string>
+    <string name="profile_edit_action_schedule">शेड्यूल</string>
+    <string name="profile_edit_action_location">लोकेशन</string>
+    <string name="profile_edit_action_nfc">NFC</string>
+    <string name="profile_edit_action_triggers">ट्रिगर्स</string>
+
+    <!-- Local JSON configuration export & import -->
+    <string name="section_backup_and_restore">बैकअप और रीस्टोर</string>
+    <string name="setting_export_config_title">कॉन्फ़िगरेशन एक्सपोर्ट करें</string>
+    <string name="setting_export_config_summary">प्रोफ़ाइल, ट्रिगर और नियमों को लोकल JSON फ़ाइल में सेव करें</string>
+    <string name="setting_import_config_title">कॉन्फ़िगरेशन इम्पोर्ट करें</string>
+    <string name="setting_import_config_summary">लोकल JSON फ़ाइल से प्रोफ़ाइल, ट्रिगर और नियम रीस्टोर करें</string>
+    <string name="setting_import_config_locked_summary">सेटिंग्स लॉक सक्रिय रहने के दौरान बंद</string>
+    <string name="sheet_export_config_title">कॉन्फ़िगरेशन एक्सपोर्ट करें</string>
+    <string name="sheet_export_config_desc">सामान्य JSON फ़ाइल के लिए पासफ़्रेज़ खाली छोड़ें, या AES-256-GCM से बैकअप एन्क्रिप्ट करने के लिए पासफ़्रेज़ दर्ज करें।</string>
+    <string name="sheet_export_passphrase_label">पासफ़्रेज़ (वैकल्पिक)</string>
+    <string name="sheet_export_confirm_passphrase_label">पासफ़्रेज़ की पुष्टि करें</string>
+    <string name="sheet_export_passphrase_mismatch">दोनों पासफ़्रेज़ मेल नहीं खाते</string>
+    <string name="sheet_export_save_action">बैकअप फ़ाइल सेव करें</string>
+    <string name="sheet_import_passphrase_title">एन्क्रिप्टेड बैकअप</string>
+    <string name="sheet_import_passphrase_desc">इस कॉन्फ़िगरेशन को एक्सपोर्ट करते समय इस्तेमाल किया गया पासफ़्रेज़ दर्ज करें।</string>
+    <string name="sheet_import_passphrase_label">पासफ़्रेज़</string>
+    <string name="sheet_import_unlock_action">डिक्रिप्ट और इम्पोर्ट करें</string>
+    <string name="backup_export_success">कॉन्फ़िगरेशन एक्सपोर्ट हो गया</string>
+    <string name="backup_export_failed">बैकअप फ़ाइल सेव नहीं हो सकी</string>
+    <string name="backup_import_success">कॉन्फ़िगरेशन इम्पोर्ट हो गया</string>
+    <string name="backup_import_staged">कॉन्फ़िगरेशन तैयार है: लागू करने के लिए रीबूट करें</string>
+    <string name="backup_import_locked">सेटिंग्स लॉक सक्रिय है। इम्पोर्ट करने से पहले सेटिंग्स अनलॉक करें।</string>
+    <string name="backup_import_read_failed">चुनी गई फ़ाइल पढ़ी नहीं जा सकी</string>
+    <string name="backup_import_wrong_passphrase">गलत पासफ़्रेज़ या बदली हुई बैकअप फ़ाइल</string>
+    <string name="backup_import_too_large">बैकअप फ़ाइल इम्पोर्ट करने के लिए बहुत बड़ी है</string>
+    <string name="backup_import_invalid_format">चुनी गई फ़ाइल मान्य Dry Toast बैकअप नहीं है</string>
+    <string name="backup_import_unsupported_version">बैकअप फ़ाइल का संस्करण समर्थित नहीं है</string>
+    <string name="backup_import_invalid_values_format">अमान्य कॉन्फ़िगरेशन: %1$s</string>
+    <string name="backup_default_filename">drytoast-config.json</string>
+    <string name="trigger_schedule_all_day">पूरे दिन</string>
+    <string name="trigger_schedule_all_day_supporting">पूरे 24 घंटे सक्रिय रहता है</string>
+    <string name="trigger_schedule_zero_duration_error">शुरू और समाप्त होने का समय एक जैसा नहीं हो सकता: 24 घंटे के लिए पूरे दिन चुनें</string>
+    <string name="action_ok">ठीक है</string>
+    <string name="action_create">बनाएं</string>
+    <string name="action_delete">हटाएं</string>
+    <string name="action_not_now">अभी नहीं</string>
+    <string name="action_open_system_settings">सेटिंग्स खोलें</string>
+    <string name="profiles_title">प्रोफ़ाइल</string>
+    <string name="triggers_tab_title">ट्रिगर्स</string>
+    <string name="profiles_subtitle_precedence">सबसे ऊपर वाली सक्रिय प्रोफ़ाइल लागू होती है</string>
+    <string name="triggers_subtitle_reusable">प्रोफ़ाइल चालू करने के लिए दोबारा उपयोग होने वाली शर्तें</string>
+    <string name="profiles_action_add_profile">प्रोफ़ाइल जोड़ें</string>
+    <string name="profiles_action_add_trigger">ट्रिगर जोड़ें</string>
+    <string name="profiles_action_configure_apps">ऐप्स चुनें</string>
+    <string name="cd_delete_profile">प्रोफ़ाइल हटाएं</string>
+    <string name="cd_delete_trigger">ट्रिगर हटाएं</string>
+    <string name="cd_schedule_profile">शेड्यूल प्रोफ़ाइल</string>
+    <string name="cd_geo_profile">लोकेशन प्रोफ़ाइल</string>
+    <string name="cd_nfc_profile">NFC प्रोफ़ाइल</string>
+    <string name="cd_schedule_trigger">शेड्यूल ट्रिगर</string>
+    <string name="cd_geo_trigger">लोकेशन ट्रिगर</string>
+    <string name="cd_nfc_trigger">NFC ट्रिगर</string>
+    <string name="cd_move_profile_up">प्रोफ़ाइल ऊपर ले जाएं</string>
+    <string name="cd_move_profile_down">प्रोफ़ाइल नीचे ले जाएं</string>
+    <string name="cd_move_quick_action_up">क्विक एक्शन ऊपर ले जाएं</string>
+    <string name="cd_move_quick_action_down">क्विक एक्शन नीचे ले जाएं</string>
+    <string name="trigger_card_unused">किसी भी प्रोफ़ाइल में उपयोग नहीं</string>
+    <string name="trigger_card_used_by_format">उपयोग में: %1$s</string>
+    <string name="profiles_empty_notice">अभी कोई कस्टम प्रोफ़ाइल नहीं है।\nसमय या जगह के अनुसार ऐप नियम लगाने के लिए एक जोड़ें।</string>
+    <string name="triggers_empty_notice">अभी कोई ट्रिगर नहीं है।\nअपनी प्रोफ़ाइल के लिए शेड्यूल, लोकेशन या NFC ट्रिगर बनाएं।</string>
+    <string name="exact_alarm_sheet_title">सटीक शेड्यूल अलार्म की अनुमति दें</string>
+    <string name="exact_alarm_sheet_body">शेड्यूल की गई प्रोफ़ाइल को ठीक तय समय पर शुरू और बंद करने के लिए सिस्टम सेटिंग्स में Dry Toast को Alarms &amp; reminders अनुमति दें।</string>
+    <string name="dialog_delete_profile_title">प्रोफ़ाइल हटाएं?</string>
+    <string name="dialog_delete_profile_body_format">“%1$s” और इसके ऐप नियम स्थायी रूप से हटा दिए जाएंगे।</string>
+    <string name="dialog_delete_trigger_title">ट्रिगर हटाएं?</string>
+    <string name="dialog_delete_trigger_unused_body_format">“%1$s” स्थायी रूप से हटा दिया जाएगा।</string>
+    <string name="dialog_delete_trigger_used_body_format">“%1$s” का उपयोग %2$s में हो रहा है। इसे हटाने पर यह उन प्रोफ़ाइल से हट जाएगा और बिना ट्रिगर बची प्रोफ़ाइल बंद हो जाएगी।</string>
+    <string name="profile_editor_new_title">नई प्रोफ़ाइल</string>
+    <string name="profile_editor_edit_title">प्रोफ़ाइल संपादित करें</string>
+    <string name="profile_editor_name_label">प्रोफ़ाइल का नाम</string>
+    <string name="profile_editor_name_placeholder">जैसे: Deep Work, Bedtime</string>
+    <string name="profile_editor_default_name">कस्टम प्रोफ़ाइल</string>
+    <string name="profile_editor_section_activate_when">कब चालू हो</string>
+    <string name="profile_editor_no_triggers_attached">कोई ट्रिगर नहीं जुड़ा है। इस प्रोफ़ाइल को अपने-आप चालू करने के लिए ट्रिगर जोड़ें।</string>
+    <string name="profile_editor_operator_or">OR</string>
+    <string name="profile_editor_operator_and">AND</string>
+    <string name="profile_editor_trigger_unavailable">ट्रिगर उपलब्ध नहीं है</string>
+    <string name="cd_remove_trigger_format">ट्रिगर %1$s हटाएं</string>
+    <string name="profile_editor_add_and_trigger">AND ट्रिगर जोड़ें</string>
+    <string name="profile_editor_add_or_condition">OR शर्त जोड़ें</string>
+    <string name="trigger_picker_add_and_title">AND ट्रिगर जोड़ें</string>
+    <string name="trigger_picker_create_new">नया ट्रिगर बनाएं</string>
+    <string name="trigger_editor_new_title">नया ट्रिगर</string>
+    <string name="trigger_editor_edit_title">ट्रिगर संपादित करें</string>
+    <string name="trigger_editor_edit_geo_title">लोकेशन ट्रिगर संपादित करें</string>
+    <string name="trigger_editor_edit_nfc_title">NFC ट्रिगर संपादित करें</string>
+    <string name="trigger_editor_name_label">ट्रिगर का नाम</string>
+    <string name="trigger_editor_placeholder_geo">जैसे: ऑफ़िस, घर</string>
+    <string name="trigger_editor_placeholder_nfc">जैसे: बेडसाइड टैग, डेस्क टैग</string>
+    <string name="trigger_editor_section_type">ट्रिगर प्रकार</string>
+    <string name="trigger_type_schedule">शेड्यूल</string>
+    <string name="trigger_type_geo">लोकेशन</string>
+    <string name="trigger_type_nfc">NFC</string>
+    <string name="trigger_default_name_schedule">शेड्यूल ट्रिगर</string>
+    <string name="trigger_default_name_geo">लोकेशन ट्रिगर</string>
+    <string name="trigger_default_name_nfc">NFC ट्रिगर</string>
+    <string name="trigger_schedule_day_start_time_format">%1$s शुरू होने का समय</string>
+    <string name="trigger_schedule_day_end_time_format">%1$s समाप्त होने का समय</string>
+    <string name="trigger_schedule_section_active_days">सक्रिय दिन</string>
+    <string name="trigger_schedule_same_every_day">हर दिन एक ही समय</string>
+    <string name="trigger_schedule_same_every_day_supporting">सभी चुने गए दिनों में एक ही शुरू और समाप्त समय रखें</string>
+    <string name="trigger_schedule_start_time">शुरू होने का समय</string>
+    <string name="trigger_schedule_end_time">समाप्त होने का समय</string>
+    <string name="trigger_schedule_ends_next_day_format">अगले दिन %1$s पर समाप्त होता है</string>
+    <string name="trigger_schedule_select_day_prompt">समय सेट करने के लिए ऊपर कम से कम एक दिन चुनें।</string>
+    <string name="trigger_schedule_per_day_overnight_format">%1$s %2$s - %3$s %4$s (अगले दिन)</string>
+    <string name="trigger_geo_section_mode">ट्रिगर मोड</string>
+    <string name="trigger_geo_mode_inside">क्षेत्र के अंदर</string>
+    <string name="trigger_geo_mode_outside">क्षेत्र के बाहर</string>
+    <string name="trigger_geo_section_radius">क्षेत्र का दायरा</string>
+    <string name="trigger_geo_section_center">केंद्र बिंदु</string>
+    <string name="trigger_geo_use_current_location">वर्तमान लोकेशन लें</string>
+    <string name="trigger_geo_open_map">मैप खोलें</string>
+    <string name="trigger_geo_coordinates_label">निर्देशांक (lat, lng)</string>
+    <string name="trigger_geo_coordinates_placeholder">जैसे: 28.61390, 77.20900</string>
+    <string name="trigger_geo_short_url_unsupported">छोटे लिंक के लिए इंटरनेट चाहिए। निर्देशांक (lat, lng) कॉपी करने के लिए अपने मैप ऐप में किसी जगह पर दबाए रखें।</string>
+    <string name="trigger_geo_coordinates_tip">सुझाव: अपने मैप ऐप में किसी भी जगह पर दबाए रखें और कॉपी करने के लिए निर्देशांक पर टैप करें</string>
+    <string name="trigger_geo_coordinates_invalid">मान्य निर्देशांक दर्ज करें (जैसे 28.6139, 77.2090)</string>
+    <string name="trigger_geo_coordinates_valid_distance_format">मान्य निर्देशांक · वर्तमान लोकेशन से %1$s</string>
+    <string name="trigger_geo_coordinates_valid_format">मान्य निर्देशांक (%1$s)</string>
+    <string name="trigger_nfc_section_mode">सक्रियण मोड</string>
+    <string name="trigger_nfc_mode_toggle">टैप पर चालू/बंद</string>
+    <string name="trigger_nfc_mode_timed">तय समय का सत्र</string>
+    <string name="trigger_nfc_mode_toggle_desc">पंजीकृत टैग टैप करने पर ट्रिगर चालू रहता है; बंद करने के लिए दोबारा टैप करें।</string>
+    <string name="trigger_nfc_mode_timed_desc">पंजीकृत टैग टैप करने पर चुनी गई अवधि के लिए चालू होता है, या पहले बंद करने के लिए दोबारा टैप करें।</string>
+    <string name="trigger_nfc_section_duration">सत्र की अवधि</string>
+    <string name="trigger_nfc_section_max_uses">प्रतिदिन अधिकतम उपयोग</string>
+    <string name="trigger_nfc_max_uses_unlimited">असीमित</string>
+    <string name="trigger_nfc_max_uses_one">प्रतिदिन 1 बार</string>
+    <string name="trigger_nfc_max_uses_format">प्रतिदिन %1$d बार</string>
+    <string name="trigger_nfc_max_uses_supporting">केवल नया सत्र शुरू करने वाले टैप गिने जाते हैं; आधी रात को रीसेट होता है</string>
+    <string name="cd_decrease_max_daily_uses">अधिकतम दैनिक उपयोग घटाएं</string>
+    <string name="cd_increase_max_daily_uses">अधिकतम दैनिक उपयोग बढ़ाएं</string>
+    <string name="trigger_nfc_section_registered_tags">पंजीकृत टैग</string>
+    <string name="trigger_nfc_error_break_glass_format">ब्रेक-ग्लास के लिए आरक्षित (%1$s): यह कार्ड पहले से ब्रेक-ग्लास में जुड़ा है। अलग NFC टैग चुनें।</string>
+    <string name="trigger_nfc_error_unsupported_format">असमर्थित कार्ड (%1$s): यह कार्ड NDEF स्टोरेज सपोर्ट नहीं करता। राइट करने योग्य NFC टैग चुनें (जैसे NTAG213/215/216)।</string>
+    <string name="trigger_nfc_error_read_only_format">रीड-ओनली टैग (%1$s): यह टैग लॉक है और Dry Toast के लिए सेट नहीं किया जा सकता।</string>
+    <string name="trigger_nfc_error_insufficient_capacity_format">टैग क्षमता बहुत कम है (%1$d बाइट्स): Dry Toast को कम से कम %2$d बाइट्स चाहिए।</string>
+    <string name="trigger_nfc_error_write_interrupted_format">राइट अधूरा रहा (%1$s): फ़ॉर्मेट पूरा करने के लिए टैग को एक पल फ़ोन से स्थिर सटाकर रखें।</string>
+    <string name="trigger_nfc_scan_headline">फ़ोन से NFC टैग सटाकर रखें</string>
+    <string name="trigger_nfc_scan_supporting_empty">इस ट्रिगर से जोड़ने के लिए कम से कम एक राइट करने योग्य NFC टैग स्कैन करें।</string>
+    <string name="trigger_nfc_scan_supporting_additional">इसी ट्रिगर से और राइट करने योग्य NFC टैग जोड़ने के लिए स्कैन करें।</string>
+    <string name="trigger_nfc_tag_field_label_format">टैग %1$s</string>
+    <string name="trigger_nfc_tag_field_placeholder">वैकल्पिक नाम (जैसे बेडसाइड)</string>
+    <string name="cd_remove_nfc_tag_format">NFC टैग %1$s हटाएं</string>
+    <string name="trigger_summary_none_assigned">कोई ट्रिगर नहीं जुड़ा</string>
+    <string name="trigger_summary_nfc_timed_limit_format">तय सत्र (%1$s, अधिकतम %2$d/दिन)</string>
+    <string name="trigger_summary_nfc_timed_format">तय सत्र (%1$s)</string>
+    <string name="trigger_summary_nfc_no_tags_format">%1$s · कोई टैग पंजीकृत नहीं</string>
+    <string name="trigger_summary_nfc_multi_tags_labeled_format">%1$s · %2$d टैग (%3$s)</string>
+    <string name="trigger_summary_nfc_multi_tags_format">%1$s · %2$d टैग</string>
+    <string name="trigger_summary_geo_inside">अंदर</string>
+    <string name="trigger_summary_geo_outside">बाहर</string>
+    <string name="trigger_summary_geo_currently_inside_format">%1$s · अभी अंदर (%2$s दूर)</string>
+    <string name="trigger_summary_geo_distance_away_format">%1$s · %2$s दूर</string>
+    <string name="trigger_summary_location_telemetry_base_format">लोकेशन जांच: %1$d/घंटा · %2$d/24 घं. (%3$d कैश)</string>
+    <string name="trigger_summary_schedule_inactive">निष्क्रिय (कोई दिन नहीं चुना)</string>
+    <string name="trigger_summary_schedule_every_day">हर दिन</string>
+    <string name="trigger_summary_schedule_weekdays">सोम-शुक्र</string>
+    <string name="trigger_summary_schedule_weekends">शनि-रवि</string>
+    <string name="trigger_summary_schedule_custom_daily_format">%1$s · अलग-अलग दैनिक समय</string>
+    <string name="onboarding_step2_eyebrow">02 // नियंत्रण</string>
+    <string name="onboarding_step3_eyebrow">03 // ऑटोमेशन और लॉक</string>
+    <string name="onboarding_step3_title">प्रोफ़ाइल और सुरक्षा</string>
+    <string name="onboarding_step3_subtitle">स्थिति के अनुसार नियम। सेटअप के लिए दबाए रखें।</string>
+    <string name="onboarding_step3_body">शेड्यूल, लोकेशन या NFC टैग से अपने बेस नियमों के ऊपर कस्टम प्रोफ़ाइल लगाएं, और रोज़मर्रा के उपयोग में सेटिंग्स को नज़र से दूर रखें:</string>
+    <string name="onboarding_step4_eyebrow">04 // क्विक एक्शन्स</string>
+    <string name="onboarding_step4_title">रोज़मर्रा के टूल्स पिन करें</string>
+    <string name="onboarding_step4_subtitle">अपनी होम स्क्रीन के लिए 7 तक ज़रूरी ऐप्स चुनें।</string>
+    <string name="onboarding_step4_filter_placeholder">ऐप्स खोजें…</string>
+    <string name="onboarding_step4_section_suggested">सुझाए गए ज़रूरी ऐप्स</string>
+    <string name="onboarding_step4_section_all_apps">सभी ऐप्स</string>
+    <string name="onboarding_step4_empty_apps">कोई मिलता-जुलता ऐप नहीं</string>
+    <string name="onboarding_skip">छोड़ें</string>
+    <string name="onboarding_step5_eyebrow">05 // सक्रियण</string>
+    <string name="home_setup_prompt_eyebrow">अगला कदम</string>
+    <string name="home_setup_prompt_pin_tools">होम स्क्रीन पर रोज़मर्रा के टूल्स पिन करें</string>
+    <string name="home_setup_prompt_add_profile">शेड्यूल, लोकेशन या NFC प्रोफ़ाइल सेट करें</string>
+    <string name="cd_dismiss_setup_prompt">सेटअप सुझाव हटाएं</string>
+    <string name="setting_managed_app_restrictions">मैनेज्ड ऐप प्रतिबंध</string>
+    <string name="setting_managed_app_restrictions_empty_summary">ब्राउज़र और ऐप पॉलिसी सेट करें</string>
+    <string name="setting_managed_app_restrictions_count_format">%1$d ऐप्स कॉन्फ़िगर किए गए</string>
+    <string name="setting_managed_app_restrictions_count_one">1 ऐप कॉन्फ़िगर किया गया</string>
+    <string name="setting_url_lists">URL सूचियां</string>
+    <string name="setting_url_lists_empty_summary">ब्राउज़र के लिए दोबारा उपयोग होने वाली डोमेन सूचियां</string>
+    <string name="setting_url_lists_count_format">%1$d सूचियां</string>
+    <string name="setting_url_lists_count_one">1 सूची</string>
+    <string name="managed_apps_title">ऐप प्रतिबंध</string>
+    <string name="managed_apps_profile_title_format">%1$s · ऐप प्रतिबंध</string>
+    <string name="managed_apps_empty_title">कोई मैनेज्ड ऐप नहीं मिला</string>
+    <string name="managed_apps_empty_body">Android Managed Configurations सपोर्ट करने वाले इंस्टॉल किए गए ऐप्स (जैसे Chrome या Firefox) यहां दिखेंगे।</string>
+    <string name="managed_apps_keys_set_format">%1$d सेट · %2$d उपलब्ध</string>
+    <string name="managed_apps_keys_available_format">%1$d पॉलिसी उपलब्ध</string>
+    <string name="restrictions_filter_common">प्रमुख (%1$d)</string>
+    <string name="restrictions_filter_set">सेट (%1$d)</string>
+    <string name="restrictions_filter_all">सभी (%1$d)</string>
+    <string name="restrictions_empty_filter">इस फ़िल्टर से कोई पॉलिसी मेल नहीं खाती</string>
+    <string name="restrictions_allow_all_notice">डिफ़ॉल्ट नियम सभी को अनुमति है: इस प्रोफ़ाइल में अनसेट छोड़ी गई कोई भी पॉलिसी सक्रिय रहने के दौरान बेस प्रतिबंध हटा देगी।</string>
+    <string name="restrictions_mode_not_set">सेट नहीं</string>
+    <string name="restrictions_mode_set">सेट</string>
+    <string name="restrictions_mode_inherit">इनहेरिट</string>
+    <string name="restrictions_mode_clear">हटाएं</string>
+    <string name="restrictions_base_value_format">बेस: %1$s</string>
+    <string name="restrictions_base_unset">बेस: सेट नहीं</string>
+    <string name="restrictions_boolean_on">चालू</string>
+    <string name="restrictions_boolean_off">बंद</string>
+    <string name="restrictions_value_placeholder">मान दर्ज करें</string>
+    <string name="restrictions_integer_placeholder">संख्या दर्ज करें</string>
+    <string name="restrictions_choice_select">विकल्प चुनें</string>
+    <string name="restrictions_multi_select_count_format">%1$d चयनित</string>
+    <string name="restrictions_multi_select_none">कुछ भी चयनित नहीं</string>
+    <string name="restrictions_url_block_all">सभी URL ब्लॉक करें (*)</string>
+    <string name="restrictions_url_lists_label">जुड़ी हुई URL सूचियां</string>
+    <string name="restrictions_url_no_lists">अभी कोई URL सूची नहीं है। डोमेन जोड़ने के लिए सूची बनाएं।</string>
+    <string name="restrictions_url_manage_lists">URL सूचियां प्रबंधित करें</string>
+    <string name="restrictions_url_effective_count_format">%1$d प्रभावी URL प्रविष्टियां</string>
+    <string name="restrictions_url_overflow_warning_format">%1$d प्रविष्टियां Chromium की 1,000-सीमा से अधिक हैं; अतिरिक्त प्रविष्टियां ब्राउज़र द्वारा अनदेखी की जाएंगी।</string>
+    <string name="url_lists_title">URL सूचियां</string>
+    <string name="url_lists_add">URL सूची जोड़ें</string>
+    <string name="url_lists_empty_title">अभी कोई URL सूची नहीं</string>
+    <string name="url_lists_empty_body">दोबारा उपयोग होने वाली डोमेन सूचियां (जैसे सोशल मीडिया, न्यूज़) बनाएं और उन्हें Chrome या ब्राउज़र प्रतिबंधों से जोड़ें।</string>
+    <string name="url_lists_entry_count_format">%1$d प्रविष्टियां</string>
+    <string name="url_lists_entry_count_one">1 प्रविष्टि</string>
+    <string name="url_lists_used_by_format">उपयोग में: %1$s</string>
+    <string name="url_lists_unused">किसी भी प्रोफ़ाइल से नहीं जुड़ी</string>
+    <string name="url_lists_base_profile_label">बेस नियम</string>
+    <string name="url_list_editor_new_title">नई URL सूची</string>
+    <string name="url_list_editor_edit_title">URL सूची संपादित करें</string>
+    <string name="url_list_editor_name_label">सूची का नाम</string>
+    <string name="url_list_editor_entries_label">डोमेन या URL (प्रति पंक्ति एक, कॉमा या hosts फ़ाइल)</string>
+    <string name="url_list_editor_entries_hint">reddit.com\nyoutube.com\nnews.ycombinator.com</string>
+    <string name="url_list_editor_normalized_count_format">%1$d मान्य प्रविष्टियां</string>
+    <string name="url_list_editor_dropped_denylisted_format">%1$d प्रतिबंधित chrome:// प्रविष्टियां अनदेखी की गईं</string>
+    <string name="url_list_editor_dropped_over_limit_format">1,000-सीमा से अधिक %1$d प्रविष्टियां अनदेखी की गईं</string>
+    <string name="url_list_editor_full_url_tip">सुझाव: पूरे https:// URL की तुलना में सीधे डोमेन (जैसे reddit.com) सभी सबडोमेन और पेज अधिक भरोसेमंद ढंग से रोकते हैं।</string>
+    <string name="url_list_delete_title">URL सूची हटाएं?</string>
+    <string name="url_list_delete_unused_body">“%1$s” हटाएं? इसे वापस नहीं लाया जा सकता।</string>
+    <string name="url_list_delete_used_body">“%1$s” का उपयोग %2$s में हो रहा है। इसे हटाने से वे संदर्भ हट जाएंगे और खाली नियम इनहेरिट / सेट नहीं पर लौट आएंगे।</string>
+    <string name="cd_delete_url_list">URL सूची हटाएं</string>
+    <string name="backup_import_v1_warning_title">मैनेज्ड ऐप प्रतिबंध बदलें?</string>
+    <string name="backup_import_v1_warning_body">इस पुराने बैकअप (v1) में मैनेज्ड ऐप प्रतिबंध या URL सूचियां शामिल नहीं हैं। इसे इम्पोर्ट करने से आपके वर्तमान प्रतिबंध और URL सूचियां साफ़ हो जाएंगी।</string>
+    <string name="backup_import_v1_warning_confirm">फिर भी इम्पोर्ट करें</string>
+    <string name="home_rating_prompt_variant_0">7 शांत दिन · Dry Toast को रेट करें</string>
+    <string name="home_rating_prompt_variant_1">फ़ोन शांत लगा? · Dry Toast को रेट करें</string>
+    <string name="home_rating_prompt_variant_2">7 दिन बिना भटकाव · Play पर रेट करें</string>
+    <string name="home_rating_prompt_variant_3">पहला हफ़्ता पूरा · Play पर रेट करें</string>
+    <string name="cd_dismiss_rating_prompt">रेटिंग संदेश हटाएं</string>
+    <string name="onboarding_quick_start_step2_eyebrow">02 // क्विक एक्शन्स</string>
+    <string name="onboarding_quick_start_step4_eyebrow">04 // सक्रियण</string>
+    <string name="onboarding_guard_eyebrow">03 // भटकाव पर रोक</string>
+    <string name="onboarding_guard_title">भटकाव पर गार्ड लगाएं</string>
+    <string name="onboarding_guard_body">चुने गए ऐप्स छोटे टोस्टर टाइमर विराम के बाद खुलते हैं। काम के लिए ज़रूरी ऐप्स अनटिक कर दें; आप इसे कभी भी बदल सकते हैं।</string>
+    <string name="onboarding_guard_counter_format">%1$d गार्ड</string>
+    <string name="onboarding_guard_suggested_header">गार्ड के लिए सुझाए गए (टोस्टर टाइमर)</string>
+    <string name="onboarding_guard_none_suggested">कोई सामान्य सोशल, स्ट्रीमिंग या गेम ऐप नहीं मिला। आप नीचे से कोई भी ऐप चुन सकते हैं या छोड़ें पर टैप कर सकते हैं।</string>
+    <string name="managed_apps_loading">इंस्टॉल किए गए ऐप्स स्कैन हो रहे हैं…</string>
+    <string name="restrictions_loading">प्रतिबंध लोड हो रहे हैं…</string>
+    <string name="restrictions_description_show_more">और दिखाएं</string>
+    <string name="restrictions_description_show_less">कम दिखाएं</string>
+    <!-- Appearance Editor & Subtle Instrument Tints -->
+    <string name="appearance_title">अपीयरेंस</string>
+    <string name="appearance_nav_summary">%1$s · %2$s · %3$s</string>
+    <string name="appearance_action_reset">रीसेट</string>
+    <string name="appearance_tab_colour">रंग</string>
+    <string name="appearance_tab_type_layout">फ़ॉन्ट और लेआउट</string>
+    <string name="appearance_section_theme_mode">थीम मोड</string>
+    <string name="appearance_section_tint">इंस्ट्रूमेंट टिंट</string>
+    <string name="appearance_section_alignment">अलाइनमेंट</string>
+    <string name="appearance_section_anchor">वर्टिकल स्थिति</string>
+    <string name="appearance_section_scale">टेक्स्ट आकार</string>
+    <string name="appearance_section_typeface">फ़ॉन्ट और मोटाई</string>
+    <string name="appearance_show_quick_action_numbers">क्रम संख्या दिखाएं</string>
+    <string name="appearance_show_quick_action_numbers_summary">पिन किए गए क्विक एक्शन्स के आगे 01, 02, 03 दिखाएं</string>
+    <string name="appearance_profile_override_hint_title">प्रोफ़ाइल के अनुसार अलग टिंट</string>
+    <string name="appearance_profile_override_hint_body">हर फ़ोकस प्रोफ़ाइल सक्रिय रहने पर वैकल्पिक रूप से अपना अलग टिंट लगा सकती है।</string>
+    <string name="appearance_active_profile_override_banner">सक्रिय प्रोफ़ाइल \"%1$s\" अभी टिंट को %2$s पर बदल रही है।</string>
+    <string name="appearance_preview_sample_messages">Messages</string>
+    <string name="appearance_preview_sample_calendar">Calendar</string>
+    <string name="appearance_preview_sample_notes">Notes</string>
+    <string name="appearance_preview_sample_camera">Camera</string>
+    <string name="tint_neutral">Neutral</string>
+    <string name="tint_toast">Toast</string>
+    <string name="tint_aqua">Aqua</string>
+    <string name="tint_sage">Sage</string>
+    <string name="tint_amber">Amber</string>
+    <string name="tint_dusk">Dusk</string>
+    <string name="tint_inherit">डिफ़ॉल्ट</string>
+    <string name="alignment_start">बाएं</string>
+    <string name="alignment_center">बीच में</string>
+    <string name="alignment_end">दाएं</string>
+    <string name="anchor_top">ऊपर</string>
+    <string name="anchor_center">बीच में</string>
+    <string name="anchor_bottom">नीचे</string>
+    <string name="scale_small">S</string>
+    <string name="scale_medium">M</string>
+    <string name="scale_large">L</string>
+    <string name="scale_extra_large">XL</string>
+    <string name="typeface_sans">Sans</string>
+    <string name="typeface_mono">Mono</string>
+    <string name="typeface_serif">Serif</string>
+    <string name="weight_light">पतला</string>
+    <string name="weight_regular">सामान्य</string>
+    <string name="weight_bold">मोटा</string>
+    <string name="style_italic">तिरछा</string>
+    <string name="profile_tint_override_label">इंस्ट्रूमेंट टिंट ओवरराइड</string>
+    <string name="profile_tint_override_summary">टिंट: %1$s</string>
+    <string name="appearance_show_home_dividers">विभाजक रेखाएं दिखाएं</string>
+    <string name="appearance_show_home_dividers_summary">होम स्क्रीन पर हल्की क्षैतिज रेखाएं दिखाएं</string>
+</resources>
