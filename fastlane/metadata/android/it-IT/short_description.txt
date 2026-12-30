@@ -1,1 +1,1 @@
-Blocco app minimalista e focus NFC. Open source, modalità E-Ink e offline.
+Blocco app rigoroso, NFC e focus minimalista. Open source, E-Ink e offline.
