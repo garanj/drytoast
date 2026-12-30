@@ -1,1 +1,1 @@
-Minimalistisk appblockerare & strikt NFC-fokus. Öppen källkod & offline.
+Strikt appblockerare & NFC-lås. Minimalistisk, E-Ink, öppen källkod & offline.

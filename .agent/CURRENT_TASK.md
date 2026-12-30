@@ -1,10 +1,9 @@
 # Current Task
 
-- **Issue:** #402 - SEO & ASO: optimize DIY NFC app blocker guide, homepage NFC link, and en-US short description
-- **Branch:** `feat/402-nfc-seo-aso`
+- **Issue:** #405 - ASO: align all 11 localized short_description.txt files around 'App blocker + NFC' structure
+- **Branch:** `feat/405-aso-short-descriptions`
 - **Status:** In progress
 
 ## Scope
-1. Optimize `site/guides/diy-nfc-app-blocker.html` (and `site/guides/index.html`) with front-loaded title/meta, explicit Brick / Unpluq / Foqos comparison table, and 3-question FAQ + `FAQPage` JSON-LD.
-2. Add direct `/guides/diy-nfc-app-blocker` link and restrained bottom callout on `site/index.html` (`site/style.css`).
-3. Reorder `fastlane/metadata/android/en-US/short_description.txt` (77/80 chars) for exact `"Strict NFC app blocker"` adjacency.
+1. Update `fastlane/metadata/android/{en-US,de-DE,es-ES,fr-FR,hi-IN,it-IT,ja-JP,nl-NL,pl-PL,pt-BR,sv-SE}/short_description.txt` to lead with standalone App Blocker + adjacent additive NFC phrasing (`<= 79/80` chars across all 11 locales).
+2. Verify UTF-8 / UTF-16 character counts (`<= 80` chars) and single-line formatting across all 11 files.
