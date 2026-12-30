@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How to Use a $0.50 NFC Sticker as a Physical Android App Blocker | Dry Toast</title>
-  <meta name="description" content="Turn any generic NTAG213 or NTAG215 NFC sticker into a free, offline DIY Brick or Unpluq alternative on Android using Dry Toast focus profiles, timed breaks, and Break-Glass cards.">
+  <title>DIY NFC App Blocker for Android ($0.50 Brick, Unpluq &amp; Foqos Alternative) | Dry Toast</title>
+  <meta name="description" content="Turn any $0.50 NTAG213 or NTAG215 NFC sticker into a free, offline Android NFC app blocker. An open-source DIY alternative to Brick, Unpluq, and iOS Foqos using Dry Toast.">
   <link rel="canonical" href="https://drytoast.app/guides/diy-nfc-app-blocker">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Dry Toast">
-  <meta property="og:title" content="How to Use a $0.50 NFC Sticker as a Physical Android App Blocker">
-  <meta property="og:description" content="Turn any generic NTAG213 or NTAG215 NFC sticker into a free, offline DIY Brick or Unpluq alternative on Android using Dry Toast.">
+  <meta property="og:title" content="DIY NFC App Blocker for Android ($0.50 Brick, Unpluq &amp; Foqos Alternative)">
+  <meta property="og:description" content="Turn any $0.50 NTAG213 or NTAG215 NFC sticker into a free, offline Android alternative to Brick, Unpluq, and iOS Foqos using Dry Toast.">
   <meta property="og:url" content="https://drytoast.app/guides/diy-nfc-app-blocker">
   <meta property="og:image" content="https://drytoast.app/images/demo-poster.jpg">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="720">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="How to Use a $0.50 NFC Sticker as a Physical Android App Blocker">
-  <meta name="twitter:description" content="Turn any generic NTAG213 or NTAG215 NFC sticker into a free, offline DIY Brick or Unpluq alternative on Android using Dry Toast.">
+  <meta name="twitter:title" content="DIY NFC App Blocker for Android ($0.50 Brick, Unpluq &amp; Foqos Alternative)">
+  <meta name="twitter:description" content="Turn any $0.50 NTAG213 or NTAG215 NFC sticker into a free, offline Android alternative to Brick, Unpluq, and iOS Foqos using Dry Toast.">
   <meta name="twitter:image" content="https://drytoast.app/images/demo-poster.jpg">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
@@ -24,10 +24,10 @@
   {
     "@context": "https://schema.org",
     "@type": "Article",
-    "headline": "How to Use a $0.50 NFC Sticker as a Physical Android App Blocker (DIY Brick / Unpluq Alternative)",
-    "description": "Turn any generic NTAG213 or NTAG215 NFC sticker into a free, offline DIY Brick or Unpluq alternative on Android using Dry Toast focus profiles and timed breaks.",
+    "headline": "DIY NFC App Blocker for Android ($0.50 Brick, Unpluq & Foqos Alternative)",
+    "description": "Turn any $0.50 NTAG213 or NTAG215 NFC sticker into a free, offline Android alternative to Brick, Unpluq, and iOS Foqos using Dry Toast focus profiles and timed breaks.",
     "datePublished": "2026-12-09",
-    "dateModified": "2026-12-09",
+    "dateModified": "2026-12-30",
     "mainEntityOfPage": "https://drytoast.app/guides/diy-nfc-app-blocker",
     "image": "https://drytoast.app/images/demo-poster.jpg",
     "publisher": {
@@ -35,6 +35,38 @@
       "name": "Dry Toast",
       "url": "https://drytoast.app/"
     }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Is there a free Android alternative to Brick, Unpluq, or Foqos?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Dry Toast is a free, Apache-2.0 open-source Android launcher and offline app blocker that pairs with any $0.50 NTAG213, NTAG215, or NTAG216 NFC sticker or PVC card. Like Foqos on iOS, it requires no proprietary hardware puck, no account, and no recurring subscription."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which cheap NFC stickers work for blocking apps on Android?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Any standard writable NDEF NFC tag or PVC card works, including NTAG213, NTAG215, and NTAG216 tags (usually $5 to $10 for a pack of 10 to 30). If sticking a tag onto bare metal such as a laptop lid or steel fridge, choose ferrite-backed on-metal NTAG stickers. Dry Toast only activates foreground NFC reader mode during tag registration, so Google Wallet contactless payments continue working normally."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can you block apps with an NFC tag on Android without AccessibilityService?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Dry Toast never requests Android's AccessibilityService. In Standard Mode it removes blocked apps from your home screen and search index whenever your NFC profile is active. In optional Hardened Mode (Android Device Owner), it uses Android's built-in setPackagesSuspended API and Chrome Managed App Restrictions to enforce blocks at the OS level with zero screen-reading services and zero internet permission."
+        }
+      }
+    ]
   }
   </script>
 </head>
@@ -60,13 +92,62 @@
   <main class="essay">
     <article>
       <p class="guide-kicker">Guide &middot; NFC &amp; Physical Focus Triggers</p>
-      <h1>How to Use a $0.50 NFC Sticker as a Physical Android App Blocker</h1>
+      <h1>DIY NFC App Blocker for Android: Using a $0.50 Sticker</h1>
       <p>
         Hardware NFC phone blockers like Brick ($59) and Unpluq (subscription) proved a genuinely useful insight: moving the switch for your distracting apps off the screen and onto a physical object in another room breaks impulsive scrolling far better than a software toggle ever will.
       </p>
       <p>
-        On Android, you do not need proprietary hardware or a recurring subscription to do this. The NFC chip inside those devices is standard off-the-shelf silicon. With a pack of $0.50 NFC stickers and <a href="/">Dry Toast</a> (free, Apache-2.0 open source, zero internet permission), you can build the same physical workflow in about five minutes.
+        On iOS, open-source projects like Foqos showed that any generic NFC sticker can replace a proprietary hardware puck. On Android, you can build the same physical workflow with a pack of $0.50 NFC stickers and <a href="/">Dry Toast</a> (free, Apache-2.0 open source, zero internet permission, zero <code>AccessibilityService</code>) in about five minutes.
       </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Option</th>
+              <th>Platform</th>
+              <th>Cost</th>
+              <th>NFC Tag</th>
+              <th>Offline &amp; FOSS</th>
+              <th>OS-Level Anti-Bypass</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Dry Toast</td>
+              <td>Android 10+</td>
+              <td>Free (+ $0.50 tag)</td>
+              <td>Any NTAG213/215/216</td>
+              <td>Yes (Apache-2.0, zero internet permission)</td>
+              <td>Optional Device Owner + QR Settings Lock</td>
+            </tr>
+            <tr>
+              <td>Brick</td>
+              <td>iOS &amp; Android</td>
+              <td>~$59 hardware</td>
+              <td>Proprietary magnetic puck</td>
+              <td>No (closed source)</td>
+              <td>Screen Time (iOS) / Accessibility (Android)</td>
+            </tr>
+            <tr>
+              <td>Unpluq</td>
+              <td>iOS &amp; Android</td>
+              <td>Tag + subscription</td>
+              <td>Proprietary yellow tag</td>
+              <td>No (account &amp; cloud)</td>
+              <td>Screen Time (iOS) / Accessibility (Android)</td>
+            </tr>
+            <tr>
+              <td>Foqos</td>
+              <td>iOS only</td>
+              <td>Free (+ $0.50 tag)</td>
+              <td>Any generic NFC tag</td>
+              <td>Open source (iOS)</td>
+              <td>Apple FamilyControls / Screen Time API</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       <h2>1. What NFC tag to buy</h2>
       <p>
@@ -118,6 +199,23 @@
         <li><strong>Enable Hardened Mode:</strong> Optional <a href="/hardened">Hardened Mode</a> uses Android's built-in <code>DevicePolicyManager.setPackagesSuspended</code> to suspend blocked apps at the OS level whenever your NFC profile is active — still with zero <code>AccessibilityService</code> and zero internet access.</li>
         <li><strong>Register a Break-Glass card:</strong> If you use Hardened Mode, register one spare NFC card under <strong>Break-Glass Card</strong> and keep it in your wallet or suitcase. Tapping it grants a 15-, 30-, or 60-minute emergency override of all app and install blocks before relocking automatically.</li>
       </ul>
+
+      <h2>5. Frequently asked questions</h2>
+
+      <h3>Is there a free Android alternative to Brick, Unpluq, or Foqos?</h3>
+      <p>
+        Yes. <a href="/">Dry Toast</a> is a free, Apache-2.0 open-source Android launcher and offline app blocker that pairs with any $0.50 NTAG213, NTAG215, or NTAG216 NFC sticker or PVC card. Like Foqos on iOS, it requires no proprietary hardware puck, no account, and no recurring subscription.
+      </p>
+
+      <h3>Which cheap NFC stickers work for blocking apps on Android?</h3>
+      <p>
+        Any standard writable NDEF NFC tag or PVC card works, including NTAG213, NTAG215, and NTAG216 tags (usually $5 to $10 for a pack of 10 to 30). If sticking a tag onto bare metal such as a laptop lid or steel fridge, choose ferrite-backed on-metal NTAG stickers. Dry Toast only activates foreground NFC reader mode during tag registration, so Google Wallet contactless payments continue working normally.
+      </p>
+
+      <h3>Can you block apps with an NFC tag on Android without AccessibilityService?</h3>
+      <p>
+        Yes. Dry Toast never requests Android's <code>AccessibilityService</code>. In Standard Mode it removes blocked apps from your home screen and search index whenever your NFC profile is active. In optional <a href="/hardened">Hardened Mode</a> (Android Device Owner), it uses Android's built-in <code>setPackagesSuspended</code> API and Chrome Managed App Restrictions to enforce blocks at the OS level with zero screen-reading services and zero internet permission.
+      </p>
 
       <hr>
 
