@@ -1,12 +1,10 @@
 # Current Task
 
-- **Issue:** #400 — Add Hindi (hi / hi-IN) in-app localization and Play Store listing
-- **Branch:** `feat/400-hindi-localization`
+- **Issue:** #402 - SEO & ASO: optimize DIY NFC app blocker guide, homepage NFC link, and en-US short description
+- **Branch:** `feat/402-nfc-seo-aso`
 - **Status:** In progress
 
 ## Scope
-1. Add `app/src/main/res/values-hi/strings.xml` covering all 625 translatable strings and `typed_intention_phrases`.
-2. Register `<locale android:name="hi" />` in `app/src/main/res/xml/locales_config.xml`.
-3. Add `fastlane/metadata/android/hi-IN/{title.txt,short_description.txt,full_description.txt}`.
-4. Independent subagent linguistic audit of Hindi UI & Play Store translations.
-5. Verify XML validity, key/format-specifier parity, Spotless, guardrails, lintRelease, and JVM tests.
+1. Optimize `site/guides/diy-nfc-app-blocker.html` (and `site/guides/index.html`) with front-loaded title/meta, explicit Brick / Unpluq / Foqos comparison table, and 3-question FAQ + `FAQPage` JSON-LD.
+2. Add direct `/guides/diy-nfc-app-blocker` link and restrained bottom callout on `site/index.html` (`site/style.css`).
+3. Reorder `fastlane/metadata/android/en-US/short_description.txt` (77/80 chars) for exact `"Strict NFC app blocker"` adjacency.
