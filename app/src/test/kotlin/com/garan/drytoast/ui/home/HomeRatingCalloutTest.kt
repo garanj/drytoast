@@ -7,7 +7,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.garan.drytoast.ui.theme.DarkColorScheme
 import com.garan.drytoast.ui.theme.DryToastTheme
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -72,5 +74,22 @@ class HomeRatingCalloutTest {
         expected.forEach { line ->
             composeTestRule.onNodeWithText(line).assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun buildRatingCalloutAnnotatedString_highlightsActionSegmentWithPrimaryInkAndMediumWeight() {
+        val styled = buildRatingCalloutAnnotatedString(
+            rawText = "Quiet phone? · Rate Dry Toast",
+            leadColor = DarkColorScheme.onSurfaceVariant,
+            actionColor = DarkColorScheme.onSurface,
+        )
+
+        assertThat(styled.text).isEqualTo("Quiet phone? · Rate Dry Toast")
+        assertThat(styled.spanStyles).hasSize(2)
+        assertThat(styled.spanStyles[0].item.color).isEqualTo(DarkColorScheme.onSurfaceVariant)
+        assertThat(styled.spanStyles[1].item.color).isEqualTo(DarkColorScheme.onSurface)
+        assertThat(styled.spanStyles[1].item.fontWeight).isEqualTo(FontWeight.Medium)
+        assertThat(styled.text.substring(styled.spanStyles[1].start, styled.spanStyles[1].end))
+            .isEqualTo("Rate Dry Toast")
     }
 }
