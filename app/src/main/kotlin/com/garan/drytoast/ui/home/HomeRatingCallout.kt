@@ -20,6 +20,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
 import com.garan.drytoast.core.model.RatingPromptReducer
@@ -28,6 +33,30 @@ import com.garan.drytoast.ui.settings.DryToastIcons
 const val HOME_RATING_CALLOUT_ROOT_TEST_TAG = "home_rating_callout_root"
 const val HOME_RATING_CALLOUT_ACTION_TEST_TAG = "home_rating_callout_action"
 const val HOME_RATING_CALLOUT_DISMISS_TEST_TAG = "home_rating_callout_dismiss"
+private const val RATING_CALLOUT_SEPARATOR = " · "
+
+internal fun buildRatingCalloutAnnotatedString(
+    rawText: String,
+    leadColor: androidx.compose.ui.graphics.Color,
+    actionColor: androidx.compose.ui.graphics.Color,
+): AnnotatedString {
+    val sepIndex = rawText.indexOf(RATING_CALLOUT_SEPARATOR)
+    return buildAnnotatedString {
+        if (sepIndex >= 0) {
+            val actionStart = sepIndex + RATING_CALLOUT_SEPARATOR.length
+            withStyle(SpanStyle(color = leadColor)) {
+                append(rawText.substring(0, actionStart))
+            }
+            withStyle(SpanStyle(color = actionColor, fontWeight = FontWeight.Medium)) {
+                append(rawText.substring(actionStart))
+            }
+        } else {
+            withStyle(SpanStyle(color = actionColor, fontWeight = FontWeight.Medium)) {
+                append(rawText)
+            }
+        }
+    }
+}
 
 /**
  * Quiet, hairline-separated, auto-expiring Day-4 rating callout tucked into the ambient Home
@@ -49,6 +78,11 @@ internal fun HomeRatingCallout(
         2 -> R.string.home_rating_prompt_variant_2
         else -> R.string.home_rating_prompt_variant_3
     }
+    val styledLabel = buildRatingCalloutAnnotatedString(
+        rawText = stringResource(labelRes),
+        leadColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        actionColor = MaterialTheme.colorScheme.onSurface,
+    )
 
     Column(
         modifier = modifier
@@ -71,12 +105,19 @@ internal fun HomeRatingCallout(
                     .clickable(role = Role.Button, onClick = onRateTapped)
                     .padding(vertical = 8.dp)
                     .testTag(HOME_RATING_CALLOUT_ACTION_TEST_TAG),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = stringResource(labelRes),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = styledLabel,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Icon(
+                    imageVector = DryToastIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(16.dp),
                 )
             }
             IconButton(
