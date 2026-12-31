@@ -4,7 +4,7 @@
 
 Dry Toast (`com.garan.drytoast`) is a free, open-source, text-only Android launcher designed to treat your smartphone like a precision instrument rather than an entertainment console.
 
-[Google Play](https://play.google.com/store/apps/details?id=com.garan.drytoast) · [Direct APK](https://github.com/garanj/drytoast/releases/latest) · [Add to Obtainium](obtainium://add/https://github.com/garanj/drytoast) · [Website & Guides](https://drytoast.app/guides) · [2-Min Video](https://youtu.be/Q0iMEhKauEY) · [Offline Console](https://drytoast.app/console)
+[Google Play](https://play.google.com/store/apps/details?id=com.garan.drytoast) · [Direct APK](https://github.com/garanj/drytoast/releases/latest) · [Add to Obtainium](obtainium://add/https://github.com/garanj/drytoast) · [Website](https://drytoast.app) · [Guides](https://drytoast.app/guides) · [2-Min Video](https://youtu.be/Q0iMEhKauEY) · [Offline Console](https://drytoast.app/console)
 
 <p align="center">
   <img src="docs/play-store/phone/01_home_dark_1080x1920.png" width="180" alt="Dry Toast Home Screen (Dark OLED)" />
@@ -38,6 +38,15 @@ Dry Toast (`com.garan.drytoast`) is a free, open-source, text-only Android launc
 - **Cascading Focus Profiles & Triggers:** Layer profiles (such as *Work*, *Evening*, or *Weekend*) on top of your base rules. Multiple active profiles are evaluated in priority order: the first active profile that defines a rule for an app takes effect, while unspecified apps fall through to the next active profile or your base settings. Activate profiles by schedule, location, or physical NFC tag.
 - **Settings Lock & Reboot-to-Apply:** Stage Settings changes until your next reboot, or lock Dry Toast Settings completely via the [Dry Toast Console](https://drytoast.app/console).
 - **Optional Hardened Mode (Device Owner):** Uses Android's built-in Device Owner capability (never Accessibility Services) to suspend Blocked and resting Guarded apps at the OS level, lock Dry Toast as the persistent default launcher, and prevent impulse uninstalling.
+
+---
+
+## Guides
+
+- [DIY NFC App Blocker: Using a $0.50 Sticker on Android](https://drytoast.app/guides/diy-nfc-app-blocker)
+- [How to Block Distracting Android Apps Without AccessibilityService](https://drytoast.app/guides/block-apps-without-accessibility)
+- [Dumbphone Pros and Cons vs. Hardening Android](https://drytoast.app/guides/dumbphone-pros-and-cons)
+- [Four Starter Setups for Dry Toast](https://drytoast.app/guides/starter-setups)
 
 ---
 
