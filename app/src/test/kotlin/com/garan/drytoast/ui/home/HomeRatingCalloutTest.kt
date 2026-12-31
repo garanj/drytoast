@@ -39,7 +39,7 @@ class HomeRatingCalloutTest {
         }
 
         composeTestRule.onNodeWithTag(HOME_RATING_CALLOUT_ROOT_TEST_TAG).assertIsDisplayed()
-        composeTestRule.onNodeWithText("7 quiet days · Rate Dry Toast").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Quiet phone? · Rate Dry Toast").assertIsDisplayed()
         composeTestRule.onNodeWithTag(HOME_RATING_CALLOUT_ACTION_TEST_TAG)
             .assertHeightIsAtLeast(48.dp)
             .performClick()
@@ -55,10 +55,10 @@ class HomeRatingCalloutTest {
     @Test
     fun homeRatingCallout_rendersAllFourDeadpanCopyVariants() {
         val expected = listOf(
-            "7 quiet days · Rate Dry Toast",
+            "Quiet phone? · Rate Dry Toast",
             "Still bored? · Rate Dry Toast",
-            "7 days unbuttered · Rate on Play",
-            "Week 1 complete · Rate on Play",
+            "Still unbuttered? · Rate on Play",
+            "Enjoying the quiet? · Rate on Play",
         )
         composeTestRule.setContent {
             DryToastTheme {

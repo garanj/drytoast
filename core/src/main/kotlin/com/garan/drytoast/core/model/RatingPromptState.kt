@@ -1,7 +1,7 @@
 package com.garan.drytoast.core.model
 
 /**
- * Runtime-only persistence state for the discreet, one-shot Day-7 Home footer rating callout.
+ * Runtime-only persistence state for the discreet, one-shot Day-4 Home footer rating callout.
  *
  * Excluded from [StagedSettingsSnapshot] and configuration backups, and bypasses Settings Lock
  * and Reboot-to-Apply so tracking active launcher days never triggers pending-reboot banners.
@@ -19,13 +19,13 @@ data class RatingPromptState(
 }
 
 /**
- * Pure-Kotlin state machine governing the Day-7 Home footer rating callout.
+ * Pure-Kotlin state machine governing the Day-4 Home footer rating callout.
  *
  * Rules:
  * - Only active for Google Play installs while Dry Toast holds `ROLE_HOME`.
  * - Tracks `activeLauncherDays` monotonically (`todayEpochDay > lastActiveEpochDay`) so timezone
  *   crossings or backward clock adjustments never double-count.
- * - Hybrid eligibility captures both fresh installs (`activeLauncherDays >= 7`) and
+ * - Hybrid eligibility captures both fresh installs (`activeLauncherDays >= 4`) and
  *   legacy pre-update users installed on or before 2026-12-15 (`activeLauncherDays >= 1`).
  * - Defers cleanly behind the Day-0 `HomeNextStepCallout` without burning its 3-day budget.
  * - Permanently retires on the 4th distinct shown day, on tapping Rate, or on dismissing (`×`).
@@ -33,7 +33,7 @@ data class RatingPromptState(
  */
 object RatingPromptReducer {
 
-    const val MIN_FRESH_ACTIVE_DAYS: Int = 7
+    const val MIN_FRESH_ACTIVE_DAYS: Int = 4
     const val MIN_LEGACY_ACTIVE_DAYS: Int = 1
 
     /** Epoch day for 2026-12-15 (`LocalDate.of(2026, 12, 15).toEpochDay()`). */

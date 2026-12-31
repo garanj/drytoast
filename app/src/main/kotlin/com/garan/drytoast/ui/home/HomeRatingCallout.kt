@@ -30,7 +30,7 @@ const val HOME_RATING_CALLOUT_ACTION_TEST_TAG = "home_rating_callout_action"
 const val HOME_RATING_CALLOUT_DISMISS_TEST_TAG = "home_rating_callout_dismiss"
 
 /**
- * Quiet, hairline-separated, auto-expiring Day-7 rating callout tucked into the ambient Home
+ * Quiet, hairline-separated, auto-expiring Day-4 rating callout tucked into the ambient Home
  * footer above the dialer/help utility row (never shifts Quick Actions).
  *
  * Strictly monochrome, static, zero bordered cards, `48.dp × 48.dp` accessible touch targets, and
