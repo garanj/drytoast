@@ -21,7 +21,7 @@ import java.time.ZoneId
 data class InstallMetadata(val isPlayStoreInstall: Boolean, val firstInstallTimeMillis: Long)
 
 /**
- * Process-scoped controller for the discreet Day-7 Home footer rating callout.
+ * Process-scoped controller for the discreet Day-4 Home footer rating callout.
  *
  * Hot-path invariant on `MainActivity.onResume()`:
  * - Short-circuits synchronously in memory when [cachedPermanentlyDone] is `true` OR when

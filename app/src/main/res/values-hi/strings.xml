@@ -630,10 +630,10 @@
     <string name="backup_import_v1_warning_title">मैनेज्ड ऐप प्रतिबंध बदलें?</string>
     <string name="backup_import_v1_warning_body">इस पुराने बैकअप (v1) में मैनेज्ड ऐप प्रतिबंध या URL सूचियां शामिल नहीं हैं। इसे इम्पोर्ट करने से आपके वर्तमान प्रतिबंध और URL सूचियां साफ़ हो जाएंगी।</string>
     <string name="backup_import_v1_warning_confirm">फिर भी इम्पोर्ट करें</string>
-    <string name="home_rating_prompt_variant_0">7 शांत दिन · Dry Toast को रेट करें</string>
+    <string name="home_rating_prompt_variant_0">फ़ोन शांत हुआ? · Dry Toast को रेट करें</string>
     <string name="home_rating_prompt_variant_1">फ़ोन शांत लगा? · Dry Toast को रेट करें</string>
-    <string name="home_rating_prompt_variant_2">7 दिन बिना भटकाव · Play पर रेट करें</string>
-    <string name="home_rating_prompt_variant_3">पहला हफ़्ता पूरा · Play पर रेट करें</string>
+    <string name="home_rating_prompt_variant_2">भटकाव कम हुआ? · Play पर रेट करें</string>
+    <string name="home_rating_prompt_variant_3">शांति पसंद आई? · Play पर रेट करें</string>
     <string name="cd_dismiss_rating_prompt">रेटिंग संदेश हटाएं</string>
     <string name="onboarding_quick_start_step2_eyebrow">02 // क्विक एक्शन्स</string>
     <string name="onboarding_quick_start_step4_eyebrow">04 // सक्रियण</string>

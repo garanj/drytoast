@@ -47,9 +47,9 @@ class RatingPromptReducerTest {
     }
 
     @Test
-    fun nonConsecutiveActiveDays_accumulateTo7_showFor3Days_andRetirePermanentlyOn4thDay() {
+    fun nonConsecutiveActiveDays_accumulateTo4_showFor3Days_andRetirePermanentlyOn4thDay() {
         var state = RatingPromptState()
-        val days = listOf(20_810L, 20_812L, 20_815L, 20_816L, 20_820L, 20_822L)
+        val days = listOf(20_810L, 20_812L, 20_815L)
         for (d in days) {
             state = RatingPromptReducer.onHomeResume(
                 state = state,
@@ -69,34 +69,34 @@ class RatingPromptReducerTest {
                 ),
             ).isFalse()
         }
-        assertThat(state.activeLauncherDays).isEqualTo(6)
+        assertThat(state.activeLauncherDays).isEqualTo(3)
 
-        // Day 7 -> shown day 1
+        // Day 4 -> shown day 1
         state = RatingPromptReducer.onHomeResume(state, 20_825L, postCutoffInstallEpochDay, true, true, false)
-        assertThat(state.activeLauncherDays).isEqualTo(7)
+        assertThat(state.activeLauncherDays).isEqualTo(4)
         assertThat(state.shownDays).isEqualTo(1)
         assertThat(state.permanentlyDone).isFalse()
         assertThat(RatingPromptReducer.shouldShow(state, postCutoffInstallEpochDay, true, true, false)).isTrue()
 
-        // Day 8 -> shown day 2
+        // Day 5 -> shown day 2
         state = RatingPromptReducer.onHomeResume(state, 20_826L, postCutoffInstallEpochDay, true, true, false)
         assertThat(state.shownDays).isEqualTo(2)
         assertThat(RatingPromptReducer.shouldShow(state, postCutoffInstallEpochDay, true, true, false)).isTrue()
 
-        // Day 9 -> shown day 3 (last visible day)
+        // Day 6 -> shown day 3 (last visible day)
         state = RatingPromptReducer.onHomeResume(state, 20_827L, postCutoffInstallEpochDay, true, true, false)
         assertThat(state.shownDays).isEqualTo(3)
         assertThat(state.permanentlyDone).isFalse()
         assertThat(RatingPromptReducer.shouldShow(state, postCutoffInstallEpochDay, true, true, false)).isTrue()
 
-        // Day 10 -> 4th distinct day permanently retires
+        // Day 7 -> 4th distinct day permanently retires
         state = RatingPromptReducer.onHomeResume(state, 20_828L, postCutoffInstallEpochDay, true, true, false)
         assertThat(state.permanentlyDone).isTrue()
         assertThat(RatingPromptReducer.shouldShow(state, postCutoffInstallEpochDay, true, true, false)).isFalse()
     }
 
     @Test
-    fun legacyFastTrack_installedOnOrBeforeDec15_2026_isEligibleOnDay1_whileDec16Requires7Days() {
+    fun legacyFastTrack_installedOnOrBeforeDec15_2026_isEligibleOnDay1_whileDec16Requires4Days() {
         // Installed ON 2026-12-15 -> eligible immediately on Day 1 (activeLauncherDays == 1)
         val onCutoff = RatingPromptReducer.onHomeResume(
             state = RatingPromptState(),
@@ -136,7 +136,7 @@ class RatingPromptReducerTest {
         assertThat(afterCutoff.shownDays).isEqualTo(0)
         assertThat(RatingPromptReducer.shouldShow(afterCutoff, postCutoffInstallEpochDay, true, true, false)).isFalse()
 
-        // Unknown install date (NO_EPOCH_DAY) -> NOT treated as legacy; requires 7 active days
+        // Unknown install date (NO_EPOCH_DAY) -> NOT treated as legacy; requires 4 active days
         val unknownInstall = RatingPromptReducer.onHomeResume(
             state = RatingPromptState(),
             todayEpochDay = 20_807L,
@@ -153,8 +153,8 @@ class RatingPromptReducerTest {
 
     @Test
     fun setupPromptActive_countsActiveDaysWithoutBurningShownBudget() {
-        var state = RatingPromptState(lastActiveEpochDay = 20_810L, activeLauncherDays = 6)
-        // Day 7 while Day-0 setup prompt is still visible: active days -> 7, shownDays stays 0
+        var state = RatingPromptState(lastActiveEpochDay = 20_810L, activeLauncherDays = 3)
+        // Day 4 while Day-0 setup prompt is still visible: active days -> 4, shownDays stays 0
         state = RatingPromptReducer.onHomeResume(
             state = state,
             todayEpochDay = 20_811L,
@@ -163,7 +163,7 @@ class RatingPromptReducerTest {
             isDefaultHome = true,
             isSetupPromptActive = true,
         )
-        assertThat(state.activeLauncherDays).isEqualTo(7)
+        assertThat(state.activeLauncherDays).isEqualTo(4)
         assertThat(state.shownDays).isEqualTo(0)
         assertThat(
             RatingPromptReducer.shouldShow(state, postCutoffInstallEpochDay, true, true, isSetupPromptActive = true),

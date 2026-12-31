@@ -108,7 +108,7 @@ class RatingPromptControllerTest {
         var nowMillis = ZonedDateTime.of(2027, 3, 28, 0, 30, 0, 0, londonZone).toInstant().toEpochMilli()
         val installedPostCutoff = ZonedDateTime.of(2026, 12, 16, 12, 0, 0, 0, londonZone).toInstant().toEpochMilli()
         repo.transformRatingPromptState {
-            RatingPromptState(lastActiveEpochDay = 20_890L, activeLauncherDays = 5)
+            RatingPromptState(lastActiveEpochDay = 20_890L, activeLauncherDays = 2)
         }
 
         val controller = RatingPromptController(
@@ -124,13 +124,13 @@ class RatingPromptControllerTest {
         )
 
         controller.onHomeResumed()
-        assertThat(repo.getSettings().ratingPromptState.activeLauncherDays).isEqualTo(6)
+        assertThat(repo.getSettings().ratingPromptState.activeLauncherDays).isEqualTo(3)
         assertThat(controller.calloutCopyVariant.value).isNull()
 
         // 23h40m later -> 00:10 on 2027-03-29 (past the 23-hour DST day's local midnight!)
         nowMillis = ZonedDateTime.of(2027, 3, 29, 0, 10, 0, 0, londonZone).toInstant().toEpochMilli()
         controller.onHomeResumed()
-        assertThat(repo.getSettings().ratingPromptState.activeLauncherDays).isEqualTo(7)
+        assertThat(repo.getSettings().ratingPromptState.activeLauncherDays).isEqualTo(4)
         assertThat(controller.calloutCopyVariant.value).isNotNull()
 
         // Dismissing permanently retires and hides immediately
