@@ -45,6 +45,9 @@ import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.HomeTextAlignment
 import com.garan.drytoast.core.model.HomeTypeface
 import com.garan.drytoast.core.model.InstalledApp
+import com.garan.drytoast.core.model.NfcTagEntry
+import com.garan.drytoast.core.model.NfcTrigger
+import com.garan.drytoast.core.model.NfcTriggerMode
 import com.garan.drytoast.core.model.ProfileDefaultRule
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
@@ -206,8 +209,36 @@ class PlayStoreAssetsScreenshotTest {
         assertThat(bounds.outHeight).isIn(960..3840)
     }
 
+    private val deskNfcTrigger = SavedTrigger(
+        id = "t-desk-nfc",
+        name = "Desk NFC Sticker",
+        trigger = ProfileTrigger.Nfc(
+            NfcTrigger(
+                tags = listOf(NfcTagEntry("04:A2:3F:8B", "Desk")),
+                mode = NfcTriggerMode.TOGGLE_ON_TAP,
+            ),
+        ),
+    )
+
+    private val phoneProfilesWithNfc = persistentListOf(
+        CustomProfile(
+            id = "work",
+            name = "Deep Work",
+            priority = 0,
+            enabled = true,
+            colorIndex = 0,
+            activationRules = listOf(TriggerRule(listOf("t-desk-nfc"))),
+            appAssignments = mapOf(
+                socialKey to AppAssignment.Blocked,
+                videoKey to AppAssignment.Blocked,
+                chromeKey to AppAssignment.Guarded(),
+            ),
+        ),
+        sampleProfiles[1],
+    )
+
     // -------------------------------------------------------------------------
-    // PHONE (1080 × 1920 px, 9:16 portrait) — 7 ordered scenes (#385)
+    // PHONE (1080 × 1920 px, 9:16 portrait) — 7 ordered scenes (#415)
     // -------------------------------------------------------------------------
 
     @Test
@@ -215,8 +246,8 @@ class PlayStoreAssetsScreenshotTest {
     fun playStore_phone_01_homeDark() {
         composeTestRule.setContent {
             PlayStoreMarketingFrame(
-                eyebrow = "TEXT-ONLY LAUNCHER",
-                headline = "Quiet by default.",
+                eyebrow = "FREE · OPEN SOURCE · ZERO INTERNET",
+                headline = "A calm, text-only launcher.",
                 darkTheme = true,
                 compact = true,
                 themeTint = ThemeTint.NEUTRAL,
@@ -230,7 +261,35 @@ class PlayStoreAssetsScreenshotTest {
 
     @Test
     @Config(sdk = [34], qualifiers = "w432dp-h768dp-400dpi")
-    fun playStore_phone_02_toasterToastLight() {
+    fun playStore_phone_02_configureAppsAquaLight() {
+        composeTestRule.setContent {
+            PlayStoreMarketingFrame(
+                eyebrow = "NO ACCESSIBILITY SERVICE",
+                headline = "Allow, Guard, or Block.",
+                darkTheme = false,
+                compact = true,
+                themeTint = ThemeTint.AQUA,
+                typeface = HomeTypeface.SANS,
+            ) {
+                ConfigureAppsScreen(
+                    availableApps = sampleApps,
+                    initialAssignments = baseAssignments,
+                    defaultFriction = FrictionChoice.TYPED_INTENTION,
+                    onSave = {},
+                    onBack = {},
+                )
+            }
+        }
+        capturePlayAsset(
+            "phone/02_configure_apps_aqua_light_1080x1920.png",
+            expectedWidth = 1080,
+            expectedHeight = 1920,
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w432dp-h768dp-400dpi")
+    fun playStore_phone_03_toasterToastLight() {
         composeTestRule.setContent {
             PlayStoreMarketingFrame(
                 eyebrow = "INTENTIONAL FRICTION",
@@ -247,64 +306,24 @@ class PlayStoreAssetsScreenshotTest {
                 )
             }
         }
-        capturePlayAsset("phone/02_toaster_toast_light_1080x1920.png", expectedWidth = 1080, expectedHeight = 1920)
-    }
-
-    @Test
-    @Config(sdk = [34], qualifiers = "w432dp-h768dp-400dpi")
-    fun playStore_phone_03_appearanceToastDark() {
-        val appearanceGeneral = GeneralSettings(
-            themeMode = ThemeMode.DARK,
-            themeTint = ThemeTint.TOAST,
-            homeTypeface = HomeTypeface.SERIF,
-            homeTextAlignment = HomeTextAlignment.START,
-        )
-        composeTestRule.setContent {
-            PlayStoreMarketingFrame(
-                eyebrow = "APPEARANCE EDITOR",
-                headline = "Tactile tints & typography.",
-                darkTheme = true,
-                compact = true,
-                themeTint = ThemeTint.TOAST,
-                typeface = HomeTypeface.SERIF,
-            ) {
-                AppearanceEditorScreen(
-                    general = appearanceGeneral,
-                    quickActions = sampleApps.take(4),
-                    onUpdateThemeMode = {},
-                    onUpdateThemeTint = {},
-                    onUpdateAlignment = {},
-                    onUpdateVerticalAnchor = {},
-                    onUpdateTextScale = {},
-                    onUpdateTypeface = {},
-                    onUpdateTextWeight = {},
-                    onUpdateItalic = {},
-                    onUpdateShowQuickActionNumbers = {},
-                    onUpdateShowHomeDividers = {},
-                    onResetAppearance = {},
-                    onBack = {},
-                )
-            }
-        }
-        capturePlayAsset("phone/03_appearance_toast_dark_1080x1920.png", expectedWidth = 1080, expectedHeight = 1920)
+        capturePlayAsset("phone/03_toaster_toast_light_1080x1920.png", expectedWidth = 1080, expectedHeight = 1920)
     }
 
     @Test
     @Config(sdk = [34], qualifiers = "w432dp-h768dp-400dpi")
     fun playStore_phone_04_profilesDuskDark() {
-        val uiState = sampleSettingsUiState()
         composeTestRule.setContent {
             PlayStoreMarketingFrame(
-                eyebrow = "FOCUS PROFILES",
-                headline = "Rules by time, place & NFC.",
+                eyebrow = "SCHEDULES & $0.50 NFC TAGS",
+                headline = "Lock apps with a tap.",
                 darkTheme = true,
                 compact = true,
                 themeTint = ThemeTint.DUSK,
                 typeface = HomeTypeface.SANS,
             ) {
                 ProfilesScreen(
-                    profiles = uiState.customProfiles,
-                    savedTriggers = uiState.savedTriggers,
+                    profiles = phoneProfilesWithNfc,
+                    savedTriggers = persistentListOf(deskNfcTrigger, bedtimeTrigger),
                     onSaveProfile = {},
                     onDeleteProfile = {},
                     onReorderProfiles = {},
@@ -340,31 +359,7 @@ class PlayStoreAssetsScreenshotTest {
 
     @Test
     @Config(sdk = [34], qualifiers = "w432dp-h768dp-400dpi")
-    fun playStore_phone_06_configureAppsAquaDark() {
-        composeTestRule.setContent {
-            PlayStoreMarketingFrame(
-                eyebrow = "APP GATEKEEPER",
-                headline = "Allow, Guard, or Block.",
-                darkTheme = true,
-                compact = true,
-                themeTint = ThemeTint.AQUA,
-                typeface = HomeTypeface.MONO,
-            ) {
-                ConfigureAppsScreen(
-                    availableApps = sampleApps,
-                    initialAssignments = baseAssignments,
-                    defaultFriction = FrictionChoice.TYPED_INTENTION,
-                    onSave = {},
-                    onBack = {},
-                )
-            }
-        }
-        capturePlayAsset("phone/06_configure_apps_aqua_dark_1080x1920.png", expectedWidth = 1080, expectedHeight = 1920)
-    }
-
-    @Test
-    @Config(sdk = [34], qualifiers = "w432dp-h768dp-400dpi")
-    fun playStore_phone_07_searchSageDark() {
+    fun playStore_phone_06_searchSageDark() {
         composeTestRule.setContent {
             PlayStoreMarketingFrame(
                 eyebrow = "INSTANT SEARCH",
@@ -377,7 +372,46 @@ class PlayStoreAssetsScreenshotTest {
                 SampleSearchContent(contentTopSpacing = 12.dp)
             }
         }
-        capturePlayAsset("phone/07_search_sage_dark_1080x1920.png", expectedWidth = 1080, expectedHeight = 1920)
+        capturePlayAsset("phone/06_search_sage_dark_1080x1920.png", expectedWidth = 1080, expectedHeight = 1920)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w432dp-h768dp-400dpi")
+    fun playStore_phone_07_appearanceToastDark() {
+        val appearanceGeneral = GeneralSettings(
+            themeMode = ThemeMode.DARK,
+            themeTint = ThemeTint.TOAST,
+            homeTypeface = HomeTypeface.SERIF,
+            homeTextAlignment = HomeTextAlignment.START,
+        )
+        composeTestRule.setContent {
+            PlayStoreMarketingFrame(
+                eyebrow = "APPEARANCE EDITOR",
+                headline = "Tactile tints & typography.",
+                darkTheme = true,
+                compact = true,
+                themeTint = ThemeTint.TOAST,
+                typeface = HomeTypeface.SERIF,
+            ) {
+                AppearanceEditorScreen(
+                    general = appearanceGeneral,
+                    quickActions = sampleApps.take(4),
+                    onUpdateThemeMode = {},
+                    onUpdateThemeTint = {},
+                    onUpdateAlignment = {},
+                    onUpdateVerticalAnchor = {},
+                    onUpdateTextScale = {},
+                    onUpdateTypeface = {},
+                    onUpdateTextWeight = {},
+                    onUpdateItalic = {},
+                    onUpdateShowQuickActionNumbers = {},
+                    onUpdateShowHomeDividers = {},
+                    onResetAppearance = {},
+                    onBack = {},
+                )
+            }
+        }
+        capturePlayAsset("phone/07_appearance_toast_dark_1080x1920.png", expectedWidth = 1080, expectedHeight = 1920)
     }
 
     // -------------------------------------------------------------------------
