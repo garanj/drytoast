@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelStore
 import com.garan.drytoast.core.model.AppAssignment
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.InstalledApp
+import com.garan.drytoast.core.onboarding.StarterProfilesFactory
 import com.garan.drytoast.core.port.PackageChangeEvent
 import com.garan.drytoast.core.port.PackageIndexSource
 import com.garan.drytoast.ui.search.SearchViewModel
@@ -203,4 +204,78 @@ class OnboardingQuickStartViewModelTest {
         assertThat(settingsRepository.getSettings().baseProfile.appAssignments.keys)
             .containsExactly(instagram.component)
     }
+
+    @Test
+    fun quickActions_enteringStep2PreselectsSuggestedEssentialsOnceAndPreservesUserClearing() =
+        runTest(testDispatcher) {
+            viewModel.loadOnboardingAppsIfNeeded()
+            advanceUntilIdle()
+
+            viewModel.initializeOnboardingQuickActionsDefaultsIfNeeded()
+            advanceUntilIdle()
+
+            // Messages, Camera, and Notes are suggested essentials (Dialer excluded)
+            assertThat(viewModel.uiState.value.onboardingSelectedQuickActions)
+                .containsExactly(messages, camera, notes)
+                .inOrder()
+            assertThat(settingsRepository.getSettings().baseProfile.quickActions)
+                .containsExactly(messages, camera, notes)
+                .inOrder()
+
+            // User explicitly clears Quick Actions -> revisiting Step 2 must NOT re-populate them
+            viewModel.setOnboardingQuickActions(emptyList())
+            advanceUntilIdle()
+            viewModel.initializeOnboardingQuickActionsDefaultsIfNeeded()
+            advanceUntilIdle()
+
+            assertThat(viewModel.uiState.value.onboardingSelectedQuickActions).isEmpty()
+            assertThat(settingsRepository.getSettings().baseProfile.quickActions).isEmpty()
+        }
+
+    @Test
+    fun skipFromPageOne_andCompleteOnboarding_seedsQuickActionsGuardsAndThreeDisabledStarterProfiles() =
+        runTest(testDispatcher) {
+            viewModel.skipOnboardingToActivationWithDefaults()
+            advanceUntilIdle()
+
+            assertThat(settingsRepository.getSettings().baseProfile.quickActions)
+                .containsExactly(messages, camera, notes)
+                .inOrder()
+            assertThat(settingsRepository.getSettings().baseProfile.appAssignments.keys)
+                .containsExactly(instagram.component, youtube.component, chess.component)
+
+            viewModel.completeOnboarding()
+            advanceUntilIdle()
+
+            val finalSettings = settingsRepository.getSettings()
+            assertThat(finalSettings.general.hasCompletedOnboarding).isTrue()
+            assertThat(finalSettings.customProfiles.map { it.id }).containsExactly(
+                StarterProfilesFactory.WORKDAY_PROFILE_ID,
+                StarterProfilesFactory.BEDTIME_PROFILE_ID,
+                StarterProfilesFactory.NFC_DESK_PROFILE_ID,
+            ).inOrder()
+            assertThat(finalSettings.customProfiles.all { !it.enabled }).isTrue()
+            assertThat(finalSettings.customProfiles.first().appAssignments[youtube.component])
+                .isEqualTo(AppAssignment.Blocked)
+        }
+
+    @Test
+    fun rapidSkipThenCompleteOnboarding_withoutIntermediateIdle_stillBlocksGuardedAppsInStarterProfiles() =
+        runTest(testDispatcher) {
+            // Fire Skip and Complete back-to-back BEFORE advancing dispatcher to verify FIFO serialization
+            viewModel.skipOnboardingToActivationWithDefaults()
+            viewModel.completeOnboarding()
+            advanceUntilIdle()
+
+            val finalSettings = settingsRepository.getSettings()
+            assertThat(finalSettings.general.hasCompletedOnboarding).isTrue()
+            assertThat(finalSettings.baseProfile.quickActions)
+                .containsExactly(messages, camera, notes)
+                .inOrder()
+            assertThat(finalSettings.customProfiles).hasSize(3)
+            val workday = finalSettings.customProfiles.first()
+            assertThat(workday.appAssignments.keys)
+                .containsExactly(instagram.component, youtube.component, chess.component)
+            assertThat(workday.appAssignments[instagram.component]).isEqualTo(AppAssignment.Blocked)
+        }
 }

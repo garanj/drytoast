@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -20,13 +19,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -54,7 +50,6 @@ import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.port.HapticEngine
 import com.garan.drytoast.core.port.NoOpHapticEngine
 import com.garan.drytoast.ui.motion.DryToastMotion
-import com.garan.drytoast.ui.settings.DryToastIcons
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
@@ -73,7 +68,9 @@ object OnboardingTestTags {
     const val SKIP_BUTTON = "onboarding_skip_button"
     const val NEXT_BUTTON = "onboarding_next_button"
     const val SET_DEFAULT_LAUNCHER_BUTTON = "onboarding_set_default_launcher_button"
+    const val PREVIEW_HOME_BUTTON = "onboarding_preview_home_button"
     const val FINISH_BUTTON = "onboarding_finish_button"
+    const val TOASTER_ILLUSTRATION = "onboarding_toaster_illustration"
     const val DEFAULT_LAUNCHER_STATUS = "onboarding_default_launcher_status"
     const val ROLE_REQUIRED_WARNING = "onboarding_role_required_warning"
     const val QUICK_ACTIONS_COUNTER = "onboarding_quick_actions_counter"
@@ -110,9 +107,11 @@ fun OnboardingScreen(
     selectedGuardedComponents: ImmutableSet<ComponentKey> = persistentSetOf(),
     dialerPackageName: String? = null,
     onRequestLoadApps: () -> Unit = {},
+    onEnterQuickActionsStep: () -> Unit = {},
     onQuickActionsChanged: (List<InstalledApp>) -> Unit = {},
     onEnterGuardDistractionsStep: () -> Unit = {},
     onGuardedComponentsChanged: (Set<ComponentKey>) -> Unit = {},
+    onSkipFromPhilosophyPage: () -> Unit = {},
 ) {
     val clampedInitialPage = initialPage.coerceIn(0, ONBOARDING_PAGE_COUNT - 1)
     val pagerState = rememberPagerState(
@@ -136,7 +135,9 @@ fun OnboardingScreen(
     }
 
     LaunchedEffect(pagerState.currentPage, availableApps.isNotEmpty()) {
-        if (pagerState.currentPage == ONBOARDING_GUARD_DISTRACTIONS_PAGE_INDEX && availableApps.isNotEmpty()) {
+        if (pagerState.currentPage == ONBOARDING_QUICK_ACTIONS_PAGE_INDEX && availableApps.isNotEmpty()) {
+            onEnterQuickActionsStep()
+        } else if (pagerState.currentPage == ONBOARDING_GUARD_DISTRACTIONS_PAGE_INDEX && availableApps.isNotEmpty()) {
             onEnterGuardDistractionsStep()
         }
     }
@@ -195,8 +196,7 @@ fun OnboardingScreen(
             }
         },
         bottomBar = {
-            val isSkippableStep = pagerState.currentPage == ONBOARDING_QUICK_ACTIONS_PAGE_INDEX ||
-                pagerState.currentPage == ONBOARDING_GUARD_DISTRACTIONS_PAGE_INDEX
+            val isSkippableStep = pagerState.currentPage < ONBOARDING_PAGE_COUNT - 1
             OnboardingBottomBar(
                 currentPage = pagerState.currentPage,
                 totalPages = ONBOARDING_PAGE_COUNT,
@@ -225,17 +225,33 @@ fun OnboardingScreen(
                 showSkip = isSkippableStep,
                 onSkipPage = {
                     hapticEngine.rotaryDetent()
-                    when (pagerState.currentPage) {
-                        ONBOARDING_QUICK_ACTIONS_PAGE_INDEX -> onQuickActionsChanged(emptyList())
-                        ONBOARDING_GUARD_DISTRACTIONS_PAGE_INDEX -> onGuardedComponentsChanged(emptySet())
+                    val currentPageSnapshot = pagerState.currentPage
+                    val targetPage = when (currentPageSnapshot) {
+                        0 -> {
+                            onSkipFromPhilosophyPage()
+                            ONBOARDING_PAGE_COUNT - 1
+                        }
+                        ONBOARDING_QUICK_ACTIONS_PAGE_INDEX -> {
+                            onQuickActionsChanged(emptyList())
+                            ONBOARDING_GUARD_DISTRACTIONS_PAGE_INDEX
+                        }
+                        ONBOARDING_GUARD_DISTRACTIONS_PAGE_INDEX -> {
+                            onGuardedComponentsChanged(emptySet())
+                            ONBOARDING_PAGE_COUNT - 1
+                        }
+                        else -> (currentPageSnapshot + 1).coerceAtMost(ONBOARDING_PAGE_COUNT - 1)
                     }
                     coroutineScope.launch {
-                        pagerState.animateScrollToPage(
-                            page = (pagerState.currentPage + 1).coerceAtMost(ONBOARDING_PAGE_COUNT - 1),
-                            animationSpec = DryToastMotion.opticalTween(
-                                DryToastMotion.SHUTTER_OPEN_DURATION_MS,
-                            ),
-                        )
+                        if (kotlin.math.abs(targetPage - currentPageSnapshot) > 1) {
+                            pagerState.scrollToPage(targetPage)
+                        } else {
+                            pagerState.animateScrollToPage(
+                                page = targetPage,
+                                animationSpec = DryToastMotion.opticalTween(
+                                    DryToastMotion.SHUTTER_OPEN_DURATION_MS,
+                                ),
+                            )
+                        }
                     }
                 },
                 onRequestDefaultLauncher = {
@@ -278,6 +294,10 @@ fun OnboardingScreen(
                 3 -> SetDefaultLauncherPage(
                     isDefaultLauncher = isDefaultLauncher,
                     showRoleRequiredWarning = showRoleRequiredWarning,
+                    onPreviewHome = {
+                        hapticEngine.rotaryDetent()
+                        onCompleteOnboarding()
+                    },
                 )
             }
         }
@@ -451,167 +471,6 @@ private fun OnboardingHeaderBar(
                         ),
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun InstrumentPhilosophyPage() {
-    OnboardingPageContainer(
-        eyebrow = stringResource(R.string.onboarding_p1_eyebrow),
-        title = stringResource(R.string.onboarding_p1_title),
-        subtitle = stringResource(R.string.onboarding_p1_subtitle),
-        body = stringResource(R.string.onboarding_p1_body),
-    ) {
-        OnboardingCalloutItem(
-            label = stringResource(R.string.onboarding_p1_item1_label),
-            description = stringResource(R.string.onboarding_p1_item1_desc),
-        )
-        OnboardingCalloutItem(
-            label = stringResource(R.string.onboarding_p1_item2_label),
-            description = stringResource(R.string.onboarding_p1_item2_desc),
-        )
-        OnboardingCalloutItem(
-            label = stringResource(R.string.onboarding_p1_item3_label),
-            description = stringResource(R.string.onboarding_p1_item3_desc),
-        )
-    }
-}
-
-@Composable
-private fun SetDefaultLauncherPage(isDefaultLauncher: Boolean, showRoleRequiredWarning: Boolean) {
-    OnboardingPageContainer(
-        eyebrow = stringResource(R.string.onboarding_quick_start_step4_eyebrow),
-        title = stringResource(R.string.onboarding_p6_title),
-        subtitle = stringResource(R.string.onboarding_p6_subtitle),
-        body = stringResource(R.string.onboarding_p6_body),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .padding(horizontal = 16.dp, vertical = 18.dp)
-                .testTag(OnboardingTestTags.DEFAULT_LAUNCHER_STATUS),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (isDefaultLauncher) {
-                Icon(
-                    imageVector = DryToastIcons.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(end = 8.dp),
-                )
-            }
-            Text(
-                text = if (isDefaultLauncher) {
-                    stringResource(R.string.onboarding_default_launcher_active)
-                } else {
-                    stringResource(R.string.onboarding_default_launcher_pending)
-                },
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                color = if (isDefaultLauncher) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-        }
-
-        if (showRoleRequiredWarning && !isDefaultLauncher) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.onboarding_default_launcher_required_warning),
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag(OnboardingTestTags.ROLE_REQUIRED_WARNING),
-            )
-        }
-    }
-}
-
-@Composable
-private fun OnboardingPageContainer(
-    eyebrow: String,
-    title: String,
-    subtitle: String,
-    body: String,
-    content: @Composable () -> Unit,
-) {
-    val isCompactHeight = LocalConfiguration.current.screenHeightDp < 440
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = ONBOARDING_MAX_WIDTH)
-                .fillMaxSize()
-                .imePadding()
-                .testTag(OnboardingTestTags.PAGE_CONTENT)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = if (isCompactHeight) 16.dp else 24.dp),
-        ) {
-            Text(
-                text = eyebrow,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                letterSpacing = 1.5.sp,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(if (isCompactHeight) 12.dp else 16.dp))
-            Text(
-                text = body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(if (isCompactHeight) 16.dp else 24.dp))
-            content()
-        }
-    }
-}
-
-@Composable
-private fun OnboardingCalloutItem(label: String, description: String) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant,
-            thickness = 1.dp,
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 14.dp),
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

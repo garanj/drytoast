@@ -26,13 +26,13 @@
     <string name="onboarding_p1_eyebrow">01 // FILOSOFI</string>
     <string name="onboarding_p1_title">DRY TOAST</string>
     <string name="onboarding_p1_subtitle">Lugn som standard.</string>
-    <string name="onboarding_p1_body">Dry Toast tar bort ikonrutnät, notisprickar och flöden och ger dig en ren, lugn yta. Mobilen blir ett verktyg igen i stället för en uppmärksamhetsfälla.</string>
+    <string name="onboarding_p1_body">En lugn, textbaserad hemskärm. Mobilen som verktyg, inte en uppmärksamhetsfälla.</string>
     <string name="onboarding_p1_item1_label">NOLL VISUELLT BRUS</string>
-    <string name="onboarding_p1_item1_desc">Inga färggranna ikoner, räknare eller oändliga startsidor.</string>
+    <string name="onboarding_p1_item1_desc">Inga färggranna ikoner, brickor eller oändliga sidor.</string>
     <string name="onboarding_p1_item2_label">STARTFILTER</string>
-    <string name="onboarding_p1_item2_desc">Begränsade appar filtreras direkt vid start utan påträngande bakgrundstjänster.</string>
+    <string name="onboarding_p1_item2_desc">Bromsar eller döljer distraherande appar innan de öppnas.</string>
     <string name="onboarding_p1_item3_label">OFFLINE &amp; PRIVAT</string>
-    <string name="onboarding_p1_item3_desc">Ingen internetbehörighet och ingen telemetri. Alla regler lagras lokalt på mobilen.</string>
+    <string name="onboarding_p1_item3_desc">Ingen internetbehörighet. Ingen spårning. Helt lokalt.</string>
 
     <!-- Onboarding Page 02: Deliberate Launch -->
     <string name="onboarding_p2_eyebrow">02 // NAVIGERING</string>
@@ -93,8 +93,8 @@
     <!-- Onboarding Page 06: Set Default Launcher -->
     <string name="onboarding_p6_eyebrow">06 // AKTIVERING</string>
     <string name="onboarding_p6_title">STANDARDLAUNCHER</string>
-    <string name="onboarding_p6_subtitle">Krävs för att slutföra.</string>
-    <string name="onboarding_p6_body">För att fungera som hemskärm måste Dry Toast vara vald som standardlauncher. Annars visas den här guiden igen nästa gång.</string>
+    <string name="onboarding_p6_subtitle">Gör Dry Toast till din hemskärm.</string>
+    <string name="onboarding_p6_body">Välj Dry Toast som standardhemskärm så att hemknappen leder hit – eller förhandsgranska hemskärmen först.</string>
 
     <!-- Settings & App Configuration -->
     <string name="settings_title">Inställningar</string>
@@ -265,7 +265,7 @@
     <string name="home_help_sheet_title">Snabbreferens</string>
     <string name="home_help_sheet_subtitle">Offlinegester, kommandon och statusindikatorer.</string>
     <string name="home_help_item_search_title">Starta &amp; sök</string>
-    <string name="home_help_item_search_body">Tryck på \"Skriv för att öppna…\" eller svep uppåt på hemskärmen.</string>
+    <string name="home_help_item_search_body">Tryck på \"Svep upp eller skriv…\" eller svep uppåt på hemskärmen.</string>
     <string name="home_help_item_settings_title">Öppna inställningar</string>
     <string name="home_help_item_settings_body">Tryck på inställningsikonen, håll ned på hemskärmen eller sök inställningar. Tryck 10× på tom yta för version och status.</string>
     <string name="home_help_item_commands_title">Inbyggda åtgärder</string>
@@ -689,4 +689,14 @@
     <string name="profile_tint_override_summary">Färgton: %1$s</string>
     <string name="appearance_show_home_dividers">Visa skiljelinjer</string>
     <string name="appearance_show_home_dividers_summary">Visa diskreta horisontella linjer på hemskärmen</string>
+    <string name="onboarding_step2_dialer_note">Telefonappen är alltid fäst i fältet längst ned.</string>
+    <string name="onboarding_preview_home">Förhandsgranska först</string>
+    <string name="home_default_launcher_eyebrow">STANDARDHEMSKÄRM</string>
+    <string name="home_default_launcher_prompt">Inte vald som standard · Välj som standard</string>
+    <string name="starter_profile_workday_name">Arbetsdag</string>
+    <string name="starter_trigger_workday_name">Arbetstid</string>
+    <string name="starter_profile_bedtime_name">Läggdags</string>
+    <string name="starter_trigger_bedtime_name">Nattetid</string>
+    <string name="starter_profile_nfc_name">Skrivbords-NFC-lås</string>
+    <string name="starter_trigger_nfc_name">Skrivbords-NFC-tagg</string>
 </resources>

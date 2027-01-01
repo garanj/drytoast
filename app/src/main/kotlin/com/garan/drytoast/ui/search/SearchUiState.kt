@@ -59,6 +59,7 @@ data class SearchUiState(
     val onboardingGamePackages: ImmutableSet<String> = persistentSetOf(),
     val onboardingSelectedQuickActions: ImmutableList<InstalledApp> = persistentListOf(),
     val onboardingSelectedGuardedComponents: ImmutableSet<ComponentKey> = persistentSetOf(),
+    val hasInitializedOnboardingQuickActions: Boolean = false,
     val hasInitializedOnboardingGuarded: Boolean = false,
     val onboardingDialerPackage: String? = null,
 ) {

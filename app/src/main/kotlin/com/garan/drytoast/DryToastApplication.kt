@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import com.garan.drytoast.core.cascading.CascadingResolutionEngine
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.ThemeMode
+import com.garan.drytoast.core.onboarding.StarterProfileLabels
 import com.garan.drytoast.core.port.ClockSource
 import com.garan.drytoast.core.port.PackageChangeEvent
 import com.garan.drytoast.core.port.PackageIndexSource
@@ -155,6 +156,18 @@ class DryToastAppContainer(context: Context) {
 
     @Volatile
     var pendingOnboardingRoleRequest: Boolean = false
+
+    fun resolveStarterProfileLabels(): StarterProfileLabels {
+        val res = appContext.resources
+        return StarterProfileLabels(
+            workdayProfileName = res.getString(R.string.starter_profile_workday_name),
+            workdayTriggerName = res.getString(R.string.starter_trigger_workday_name),
+            bedtimeProfileName = res.getString(R.string.starter_profile_bedtime_name),
+            bedtimeTriggerName = res.getString(R.string.starter_trigger_bedtime_name),
+            nfcDeskProfileName = res.getString(R.string.starter_profile_nfc_name),
+            nfcDeskTriggerName = res.getString(R.string.starter_trigger_nfc_name),
+        )
+    }
 
     @Volatile
     internal var lastBackgroundReconcileJobForTesting: Job? = null

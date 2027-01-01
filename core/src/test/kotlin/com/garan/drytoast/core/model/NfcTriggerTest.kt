@@ -52,7 +52,10 @@ class NfcTriggerTest {
     }
 
     @Test
-    fun profileTriggerNfc_requiresNfcHardwareCapability() {
+    fun profileTriggerNfc_requiresNfcHardwareCapabilityOnlyWhenTagsAreRegistered() {
+        val emptyNfcTrigger = ProfileTrigger.Nfc(NfcTrigger(tags = emptyList()))
+        assertThat(emptyNfcTrigger.requiredCapabilities).isEmpty()
+
         val nfcProfileTrigger = ProfileTrigger.Nfc(
             NfcTrigger(tags = listOf(NfcTagEntry("04:A2:3F:8B"))),
         )

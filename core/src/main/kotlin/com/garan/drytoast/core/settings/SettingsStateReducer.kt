@@ -11,6 +11,8 @@ import com.garan.drytoast.core.model.RatingPromptState
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
+import com.garan.drytoast.core.onboarding.StarterProfileLabels
+import com.garan.drytoast.core.onboarding.StarterProfilesFactory
 import com.garan.drytoast.core.port.PackageChangeEvent
 import com.garan.drytoast.core.restrictions.AppRestrictionResolver
 
@@ -206,6 +208,32 @@ object SettingsStateReducer {
         profiles: List<CustomProfile>,
     ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { snapshot ->
         snapshot.copy(customProfiles = profiles)
+    }
+
+    /**
+     * Atomically seeds the three disabled-by-default Day-0 starter profiles and their reusable
+     * triggers if and only if both `customProfiles` and `savedTriggers` are currently empty.
+     *
+     * Reads `baseProfile.appAssignments` inside the same transaction so any distractions guarded
+     * during onboarding are automatically pre-assigned as `Blocked` on *Workday* and *Desk NFC Lock*.
+     */
+    fun seedStarterProfilesIfEmpty(
+        state: PersistedSettingsState,
+        currentBootCount: Int?,
+        labels: StarterProfileLabels = StarterProfileLabels(),
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { current ->
+        if (current.customProfiles.isNotEmpty() || current.savedTriggers.isNotEmpty()) {
+            current
+        } else {
+            val bundle = StarterProfilesFactory.create(
+                labels = labels,
+                baseAppAssignments = current.baseProfile.appAssignments,
+            )
+            current.copy(
+                customProfiles = bundle.profiles,
+                savedTriggers = bundle.triggers,
+            )
+        }
     }
 
     fun saveCustomProfile(

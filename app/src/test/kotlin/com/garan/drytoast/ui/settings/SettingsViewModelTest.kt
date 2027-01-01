@@ -76,7 +76,7 @@ class SettingsViewModelTest {
         assertThat(state.general.showHelpIcon).isTrue()
         assertThat(state.general.showSettingsIcon).isTrue()
         assertThat(state.general.requireFullTypingOfGuardedApps).isFalse()
-        assertThat(state.baseProfile.defaultFriction).isEqualTo(FrictionChoice.TYPED_INTENTION)
+        assertThat(state.baseProfile.defaultFriction).isEqualTo(FrictionChoice.CARET_TRACING)
 
         // Dialer MUST be filtered out of available configurable apps
         val availableAppKeys = state.availableApps.map { it.component }

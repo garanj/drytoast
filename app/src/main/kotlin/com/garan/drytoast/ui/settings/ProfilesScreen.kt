@@ -184,9 +184,19 @@ fun ProfilesScreen(
 
     fun toggleProfileEnabled(profile: CustomProfile, enabled: Boolean) {
         hapticEngine.rotaryDetent()
+        val resolved = profile.resolvedTriggers(savedTriggersById)
+        if (enabled && resolved.isNotEmpty() && resolved.all { it is ProfileTrigger.Nfc && it.nfc.tags.isEmpty() }) {
+            val singleTriggerId = profile.referencedTriggerIds.singleOrNull()
+            if (singleTriggerId != null && savedTriggersById.containsKey(singleTriggerId)) {
+                editingTriggerId = singleTriggerId
+            } else {
+                editingProfileId = profile.id
+            }
+            return
+        }
         onSaveProfile(profile.copy(enabled = enabled))
         if (enabled) {
-            checkPermissionsForTriggers(profile.resolvedTriggers(savedTriggersById))
+            checkPermissionsForTriggers(resolved)
         }
     }
 

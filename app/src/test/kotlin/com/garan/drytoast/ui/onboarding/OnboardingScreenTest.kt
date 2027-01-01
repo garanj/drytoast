@@ -72,7 +72,8 @@ class OnboardingScreenTest {
             .assertTextContains("01 / 04")
         composeRule.onNodeWithText("DRY TOAST").assertIsDisplayed()
         composeRule.onNodeWithText("Quiet by default.").assertIsDisplayed()
-        composeRule.onNodeWithTag(OnboardingTestTags.SKIP_BUTTON).assertDoesNotExist()
+        composeRule.onNodeWithTag(OnboardingTestTags.TOASTER_ILLUSTRATION).assertIsDisplayed()
+        composeRule.onNodeWithTag(OnboardingTestTags.SKIP_BUTTON).assertIsDisplayed()
 
         // Page 02 / 04: PIN DAILY TOOLS
         composeRule.onNodeWithTag(OnboardingTestTags.NEXT_BUTTON).performClick()
@@ -80,6 +81,7 @@ class OnboardingScreenTest {
         composeRule.onNodeWithTag(OnboardingTestTags.STEP_INDICATOR)
             .assertTextContains("02 / 04")
         composeRule.onNodeWithText("PIN DAILY TOOLS").assertIsDisplayed()
+        composeRule.onNodeWithText("Your phone dialer is always pinned to the bottom bar.").assertIsDisplayed()
         composeRule.onNodeWithTag(OnboardingTestTags.SKIP_BUTTON).assertIsDisplayed()
         assertThat(haptic.rotaryDetentCount).isAtLeast(1)
 
@@ -98,6 +100,36 @@ class OnboardingScreenTest {
             .assertTextContains("04 / 04")
         composeRule.onNodeWithText("SET DEFAULT LAUNCHER").assertIsDisplayed()
         composeRule.onNodeWithTag(OnboardingTestTags.SET_DEFAULT_LAUNCHER_BUTTON).assertIsDisplayed()
+        composeRule.onNodeWithTag(OnboardingTestTags.PREVIEW_HOME_BUTTON).assertIsDisplayed()
+    }
+
+    @Test
+    fun onboardingScreen_skipOnPageOne_invokesDefaultInitializationAndJumpsToActivation() {
+        var skippedFromPageOneCount = 0
+        var previewCompletedCount = 0
+
+        composeRule.setContent {
+            DryToastTheme {
+                OnboardingScreen(
+                    isDefaultLauncher = false,
+                    onRequestDefaultLauncher = {},
+                    onCompleteOnboarding = { previewCompletedCount++ },
+                    onSkipFromPhilosophyPage = { skippedFromPageOneCount++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(OnboardingTestTags.STEP_INDICATOR).assertTextContains("01 / 04")
+        composeRule.onNodeWithTag(OnboardingTestTags.SKIP_BUTTON).performClick()
+        composeRule.waitForIdle()
+
+        assertThat(skippedFromPageOneCount).isEqualTo(1)
+        composeRule.onNodeWithTag(OnboardingTestTags.STEP_INDICATOR).assertTextContains("04 / 04")
+        composeRule.onNodeWithTag(OnboardingTestTags.PREVIEW_HOME_BUTTON)
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+        assertThat(previewCompletedCount).isEqualTo(1)
     }
 
     @Test

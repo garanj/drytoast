@@ -26,13 +26,13 @@
     <string name="onboarding_p1_eyebrow">01 // विचार</string>
     <string name="onboarding_p1_title">DRY TOAST</string>
     <string name="onboarding_p1_subtitle">डिफ़ॉल्ट रूप से शांत।</string>
-    <string name="onboarding_p1_body">Dry Toast ऐप ग्रिड, नोटिफ़िकेशन बैज और फ़ीड हटाकर एक सादी और शांत स्क्रीन देता है। यह आपके फ़ोन को ध्यान भटकाने वाले जाल के बजाय एक शांत और सटीक टूल बनाता है।</string>
+    <string name="onboarding_p1_body">एक शांत, टेक्स्ट-आधारित होम स्क्रीन। आपका फ़ोन एक टूल है, ध्यान भटकाने का जाल नहीं।</string>
     <string name="onboarding_p1_item1_label">शून्य विज़ुअल शोर</string>
-    <string name="onboarding_p1_item1_desc">कोई रंग-बिरंगे ऐप आइकन, अनरीड काउंटर या अनगिनत होम स्क्रीन पेज नहीं।</string>
+    <string name="onboarding_p1_item1_desc">कोई रंगीन आइकन, बैज या अनगिनत पेज नहीं।</string>
     <string name="onboarding_p1_item2_label">इंटेंट गेटकीपर</string>
-    <string name="onboarding_p1_item2_desc">रोके गए ऐप्स बिना किसी दखल देने वाली बैकग्राउंड सर्विस के सीधे होम स्क्रीन और सर्च से फ़िल्टर हो जाते हैं।</string>
+    <string name="onboarding_p1_item2_desc">भटकाने वाले ऐप्स को खुलने से पहले रोकता या छिपाता है।</string>
     <string name="onboarding_p1_item3_label">ऑफ़लाइन और निजी</string>
-    <string name="onboarding_p1_item3_desc">कोई इंटरनेट अनुमति नहीं और कोई डेटा ट्रैकिंग नहीं। हर नियम आपके फ़ोन पर ही रहता है।</string>
+    <string name="onboarding_p1_item3_desc">कोई इंटरनेट अनुमति नहीं। कोई ट्रैकिंग नहीं। सब कुछ आपके फ़ोन पर।</string>
 
     <!-- Onboarding Page 02: Deliberate Launch -->
     <string name="onboarding_p2_eyebrow">02 // नेविगेशन</string>
@@ -93,8 +93,8 @@
     <!-- Onboarding Page 06: Set Default Launcher -->
     <string name="onboarding_p6_eyebrow">06 // सक्रियण</string>
     <string name="onboarding_p6_title">डिफ़ॉल्ट लॉन्चर सेट करें</string>
-    <string name="onboarding_p6_subtitle">सेटअप पूरा करने के लिए आवश्यक।</string>
-    <string name="onboarding_p6_body">आपकी होम स्क्रीन और इंटेंट गेटकीपर के रूप में काम करने के लिए Dry Toast को सिस्टम का डिफ़ॉल्ट होम ऐप बनाना ज़रूरी है। यदि इसे डिफ़ॉल्ट नहीं बनाया गया, तो अगली बार ऐप खोलने पर यह सेटअप फिर चलेगा।</string>
+    <string name="onboarding_p6_subtitle">Dry Toast को अपनी होम स्क्रीन बनाएँ।</string>
+    <string name="onboarding_p6_body">Dry Toast को डिफ़ॉल्ट होम ऐप चुनें ताकि होम बटन दबाने पर यही शांत स्क्रीन खुले—या पहले होम स्क्रीन देखें।</string>
 
     <!-- Settings & App Configuration -->
     <string name="settings_title">सेटिंग्स</string>
@@ -696,4 +696,14 @@
     <string name="profile_tint_override_summary">टिंट: %1$s</string>
     <string name="appearance_show_home_dividers">विभाजक रेखाएं दिखाएं</string>
     <string name="appearance_show_home_dividers_summary">होम स्क्रीन पर हल्की क्षैतिज रेखाएं दिखाएं</string>
+    <string name="onboarding_step2_dialer_note">आपका फ़ोन डायलर हमेशा नीचे की पट्टी में पिन रहता है।</string>
+    <string name="onboarding_preview_home">पहले होम स्क्रीन देखें</string>
+    <string name="home_default_launcher_eyebrow">डिफ़ॉल्ट लॉन्चर</string>
+    <string name="home_default_launcher_prompt">डिफ़ॉल्ट होम सेट नहीं है · डिफ़ॉल्ट बनाएँ</string>
+    <string name="starter_profile_workday_name">कार्यदिवस</string>
+    <string name="starter_trigger_workday_name">काम के घंटे</string>
+    <string name="starter_profile_bedtime_name">सोने का समय</string>
+    <string name="starter_trigger_bedtime_name">रात का समय</string>
+    <string name="starter_profile_nfc_name">डेस्क NFC लॉक</string>
+    <string name="starter_trigger_nfc_name">डेस्क NFC टैग</string>
 </resources>

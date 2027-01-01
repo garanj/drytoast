@@ -42,7 +42,7 @@ sealed interface ProfileTrigger {
      */
     data class Nfc(val nfc: NfcTrigger = NfcTrigger()) : ProfileTrigger {
         override val requiredCapabilities: Set<ProfileCapability>
-            get() = setOf(ProfileCapability.NFC_HARDWARE_ENABLED)
+            get() = if (nfc.tags.isEmpty()) emptySet() else setOf(ProfileCapability.NFC_HARDWARE_ENABLED)
 
         override fun isActive(
             currentDay: DayOfWeek,

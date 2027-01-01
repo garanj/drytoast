@@ -26,13 +26,13 @@
     <string name="onboarding_p1_eyebrow">01 // 設計思想</string>
     <string name="onboarding_p1_title">DRY TOAST</string>
     <string name="onboarding_p1_subtitle">静かなホーム画面。</string>
-    <string name="onboarding_p1_body">Dry Toast はアイコンの羅列、通知バッジ、フィードを取り除き、落ち着いた最小限の画面を提供します。スマートフォンを注意を奪う端末ではなく、道具に戻します。</string>
+    <string name="onboarding_p1_body">文字中心の静かなホーム画面。スマホを注意を奪う罠ではなく道具に。</string>
     <string name="onboarding_p1_item1_label">視覚ノイズゼロ</string>
-    <string name="onboarding_p1_item1_desc">カラフルなアイコン、未読バッジ、終わりのないホーム画面はありません。</string>
+    <string name="onboarding_p1_item1_desc">カラフルなアイコン、未読バッジ、無限ページなし。</string>
     <string name="onboarding_p1_item2_label">起動ゲートキーパー</string>
-    <string name="onboarding_p1_item2_desc">制限アプリは起動面で静かにフィルタされ、常駐監視サービスを使いません。</string>
+    <string name="onboarding_p1_item2_desc">気を散らすアプリを起動前に一時停止または非表示。</string>
     <string name="onboarding_p1_item3_label">オフライン &amp; プライベート</string>
-    <string name="onboarding_p1_item3_desc">インターネット権限ゼロ、テレメトリゼロ。設定はすべて端末内に保存されます。</string>
+    <string name="onboarding_p1_item3_desc">通信権限ゼロ・追跡ゼロ。すべて端末内で完結。</string>
 
     <!-- Onboarding Page 02: Deliberate Launch -->
     <string name="onboarding_p2_eyebrow">02 // ナビゲーション</string>
@@ -93,8 +93,8 @@
     <!-- Onboarding Page 06: Set Default Launcher -->
     <string name="onboarding_p6_eyebrow">06 // 有効化</string>
     <string name="onboarding_p6_title">標準ホームに設定</string>
-    <string name="onboarding_p6_subtitle">セットアップ完了に必須です。</string>
-    <string name="onboarding_p6_body">ホーム画面として機能するため、Dry Toast を標準ホームアプリに設定してください。未設定の場合は次回起動時にこの案内が再表示されます。</string>
+    <string name="onboarding_p6_subtitle">Dry Toast をホーム画面に設定。</string>
+    <string name="onboarding_p6_body">ホームボタンでこの静かな画面に戻れるよう標準ホームアプリに設定するか、先にホーム画面を試せます。</string>
 
     <!-- Settings & App Configuration -->
     <string name="settings_title">設定</string>
@@ -265,7 +265,7 @@
     <string name="home_help_sheet_title">クイックリファレンス</string>
     <string name="home_help_sheet_subtitle">オフライン操作、コマンド、状態表示の一覧。</string>
     <string name="home_help_item_search_title">起動と検索</string>
-    <string name="home_help_item_search_body">「入力して起動…」をタップするか、ホーム画面を上スワイプします。</string>
+    <string name="home_help_item_search_body">「上スワイプまたは入力…」をタップするか、ホーム画面を上スワイプします。</string>
     <string name="home_help_item_settings_title">設定を開く</string>
     <string name="home_help_item_settings_body">設定アイコンをタップ、ホーム画面を長押し、または設定を検索。余白を10回タップでバージョンと強化モード状態を表示。</string>
     <string name="home_help_item_commands_title">内蔵アクション</string>
@@ -689,4 +689,14 @@
     <string name="profile_tint_override_summary">ティント: %1$s</string>
     <string name="appearance_show_home_dividers">区切り線を表示</string>
     <string name="appearance_show_home_dividers_summary">ホーム画面に細い水平線を表示します</string>
+    <string name="onboarding_step2_dialer_note">電話アプリは常に下部バーに固定されています。</string>
+    <string name="onboarding_preview_home">先にホーム画面を見る</string>
+    <string name="home_default_launcher_eyebrow">標準ホームアプリ</string>
+    <string name="home_default_launcher_prompt">未設定 · タップして標準ホームに設定</string>
+    <string name="starter_profile_workday_name">平日ワーク</string>
+    <string name="starter_trigger_workday_name">勤務時間</string>
+    <string name="starter_profile_bedtime_name">就寝タイム</string>
+    <string name="starter_trigger_bedtime_name">夜間スケジュール</string>
+    <string name="starter_profile_nfc_name">デスク NFC ロック</string>
+    <string name="starter_trigger_nfc_name">デスク NFC タグ</string>
 </resources>

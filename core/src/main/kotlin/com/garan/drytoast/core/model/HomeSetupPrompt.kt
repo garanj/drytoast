@@ -43,7 +43,7 @@ object HomeSetupPromptResolver {
         val editable = settings.editableSnapshot
         return when {
             editable.baseProfile.quickActions.isEmpty() -> HomeSetupPromptKind.PIN_DAILY_TOOLS
-            editable.customProfiles.isEmpty() -> HomeSetupPromptKind.SET_UP_FOCUS_PROFILE
+            editable.customProfiles.none { it.enabled } -> HomeSetupPromptKind.SET_UP_FOCUS_PROFILE
             else -> null
         }
     }

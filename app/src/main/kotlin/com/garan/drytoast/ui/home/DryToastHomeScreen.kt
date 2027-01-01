@@ -122,6 +122,8 @@ fun DryToastHomeScreen(
     onDismissRatingPrompt: (() -> Unit)? = null,
     isImeVisible: Boolean = WindowInsets.isImeVisible,
     isHardenedModeActive: Boolean? = null,
+    isDefaultLauncher: Boolean = true,
+    onRequestDefaultLauncher: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val collectedRatingVariant by ratingPromptController?.calloutCopyVariant?.collectAsStateWithLifecycle()
@@ -221,14 +223,14 @@ fun DryToastHomeScreen(
         }
     }
 
-    BackHandler(enabled = true) {
+    BackHandler(enabled = activeFriction != null || inSearch || isDefaultLauncher) {
         if (activeFriction != null) {
             viewModel.dismissFriction()
         } else if (inSearch) {
             resetSearchAndHideIme()
         } else {
-            // Ambient home canvas: consume back navigation cleanly as a no-op so the OS
-            // never invokes finishAfterTransition() or restarts the launcher activity.
+            // Ambient home canvas when default launcher: consume back navigation cleanly as a no-op
+            // so the OS never invokes finishAfterTransition() or restarts the launcher activity.
         }
     }
 
@@ -492,10 +494,28 @@ fun DryToastHomeScreen(
                         )
                     },
                     bottomBannerContent = run {
-                        val activeSetupPrompt = uiState.homeSetupPrompt?.takeIf { !inSearch && !isImeVisible }
+                        val showDefaultLauncherPrompt = !isDefaultLauncher && !inSearch && !isImeVisible
+                        val activeSetupPrompt = uiState.homeSetupPrompt
+                            ?.takeIf { !showDefaultLauncherPrompt && !inSearch && !isImeVisible }
                         val activeRatingVariant = (ratingPromptCopyVariantOverride ?: collectedRatingVariant)
-                            ?.takeIf { !inSearch && !isImeVisible && activeSetupPrompt == null }
+                            ?.takeIf {
+                                !showDefaultLauncherPrompt &&
+                                    !inSearch &&
+                                    !isImeVisible &&
+                                    activeSetupPrompt == null
+                            }
                         when {
+                            showDefaultLauncherPrompt -> {
+                                {
+                                    HomeDefaultLauncherCallout(
+                                        onSetDefaultLauncher = {
+                                            diagnosticTapTracker.reset()
+                                            hapticEngine.rotaryDetent()
+                                            onRequestDefaultLauncher()
+                                        },
+                                    )
+                                }
+                            }
                             activeSetupPrompt != null -> {
                                 {
                                     HomeNextStepCallout(

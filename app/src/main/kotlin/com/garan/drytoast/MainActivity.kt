@@ -1,7 +1,6 @@
 package com.garan.drytoast
 
 import android.Manifest
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -30,7 +29,6 @@ import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.resolveEffectiveThemeTint
 import com.garan.drytoast.core.port.ClockSource
 import com.garan.drytoast.core.port.LocalDayTime
-import com.garan.drytoast.core.search.ActionCandidate
 import com.garan.drytoast.data.antimetrics.AndroidAntiMetricsRepository
 import com.garan.drytoast.data.location.AndroidLocationSource
 import com.garan.drytoast.data.settings.AndroidSettingsRepository
@@ -127,34 +125,54 @@ class MainActivity : ComponentActivity() {
         activeSettingsViewModelOrNull?.setShowRoleRequiredWarning(show)
     }
 
-    private fun syncOnboardingCompletion(completed: Boolean) {
+    private fun syncOnboardingCompletion(completed: Boolean, seedStarterProfiles: Boolean = completed) {
         if (::searchViewModel.isInitialized) {
-            if (completed) searchViewModel.completeOnboarding() else searchViewModel.resetOnboarding()
+            if (completed) {
+                searchViewModel.completeOnboarding(seedStarterProfiles = seedStarterProfiles)
+            } else {
+                searchViewModel.resetOnboarding()
+            }
         } else {
-            lifecycleScope.launch { appContainer.settingsRepository.setHasCompletedOnboarding(completed) }
+            val labels = if (completed && seedStarterProfiles) appContainer.resolveStarterProfileLabels() else null
+            lifecycleScope.launch {
+                appContainer.settingsRepository.setHasCompletedOnboarding(completed)
+                if (labels != null) {
+                    appContainer.settingsRepository.seedStarterProfilesIfEmpty(labels)
+                }
+            }
         }
         activeSettingsViewModelOrNull?.let { if (completed) it.completeOnboarding() else it.resetOnboarding() }
     }
 
     internal fun handleDefaultLauncherRoleResult() {
         val granted = appContainer.launcherRoleController.refresh()
+        if (!granted) promotedToHomeTask = false
         syncRootHomeBackCallback()
+        consumePendingRoleOutcome(granted = granted, forceEvaluate = true)
+    }
+
+    private fun consumePendingRoleOutcome(granted: Boolean, forceEvaluate: Boolean = false) {
+        val wasPending = appContainer.pendingOnboardingRoleRequest
+        if (!wasPending && !forceEvaluate) return
         appContainer.pendingOnboardingRoleRequest = false
+        val alreadyCompleted = ::searchViewModel.isInitialized &&
+            searchViewModel.uiState.value.generalSettings.hasCompletedOnboarding
         if (granted) {
-            appContainer.hapticEngine.targetSnap()
+            if (wasPending || !alreadyCompleted) {
+                appContainer.hapticEngine.targetSnap()
+            }
             setRoleWarningOnViewModels(false)
-            syncOnboardingCompletion(true)
-        } else {
+            syncOnboardingCompletion(completed = true, seedStarterProfiles = true)
+        } else if (wasPending || !alreadyCompleted) {
             appContainer.hapticEngine.resistanceDetent()
-            setRoleWarningOnViewModels(true)
-            syncOnboardingCompletion(false)
+            if (!alreadyCompleted) {
+                setRoleWarningOnViewModels(true)
+            }
         }
     }
 
     internal fun requestDefaultLauncherRole() {
         appContainer.pendingOnboardingRoleRequest = true
-        if (::searchViewModel.isInitialized) searchViewModel.completeOnboarding()
-        activeSettingsViewModelOrNull?.completeOnboarding()
         val intent = appContainer.launcherRoleController.createRequestRoleIntent()
         if (!runCatching { defaultLauncherRoleLauncher.launch(intent) }.isSuccess) {
             handleDefaultLauncherRoleResult()
@@ -214,22 +232,16 @@ class MainActivity : ComponentActivity() {
         appContainer.appAccessController.isDeviceOwner()
         activeSettingsViewModelOrNull?.refreshHardenedModeStatus()
         val isDefault = appContainer.launcherRoleController.refresh()
+        if (!isDefault) promotedToHomeTask = false
         appContainer.ratingPromptController.onHomeResumed()
         syncRootHomeBackCallback()
         if (isDefault) {
             setRoleWarningOnViewModels(false)
             if (appContainer.pendingOnboardingRoleRequest) {
-                appContainer.pendingOnboardingRoleRequest = false
-                appContainer.hapticEngine.targetSnap()
-                syncOnboardingCompletion(true)
+                consumePendingRoleOutcome(granted = true)
             }
-        } else {
-            if (appContainer.pendingOnboardingRoleRequest) {
-                appContainer.pendingOnboardingRoleRequest = false
-                setRoleWarningOnViewModels(true)
-                appContainer.hapticEngine.resistanceDetent()
-            }
-            syncOnboardingCompletion(false)
+        } else if (appContainer.pendingOnboardingRoleRequest) {
+            consumePendingRoleOutcome(granted = false)
         }
     }
 
@@ -496,6 +508,7 @@ class MainActivity : ComponentActivity() {
                     appAccessController = container.appAccessController,
                     nowEpochMillisProvider = container.activeNowEpochMillisProvider,
                     runtimeCoordinator = container.profileRuntimeCoordinator,
+                    starterProfileLabelsProvider = container::resolveStarterProfileLabels,
                 ) as T
             },
         )[SearchViewModel::class.java]
@@ -508,7 +521,7 @@ class MainActivity : ComponentActivity() {
         if (container.launcherRoleController.isDefaultLauncher() && container.pendingOnboardingRoleRequest) {
             container.pendingOnboardingRoleRequest = false
             container.hapticEngine.targetSnap()
-            searchViewModel.completeOnboarding()
+            searchViewModel.completeOnboarding(seedStarterProfiles = true)
         }
 
         if (savedInstanceState != null) {
@@ -579,6 +592,9 @@ class MainActivity : ComponentActivity() {
                     appLauncher = appLauncher,
                     locationSource = locationSource,
                     isDefaultLauncherInitial = container.launcherRoleController.isDefaultLauncher(),
+                    hasCompletedOnboardingInitial = AndroidSettingsRepository.readStartupOnboardingCompleted(
+                        this@MainActivity,
+                    ),
                     isDefaultLauncherFlow = container.launcherRoleController.isDefaultLauncherFlow,
                     isPendingOnboardingRoleRequest = { container.pendingOnboardingRoleRequest },
                     hostActions = hostActions,
@@ -603,21 +619,3 @@ class MainActivity : ComponentActivity() {
         private const val KEY_DEBUG_ONBOARDING_PAGE = "drytoast.debug_onboarding_page"
     }
 }
-
-internal fun buildLauncherActions(context: Context): List<ActionCandidate> = listOf(
-    ActionCandidate(
-        id = "settings",
-        label = context.getString(R.string.action_dry_toast_settings),
-        shortcutKeyword = "settings",
-    ),
-    ActionCandidate(
-        id = "wallpaper",
-        label = context.getString(R.string.action_set_black_wallpaper_command),
-        shortcutKeyword = "wallpaper",
-    ),
-    ActionCandidate(
-        id = "feedback",
-        label = context.getString(R.string.action_send_feedback),
-        shortcutKeyword = "feedback",
-    ),
-)

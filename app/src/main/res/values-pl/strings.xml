@@ -26,13 +26,13 @@
     <string name="onboarding_p1_eyebrow">01 // FILOZOFIA</string>
     <string name="onboarding_p1_title">DRY TOAST</string>
     <string name="onboarding_p1_subtitle">Spokój domyślnie.</string>
-    <string name="onboarding_p1_body">Dry Toast usuwa siatki ikon, kropki powiadomień i strumienie treści, zostawiając prosty, spokojny ekran. Zamienia telefon w precyzyjne narzędzie zamiast pułapki uwagi.</string>
+    <string name="onboarding_p1_body">Spokojny, tekstowy ekran główny. Telefon jako narzędzie, nie pułapka uwagi.</string>
     <string name="onboarding_p1_item1_label">ZERO SZUMU WIZUALNEGO</string>
-    <string name="onboarding_p1_item1_desc">Bez kolorowych ikon, liczników i nieskończonych ekranów głównych.</string>
+    <string name="onboarding_p1_item1_desc">Bez kolorowych ikon, kropek i nieskończonych stron.</string>
     <string name="onboarding_p1_item2_label">STRAŻNIK URUCHAMIANIA</string>
-    <string name="onboarding_p1_item2_desc">Ograniczone aplikacje są filtrowane przy uruchamianiu bez inwazyjnych usług w tle.</string>
+    <string name="onboarding_p1_item2_desc">Wstrzymuje lub ukrywa rozpraszające aplikacje przed otwarciem.</string>
     <string name="onboarding_p1_item3_label">OFFLINE I PRYWATNIE</string>
-    <string name="onboarding_p1_item3_desc">Zero uprawnień do internetu i zero telemetrii. Wszystkie reguły zostają na urządzeniu.</string>
+    <string name="onboarding_p1_item3_desc">Zero internetu. Zero śledzenia. Wszystko na urządzeniu.</string>
 
     <!-- Onboarding Page 02: Deliberate Launch -->
     <string name="onboarding_p2_eyebrow">02 // NAWIGACJA</string>
@@ -93,8 +93,8 @@
     <!-- Onboarding Page 06: Set Default Launcher -->
     <string name="onboarding_p6_eyebrow">06 // AKTYWACJA</string>
     <string name="onboarding_p6_title">DOMYŚLNY LAUNCHER</string>
-    <string name="onboarding_p6_subtitle">Wymagane do zakończenia.</string>
-    <string name="onboarding_p6_body">Aby działać jako ekran główny, Dry Toast musi być domyślną aplikacją ekranu głównego. W przeciwnym razie kreator uruchomi się ponownie.</string>
+    <string name="onboarding_p6_subtitle">Ustaw Dry Toast jako ekran główny.</string>
+    <string name="onboarding_p6_body">Wybierz Dry Toast jako domyślny ekran główny, aby przycisk Home wracał tutaj — lub najpierw zobacz podgląd.</string>
 
     <!-- Settings & App Configuration -->
     <string name="settings_title">Ustawienia</string>
@@ -265,7 +265,7 @@
     <string name="home_help_sheet_title">Szybka pomoc</string>
     <string name="home_help_sheet_subtitle">Gesty offline, komendy i wskaźniki stanu.</string>
     <string name="home_help_item_search_title">Uruchamianie i szukanie</string>
-    <string name="home_help_item_search_body">Dotknij \"Wpisz, aby uruchomić…\" lub przesuń w górę na ekranie głównym.</string>
+    <string name="home_help_item_search_body">Dotknij \"Przesuń w górę lub wpisz…\" lub przesuń w górę na ekranie głównym.</string>
     <string name="home_help_item_settings_title">Otwórz ustawienia</string>
     <string name="home_help_item_settings_body">Dotknij ikonę ustawień, przytrzymaj ekran główny lub wyszukaj ustawienia. 10 dotknięć pustego miejsca pokazuje wersję i status.</string>
     <string name="home_help_item_commands_title">Wbudowane akcje</string>
@@ -689,4 +689,14 @@
     <string name="profile_tint_override_summary">Odcień: %1$s</string>
     <string name="appearance_show_home_dividers">Pokaż linie podziału</string>
     <string name="appearance_show_home_dividers_summary">Wyświetlaj subtelne poziome linie na ekranie głównym</string>
+    <string name="onboarding_step2_dialer_note">Telefon jest zawsze przypięty na dolnym pasku.</string>
+    <string name="onboarding_preview_home">Najpierw podgląd ekranu</string>
+    <string name="home_default_launcher_eyebrow">DOMYŚLNY EKRAN</string>
+    <string name="home_default_launcher_prompt">Nie ustawiono domyślnie · Ustaw teraz</string>
+    <string name="starter_profile_workday_name">Dzień roboczy</string>
+    <string name="starter_trigger_workday_name">Godziny pracy</string>
+    <string name="starter_profile_bedtime_name">Pora snu</string>
+    <string name="starter_trigger_bedtime_name">Godziny nocne</string>
+    <string name="starter_profile_nfc_name">Blokada NFC przy biurku</string>
+    <string name="starter_trigger_nfc_name">Tag NFC na biurku</string>
 </resources>

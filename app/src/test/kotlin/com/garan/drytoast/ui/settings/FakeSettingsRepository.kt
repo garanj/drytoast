@@ -11,6 +11,7 @@ import com.garan.drytoast.core.model.RatingPromptState
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
+import com.garan.drytoast.core.onboarding.StarterProfileLabels
 import com.garan.drytoast.core.port.SettingsRepository
 import com.garan.drytoast.core.settings.SettingsStateReducer
 import kotlinx.coroutines.flow.Flow
@@ -97,6 +98,12 @@ class FakeSettingsRepository(
     override suspend fun updateCustomProfiles(profiles: List<CustomProfile>) {
         persistedState.update { state ->
             SettingsStateReducer.updateCustomProfiles(state, bootCountProvider(), profiles)
+        }
+    }
+
+    override suspend fun seedStarterProfilesIfEmpty(labels: StarterProfileLabels) {
+        persistedState.update { state ->
+            SettingsStateReducer.seedStarterProfilesIfEmpty(state, bootCountProvider(), labels)
         }
     }
 

@@ -93,7 +93,7 @@ internal data class GeneralSettingsDto(
 
 @Serializable
 internal data class BaseProfileDto(
-    val defaultFriction: String = FrictionChoice.TYPED_INTENTION.name,
+    val defaultFriction: String = FrictionChoice.CARET_TRACING.name,
     val appAssignments: Map<String, AppAssignmentDto> = emptyMap(),
     val quickActions: List<QuickActionDto> = emptyList(),
     val appRestrictions: JsonElement? = null,

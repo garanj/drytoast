@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.garan.drytoast.core.model.AppAssignment
@@ -21,6 +22,8 @@ import com.garan.drytoast.core.model.FrictionChoice
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.ui.home.HOME_CANVAS_TEST_TAG
+import com.garan.drytoast.ui.home.HOME_DEFAULT_LAUNCHER_PROMPT_ACTION_TEST_TAG
+import com.garan.drytoast.ui.home.HOME_DEFAULT_LAUNCHER_PROMPT_ROOT_TEST_TAG
 import com.garan.drytoast.ui.onboarding.OnboardingTestTags
 import com.garan.drytoast.ui.search.SEARCH_PLACEHOLDER_TEST_TAG
 import com.garan.drytoast.ui.settings.HardenedModeDeepLink
@@ -209,6 +212,65 @@ class MainActivityBackAndIntentLifecycleTest {
 
             // Pressing Back again on Page 01 / 04 while NOT default launcher in a CATEGORY_LAUNCHER
             // preview task must NOT trap the user — it must exit cleanly!
+            activity.onBackPressedDispatcher.onBackPressed()
+            composeRule.waitForIdle()
+            assertThat(activity.isFinishing).isTrue()
+        }
+    }
+
+    @Test
+    fun previewHomeFirst_showsDefaultLauncherCallout_survivesCanceledRolePrompt_andAllowsBackExit() {
+        container.defaultLauncherOverrideForTesting = false
+        runBlocking {
+            container.settingsRepository.setHasCompletedOnboarding(false)
+        }
+
+        Robolectric.buildActivity(MainActivity::class.java, launcherIntent()).use { controller ->
+            controller.setup()
+            val activity = controller.get()
+
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                activity.searchViewModel.uiState.value.isSettingsLoaded &&
+                    !activity.searchViewModel.uiState.value.generalSettings.hasCompletedOnboarding &&
+                    composeRule.onAllNodesWithTag(OnboardingTestTags.SKIP_BUTTON).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.waitForIdle()
+            // Tap Skip on Page 01 / 04 -> jumps to Page 04 / 04
+            composeRule.onNodeWithTag(OnboardingTestTags.SKIP_BUTTON).performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("04 / 04").assertIsDisplayed()
+
+            // Canceling ROLE_HOME on Page 04 / 04 must stay on Page 04 / 04 and show ROLE_REQUIRED_WARNING
+            activity.requestDefaultLauncherRole()
+            controller.pause().resume()
+            activity.handleDefaultLauncherRoleResult()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("04 / 04").assertIsDisplayed()
+            composeRule.onNodeWithTag(OnboardingTestTags.ROLE_REQUIRED_WARNING).assertIsDisplayed()
+
+            // Now tap "Preview Home first" -> enters Home Preview
+            composeRule.onNodeWithTag(OnboardingTestTags.PREVIEW_HOME_BUTTON)
+                .performScrollTo()
+                .assertIsDisplayed()
+                .performClick()
+            composeRule.waitForIdle()
+
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                composeRule.onAllNodesWithTag(HOME_CANVAS_TEST_TAG).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag(HOME_DEFAULT_LAUNCHER_PROMPT_ROOT_TEST_TAG).assertIsDisplayed()
+            composeRule.onNodeWithTag(HOME_DEFAULT_LAUNCHER_PROMPT_ACTION_TEST_TAG).assertIsDisplayed()
+
+            // Simulate user tapping "Set as default" on Home Preview banner and canceling with onResume()
+            // interleaved before onActivityResult: must remain on Home Preview without kicking back to Onboarding!
+            activity.requestDefaultLauncherRole()
+            controller.pause().resume()
+            activity.handleDefaultLauncherRoleResult()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag(HOME_CANVAS_TEST_TAG).assertIsDisplayed()
+            assertThat(activity.searchViewModel.uiState.value.generalSettings.hasCompletedOnboarding).isTrue()
+
+            // Pressing system Back on Home Preview (not default launcher) exits cleanly to user's previous launcher
             activity.onBackPressedDispatcher.onBackPressed()
             composeRule.waitForIdle()
             assertThat(activity.isFinishing).isTrue()

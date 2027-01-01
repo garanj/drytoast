@@ -1,5 +1,8 @@
 {
   "hosting": {
+    "predeploy": [
+      "./scripts/sync_latest_provisioning_qr.sh"
+    ],
     "public": "site",
     "cleanUrls": true,
     "trailingSlash": false,

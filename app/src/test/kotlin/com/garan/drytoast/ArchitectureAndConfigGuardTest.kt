@@ -404,8 +404,10 @@ class ArchitectureAndConfigGuardTest {
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/ConfigBackupSheets.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/navigation/AppRestrictionsNavEntries.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/onboarding/OnboardingScreen.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/onboarding/OnboardingCeremonialPages.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/onboarding/OnboardingQuickActionsPage.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/onboarding/OnboardingGuardDistractionsPage.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/home/HomeDefaultLauncherCallout.kt",
         )
 
         val budgetViolations = mutableListOf<String>()
