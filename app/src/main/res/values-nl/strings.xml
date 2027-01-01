@@ -506,6 +506,17 @@
     <string name="trigger_nfc_mode_timed">Tijdsessie</string>
     <string name="trigger_nfc_mode_toggle_desc">Tik een geregistreerde tag om in te schakelen; tik opnieuw om uit te schakelen.</string>
     <string name="trigger_nfc_mode_timed_desc">Tik een tag om te activeren voor de gekozen duur, of tik eerder om te stoppen.</string>
+    <string name="trigger_nfc_mode_auto_lock">Auto-slot</string>
+    <string name="trigger_nfc_mode_auto_lock_desc">Schakelt automatisch AAN op de geplande tijd; tik een geregistreerde tag om UIT te zetten tot het volgende slot.</string>
+    <string name="trigger_nfc_auto_lock_time">Auto-slottijd</string>
+    <string name="trigger_nfc_section_safety_unlock">VEILIGHEIDS-ONTGRENDELING</string>
+    <string name="trigger_nfc_safety_tag_only">Alleen tag</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">Ontgrendelt automatisch na %1$s als je geen geregistreerde tag kunt bereiken.</string>
+    <string name="trigger_nfc_safety_tag_only_warning">Blijft vergrendeld tot een geregistreerde tag wordt aangetikt. Zonder tag onderweg kunnen alleen Break-Glass of een tweede apparaat Instellingen ontgrendelen.</string>
+    <string name="trigger_nfc_lock_settings_title">Instellingen vergrendelen terwijl actief</string>
+    <string name="trigger_nfc_lock_settings_supporting">Voorkomt het bewerken of uitschakelen van profielen tot een geregistreerde tag wordt aangetikt</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">Auto-slot %1$s (%2$s limiet)</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Auto-slot %1$s (alleen tag)</string>
     <string name="trigger_nfc_section_duration">SESSIEDUUR</string>
     <string name="trigger_nfc_section_max_uses">MAXIMAAL GEBRUIK PER DAG</string>
     <string name="trigger_nfc_max_uses_unlimited">Onbeperkt</string>

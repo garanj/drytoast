@@ -506,6 +506,17 @@
     <string name="trigger_nfc_mode_timed">Zeitfenster</string>
     <string name="trigger_nfc_mode_toggle_desc">Tag antippen zum Einschalten; erneut antippen zum Ausschalten.</string>
     <string name="trigger_nfc_mode_timed_desc">Tag antippen für die gewählte Dauer oder erneut antippen zum vorzeitigen Beenden.</string>
+    <string name="trigger_nfc_mode_auto_lock">Auto-Sperre</string>
+    <string name="trigger_nfc_mode_auto_lock_desc">Aktiviert sich automatisch zur geplanten Zeit; registrierten Tag antippen zum Beenden bis zur nächsten Sperre.</string>
+    <string name="trigger_nfc_auto_lock_time">Sperrzeit</string>
+    <string name="trigger_nfc_section_safety_unlock">SICHERHEITS-FREIGABE</string>
+    <string name="trigger_nfc_safety_tag_only">Nur per Tag</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">Entsperrt automatisch nach %1$s, falls kein registrierter Tag erreichbar ist.</string>
+    <string name="trigger_nfc_safety_tag_only_warning">Bleibt gesperrt, bis ein registrierter Tag angetippt wird. Unterwegs ohne Tag können nur Break-Glass oder ein Zweitgerät die Einstellungen entsperren.</string>
+    <string name="trigger_nfc_lock_settings_title">Einstellungen während Aktivität sperren</string>
+    <string name="trigger_nfc_lock_settings_supporting">Verhindert das Ändern oder Deaktivieren von Profilen, bis ein registrierter Tag angetippt wird</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">Auto-Sperre %1$s (%2$s Sicherheit)</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Auto-Sperre %1$s (nur Tag)</string>
     <string name="trigger_nfc_section_duration">DAUER DER SITZUNG</string>
     <string name="trigger_nfc_section_max_uses">MAXIMALE NUTZUNGEN PRO TAG</string>
     <string name="trigger_nfc_max_uses_unlimited">Unbegrenzt</string>

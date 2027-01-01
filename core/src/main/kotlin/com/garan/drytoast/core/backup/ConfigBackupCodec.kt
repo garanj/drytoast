@@ -320,7 +320,7 @@ class ConfigBackupCodec(
     companion object {
         const val FORMAT_ID = "drytoast-config"
         const val MIN_SUPPORTED_VERSION = 1
-        const val CURRENT_VERSION = 2
+        const val CURRENT_VERSION = 3
         const val KDF_ALGORITHM = "PBKDF2WithHmacSHA256"
         const val CIPHER_TRANSFORMATION = "AES/GCM/NoPadding"
         const val DEFAULT_PBKDF2_ITERATIONS = 210_000

@@ -1186,6 +1186,60 @@ abstract class SettingsRepositoryContractTest {
             assertThat(afterSecondSeed.customProfiles).hasSize(2)
             assertThat(afterSecondSeed.customProfiles.first().name).isEqualTo("Workday")
         }
+
+    @Test
+    fun autoLockTrigger_activeLatchSettingsLockAndTotpRelease_behaveIdenticallyAcrossRepositories() =
+        runTest(testDispatcher) {
+            val autoTrigger = SavedTrigger(
+                id = "t-auto",
+                name = "Night Fridge",
+                trigger = ProfileTrigger.Nfc(
+                    com.garan.drytoast.core.model.NfcTrigger(
+                        tags = listOf(com.garan.drytoast.core.model.NfcTagEntry("04:A2:3F:8B", "Fridge")),
+                        mode = com.garan.drytoast.core.model.NfcTriggerMode.AUTO_LOCK,
+                        autoLockTime = com.garan.drytoast.core.model.TimeOfDay(22, 0),
+                        autoLockSafetyMinutes = 480,
+                        lockSettingsWhileActive = true,
+                    ),
+                ),
+            )
+            val nightProfile = CustomProfile(
+                id = "p-night",
+                name = "Night Lock",
+                enabled = true,
+                priority = 0,
+                trigger = null,
+                activationRules = listOf(com.garan.drytoast.core.model.TriggerRule(listOf("t-auto"))),
+            )
+            repository.saveTrigger(autoTrigger)
+            repository.saveCustomProfile(nightProfile)
+
+            // Active enforcing latch freezes configuration edits even while permanent isSettingsLocked == false
+            val futureExpiry = System.currentTimeMillis() + 3_600_000L
+            repository.updateNfcLatches(
+                latches = mapOf(
+                    "t-auto" to com.garan.drytoast.core.model.NfcLatchState(
+                        triggerId = "t-auto",
+                        latchedAtEpochMillis = System.currentTimeMillis() - 60_000L,
+                        expiresAtEpochMillis = futureExpiry,
+                        cycleAnchorEpochMillis = futureExpiry - 480 * 60_000L,
+                        autoLockCycleKey = "2027-01-01T22:00",
+                        isEnforcingProfile = true,
+                    ),
+                ),
+                dailyUsage = null,
+                autoLockHandledCycles = mapOf("t-auto" to "2027-01-01T22:00"),
+            )
+
+            // Attempted profile disable while latched is rejected
+            repository.transformCustomProfile("p-night") { it.copy(enabled = false) }
+            assertThat(repository.getSettings().customProfiles.single().enabled).isTrue()
+
+            // setSettingsLocked(false) (Website TOTP / ADB unlock) releases the derived latch hold
+            repository.setSettingsLocked(false)
+            repository.transformCustomProfile("p-night") { it.copy(enabled = false) }
+            assertThat(repository.getSettings().customProfiles.single().enabled).isFalse()
+        }
 }
 
 class FakeSettingsRepositoryContractTest : SettingsRepositoryContractTest() {

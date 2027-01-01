@@ -61,6 +61,66 @@ class NfcTriggerTest {
         )
         assertThat(nfcProfileTrigger.requiredCapabilities)
             .containsExactly(ProfileCapability.NFC_HARDWARE_ENABLED)
+
+        val autoLockUntagged = ProfileTrigger.Nfc(
+            NfcTrigger(tags = emptyList(), mode = NfcTriggerMode.AUTO_LOCK),
+        )
+        assertThat(autoLockUntagged.requiredCapabilities).isEmpty()
+
+        val autoLockTagged = ProfileTrigger.Nfc(
+            NfcTrigger(
+                tags = listOf(NfcTagEntry("04:A2:3F:8B")),
+                mode = NfcTriggerMode.AUTO_LOCK,
+            ),
+        )
+        assertThat(autoLockTagged.requiredCapabilities).containsExactly(
+            ProfileCapability.NFC_HARDWARE_ENABLED,
+            ProfileCapability.EXACT_ALARM,
+        )
+    }
+
+    @Test
+    fun autoLockDefaults_andLatchReconciliation_preserveCycleAnchorAndValidateSafetyBounds() {
+        val autoLock = NfcTrigger(
+            tags = listOf(NfcTagEntry("04:A2:3F:8B")),
+            mode = NfcTriggerMode.AUTO_LOCK,
+        )
+        assertThat(autoLock.autoLockDays).containsExactlyElementsIn(DayOfWeek.entries)
+        assertThat(autoLock.autoLockTime).isEqualTo(TimeOfDay(22, 0))
+        assertThat(autoLock.autoLockSafetyMinutes).isEqualTo(720)
+        assertThat(autoLock.lockSettingsWhileActive).isTrue()
+
+        val toggle = NfcTrigger(mode = NfcTriggerMode.TOGGLE_ON_TAP)
+        assertThat(toggle.lockSettingsWhileActive).isFalse()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            NfcTrigger(mode = NfcTriggerMode.AUTO_LOCK, autoLockSafetyMinutes = 30)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            NfcTrigger(mode = NfcTriggerMode.AUTO_LOCK, autoLockSafetyMinutes = 1441)
+        }
+
+        // Early manual tap at 21:30 rolled over to 22:00 cycle anchor preserves 22:00 + 12h expiry
+        val anchor2200 = 1_000_000_000L
+        val latch = NfcLatchState(
+            triggerId = "t1",
+            latchedAtEpochMillis = anchor2200 - 30 * 60_000L,
+            expiresAtEpochMillis = anchor2200 + 720 * 60_000L,
+            cycleAnchorEpochMillis = anchor2200,
+            autoLockCycleKey = "2027-01-01T22:00",
+        )
+        val structuralReconcile = latch.reconcileWith(autoLock, nowEpochMillis = Long.MIN_VALUE)
+        assertThat(structuralReconcile?.expiresAtEpochMillis).isEqualTo(anchor2200 + 720 * 60_000L)
+
+        // Shortening safety timeout from 12h -> 8h recalculates against cycleAnchor (22:00 + 8h)
+        val shortened = autoLock.copy(autoLockSafetyMinutes = 480)
+        assertThat(latch.reconcileWith(shortened, nowEpochMillis = anchor2200)?.expiresAtEpochMillis)
+            .isEqualTo(anchor2200 + 480 * 60_000L)
+
+        // Tag-only mode clears expiry
+        val tagOnly = autoLock.copy(autoLockSafetyMinutes = null)
+        assertThat(latch.reconcileWith(tagOnly, nowEpochMillis = anchor2200 + 999_999_999L)?.expiresAtEpochMillis)
+            .isNull()
     }
 
     @Test

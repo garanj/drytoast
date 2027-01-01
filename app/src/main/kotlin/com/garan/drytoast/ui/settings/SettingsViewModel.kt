@@ -106,7 +106,7 @@ class SettingsViewModel(
                         isSettingsLoaded = true,
                         hasPendingRebootChanges = settings.hasPendingRebootChanges,
                         isRequireRebootActiveOnLive = settings.general.requireRebootForSettingsChange,
-                        isSettingsLocked = settings.isSettingsLocked,
+                        isSettingsLocked = settings.isEffectivelySettingsLocked(System.currentTimeMillis()),
                         breakGlassUntilEpochMillis = settings.breakGlassUntilEpochMillis,
                     )
                 }
@@ -829,7 +829,7 @@ class SettingsViewModel(
     suspend fun importConfigurationJson(rawJson: String, passphrase: String? = null): ConfigImportOutcome =
         withContext(ioDispatcher) {
             val current = settingsRepository.getSettings()
-            if (current.isSettingsLocked) {
+            if (current.isEffectivelySettingsLocked(System.currentTimeMillis())) {
                 return@withContext ConfigImportOutcome.SettingsLocked
             }
             when (val decoded = configBackupCodec.decode(rawJson, passphrase)) {
@@ -840,7 +840,7 @@ class SettingsViewModel(
                     val hasExistingRestrictions = editable.savedUrlLists.isNotEmpty() ||
                         editable.baseProfile.appRestrictions.isNotEmpty() ||
                         editable.customProfiles.any { it.appRestrictions.isNotEmpty() }
-                    if (decoded.sourceVersion < ConfigBackupCodec.CURRENT_VERSION && hasExistingRestrictions) {
+                    if (decoded.sourceVersion < 2 && hasExistingRestrictions) {
                         pendingV1ImportSnapshot.set(decoded.snapshot)
                         _uiState.update { it.copy(showImportV1WarningDialog = true) }
                         ConfigImportOutcome.ConfirmV1Overwrite

@@ -15,6 +15,12 @@ enum class NfcTriggerMode {
      * expires automatically at the end of the session or when tapped again early.
      */
     TIMED_SESSION,
+
+    /**
+     * Automatically latches the trigger ON at [NfcTrigger.autoLockTime] on [NfcTrigger.autoLockDays];
+     * stays latched until a bound tag is tapped (or optional [NfcTrigger.autoLockSafetyMinutes] expires).
+     */
+    AUTO_LOCK,
 }
 
 /**
@@ -99,17 +105,29 @@ sealed interface NfcTagRegistrationResult {
 
 /**
  * Physical NFC trigger definition containing one or more registered hardware tag UIDs
- * and an activation mode ([NfcTriggerMode.TOGGLE_ON_TAP] or [NfcTriggerMode.TIMED_SESSION]).
+ * and an activation mode ([NfcTriggerMode.TOGGLE_ON_TAP], [NfcTriggerMode.TIMED_SESSION],
+ * or [NfcTriggerMode.AUTO_LOCK]).
  *
  * @property maxDailyUses Optional cap on how many times a [NfcTriggerMode.TIMED_SESSION] trigger can be
  *   activated per local calendar day (`null` = unlimited). Only taps that successfully start an active
  *   session count toward this cap.
+ * @property autoLockDays Days of the week on which [NfcTriggerMode.AUTO_LOCK] automatically latches ON.
+ * @property autoLockTime Local wall-clock time at which [NfcTriggerMode.AUTO_LOCK] automatically latches ON.
+ * @property autoLockSafetyMinutes Optional safety auto-unlock timeout in minutes for [NfcTriggerMode.AUTO_LOCK]
+ *   (`null` = tag-only unlock with no time expiry).
+ * @property lockSettingsWhileActive Whether Dry Toast configuration edits are frozen while this trigger
+ *   is actively latched and enforcing an enabled profile (until a bound tag is tapped, Break-Glass is
+ *   activated, or Website TOTP unlock is completed).
  */
 data class NfcTrigger(
     val tags: List<NfcTagEntry> = emptyList(),
     val mode: NfcTriggerMode = NfcTriggerMode.TOGGLE_ON_TAP,
     val durationMinutes: Int = DEFAULT_DURATION_MINUTES,
     val maxDailyUses: Int? = null,
+    val autoLockDays: Set<DayOfWeek> = DEFAULT_AUTO_LOCK_DAYS,
+    val autoLockTime: TimeOfDay = DEFAULT_AUTO_LOCK_TIME,
+    val autoLockSafetyMinutes: Int? = DEFAULT_AUTO_LOCK_SAFETY_MINUTES,
+    val lockSettingsWhileActive: Boolean = (mode == NfcTriggerMode.AUTO_LOCK),
 ) {
     init {
         require(durationMinutes in MIN_DURATION_MINUTES..MAX_DURATION_MINUTES) {
@@ -117,6 +135,13 @@ data class NfcTrigger(
         }
         require(maxDailyUses == null || maxDailyUses in MIN_DAILY_USES..MAX_DAILY_USES) {
             "maxDailyUses must be null or between $MIN_DAILY_USES and $MAX_DAILY_USES, was $maxDailyUses"
+        }
+        require(
+            autoLockSafetyMinutes == null ||
+                autoLockSafetyMinutes in MIN_AUTO_LOCK_SAFETY_MINUTES..MAX_AUTO_LOCK_SAFETY_MINUTES,
+        ) {
+            "autoLockSafetyMinutes must be null or between $MIN_AUTO_LOCK_SAFETY_MINUTES and " +
+                "$MAX_AUTO_LOCK_SAFETY_MINUTES, was $autoLockSafetyMinutes"
         }
     }
 
@@ -160,7 +185,16 @@ data class NfcTrigger(
         const val MIN_DAILY_USES = 1
         const val MAX_DAILY_USES = 99
 
+        const val MIN_AUTO_LOCK_SAFETY_MINUTES = 60
+        const val MAX_AUTO_LOCK_SAFETY_MINUTES = 1440
+        const val DEFAULT_AUTO_LOCK_SAFETY_MINUTES = 720
+        const val DEFAULT_TAG_ONLY_CATCH_UP_MINUTES = 720
+
+        val DEFAULT_AUTO_LOCK_DAYS: Set<DayOfWeek> = DayOfWeek.entries.toSet()
+        val DEFAULT_AUTO_LOCK_TIME: TimeOfDay = TimeOfDay(22, 0)
+
         val DURATION_PRESETS_MINUTES = listOf(15, 30, 60, 120, 240)
+        val AUTO_LOCK_SAFETY_PRESETS_MINUTES = listOf(480, 720, 960)
 
         fun formatDuration(minutes: Int): String = when {
             minutes < 60 -> "${minutes}m"
@@ -199,15 +233,27 @@ data class NfcDailyUsage(val localDate: String, val tapCount: Int = 0) {
  * Runtime latch state of an [NfcTrigger] identified by its [SavedTrigger.id].
  *
  * @property triggerId The ID of the [SavedTrigger] currently latched ON.
- * @property latchedAtEpochMillis Wall-clock epoch milliseconds when the tag was tapped.
- * @property expiresAtEpochMillis Optional wall-clock epoch milliseconds when a [NfcTriggerMode.TIMED_SESSION] expires.
- * @property latchedByTagUid Optional normalized hardware UID of the physical tag that initiated this latch.
+ * @property latchedAtEpochMillis Wall-clock epoch milliseconds when the trigger was latched.
+ * @property expiresAtEpochMillis Optional wall-clock epoch milliseconds when a timed or safety-bounded session expires.
+ * @property latchedByTagUid Optional normalized hardware UID of the physical tag that initiated this latch
+ *   (`null` when latched automatically by [NfcTriggerMode.AUTO_LOCK]).
+ * @property cycleAnchorEpochMillis Optional scheduled boundary epoch milliseconds anchoring safety expiry
+ *   for [NfcTriggerMode.AUTO_LOCK] sessions (including late-boot catch-up and early manual-tap rollover).
+ * @property autoLockCycleKey Optional `"YYYY-MM-DDTHH:mm"` slot key that initiated or rolled over this latch.
+ * @property settingsLockCleared `true` when Website TOTP or ADB `UNLOCK_SETTINGS` explicitly released
+ *   [NfcTrigger.lockSettingsWhileActive] for this latch instance.
+ * @property isEnforcingProfile `true` when this latch is currently contributing to at least one active
+ *   enabled [CustomProfile] (becomes `false` while companion `Geo`/`Schedule` `AND` conditions are inactive).
  */
 data class NfcLatchState(
     val triggerId: String,
     val latchedAtEpochMillis: Long,
     val expiresAtEpochMillis: Long? = null,
     val latchedByTagUid: String? = null,
+    val cycleAnchorEpochMillis: Long? = null,
+    val autoLockCycleKey: String? = null,
+    val settingsLockCleared: Boolean = false,
+    val isEnforcingProfile: Boolean = true,
 ) {
     fun isActiveAt(nowEpochMillis: Long): Boolean =
         expiresAtEpochMillis == null || nowEpochMillis < expiresAtEpochMillis
@@ -222,6 +268,10 @@ data class NfcLatchState(
         val effectiveExpiresAt = when (nfc.mode) {
             NfcTriggerMode.TOGGLE_ON_TAP -> null
             NfcTriggerMode.TIMED_SESSION -> latchedAtEpochMillis + nfc.durationMinutes * 60_000L
+            NfcTriggerMode.AUTO_LOCK -> nfc.autoLockSafetyMinutes?.let { safetyMinutes ->
+                val anchor = cycleAnchorEpochMillis ?: latchedAtEpochMillis
+                anchor + safetyMinutes * 60_000L
+            }
         }
         if (effectiveExpiresAt != null && nowEpochMillis >= effectiveExpiresAt) return null
         return if (effectiveExpiresAt == expiresAtEpochMillis) {

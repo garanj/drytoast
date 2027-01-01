@@ -506,6 +506,17 @@
     <string name="trigger_nfc_mode_timed">Sesja czasowa</string>
     <string name="trigger_nfc_mode_toggle_desc">Zbliż zapisany tag, aby włączyć; zbliż ponownie, aby wyłączyć.</string>
     <string name="trigger_nfc_mode_timed_desc">Zbliż tag, aby włączyć na wybrany czas, lub ponownie, aby zakończyć wcześniej.</string>
+    <string name="trigger_nfc_mode_auto_lock">Autoblokada</string>
+    <string name="trigger_nfc_mode_auto_lock_desc">Włącza się automatycznie o zaplanowanej porze; zbliż zarejestrowany tag, aby wyłączyć do kolejnej blokady.</string>
+    <string name="trigger_nfc_auto_lock_time">Godzina autoblokady</string>
+    <string name="trigger_nfc_section_safety_unlock">AWARYJNE ODBLOKOWANIE</string>
+    <string name="trigger_nfc_safety_tag_only">Tylko tag</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">Odblokuje się automatycznie po %1$s, jeśli nie masz dostępu do zarejestrowanego tagu.</string>
+    <string name="trigger_nfc_safety_tag_only_warning">Pozostaje aktywna do zbliżenia zarejestrowanego tagu. W podróży bez tagu Ustawienia odblokujesz tylko przez Break-Glass lub drugie urządzenie.</string>
+    <string name="trigger_nfc_lock_settings_title">Blokuj Ustawienia gdy aktywne</string>
+    <string name="trigger_nfc_lock_settings_supporting">Uniemożliwia edycję lub wyłączenie profili w Ustawieniach do czasu zbliżenia zarejestrowanego tagu</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">Autoblokada %1$s (%2$s limit)</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Autoblokada %1$s (tylko tag)</string>
     <string name="trigger_nfc_section_duration">CZAS SESJI</string>
     <string name="trigger_nfc_section_max_uses">MAKSYMALNA LICZBA UŻYĆ DZIENNIE</string>
     <string name="trigger_nfc_max_uses_unlimited">Bez limitu</string>

@@ -259,6 +259,18 @@ interface SettingsRepository {
     suspend fun updateNfcLatches(latches: Map<String, NfcLatchState>, dailyUsage: Map<String, NfcDailyUsage>? = null) {}
 
     /**
+     * Persists active NFC trigger latch states, optional daily usage counters, and optional
+     * handled `Auto-lock` cycle slot keys (`"YYYY-MM-DDTHH:mm"` keyed by [SavedTrigger.id]).
+     */
+    suspend fun updateNfcLatches(
+        latches: Map<String, NfcLatchState>,
+        dailyUsage: Map<String, NfcDailyUsage>?,
+        autoLockHandledCycles: Map<String, String>?,
+    ) {
+        updateNfcLatches(latches, dailyUsage)
+    }
+
+    /**
      * Discards any staged shadow settings awaiting a reboot, reverting the editable configuration
      * back to the currently active live settings.
      */

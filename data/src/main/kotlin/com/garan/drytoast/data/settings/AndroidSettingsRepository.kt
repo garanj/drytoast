@@ -23,7 +23,9 @@ import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.onboarding.StarterProfileLabels
+import com.garan.drytoast.core.port.ClockSource
 import com.garan.drytoast.core.port.SettingsRepository
+import com.garan.drytoast.core.port.SystemClockSource
 import com.garan.drytoast.core.settings.PersistedSettingsState
 import com.garan.drytoast.core.settings.SettingsStateReducer
 import kotlinx.coroutines.CoroutineDispatcher
@@ -54,9 +56,16 @@ class AndroidSettingsRepository(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val bootCountProvider: () -> Int? = { null },
     private val startupThemePrefs: SharedPreferences? = null,
+    private val clockSource: ClockSource = SystemClockSource,
+    private val nowEpochMillisProvider: () -> Long = System::currentTimeMillis,
 ) : SettingsRepository {
 
-    constructor(context: Context, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : this(
+    constructor(
+        context: Context,
+        ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+        clockSource: ClockSource = SystemClockSource,
+        nowEpochMillisProvider: () -> Long = System::currentTimeMillis,
+    ) : this(
         dataStore = (context.applicationContext ?: context).settingsDataStore,
         ioDispatcher = ioDispatcher,
         bootCountProvider = {
@@ -69,6 +78,8 @@ class AndroidSettingsRepository(
             STARTUP_THEME_PREFS_NAME,
             Context.MODE_PRIVATE,
         ),
+        clockSource = clockSource,
+        nowEpochMillisProvider = nowEpochMillisProvider,
     )
 
     private val mapper = DataStoreSettingsMapper()
@@ -93,6 +104,8 @@ class AndroidSettingsRepository(
             SettingsStateReducer.resolveForRead(
                 state = mapper.readPersistedState(prefs),
                 currentBootCount = bootCountProvider(),
+                now = clockSource.now(),
+                nowEpochMillis = nowEpochMillisProvider(),
             )
         }
         .distinctUntilChanged()
@@ -110,12 +123,14 @@ class AndroidSettingsRepository(
         withContext(ioDispatcher) {
             var appliedThemeMode: ThemeMode? = null
             editState { previous ->
+                val nowMillis = nowEpochMillisProvider()
                 val next = SettingsStateReducer.transformGeneralSettings(
                     state = previous,
                     currentBootCount = bootCountProvider(),
+                    nowEpochMillis = nowMillis,
                     transform = transform,
                 )
-                if (!previous.settings.isSettingsLocked) {
+                if (!previous.settings.isEffectivelySettingsLocked(nowMillis)) {
                     appliedThemeMode = next.settings.general.themeMode
                 }
                 next
@@ -131,7 +146,12 @@ class AndroidSettingsRepository(
     override suspend fun transformBaseProfile(transform: (BaseProfileSettings) -> BaseProfileSettings) {
         withContext(ioDispatcher) {
             editState { previous ->
-                SettingsStateReducer.transformBaseProfile(previous, bootCountProvider(), transform)
+                SettingsStateReducer.transformBaseProfile(
+                    previous,
+                    bootCountProvider(),
+                    nowEpochMillisProvider(),
+                    transform,
+                )
             }
         }
     }
@@ -180,7 +200,13 @@ class AndroidSettingsRepository(
     override suspend fun updateCustomProfiles(profiles: List<CustomProfile>) {
         withContext(ioDispatcher) {
             editState { previous ->
-                SettingsStateReducer.updateCustomProfiles(previous, bootCountProvider(), profiles)
+                SettingsStateReducer.updateCustomProfiles(
+                    previous,
+                    bootCountProvider(),
+                    profiles,
+                    clockSource.now(),
+                    nowEpochMillisProvider(),
+                )
             }
         }
     }
@@ -188,7 +214,13 @@ class AndroidSettingsRepository(
     override suspend fun seedStarterProfilesIfEmpty(labels: StarterProfileLabels) {
         withContext(ioDispatcher) {
             editState { previous ->
-                SettingsStateReducer.seedStarterProfilesIfEmpty(previous, bootCountProvider(), labels)
+                SettingsStateReducer.seedStarterProfilesIfEmpty(
+                    previous,
+                    bootCountProvider(),
+                    labels,
+                    clockSource.now(),
+                    nowEpochMillisProvider(),
+                )
             }
         }
     }
@@ -196,7 +228,13 @@ class AndroidSettingsRepository(
     override suspend fun saveCustomProfile(profile: CustomProfile) {
         withContext(ioDispatcher) {
             editState { previous ->
-                SettingsStateReducer.saveCustomProfile(previous, bootCountProvider(), profile)
+                SettingsStateReducer.saveCustomProfile(
+                    previous,
+                    bootCountProvider(),
+                    profile,
+                    clockSource.now(),
+                    nowEpochMillisProvider(),
+                )
             }
         }
     }
@@ -204,7 +242,14 @@ class AndroidSettingsRepository(
     override suspend fun transformCustomProfile(profileId: String, transform: (CustomProfile) -> CustomProfile) {
         withContext(ioDispatcher) {
             editState { previous ->
-                SettingsStateReducer.transformCustomProfile(previous, bootCountProvider(), profileId, transform)
+                SettingsStateReducer.transformCustomProfile(
+                    previous,
+                    bootCountProvider(),
+                    profileId,
+                    clockSource.now(),
+                    nowEpochMillisProvider(),
+                    transform,
+                )
             }
         }
     }
@@ -212,7 +257,13 @@ class AndroidSettingsRepository(
     override suspend fun deleteCustomProfile(profileId: String) {
         withContext(ioDispatcher) {
             editState { previous ->
-                SettingsStateReducer.deleteCustomProfile(previous, bootCountProvider(), profileId)
+                SettingsStateReducer.deleteCustomProfile(
+                    previous,
+                    bootCountProvider(),
+                    profileId,
+                    clockSource.now(),
+                    nowEpochMillisProvider(),
+                )
             }
         }
     }
@@ -220,7 +271,13 @@ class AndroidSettingsRepository(
     override suspend fun saveTrigger(trigger: SavedTrigger) {
         withContext(ioDispatcher) {
             editState { previous ->
-                SettingsStateReducer.saveTrigger(previous, bootCountProvider(), trigger)
+                SettingsStateReducer.saveTrigger(
+                    previous,
+                    bootCountProvider(),
+                    trigger,
+                    clockSource.now(),
+                    nowEpochMillisProvider(),
+                )
             }
         }
     }
@@ -228,7 +285,13 @@ class AndroidSettingsRepository(
     override suspend fun deleteTrigger(triggerId: String) {
         withContext(ioDispatcher) {
             editState { previous ->
-                SettingsStateReducer.deleteTrigger(previous, bootCountProvider(), triggerId)
+                SettingsStateReducer.deleteTrigger(
+                    previous,
+                    bootCountProvider(),
+                    triggerId,
+                    clockSource.now(),
+                    nowEpochMillisProvider(),
+                )
             }
         }
     }
@@ -236,7 +299,7 @@ class AndroidSettingsRepository(
     override suspend fun saveUrlList(list: SavedUrlList) {
         withContext(ioDispatcher) {
             editState { previous ->
-                SettingsStateReducer.saveUrlList(previous, bootCountProvider(), list)
+                SettingsStateReducer.saveUrlList(previous, bootCountProvider(), list, nowEpochMillisProvider())
             }
         }
     }
@@ -244,7 +307,7 @@ class AndroidSettingsRepository(
     override suspend fun deleteUrlList(urlListId: String) {
         withContext(ioDispatcher) {
             editState { previous ->
-                SettingsStateReducer.deleteUrlList(previous, bootCountProvider(), urlListId)
+                SettingsStateReducer.deleteUrlList(previous, bootCountProvider(), urlListId, nowEpochMillisProvider())
             }
         }
     }
@@ -253,7 +316,7 @@ class AndroidSettingsRepository(
         if (keys.isEmpty()) return
         withContext(ioDispatcher) {
             editState { previous ->
-                SettingsStateReducer.removeApps(previous, bootCountProvider(), keys)
+                SettingsStateReducer.removeApps(previous, bootCountProvider(), keys, nowEpochMillisProvider())
             }
         }
     }
@@ -261,7 +324,7 @@ class AndroidSettingsRepository(
     override suspend fun discardPendingChanges() {
         withContext(ioDispatcher) {
             editState(forceCleanOrphanShadowKeys = true) { previous ->
-                SettingsStateReducer.discardPendingChanges(previous)
+                SettingsStateReducer.discardPendingChanges(previous, nowEpochMillisProvider())
             }
         }
     }
@@ -269,7 +332,11 @@ class AndroidSettingsRepository(
     override suspend fun promotePendingSettingsOnBoot(): Boolean = withContext(ioDispatcher) {
         var promoted = false
         editState(forceCleanOrphanShadowKeys = true) { previous ->
-            val (next, didPromote) = SettingsStateReducer.promotePendingSettingsOnBoot(previous)
+            val (next, didPromote) = SettingsStateReducer.promotePendingSettingsOnBoot(
+                previous,
+                clockSource.now(),
+                nowEpochMillisProvider(),
+            )
             promoted = didPromote
             next
         }
@@ -312,9 +379,17 @@ class AndroidSettingsRepository(
         latches: Map<String, NfcLatchState>,
         dailyUsage: Map<String, NfcDailyUsage>?,
     ) {
+        updateNfcLatches(latches = latches, dailyUsage = dailyUsage, autoLockHandledCycles = null)
+    }
+
+    override suspend fun updateNfcLatches(
+        latches: Map<String, NfcLatchState>,
+        dailyUsage: Map<String, NfcDailyUsage>?,
+        autoLockHandledCycles: Map<String, String>?,
+    ) {
         withContext(ioDispatcher) {
             editState { previous ->
-                SettingsStateReducer.updateNfcLatches(previous, latches, dailyUsage)
+                SettingsStateReducer.updateNfcLatches(previous, latches, dailyUsage, autoLockHandledCycles)
             }
         }
     }
@@ -335,6 +410,8 @@ class AndroidSettingsRepository(
                 state = previous,
                 currentBootCount = bootCountProvider(),
                 snapshot = snapshot,
+                now = clockSource.now(),
+                nowEpochMillis = nowEpochMillisProvider(),
             )
             applied = didApply
             if (didApply) {
@@ -353,11 +430,13 @@ class AndroidSettingsRepository(
         dataStore.edit { prefs: MutablePreferences ->
             val previous = mapper.readPersistedState(prefs)
             val next = reduce(previous)
+            val nowMillis = nowEpochMillisProvider()
             mapper.writePersistedStateDiff(
                 prefs = prefs,
                 previous = previous,
                 next = next,
-                forceCleanOrphanShadowKeys = forceCleanOrphanShadowKeys && !previous.settings.isSettingsLocked,
+                forceCleanOrphanShadowKeys = forceCleanOrphanShadowKeys &&
+                    !previous.settings.isEffectivelySettingsLocked(nowMillis),
             )
         }
     }

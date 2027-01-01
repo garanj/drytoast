@@ -506,6 +506,17 @@
     <string name="trigger_nfc_mode_timed">Sesión temporal</string>
     <string name="trigger_nfc_mode_toggle_desc">Acerca una etiqueta registrada para activar; vuelve a acercarla para desactivar.</string>
     <string name="trigger_nfc_mode_timed_desc">Acerca una etiqueta para activar durante el tiempo elegido, o acércala antes para apagar.</string>
+    <string name="trigger_nfc_mode_auto_lock">Autobloqueo</string>
+    <string name="trigger_nfc_mode_auto_lock_desc">Se activa automáticamente a la hora programada; acerca una etiqueta registrada para apagar hasta el siguiente bloqueo.</string>
+    <string name="trigger_nfc_auto_lock_time">Hora de autobloqueo</string>
+    <string name="trigger_nfc_section_safety_unlock">DESBLOQUEO DE SEGURIDAD</string>
+    <string name="trigger_nfc_safety_tag_only">Solo etiqueta</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">Se desbloquea automáticamente tras %1$s si no puedes acceder a una etiqueta registrada.</string>
+    <string name="trigger_nfc_safety_tag_only_warning">Permanece activo hasta acercar una etiqueta registrada. Si viajas sin ella, solo Break-Glass o un segundo dispositivo podrán desbloquear Ajustes.</string>
+    <string name="trigger_nfc_lock_settings_title">Bloquear Ajustes mientras esté activo</string>
+    <string name="trigger_nfc_lock_settings_supporting">Impide editar o desactivar perfiles en Ajustes hasta acercar una etiqueta registrada</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">Autobloqueo %1$s (%2$s límite)</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Autobloqueo %1$s (solo etiqueta)</string>
     <string name="trigger_nfc_section_duration">DURACIÓN DE LA SESIÓN</string>
     <string name="trigger_nfc_section_max_uses">USOS MÁXIMOS POR DÍA</string>
     <string name="trigger_nfc_max_uses_unlimited">Sin límite</string>

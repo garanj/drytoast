@@ -2,6 +2,7 @@ package com.garan.drytoast.core.settings
 
 import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.CustomProfile
+import com.garan.drytoast.core.model.DayOfWeek
 import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.GeoTrigger
@@ -97,6 +98,9 @@ object SettingsNormalizer {
                         null
                     }
                 }
+                val canonicalAutoLockDays = DayOfWeek.entries.filterTo(linkedSetOf()) {
+                    it in trigger.nfc.autoLockDays
+                }
                 ProfileTrigger.Nfc(
                     NfcTrigger(
                         tags = normalizedTags,
@@ -108,6 +112,13 @@ object SettingsNormalizer {
                         maxDailyUses = trigger.nfc.maxDailyUses
                             ?.takeIf { it >= NfcTrigger.MIN_DAILY_USES }
                             ?.coerceIn(NfcTrigger.MIN_DAILY_USES, NfcTrigger.MAX_DAILY_USES),
+                        autoLockDays = canonicalAutoLockDays,
+                        autoLockTime = trigger.nfc.autoLockTime,
+                        autoLockSafetyMinutes = trigger.nfc.autoLockSafetyMinutes?.coerceIn(
+                            NfcTrigger.MIN_AUTO_LOCK_SAFETY_MINUTES,
+                            NfcTrigger.MAX_AUTO_LOCK_SAFETY_MINUTES,
+                        ),
+                        lockSettingsWhileActive = trigger.nfc.lockSettingsWhileActive,
                     ),
                 )
             }
@@ -296,6 +307,19 @@ object SettingsNormalizer {
         return map
     }
 
+    fun normalizeNfcAutoLockHandledCycles(cycles: Map<String, String>): Map<String, String> {
+        if (cycles.isEmpty()) return emptyMap()
+        val map = LinkedHashMap<String, String>(cycles.size)
+        for ((rawId, rawCycleKey) in cycles) {
+            val id = rawId.trim()
+            val cycleKey = rawCycleKey.trim()
+            if (id.isNotEmpty() && cycleKey.isNotEmpty()) {
+                map[id] = cycleKey
+            }
+        }
+        return map
+    }
+
     fun normalizeDpcSuspendedPackages(packages: Set<String>): Set<String> {
         if (packages.isEmpty()) return emptySet()
         return packages.asSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
@@ -322,6 +346,7 @@ object SettingsNormalizer {
             savedUrlLists = normalizeUrlLists(raw.savedUrlLists),
             nfcLatches = normalizeNfcLatches(raw.nfcLatches),
             nfcDailyUsage = normalizeNfcDailyUsage(raw.nfcDailyUsage),
+            nfcAutoLockHandledCycles = normalizeNfcAutoLockHandledCycles(raw.nfcAutoLockHandledCycles),
             dpcSuspendedPackages = normalizeDpcSuspendedPackages(raw.dpcSuspendedPackages),
             dpcRestrictedPackages = normalizeDpcSuspendedPackages(raw.dpcRestrictedPackages),
             breakGlassUntilEpochMillis = raw.breakGlassUntilEpochMillis?.takeIf { it > 0L },
@@ -352,7 +377,7 @@ object SettingsNormalizer {
             val map = LinkedHashMap<String, NfcLatchState>()
             for ((triggerId, existingLatch) in nfcLatches) {
                 val nfcSpec = (triggersById[triggerId]?.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
-                val reconciled = existingLatch.reconcileWith(nfcSpec, nowEpochMillis = 0L) ?: continue
+                val reconciled = existingLatch.reconcileWith(nfcSpec, nowEpochMillis = Long.MIN_VALUE) ?: continue
                 map[triggerId] = reconciled
             }
             map

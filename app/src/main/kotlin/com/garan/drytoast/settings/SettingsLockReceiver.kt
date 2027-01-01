@@ -69,6 +69,7 @@ class SettingsLockReceiver internal constructor(
                             val repository = settingsRepositoryOverride
                                 ?: DryToastAppContainer.from(appContext).settingsRepository
                             repository.setSettingsLocked(targetLockState)
+                            ScheduleTransitionNotifier.notifyTransition()
                         }
                         ACTION_DISABLE_HARDENED_MODE -> {
                             val controller = appAccessControllerOverride

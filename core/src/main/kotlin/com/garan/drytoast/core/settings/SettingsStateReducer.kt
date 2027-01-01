@@ -13,6 +13,7 @@ import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.onboarding.StarterProfileLabels
 import com.garan.drytoast.core.onboarding.StarterProfilesFactory
+import com.garan.drytoast.core.port.LocalDayTime
 import com.garan.drytoast.core.port.PackageChangeEvent
 import com.garan.drytoast.core.restrictions.AppRestrictionResolver
 
@@ -57,7 +58,12 @@ object SettingsStateReducer {
      * [DryToastSettings.stagedShadow] as soon as [currentBootCount] advances past
      * [PersistedSettingsState.stagedAtBootCount].
      */
-    fun resolveForRead(state: PersistedSettingsState, currentBootCount: Int?): DryToastSettings {
+    fun resolveForRead(
+        state: PersistedSettingsState,
+        currentBootCount: Int?,
+        now: LocalDayTime? = null,
+        nowEpochMillis: Long = 0L,
+    ): DryToastSettings {
         val raw = state.settings
         val shadow = raw.stagedShadow ?: return raw
         val syncedShadow = SettingsNormalizer.normalizeStagedSnapshot(
@@ -66,7 +72,7 @@ object SettingsStateReducer {
         )
         val recordedBoot = state.stagedAtBootCount
         if (recordedBoot != null && currentBootCount != null && currentBootCount > recordedBoot) {
-            return applyLiveSnapshotToSettings(raw, syncedShadow)
+            return applyLiveSnapshotToSettings(raw, syncedShadow, now, nowEpochMillis)
         }
         return if (raw.hasSameConfigurationAs(syncedShadow)) {
             raw.copy(stagedShadow = null)
@@ -78,12 +84,13 @@ object SettingsStateReducer {
     fun transformGeneralSettings(
         state: PersistedSettingsState,
         currentBootCount: Int?,
+        nowEpochMillis: Long = 0L,
         transform: (GeneralSettings) -> GeneralSettings,
     ): PersistedSettingsState {
-        if (state.settings.isSettingsLocked) return state
-        val promoted = promoteIfBootCountAdvanced(state, currentBootCount)
+        if (state.settings.isEffectivelySettingsLocked(nowEpochMillis)) return state
+        val promoted = promoteIfBootCountAdvanced(state, currentBootCount, now = null, nowEpochMillis = nowEpochMillis)
         var nextRuntimeFlagsSource = promoted.settings.general
-        val afterConfig = mutatePromotedConfiguration(promoted, currentBootCount) { snapshot ->
+        val afterConfig = mutatePromotedConfiguration(promoted, currentBootCount, null, nowEpochMillis) { snapshot ->
             val updated = transform(snapshot.general)
             nextRuntimeFlagsSource = updated
             snapshot.copy(
@@ -107,8 +114,9 @@ object SettingsStateReducer {
     fun transformBaseProfile(
         state: PersistedSettingsState,
         currentBootCount: Int?,
+        nowEpochMillis: Long = 0L,
         transform: (BaseProfileSettings) -> BaseProfileSettings,
-    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { snapshot ->
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount, null, nowEpochMillis) { snapshot ->
         snapshot.copy(baseProfile = transform(snapshot.baseProfile))
     }
 
@@ -206,7 +214,9 @@ object SettingsStateReducer {
         state: PersistedSettingsState,
         currentBootCount: Int?,
         profiles: List<CustomProfile>,
-    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { snapshot ->
+        now: LocalDayTime? = null,
+        nowEpochMillis: Long = 0L,
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount, now, nowEpochMillis) { snapshot ->
         snapshot.copy(customProfiles = profiles)
     }
 
@@ -221,7 +231,9 @@ object SettingsStateReducer {
         state: PersistedSettingsState,
         currentBootCount: Int?,
         labels: StarterProfileLabels = StarterProfileLabels(),
-    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { current ->
+        now: LocalDayTime? = null,
+        nowEpochMillis: Long = 0L,
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount, now, nowEpochMillis) { current ->
         if (current.customProfiles.isNotEmpty() || current.savedTriggers.isNotEmpty()) {
             current
         } else {
@@ -240,7 +252,9 @@ object SettingsStateReducer {
         state: PersistedSettingsState,
         currentBootCount: Int?,
         profile: CustomProfile,
-    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { current ->
+        now: LocalDayTime? = null,
+        nowEpochMillis: Long = 0L,
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount, now, nowEpochMillis) { current ->
         val trimmedId = profile.id.trim()
         val existingIndex = current.customProfiles.indexOfFirst { it.id.trim() == trimmedId }
         val updated = if (existingIndex >= 0) {
@@ -255,8 +269,10 @@ object SettingsStateReducer {
         state: PersistedSettingsState,
         currentBootCount: Int?,
         profileId: String,
+        now: LocalDayTime? = null,
+        nowEpochMillis: Long = 0L,
         transform: (CustomProfile) -> CustomProfile,
-    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { current ->
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount, now, nowEpochMillis) { current ->
         val trimmedId = profileId.trim()
         val existingIndex = current.customProfiles.indexOfFirst { it.id.trim() == trimmedId }
         if (existingIndex < 0) {
@@ -277,7 +293,9 @@ object SettingsStateReducer {
         state: PersistedSettingsState,
         currentBootCount: Int?,
         profileId: String,
-    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { current ->
+        now: LocalDayTime? = null,
+        nowEpochMillis: Long = 0L,
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount, now, nowEpochMillis) { current ->
         val trimmedId = profileId.trim()
         current.copy(customProfiles = current.customProfiles.filter { it.id.trim() != trimmedId })
     }
@@ -286,7 +304,9 @@ object SettingsStateReducer {
         state: PersistedSettingsState,
         currentBootCount: Int?,
         trigger: SavedTrigger,
-    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { current ->
+        now: LocalDayTime? = null,
+        nowEpochMillis: Long = 0L,
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount, now, nowEpochMillis) { current ->
         val trimmedId = trigger.id.trim()
         val existingIndex = current.savedTriggers.indexOfFirst { it.id.trim() == trimmedId }
         val updated = if (existingIndex >= 0) {
@@ -301,7 +321,9 @@ object SettingsStateReducer {
         state: PersistedSettingsState,
         currentBootCount: Int?,
         triggerId: String,
-    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { current ->
+        now: LocalDayTime? = null,
+        nowEpochMillis: Long = 0L,
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount, now, nowEpochMillis) { current ->
         val trimmedId = triggerId.trim()
         val updatedTriggers = current.savedTriggers.filter { it.id.trim() != trimmedId }
         val updatedProfiles = current.customProfiles.map { profile ->
@@ -321,7 +343,8 @@ object SettingsStateReducer {
         state: PersistedSettingsState,
         currentBootCount: Int?,
         list: SavedUrlList,
-    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { current ->
+        nowEpochMillis: Long = 0L,
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount, null, nowEpochMillis) { current ->
         val trimmedId = list.id.trim()
         val existingIndex = current.savedUrlLists.indexOfFirst { it.id.trim() == trimmedId }
         val updated = if (existingIndex >= 0) {
@@ -340,7 +363,8 @@ object SettingsStateReducer {
         state: PersistedSettingsState,
         currentBootCount: Int?,
         urlListId: String,
-    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount) { current ->
+        nowEpochMillis: Long = 0L,
+    ): PersistedSettingsState = mutateConfiguration(state, currentBootCount, null, nowEpochMillis) { current ->
         val trimmedId = urlListId.trim()
         val updatedLists = current.savedUrlLists.filter { it.id.trim() != trimmedId }
         val updatedBase = current.baseProfile.copy(
@@ -371,9 +395,10 @@ object SettingsStateReducer {
         state: PersistedSettingsState,
         currentBootCount: Int?,
         keys: Set<ComponentKey>,
+        nowEpochMillis: Long = 0L,
     ): PersistedSettingsState {
-        if (keys.isEmpty() || state.settings.isSettingsLocked) return state
-        val promotedState = promoteIfBootCountAdvanced(state, currentBootCount)
+        if (keys.isEmpty() || state.settings.isEffectivelySettingsLocked(nowEpochMillis)) return state
+        val promotedState = promoteIfBootCountAdvanced(state, currentBootCount, null, nowEpochMillis)
         val wasBootPromoted = promotedState != state
         val current = promotedState.settings
 
@@ -422,16 +447,25 @@ object SettingsStateReducer {
         }
     }
 
-    fun discardPendingChanges(state: PersistedSettingsState): PersistedSettingsState {
-        if (state.settings.isSettingsLocked) return state
+    fun discardPendingChanges(state: PersistedSettingsState, nowEpochMillis: Long = 0L): PersistedSettingsState {
+        if (state.settings.isEffectivelySettingsLocked(nowEpochMillis)) return state
         if (state.settings.stagedShadow == null && state.stagedAtBootCount == null) return state
+        val liveIds = state.settings.savedTriggers.mapTo(HashSet()) { it.id }
+        val prunedCycles = state.settings.nfcAutoLockHandledCycles.filterKeys { it in liveIds }
         return PersistedSettingsState(
-            settings = state.settings.copy(stagedShadow = null),
+            settings = state.settings.copy(
+                stagedShadow = null,
+                nfcAutoLockHandledCycles = prunedCycles,
+            ),
             stagedAtBootCount = null,
         )
     }
 
-    fun promotePendingSettingsOnBoot(state: PersistedSettingsState): Pair<PersistedSettingsState, Boolean> {
+    fun promotePendingSettingsOnBoot(
+        state: PersistedSettingsState,
+        now: LocalDayTime? = null,
+        nowEpochMillis: Long = 0L,
+    ): Pair<PersistedSettingsState, Boolean> {
         val shadow = state.settings.stagedShadow
         if (shadow == null) {
             val cleaned = if (state.stagedAtBootCount != null) state.copy(stagedAtBootCount = null) else state
@@ -442,14 +476,15 @@ object SettingsStateReducer {
             runtimeGeneralSource = state.settings.general,
         )
         return PersistedSettingsState(
-            settings = applyLiveSnapshotToSettings(state.settings, normalizedShadow),
+            settings = applyLiveSnapshotToSettings(state.settings, normalizedShadow, now, nowEpochMillis),
             stagedAtBootCount = null,
         ) to true
     }
 
     fun setSettingsLocked(state: PersistedSettingsState, locked: Boolean): PersistedSettingsState {
-        if (state.settings.isSettingsLocked == locked) return state
-        return state.copy(settings = state.settings.copy(isSettingsLocked = locked))
+        val updatedSettings = SettingsAutoLockSupport.applySetSettingsLocked(state.settings, locked)
+        if (updatedSettings == state.settings) return state
+        return state.copy(settings = updatedSettings)
     }
 
     fun updateDpcSuspendedPackages(state: PersistedSettingsState, packages: Set<String>): PersistedSettingsState {
@@ -482,6 +517,7 @@ object SettingsStateReducer {
         state: PersistedSettingsState,
         latches: Map<String, NfcLatchState>,
         dailyUsage: Map<String, NfcDailyUsage>?,
+        autoLockHandledCycles: Map<String, String>? = null,
     ): PersistedSettingsState {
         val normalizedLatches = SettingsNormalizer.normalizeNfcLatches(latches)
         val normalizedUsage = if (dailyUsage != null) {
@@ -489,8 +525,14 @@ object SettingsStateReducer {
         } else {
             state.settings.nfcDailyUsage
         }
+        val normalizedCycles = if (autoLockHandledCycles != null) {
+            SettingsNormalizer.normalizeNfcAutoLockHandledCycles(autoLockHandledCycles)
+        } else {
+            state.settings.nfcAutoLockHandledCycles
+        }
         if (state.settings.nfcLatches == normalizedLatches &&
-            state.settings.nfcDailyUsage == normalizedUsage
+            state.settings.nfcDailyUsage == normalizedUsage &&
+            state.settings.nfcAutoLockHandledCycles == normalizedCycles
         ) {
             return state
         }
@@ -498,6 +540,7 @@ object SettingsStateReducer {
             settings = state.settings.copy(
                 nfcLatches = normalizedLatches,
                 nfcDailyUsage = normalizedUsage,
+                nfcAutoLockHandledCycles = normalizedCycles,
             ),
         )
     }
@@ -512,10 +555,12 @@ object SettingsStateReducer {
         state: PersistedSettingsState,
         currentBootCount: Int?,
         snapshot: StagedSettingsSnapshot,
+        now: LocalDayTime? = null,
+        nowEpochMillis: Long = 0L,
     ): Pair<PersistedSettingsState, Boolean> {
-        if (state.settings.isSettingsLocked) return state to false
-        val promoted = promoteIfBootCountAdvanced(state, currentBootCount)
-        val afterConfig = mutatePromotedConfiguration(promoted, currentBootCount) { current ->
+        if (state.settings.isEffectivelySettingsLocked(nowEpochMillis)) return state to false
+        val promoted = promoteIfBootCountAdvanced(state, currentBootCount, now, nowEpochMillis)
+        val afterConfig = mutatePromotedConfiguration(promoted, currentBootCount, now, nowEpochMillis) { current ->
             snapshot.copy(
                 general = snapshot.general.withRuntimeFlagsFrom(current.general),
             )
@@ -532,6 +577,8 @@ object SettingsStateReducer {
     private fun promoteIfBootCountAdvanced(
         state: PersistedSettingsState,
         currentBootCount: Int?,
+        now: LocalDayTime? = null,
+        nowEpochMillis: Long = 0L,
     ): PersistedSettingsState {
         val shadow = state.settings.stagedShadow ?: return state
         val recordedBoot = state.stagedAtBootCount
@@ -541,7 +588,7 @@ object SettingsStateReducer {
                 runtimeGeneralSource = state.settings.general,
             )
             return PersistedSettingsState(
-                settings = applyLiveSnapshotToSettings(state.settings, normalizedShadow),
+                settings = applyLiveSnapshotToSettings(state.settings, normalizedShadow, now, nowEpochMillis),
                 stagedAtBootCount = null,
             )
         }
@@ -551,33 +598,42 @@ object SettingsStateReducer {
     private fun mutateConfiguration(
         state: PersistedSettingsState,
         currentBootCount: Int?,
+        now: LocalDayTime? = null,
+        nowEpochMillis: Long = 0L,
         transform: (StagedSettingsSnapshot) -> StagedSettingsSnapshot,
     ): PersistedSettingsState {
-        if (state.settings.isSettingsLocked) return state
-        val promoted = promoteIfBootCountAdvanced(state, currentBootCount)
-        return mutatePromotedConfiguration(promoted, currentBootCount, transform)
+        if (state.settings.isEffectivelySettingsLocked(nowEpochMillis)) return state
+        val promoted = promoteIfBootCountAdvanced(state, currentBootCount, now, nowEpochMillis)
+        return mutatePromotedConfiguration(promoted, currentBootCount, now, nowEpochMillis, transform)
     }
 
     private fun mutatePromotedConfiguration(
         promotedState: PersistedSettingsState,
         currentBootCount: Int?,
+        now: LocalDayTime? = null,
+        nowEpochMillis: Long = 0L,
         transform: (StagedSettingsSnapshot) -> StagedSettingsSnapshot,
     ): PersistedSettingsState {
         val current = promotedState.settings
         if (!current.general.requireRebootForSettingsChange) {
             val updatedSnapshot = transform(current.toStagedSnapshot())
             return PersistedSettingsState(
-                settings = applyLiveSnapshotToSettings(current, updatedSnapshot),
+                settings = applyLiveSnapshotToSettings(current, updatedSnapshot, now, nowEpochMillis),
                 stagedAtBootCount = null,
             )
         }
+        val previousEditable = current.editableSnapshot
         val updatedShadow = SettingsNormalizer.normalizeStagedSnapshot(
-            snapshot = transform(current.editableSnapshot),
+            snapshot = transform(previousEditable),
             runtimeGeneralSource = current.general,
         )
         return if (current.hasSameConfigurationAs(updatedShadow)) {
+            val liveIds = current.savedTriggers.mapTo(HashSet()) { it.id }
             PersistedSettingsState(
-                settings = current.copy(stagedShadow = null),
+                settings = current.copy(
+                    stagedShadow = null,
+                    nfcAutoLockHandledCycles = current.nfcAutoLockHandledCycles.filterKeys { it in liveIds },
+                ),
                 stagedAtBootCount = null,
             )
         } else {
@@ -586,8 +642,19 @@ object SettingsStateReducer {
             } else {
                 promotedState.stagedAtBootCount ?: currentBootCount
             }
+            val preArmedCycles = SettingsAutoLockSupport.preArmEditedAutoLockCycles(
+                previousSnapshot = previousEditable,
+                nextSnapshot = updatedShadow,
+                existingHandledCycles = current.nfcAutoLockHandledCycles,
+                retainedTriggers = current.savedTriggers + updatedShadow.savedTriggers,
+                now = now,
+                nowEpochMillis = nowEpochMillis,
+            )
             PersistedSettingsState(
-                settings = current.copy(stagedShadow = updatedShadow),
+                settings = current.copy(
+                    stagedShadow = updatedShadow,
+                    nfcAutoLockHandledCycles = preArmedCycles,
+                ),
                 stagedAtBootCount = nextBootCount,
             )
         }
@@ -596,6 +663,8 @@ object SettingsStateReducer {
     private fun applyLiveSnapshotToSettings(
         current: DryToastSettings,
         updated: StagedSettingsSnapshot,
+        now: LocalDayTime? = null,
+        nowEpochMillis: Long = 0L,
     ): DryToastSettings {
         val normalizedGeneral = SettingsNormalizer.normalizeGeneral(updated.general)
             .withRuntimeFlagsFrom(current.general)
@@ -609,14 +678,30 @@ object SettingsStateReducer {
             nfcDailyUsage = current.nfcDailyUsage,
             savedTriggers = migratedTriggers,
         )
-        return current.copy(
+        val nextSnapshot = StagedSettingsSnapshot(
             general = normalizedGeneral,
             baseProfile = SettingsNormalizer.normalizeBaseProfile(updated.baseProfile),
             customProfiles = migratedProfiles,
             savedTriggers = migratedTriggers,
             savedUrlLists = SettingsNormalizer.normalizeUrlLists(updated.savedUrlLists),
+        )
+        val preArmedCycles = SettingsAutoLockSupport.preArmEditedAutoLockCycles(
+            previousSnapshot = current.toStagedSnapshot(),
+            nextSnapshot = nextSnapshot,
+            existingHandledCycles = current.nfcAutoLockHandledCycles,
+            retainedTriggers = migratedTriggers,
+            now = now,
+            nowEpochMillis = nowEpochMillis,
+        )
+        return current.copy(
+            general = nextSnapshot.general,
+            baseProfile = nextSnapshot.baseProfile,
+            customProfiles = nextSnapshot.customProfiles,
+            savedTriggers = nextSnapshot.savedTriggers,
+            savedUrlLists = nextSnapshot.savedUrlLists,
             nfcLatches = reconciledLatches,
             nfcDailyUsage = prunedUsage,
+            nfcAutoLockHandledCycles = preArmedCycles,
             stagedShadow = null,
         )
     }

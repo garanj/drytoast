@@ -186,7 +186,9 @@ class ConfigBackupCodecTest {
         assertThat(root.containsKey("crypto")).isFalse()
 
         val decoded = fastCodec.decode(encoded)
-        assertThat(decoded).isEqualTo(ConfigImportResult.Success(original, sourceVersion = 2))
+        assertThat(decoded).isEqualTo(
+            ConfigImportResult.Success(original, sourceVersion = ConfigBackupCodec.CURRENT_VERSION),
+        )
     }
 
     @Test
@@ -326,7 +328,7 @@ class ConfigBackupCodecTest {
             ConfigImportError.UNSUPPORTED_VERSION,
         )
         assertError(
-            fastCodec.decode("""{"format": "drytoast-config", "version": 3, "encrypted": false, "config": {}}"""),
+            fastCodec.decode("""{"format": "drytoast-config", "version": 4, "encrypted": false, "config": {}}"""),
             ConfigImportError.UNSUPPORTED_VERSION,
         )
     }
@@ -942,13 +944,70 @@ class ConfigBackupCodecTest {
 
         val plainEncoded = fastCodec.encode(snapshot, passphrase = null)
         val plainDecoded = fastCodec.decode(plainEncoded) as ConfigImportResult.Success
-        assertThat(plainDecoded.sourceVersion).isEqualTo(2)
+        assertThat(plainDecoded.sourceVersion).isEqualTo(ConfigBackupCodec.CURRENT_VERSION)
         assertThat(plainDecoded.snapshot).isEqualTo(snapshot)
 
         val encEncoded = fastCodec.encode(snapshot, passphrase = "v2-passphrase")
         val encDecoded = fastCodec.decode(encEncoded, passphrase = "v2-passphrase") as ConfigImportResult.Success
-        assertThat(encDecoded.sourceVersion).isEqualTo(2)
+        assertThat(encDecoded.sourceVersion).isEqualTo(ConfigBackupCodec.CURRENT_VERSION)
         assertThat(encDecoded.snapshot).isEqualTo(snapshot)
+    }
+
+    @Test
+    fun `v3 AUTO_LOCK NFC trigger round-trips tag-only and timed safety settings and rejects invalid safety bounds`() {
+        val t1 = com.garan.drytoast.core.model.SavedTrigger(
+            id = "t-auto-tagonly",
+            name = "Fridge Auto",
+            trigger = com.garan.drytoast.core.model.ProfileTrigger.Nfc(
+                com.garan.drytoast.core.model.NfcTrigger(
+                    tags = listOf(com.garan.drytoast.core.model.NfcTagEntry("04:A2:3F:8B", "Fridge")),
+                    mode = com.garan.drytoast.core.model.NfcTriggerMode.AUTO_LOCK,
+                    autoLockDays = setOf(
+                        com.garan.drytoast.core.model.DayOfWeek.MONDAY,
+                        com.garan.drytoast.core.model.DayOfWeek.FRIDAY,
+                    ),
+                    autoLockTime = com.garan.drytoast.core.model.TimeOfDay(21, 45),
+                    autoLockSafetyMinutes = null,
+                    lockSettingsWhileActive = true,
+                ),
+            ),
+        )
+        val t2 = com.garan.drytoast.core.model.SavedTrigger(
+            id = "t-auto-8h",
+            name = "Desk Auto",
+            trigger = com.garan.drytoast.core.model.ProfileTrigger.Nfc(
+                com.garan.drytoast.core.model.NfcTrigger(
+                    tags = listOf(com.garan.drytoast.core.model.NfcTagEntry("04:B1:22:99", "Desk")),
+                    mode = com.garan.drytoast.core.model.NfcTriggerMode.AUTO_LOCK,
+                    autoLockSafetyMinutes = 480,
+                    lockSettingsWhileActive = false,
+                ),
+            ),
+        )
+        val validProfile = com.garan.drytoast.core.model.CustomProfile(
+            id = "p-night",
+            name = "Night",
+            enabled = true,
+            trigger = null,
+            activationRules = listOf(com.garan.drytoast.core.model.TriggerRule(listOf("t-auto-tagonly"))),
+        )
+        val snap = StagedSettingsSnapshot(
+            customProfiles = listOf(validProfile),
+            savedTriggers = listOf(t1, t2),
+        )
+        val encoded = fastCodec.encode(snap, passphrase = "v3-auto-lock")
+        val decoded = fastCodec.decode(encoded, passphrase = "v3-auto-lock") as ConfigImportResult.Success
+        assertThat(decoded.sourceVersion).isEqualTo(3)
+        assertThat(decoded.snapshot).isEqualTo(snap)
+
+        // Out-of-bounds autoLockSafetyMinutes (15m < 60m min) must be rejected with INVALID_CONFIG_VALUES
+        val tamperedPlain = fastCodec.encode(
+            snap,
+        ).replace("\"autoLockSafetyMinutes\": 480", "\"autoLockSafetyMinutes\": 15")
+        assertError(
+            fastCodec.decode(tamperedPlain),
+            ConfigImportError.INVALID_CONFIG_VALUES,
+        )
     }
 
     @Test

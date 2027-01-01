@@ -517,6 +517,17 @@
     <string name="trigger_nfc_mode_timed">Timed session</string>
     <string name="trigger_nfc_mode_toggle_desc">Tap a registered tag to latch this trigger ON; tap again to turn OFF.</string>
     <string name="trigger_nfc_mode_timed_desc">Tap a registered tag to activate for the selected duration, or tap again early to turn OFF.</string>
+    <string name="trigger_nfc_mode_auto_lock">Auto-lock</string>
+    <string name="trigger_nfc_mode_auto_lock_desc">Automatically latches ON at the scheduled time; tap a registered tag to turn OFF until the next scheduled lock.</string>
+    <string name="trigger_nfc_auto_lock_time">Auto-lock time</string>
+    <string name="trigger_nfc_section_safety_unlock">SAFETY AUTO-UNLOCK</string>
+    <string name="trigger_nfc_safety_tag_only">Tag only</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">Automatically unlocks after %1$s if you cannot reach a registered tag.</string>
+    <string name="trigger_nfc_safety_tag_only_warning">Stays locked until a registered tag is tapped. If left behind while traveling, only Break-Glass or a second device can unlock Settings.</string>
+    <string name="trigger_nfc_lock_settings_title">Lock Settings while active</string>
+    <string name="trigger_nfc_lock_settings_supporting">Prevents editing or disabling profiles in Settings until a registered tag is tapped</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">Auto-lock %1$s (%2$s safety)</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Auto-lock %1$s (tag only)</string>
     <string name="trigger_nfc_section_duration">SESSION DURATION</string>
     <string name="trigger_nfc_section_max_uses">MAXIMUM USES PER DAY</string>
     <string name="trigger_nfc_max_uses_unlimited">Unlimited</string>

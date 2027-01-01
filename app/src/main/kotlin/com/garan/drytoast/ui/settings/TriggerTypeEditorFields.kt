@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
 import com.garan.drytoast.core.model.CoordinateParseResult
+import com.garan.drytoast.core.model.DayOfWeek
 import com.garan.drytoast.core.model.GeoTrigger
 import com.garan.drytoast.core.model.GeoTriggerMode
 import com.garan.drytoast.core.model.LocationFix
@@ -43,6 +44,7 @@ import com.garan.drytoast.core.model.NfcTagEntry
 import com.garan.drytoast.core.model.NfcTagRegistrationResult
 import com.garan.drytoast.core.model.NfcTrigger
 import com.garan.drytoast.core.model.NfcTriggerMode
+import com.garan.drytoast.core.model.TimeOfDay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -247,6 +249,14 @@ internal fun NfcEditorFields(
     onNfcDurationMinutesChange: (Int) -> Unit,
     nfcMaxDailyUses: Int?,
     onNfcMaxDailyUsesChange: (Int?) -> Unit,
+    nfcAutoLockDays: Set<DayOfWeek>,
+    onNfcAutoLockDaysChange: (Set<DayOfWeek>) -> Unit,
+    nfcAutoLockTime: TimeOfDay,
+    onEditNfcAutoLockTimeClick: () -> Unit,
+    nfcAutoLockSafetyMinutes: Int?,
+    onNfcAutoLockSafetyMinutesChange: (Int?) -> Unit,
+    nfcLockSettingsWhileActive: Boolean,
+    onNfcLockSettingsWhileActiveChange: (Boolean) -> Unit,
     nfcTags: List<NfcTagEntry>,
     onTagLabelChange: (uid: String, label: String) -> Unit,
     onRemoveTag: (uid: String) -> Unit,
@@ -262,25 +272,10 @@ internal fun NfcEditorFields(
 
     Spacer(modifier = Modifier.height(8.dp))
 
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        SegmentedButton(
-            selected = nfcMode == NfcTriggerMode.TOGGLE_ON_TAP,
-            onClick = { onNfcModeChange(NfcTriggerMode.TOGGLE_ON_TAP) },
-            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-            modifier = Modifier.testTag(ProfilesTestTags.TRIGGER_EDITOR_NFC_MODE_TOGGLE),
-        ) {
-            Text(stringResource(R.string.trigger_nfc_mode_toggle))
-        }
-
-        SegmentedButton(
-            selected = nfcMode == NfcTriggerMode.TIMED_SESSION,
-            onClick = { onNfcModeChange(NfcTriggerMode.TIMED_SESSION) },
-            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-            modifier = Modifier.testTag(ProfilesTestTags.TRIGGER_EDITOR_NFC_MODE_TIMED),
-        ) {
-            Text(stringResource(R.string.trigger_nfc_mode_timed))
-        }
-    }
+    NfcActivationModeSelector(
+        nfcMode = nfcMode,
+        onNfcModeChange = onNfcModeChange,
+    )
 
     Spacer(modifier = Modifier.height(6.dp))
 
@@ -289,6 +284,7 @@ internal fun NfcEditorFields(
             when (nfcMode) {
                 NfcTriggerMode.TOGGLE_ON_TAP -> R.string.trigger_nfc_mode_toggle_desc
                 NfcTriggerMode.TIMED_SESSION -> R.string.trigger_nfc_mode_timed_desc
+                NfcTriggerMode.AUTO_LOCK -> R.string.trigger_nfc_mode_auto_lock_desc
             },
         ),
         style = MaterialTheme.typography.bodySmall,
@@ -433,7 +429,21 @@ internal fun NfcEditorFields(
             ),
             modifier = Modifier.fillMaxWidth(),
         )
+    } else if (nfcMode == NfcTriggerMode.AUTO_LOCK) {
+        NfcAutoLockEditorFields(
+            autoLockDays = nfcAutoLockDays,
+            onAutoLockDaysChange = onNfcAutoLockDaysChange,
+            autoLockTime = nfcAutoLockTime,
+            onEditAutoLockTimeClick = onEditNfcAutoLockTimeClick,
+            autoLockSafetyMinutes = nfcAutoLockSafetyMinutes,
+            onAutoLockSafetyMinutesChange = onNfcAutoLockSafetyMinutesChange,
+        )
     }
+
+    NfcLockSettingsWhileActiveRow(
+        checked = nfcLockSettingsWhileActive,
+        onCheckedChange = onNfcLockSettingsWhileActiveChange,
+    )
 
     Spacer(modifier = Modifier.height(16.dp))
 

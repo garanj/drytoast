@@ -28,6 +28,7 @@ data class DryToastSettings(
     val savedUrlLists: List<SavedUrlList> = emptyList(),
     val nfcLatches: Map<String, NfcLatchState> = emptyMap(),
     val nfcDailyUsage: Map<String, NfcDailyUsage> = emptyMap(),
+    val nfcAutoLockHandledCycles: Map<String, String> = emptyMap(),
     val stagedShadow: StagedSettingsSnapshot? = null,
     val isSettingsLocked: Boolean = false,
     val dpcSuspendedPackages: Set<String> = emptySet(),
@@ -55,6 +56,38 @@ data class DryToastSettings(
     }
     val savedTriggersById: Map<String, SavedTrigger> =
         savedTriggers.associateBy { it.id }
+
+    /**
+     * Returns `true` when at least one currently active, enabled profile is latched by a tag trigger
+     * configured with [NfcTrigger.lockSettingsWhileActive] (unless Break-Glass is active or
+     * [NfcLatchState.settingsLockCleared] was set via Website TOTP / ADB unlock).
+     */
+    fun hasActiveLatchSettingsLock(nowEpochMillis: Long = 0L): Boolean {
+        if (nfcLatches.isEmpty()) return false
+        if (nowEpochMillis > 0L && isBreakGlassActive(nowEpochMillis)) return false
+        val evalNow = if (nowEpochMillis > 0L) nowEpochMillis else Long.MIN_VALUE
+        return nfcLatches.any { (triggerId, latch) ->
+            if (latch.settingsLockCleared || !latch.isEnforcingProfile) return@any false
+            val nfc = (savedTriggersById[triggerId]?.trigger as? ProfileTrigger.Nfc)?.nfc ?: return@any false
+            if (!nfc.lockSettingsWhileActive) return@any false
+            val reconciled = latch.reconcileWith(nfc, evalNow) ?: return@any false
+            if (nowEpochMillis > 0L && !reconciled.isActiveAt(nowEpochMillis)) return@any false
+            customProfiles.any { profile ->
+                profile.enabled &&
+                    (
+                        triggerId in profile.referencedTriggerIds ||
+                            (profile.activationRules.isEmpty() && triggerId == "trigger-${profile.id}")
+                        )
+            }
+        }
+    }
+
+    /**
+     * Unified Settings Lock check combining permanent [isSettingsLocked] and derived
+     * [hasActiveLatchSettingsLock].
+     */
+    fun isEffectivelySettingsLocked(nowEpochMillis: Long = 0L): Boolean =
+        isSettingsLocked || hasActiveLatchSettingsLock(nowEpochMillis)
 
     /**
      * Extracts the active live configuration as a [StagedSettingsSnapshot].

@@ -30,6 +30,9 @@ object ProfilesTestTags {
     const val TRIGGER_EDITOR_TYPE_NFC = "trigger_editor_type_nfc"
     const val TRIGGER_EDITOR_NFC_MODE_TOGGLE = "trigger_editor_nfc_mode_toggle"
     const val TRIGGER_EDITOR_NFC_MODE_TIMED = "trigger_editor_nfc_mode_timed"
+    const val TRIGGER_EDITOR_NFC_MODE_AUTO_LOCK = "trigger_editor_nfc_mode_auto_lock"
+    const val TRIGGER_EDITOR_NFC_AUTO_LOCK_TIME = "trigger_editor_nfc_auto_lock_time"
+    const val TRIGGER_EDITOR_NFC_LOCK_SETTINGS_WHILE_ACTIVE = "trigger_editor_nfc_lock_settings_while_active"
     const val TRIGGER_EDITOR_NFC_MAX_USES_VALUE = "trigger_editor_nfc_max_uses_value"
     const val TRIGGER_EDITOR_NFC_MAX_USES_DECREMENT = "trigger_editor_nfc_max_uses_decrement"
     const val TRIGGER_EDITOR_NFC_MAX_USES_INCREMENT = "trigger_editor_nfc_max_uses_increment"
@@ -76,6 +79,9 @@ object ProfilesTestTags {
     fun triggerEditorScheduleDayStart(day: DayOfWeek): String = "trigger_editor_schedule_day_start_${day.name}"
     fun triggerEditorScheduleDayEnd(day: DayOfWeek): String = "trigger_editor_schedule_day_end_${day.name}"
     fun triggerEditorNfcDuration(minutes: Int): String = "trigger_editor_nfc_duration_$minutes"
+    fun triggerEditorNfcAutoLockDay(day: DayOfWeek): String = "trigger_editor_nfc_auto_lock_day_${day.name}"
+    fun triggerEditorNfcAutoLockSafety(minutes: Int?): String =
+        "trigger_editor_nfc_auto_lock_safety_${minutes?.toString() ?: "tag_only"}"
     fun triggerEditorNfcTagLabel(uid: String): String = "trigger_editor_nfc_tag_label_${NfcTagEntry.normalizeUid(uid)}"
     fun triggerEditorNfcTagRemove(uid: String): String =
         "trigger_editor_nfc_tag_remove_${NfcTagEntry.normalizeUid(uid)}"

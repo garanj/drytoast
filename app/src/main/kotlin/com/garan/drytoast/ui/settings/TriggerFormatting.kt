@@ -113,6 +113,18 @@ internal fun formatNfcSummary(nfc: NfcTrigger, resources: Resources? = null): St
                     ?: "Timed session ($durationText)"
             }
         }
+        NfcTriggerMode.AUTO_LOCK -> {
+            val timeText = nfc.autoLockTime.formatted()
+            val safetyMinutes = nfc.autoLockSafetyMinutes
+            if (safetyMinutes != null) {
+                val safetyText = NfcTrigger.formatDuration(safetyMinutes)
+                resources?.getString(R.string.trigger_summary_nfc_auto_lock_safety_format, timeText, safetyText)
+                    ?: "Auto-lock $timeText ($safetyText safety)"
+            } else {
+                resources?.getString(R.string.trigger_summary_nfc_auto_lock_tag_only_format, timeText)
+                    ?: "Auto-lock $timeText (tag only)"
+            }
+        }
     }
     return when {
         nfc.tags.isEmpty() ->

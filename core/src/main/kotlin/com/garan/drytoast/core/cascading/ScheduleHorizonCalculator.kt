@@ -2,6 +2,7 @@ package com.garan.drytoast.core.cascading
 
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.DayOfWeek
+import com.garan.drytoast.core.model.NfcTriggerMode
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.ScheduleTrigger
@@ -123,19 +124,31 @@ class ScheduleHorizonCalculator {
             if (!profile.enabled) continue
             val resolvedTriggers = profile.resolvedTriggers(savedTriggersById)
             for (trigger in resolvedTriggers) {
-                val scheduleTrigger = trigger as? ProfileTrigger.Schedule ?: continue
-                val schedule = scheduleTrigger.schedule
-                val dailyWindows = schedule.dailyWindows
-                if (dailyWindows.isEmpty()) continue
+                when (trigger) {
+                    is ProfileTrigger.Schedule -> {
+                        val schedule = trigger.schedule
+                        val dailyWindows = schedule.dailyWindows
+                        if (dailyWindows.isEmpty()) continue
 
-                for ((day, window) in dailyWindows) {
-                    if (isGenuineStateTransition(schedule, day, window.startTime)) {
-                        block(day, window.startTime)
+                        for ((day, window) in dailyWindows) {
+                            if (isGenuineStateTransition(schedule, day, window.startTime)) {
+                                block(day, window.startTime)
+                            }
+                            val endDay = if (window.spansToNextDay) day.nextDay() else day
+                            if (isGenuineStateTransition(schedule, endDay, window.endTime)) {
+                                block(endDay, window.endTime)
+                            }
+                        }
                     }
-                    val endDay = if (window.spansToNextDay) day.nextDay() else day
-                    if (isGenuineStateTransition(schedule, endDay, window.endTime)) {
-                        block(endDay, window.endTime)
+                    is ProfileTrigger.Nfc -> {
+                        val nfc = trigger.nfc
+                        if (nfc.mode == NfcTriggerMode.AUTO_LOCK && nfc.tags.isNotEmpty()) {
+                            for (day in nfc.autoLockDays) {
+                                block(day, nfc.autoLockTime)
+                            }
+                        }
                     }
+                    is ProfileTrigger.Geo -> Unit
                 }
             }
         }

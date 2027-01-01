@@ -48,6 +48,7 @@ import com.garan.drytoast.R
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.LocationFix
 import com.garan.drytoast.core.model.NfcTagRegistrationResult
+import com.garan.drytoast.core.model.ProfileCapability
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.port.HapticEngine
@@ -164,7 +165,7 @@ fun ProfilesScreen(
     val triggerPendingDeletion = triggerPendingDeletionId?.let { id -> savedTriggersById[id] }
 
     fun checkPermissionsForTriggers(triggers: List<ProfileTrigger>) {
-        if (triggers.any { it is ProfileTrigger.Schedule } && !canScheduleExactAlarms()) {
+        if (triggers.any { ProfileCapability.EXACT_ALARM in it.requiredCapabilities } && !canScheduleExactAlarms()) {
             showExactAlarmPermissionSheet = true
         }
         if (triggers.any { it is ProfileTrigger.Geo }) {

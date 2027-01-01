@@ -1,5 +1,6 @@
 package com.garan.drytoast.core.runtime
 
+import com.garan.drytoast.core.cascading.AutoLockCycleEvaluator
 import com.garan.drytoast.core.cascading.CascadingResolutionEngine
 import com.garan.drytoast.core.cascading.NfcTapOutcome
 import com.garan.drytoast.core.cascading.ResolvedWorkingSet
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.ZoneId
 import kotlin.random.Random
 
 /**
@@ -69,6 +71,8 @@ class ProfileRuntimeCoordinator(
     private val cascadingEngine: CascadingResolutionEngine = CascadingResolutionEngine(),
     private val random: Random = Random.Default,
     private val isScreenInteractiveProvider: () -> Boolean = { true },
+    private val hasNfcHardwareProvider: () -> Boolean = { true },
+    private val zoneIdProvider: () -> ZoneId = ZoneId::systemDefault,
 ) {
     private val mutex = Mutex()
     private var hadScheduledScreenOffGuardedLeaseAlarm: Boolean = false
@@ -91,6 +95,9 @@ class ProfileRuntimeCoordinator(
     @Volatile
     private var currentNfcDailyUsage: Map<String, NfcDailyUsage> = emptyMap()
 
+    @Volatile
+    private var currentAutoLockHandledCycles: Map<String, String> = emptyMap()
+
     private val _latestSnapshot = MutableStateFlow<ProfileRuntimeSnapshot?>(null)
     val latestSnapshot: StateFlow<ProfileRuntimeSnapshot?> = _latestSnapshot.asStateFlow()
 
@@ -101,16 +108,23 @@ class ProfileRuntimeCoordinator(
         settings: DryToastSettings,
         loadedCandidateComponents: Collection<ComponentKey> = emptyList(),
     ): ProfileRuntimeSnapshot {
+        val preEpoch = lockEpoch
         if (hasEnabledGeoProfiles(settings) && locationSource?.currentLocation?.value == null) {
             locationSource?.refreshLocation()
         }
         return mutex.withLock {
             try {
-                currentNfcLatches = settings.nfcLatches
-                currentNfcDailyUsage = settings.nfcDailyUsage
-                lastSettings = settings
+                val effective = if (lockEpoch != preEpoch && settingsRepository != null) {
+                    settingsRepository.getSettings()
+                } else {
+                    settings
+                }
+                currentNfcLatches = effective.nfcLatches
+                currentNfcDailyUsage = effective.nfcDailyUsage
+                currentAutoLockHandledCycles = effective.nfcAutoLockHandledCycles
+                lastSettings = effective
                 val snapshot = reconcileLocked(
-                    settings = settings,
+                    settings = effective,
                     loadedCandidateComponents = loadedCandidateComponents,
                     fromRepositorySnapshot = settingsRepository != null,
                 )
@@ -167,9 +181,11 @@ class ProfileRuntimeCoordinator(
                 if (settingsOverride == null) {
                     currentNfcLatches = effectiveInput.nfcLatches
                     currentNfcDailyUsage = effectiveInput.nfcDailyUsage
+                    currentAutoLockHandledCycles = effectiveInput.nfcAutoLockHandledCycles
                 } else if (!preserveInMemoryLatchesWhenOverrideEmpty || settingsOverride.nfcLatches.isNotEmpty()) {
                     currentNfcLatches = settingsOverride.nfcLatches
                     currentNfcDailyUsage = settingsOverride.nfcDailyUsage
+                    currentAutoLockHandledCycles = settingsOverride.nfcAutoLockHandledCycles
                 }
                 lastSettings = effectiveInput
                 val hadBreakGlassTimestamp = effectiveInput.breakGlassUntilEpochMillis != null
@@ -226,6 +242,7 @@ class ProfileRuntimeCoordinator(
                 if (settingsRepository != null) {
                     currentNfcLatches = effective.nfcLatches
                     currentNfcDailyUsage = effective.nfcDailyUsage
+                    currentAutoLockHandledCycles = effective.nfcAutoLockHandledCycles
                 }
                 lastSettings = effective
                 val nowMillis = nowEpochMillisProvider()
@@ -281,12 +298,14 @@ class ProfileRuntimeCoordinator(
                 val updatedSettings = effective.copy(
                     nfcLatches = currentNfcLatches,
                     nfcDailyUsage = currentNfcDailyUsage,
+                    nfcAutoLockHandledCycles = currentAutoLockHandledCycles,
                 )
                 lastSettings = updatedSettings
                 if (latchesChanged || usageChanged) {
                     settingsRepository?.updateNfcLatches(
                         latches = currentNfcLatches,
                         dailyUsage = currentNfcDailyUsage,
+                        autoLockHandledCycles = currentAutoLockHandledCycles,
                     )
                 }
                 when (tapResult.outcome) {
@@ -361,6 +380,20 @@ class ProfileRuntimeCoordinator(
 
         val currentLocation = locationSource?.currentLocation?.value
         val previousLatches = currentNfcLatches
+        val previousHandledCycles = currentAutoLockHandledCycles
+        val autoLockResult = AutoLockCycleEvaluator.reconcileAutoLockLatches(
+            savedTriggers = effectiveSettings.savedTriggers,
+            customProfiles = effectiveSettings.customProfiles,
+            currentLatches = previousLatches,
+            handledCycles = previousHandledCycles,
+            now = now,
+            nowEpochMillis = nowMillis,
+            currentLocation = currentLocation,
+            previouslyActiveTriggerIds = previouslyActiveTriggerIds,
+            hasTagHardware = hasNfcHardwareProvider(),
+            zoneId = zoneIdProvider(),
+        )
+        val preWorkingLatches = autoLockResult.updatedLatches
         val quickActionComponents = effectiveSettings.baseProfile.quickActions.map { it.component }
         val isDeviceOwner = appAccessController.isDeviceOwner()
         val initialAdditionalComponents = if (isDeviceOwner && loadedCandidateComponents.isNotEmpty()) {
@@ -384,7 +417,7 @@ class ProfileRuntimeCoordinator(
             previouslyActiveProfileIds = previouslyActiveProfileIds,
             savedTriggers = effectiveSettings.savedTriggers,
             previouslyActiveTriggerIds = previouslyActiveTriggerIds,
-            nfcLatchStates = previousLatches,
+            nfcLatchStates = preWorkingLatches,
             nowEpochMillis = nowMillis,
             random = random,
             isBreakGlassActive = breakGlassActive,
@@ -408,7 +441,7 @@ class ProfileRuntimeCoordinator(
                 previouslyActiveProfileIds = previouslyActiveProfileIds,
                 savedTriggers = effectiveSettings.savedTriggers,
                 previouslyActiveTriggerIds = previouslyActiveTriggerIds,
-                nfcLatchStates = previousLatches,
+                nfcLatchStates = preWorkingLatches,
                 nowEpochMillis = nowMillis,
                 random = random,
                 isBreakGlassActive = breakGlassActive,
@@ -418,8 +451,15 @@ class ProfileRuntimeCoordinator(
         previouslyActiveProfileIds = workingSet.activeProfiles.map { it.id }.toSet()
         previouslyActiveTriggerIds = workingSet.activeTriggerIds
         currentNfcLatches = workingSet.activeNfcLatches
-        val resolvedSettings = if (currentNfcLatches != previousLatches) {
-            settingsRepository?.updateNfcLatches(currentNfcLatches)
+        currentAutoLockHandledCycles = autoLockResult.updatedHandledCycles
+        val resolvedSettings = if (currentNfcLatches != previousLatches ||
+            currentAutoLockHandledCycles != previousHandledCycles
+        ) {
+            settingsRepository?.updateNfcLatches(
+                latches = currentNfcLatches,
+                dailyUsage = null,
+                autoLockHandledCycles = currentAutoLockHandledCycles,
+            )
             hadScheduledScreenOffGuardedLeaseAlarm = hasActiveScreenOffGuardedLease()
             scheduleAlarmScheduler.syncNextScheduleAlarm(
                 profiles = effectiveSettings.customProfiles,
@@ -430,7 +470,10 @@ class ProfileRuntimeCoordinator(
                     breakGlassActive = breakGlassActive,
                 ),
             )
-            effectiveSettings.copy(nfcLatches = currentNfcLatches).also { lastSettings = it }
+            effectiveSettings.copy(
+                nfcLatches = currentNfcLatches,
+                nfcAutoLockHandledCycles = currentAutoLockHandledCycles,
+            ).also { lastSettings = it }
         } else {
             effectiveSettings
         }
