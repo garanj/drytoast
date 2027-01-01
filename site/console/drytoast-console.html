@@ -1701,7 +1701,7 @@ ${h.stderr}`.trim();return{ok:/Success:/i.test(w),output:w,exitCode:h.exitCode}}
       }
 
       // Render embedded 6-Tap QR payload immediately so this file works 100% offline
-      const EMBEDDED_PROVISIONING_PAYLOAD = {"android.app.extra.PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME":"com.garan.drytoast/.dpc.DryToastDeviceAdminReceiver","android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION":"https://github.com/garanj/drytoast/releases/download/v0.8.4/drytoast-release.apk","android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_CHECKSUM":"_BpRJxptIXFBsknCw0mnQJFFmWKdHCyFdIf8FWO8mN4"};
+      const EMBEDDED_PROVISIONING_PAYLOAD = {"android.app.extra.PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME":"com.garan.drytoast/.dpc.DryToastDeviceAdminReceiver","android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION":"https://github.com/garanj/drytoast/releases/download/v0.8.5/drytoast-release.apk","android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_CHECKSUM":"MAA1sl88YS9lYK2EagpNLc39BrglI4reEmqkG6PHzoI"};
       const qrBox = document.getElementById("provision-qr-box");
       if (qrBox && window.DryToastQr) {
         qrBox.innerHTML = window.DryToastQr.renderQrSvg(JSON.stringify(EMBEDDED_PROVISIONING_PAYLOAD), 4);

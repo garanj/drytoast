@@ -1,5 +1,5 @@
 {
   "android.app.extra.PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME": "com.garan.drytoast/.dpc.DryToastDeviceAdminReceiver",
-  "android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION": "https://github.com/garanj/drytoast/releases/download/v0.8.4/drytoast-release.apk",
-  "android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_CHECKSUM": "_BpRJxptIXFBsknCw0mnQJFFmWKdHCyFdIf8FWO8mN4"
+  "android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION": "https://github.com/garanj/drytoast/releases/download/v0.8.5/drytoast-release.apk",
+  "android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_CHECKSUM": "MAA1sl88YS9lYK2EagpNLc39BrglI4reEmqkG6PHzoI"
 }
