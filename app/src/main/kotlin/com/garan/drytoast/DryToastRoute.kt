@@ -5,6 +5,15 @@ import kotlinx.serialization.Serializable
 
 internal const val DEEP_LINK_DISABLE_HARDENED = "disable_hardened"
 internal const val DEEP_LINK_SETTINGS_LOCK = "settings_lock"
+internal const val DEEP_LINK_SCAN_TAG = "scan_tag"
+
+@Serializable
+enum class BarcodeScanPurpose {
+    RUNTIME,
+    REGISTER_PROFILE_TAG,
+    REGISTER_BREAK_GLASS,
+    KEYHOLE_LOCKED_SETTINGS,
+}
 
 @Serializable
 sealed interface DryToastRoute : NavKey {
@@ -50,4 +59,7 @@ sealed interface DryToastRoute : NavKey {
 
     @Serializable
     data object UrlLists : DryToastRoute
+
+    @Serializable
+    data class BarcodeScanner(val purpose: BarcodeScanPurpose = BarcodeScanPurpose.RUNTIME) : DryToastRoute
 }

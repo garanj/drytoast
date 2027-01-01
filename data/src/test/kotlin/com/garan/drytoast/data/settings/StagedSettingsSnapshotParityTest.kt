@@ -6,6 +6,9 @@ import androidx.datastore.preferences.core.Preferences
 import com.garan.drytoast.core.backup.ConfigBackupCodec
 import com.garan.drytoast.core.backup.ConfigImportResult
 import com.garan.drytoast.core.model.AppAssignment
+import com.garan.drytoast.core.model.BarcodeScanButtonVisibility
+import com.garan.drytoast.core.model.BarcodeSymbology
+import com.garan.drytoast.core.model.BarcodeTagHasher
 import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.CustomProfile
@@ -158,7 +161,15 @@ class StagedSettingsSnapshotParityTest {
                 hardenedOwnerName = "Focus Device",
                 hardenedLockScreenInfo = "Return to desk 4B",
                 breakGlassTagUid = "04:AA:BB:CC:DD",
+                breakGlassBarcodeTag = BarcodeTagHasher.createRegisteredBarcode(
+                    rawPayload = "5000168001234",
+                    symbology = BarcodeSymbology.EAN_13,
+                    label = "Safe Barcode",
+                    id = "bg_parity_1",
+                    iterations = 1_000,
+                ),
                 breakGlassDurationMinutes = 60,
+                barcodeScanButtonVisibility = BarcodeScanButtonVisibility.HIDDEN,
                 themeMode = ThemeMode.LIGHT,
                 themeTint = ThemeTint.TOAST,
                 homeTextAlignment = HomeTextAlignment.END,

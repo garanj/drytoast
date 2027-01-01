@@ -48,6 +48,7 @@ internal fun SettingsRoute(
     hapticEngine: HapticEngine = NoOpHapticEngine,
     onNavigateToManagedApps: () -> Unit = {},
     onNavigateToUrlLists: () -> Unit = {},
+    hasCameraHardware: Boolean = false,
 ) {
     val context = LocalContext.current
     val showRateOnPlay = remember(context) { PlayStoreIntentFactory.isPlayStoreAvailable(context) }
@@ -159,6 +160,8 @@ internal fun SettingsRoute(
         onUpdateShowDialerIcon = settingsViewModel::updateShowDialerIcon,
         onUpdateShowHelpIcon = settingsViewModel::updateShowHelpIcon,
         onUpdateShowSettingsIcon = settingsViewModel::updateShowSettingsIcon,
+        hasCameraHardware = hasCameraHardware,
+        onUpdateBarcodeScanButtonVisibility = settingsViewModel::updateBarcodeScanButtonVisibility,
         onUpdateShowAppShortcuts = settingsViewModel::updateShowAppShortcutsInSearch,
         onUpdateRequireFullTyping = settingsViewModel::updateRequireFullTyping,
         onUpdateDefaultFriction = settingsViewModel::updateDefaultFriction,

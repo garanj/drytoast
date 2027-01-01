@@ -59,6 +59,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.garan.drytoast.BarcodeScanPurpose
 import com.garan.drytoast.R
 import com.garan.drytoast.core.model.AntiMetricsFormatter
 import com.garan.drytoast.core.model.FrictionPolicy
@@ -124,6 +125,8 @@ fun DryToastHomeScreen(
     isHardenedModeActive: Boolean? = null,
     isDefaultLauncher: Boolean = true,
     onRequestDefaultLauncher: () -> Unit = {},
+    hasCameraHardware: Boolean = false,
+    onOpenBarcodeScanner: (BarcodeScanPurpose) -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val collectedRatingVariant by ratingPromptController?.calloutCopyVariant?.collectAsStateWithLifecycle()
@@ -330,6 +333,10 @@ fun DryToastHomeScreen(
                             resetSearchAndHideIme()
                             onOpenSettings()
                         }
+                        "scan" -> {
+                            resetSearchAndHideIme()
+                            onOpenBarcodeScanner(BarcodeScanPurpose.RUNTIME)
+                        }
                         "wallpaper" -> {
                             resetSearchAndHideIme()
                             showConfirmBlackWallpaperDialog = true
@@ -474,6 +481,23 @@ fun DryToastHomeScreen(
                             viewModel.markFirstRunHintSeen()
                         }
                         currentOnOpenSettings()
+                    },
+                    showScanIcon = uiState.shouldShowHomeScanButton(hasCameraHardware) &&
+                        !inSearch &&
+                        !isImeVisible,
+                    onScanClick = {
+                        diagnosticTapTracker.reset()
+                        hapticEngine.rotaryDetent()
+                        onOpenBarcodeScanner(BarcodeScanPurpose.RUNTIME)
+                    },
+                    onActiveProfilesBadgeClick = if (uiState.isLatchedByBarcodeTrigger && hasCameraHardware) {
+                        {
+                            diagnosticTapTracker.reset()
+                            hapticEngine.rotaryDetent()
+                            onOpenBarcodeScanner(BarcodeScanPurpose.RUNTIME)
+                        }
+                    } else {
+                        null
                     },
                     contentTopSpacing = 24.dp,
                     onTimeTick = {
@@ -676,6 +700,7 @@ internal fun CapabilityFaultBottomSheet(
             val exactAlarmLabel = stringResource(R.string.capability_fault_exact_alarm)
             val backgroundLocationLabel = stringResource(R.string.capability_fault_background_location)
             val nfcHardwareLabel = stringResource(R.string.capability_fault_nfc_hardware)
+            val cameraAccessLabel = stringResource(R.string.capability_fault_camera_access)
 
             issues.forEach { issue ->
                 val issueCapability = issue.missingCapabilities.firstOrNull() ?: primaryCapability
@@ -697,6 +722,7 @@ internal fun CapabilityFaultBottomSheet(
                                     ProfileCapability.EXACT_ALARM -> exactAlarmLabel
                                     ProfileCapability.BACKGROUND_LOCATION -> backgroundLocationLabel
                                     ProfileCapability.NFC_HARDWARE_ENABLED -> nfcHardwareLabel
+                                    ProfileCapability.CAMERA_ACCESS -> cameraAccessLabel
                                 }
                             },
                             style = MaterialTheme.typography.bodySmall,

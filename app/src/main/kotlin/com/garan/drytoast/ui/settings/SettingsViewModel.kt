@@ -324,6 +324,12 @@ class SettingsViewModel(
         }
     }
 
+    fun updateBarcodeScanButtonVisibility(visibility: com.garan.drytoast.core.model.BarcodeScanButtonVisibility) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.transformGeneralSettings { it.copy(barcodeScanButtonVisibility = visibility) }
+        }
+    }
+
     fun updateShowAppShortcutsInSearch(show: Boolean) {
         viewModelScope.launch(ioDispatcher) {
             settingsRepository.transformGeneralSettings { it.copy(showAppShortcutsInSearch = show) }
@@ -369,12 +375,38 @@ class SettingsViewModel(
         }
     }
 
+    private val _pendingRegisteredProfileBarcodeTag =
+        MutableStateFlow<com.garan.drytoast.core.model.RegisteredTag.Barcode?>(null)
+    val pendingRegisteredProfileBarcodeTag: StateFlow<com.garan.drytoast.core.model.RegisteredTag.Barcode?> =
+        _pendingRegisteredProfileBarcodeTag.asStateFlow()
+
+    fun emitRegisteredProfileBarcodeTag(tag: com.garan.drytoast.core.model.RegisteredTag.Barcode) {
+        _pendingRegisteredProfileBarcodeTag.value = tag
+    }
+
+    fun consumeRegisteredProfileBarcodeTag(): com.garan.drytoast.core.model.RegisteredTag.Barcode? {
+        val current = _pendingRegisteredProfileBarcodeTag.value
+        _pendingRegisteredProfileBarcodeTag.value = null
+        return current
+    }
+
     fun updateBreakGlassTagUid(uid: String?) {
         val normalized = uid?.let(com.garan.drytoast.core.model.NfcTagEntry::normalizeUid)?.takeIf {
             it.isNotBlank()
         }
         viewModelScope.launch(ioDispatcher) {
             settingsRepository.transformGeneralSettings { it.copy(breakGlassTagUid = normalized) }
+        }
+    }
+
+    fun updateBreakGlassBarcodeTag(barcodeTag: com.garan.drytoast.core.model.RegisteredTag.Barcode?) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.transformGeneralSettings {
+                it.copy(breakGlassBarcodeTag = barcodeTag)
+            }
+            if (appAccessController.isDeviceOwner()) {
+                appAccessController.enforceHardenedSelfProtection()
+            }
         }
     }
 
@@ -593,12 +625,18 @@ class SettingsViewModel(
     fun saveTrigger(trigger: SavedTrigger) {
         viewModelScope.launch(ioDispatcher) {
             settingsRepository.saveTrigger(trigger)
+            if (appAccessController.isDeviceOwner()) {
+                appAccessController.enforceHardenedSelfProtection()
+            }
         }
     }
 
     fun deleteTrigger(triggerId: String) {
         viewModelScope.launch(ioDispatcher) {
             settingsRepository.deleteTrigger(triggerId)
+            if (appAccessController.isDeviceOwner()) {
+                appAccessController.enforceHardenedSelfProtection()
+            }
         }
     }
 

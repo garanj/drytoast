@@ -84,6 +84,9 @@ internal fun HomeLandscapeSplitLayout(
     modifier: Modifier = Modifier,
     showSettingsIcon: Boolean = false,
     onSettingsClick: () -> Unit = {},
+    showScanIcon: Boolean = false,
+    onScanClick: () -> Unit = {},
+    onActiveProfilesBadgeClick: (() -> Unit)? = null,
     bottomBannerContent: (@Composable () -> Unit)? = null,
 ) {
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -111,55 +114,63 @@ internal fun HomeLandscapeSplitLayout(
                     .weight(0.42f)
                     .fillMaxHeight()
                     .testTag(HOME_LANDSCAPE_LEFT_PANE_TEST_TAG)
-                    .padding(horizontal = 24.dp, vertical = leftVerticalPadding),
+                    .padding(vertical = leftVerticalPadding),
                 verticalArrangement = Arrangement.Top,
             ) {
-                if (!hideHeaderForIme) {
-                    if (useSingleLineHeader) {
-                        CompactHomeHeader(
-                            displayTime = displayTime,
-                            displayDate = displayDate,
-                            upperStatusText = upperStatusText,
-                            statusTextStyle = statusTextStyle,
-                            activeProfiles = activeProfiles,
-                            hasCapabilityIssues = hasCapabilityIssues,
-                            onCapabilityFaultClick = onCapabilityFaultClick,
-                            isUltraCompact = availableSafeHeight < 160.dp,
-                        )
-                    } else {
-                        LandscapeSplitAmbientHeader(
-                            displayTime = displayTime,
-                            displayDate = displayDate,
-                            upperStatusText = upperStatusText,
-                            statusTextStyle = statusTextStyle,
-                            activeProfiles = activeProfiles,
-                            hasCapabilityIssues = hasCapabilityIssues,
-                            onCapabilityFaultClick = onCapabilityFaultClick,
-                        )
+                Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+                    if (!hideHeaderForIme) {
+                        if (useSingleLineHeader) {
+                            CompactHomeHeader(
+                                displayTime = displayTime,
+                                displayDate = displayDate,
+                                upperStatusText = upperStatusText,
+                                statusTextStyle = statusTextStyle,
+                                activeProfiles = activeProfiles,
+                                hasCapabilityIssues = hasCapabilityIssues,
+                                onCapabilityFaultClick = onCapabilityFaultClick,
+                                isUltraCompact = availableSafeHeight < 160.dp,
+                                onActiveProfilesBadgeClick = onActiveProfilesBadgeClick,
+                            )
+                        } else {
+                            LandscapeSplitAmbientHeader(
+                                displayTime = displayTime,
+                                displayDate = displayDate,
+                                upperStatusText = upperStatusText,
+                                statusTextStyle = statusTextStyle,
+                                activeProfiles = activeProfiles,
+                                hasCapabilityIssues = hasCapabilityIssues,
+                                onCapabilityFaultClick = onCapabilityFaultClick,
+                                onActiveProfilesBadgeClick = onActiveProfilesBadgeClick,
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(if (useSingleLineHeader) 6.dp else 16.dp))
                     }
 
-                    Spacer(modifier = Modifier.height(if (useSingleLineHeader) 6.dp else 16.dp))
-                }
-
-                CompositionLocalProvider(
-                    LocalHomeCanvasCompact provides true,
-                    LocalHomeLandscapeSplitPane provides true,
-                ) {
-                    primaryPaneContent()
+                    CompositionLocalProvider(
+                        LocalHomeCanvasCompact provides true,
+                        LocalHomeLandscapeSplitPane provides true,
+                    ) {
+                        primaryPaneContent()
+                    }
                 }
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                if (showSettingsIcon || showDialerIcon || showHelpIcon) {
-                    HomeCanvasFooterBar(
-                        showDialerIcon = showDialerIcon,
-                        onDialerClick = onDialerClick,
-                        showHelpIcon = showHelpIcon,
-                        onHelpClick = onHelpClick,
-                        showSettingsIcon = showSettingsIcon,
-                        onSettingsClick = onSettingsClick,
-                        dialerAlignment = Alignment.CenterStart,
-                    )
+                if (showSettingsIcon || showDialerIcon || showScanIcon || showHelpIcon) {
+                    Box(modifier = Modifier.padding(horizontal = if (showScanIcon) 12.dp else 24.dp)) {
+                        HomeCanvasFooterBar(
+                            showDialerIcon = showDialerIcon,
+                            onDialerClick = onDialerClick,
+                            showHelpIcon = showHelpIcon,
+                            onHelpClick = onHelpClick,
+                            showSettingsIcon = showSettingsIcon,
+                            onSettingsClick = onSettingsClick,
+                            showScanIcon = showScanIcon,
+                            onScanClick = onScanClick,
+                            dialerAlignment = Alignment.CenterStart,
+                        )
+                    }
                 }
             }
 
@@ -208,6 +219,7 @@ private fun LandscapeSplitAmbientHeader(
     activeProfiles: ImmutableList<CustomProfile>,
     hasCapabilityIssues: Boolean,
     onCapabilityFaultClick: () -> Unit,
+    onActiveProfilesBadgeClick: (() -> Unit)? = null,
 ) {
     val appearance = LocalHomeAppearance.current
     Column(
@@ -269,6 +281,7 @@ private fun LandscapeSplitAmbientHeader(
                         activeProfiles = activeProfiles,
                         hasCapabilityIssues = hasCapabilityIssues,
                         onCapabilityFaultClick = onCapabilityFaultClick,
+                        onActiveProfilesBadgeClick = onActiveProfilesBadgeClick,
                     )
 
                     ActiveProfileSquareBadge(

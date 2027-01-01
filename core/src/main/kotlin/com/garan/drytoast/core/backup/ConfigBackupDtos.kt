@@ -1,6 +1,9 @@
 package com.garan.drytoast.core.backup
 
 import com.garan.drytoast.core.model.AppAssignment
+import com.garan.drytoast.core.model.BarcodeScanButtonVisibility
+import com.garan.drytoast.core.model.BarcodeSymbology
+import com.garan.drytoast.core.model.BarcodeTagHasher
 import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.CustomProfile
@@ -20,6 +23,7 @@ import com.garan.drytoast.core.model.NfcTrigger
 import com.garan.drytoast.core.model.NfcTriggerMode
 import com.garan.drytoast.core.model.ProfileDefaultRule
 import com.garan.drytoast.core.model.ProfileTrigger
+import com.garan.drytoast.core.model.RegisteredTag
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.ScheduleTrigger
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
@@ -78,7 +82,9 @@ internal data class GeneralSettingsDto(
     val hardenedOwnerName: String = GeneralSettings.DEFAULT_HARDENED_OWNER_NAME,
     val hardenedLockScreenInfo: String = "",
     val breakGlassTagUid: String? = null,
+    val breakGlassBarcodeTag: BarcodeTagDto? = null,
     val breakGlassDurationMinutes: Int = GeneralSettings.DEFAULT_BREAK_GLASS_DURATION_MINUTES,
+    val barcodeScanButtonVisibility: String = BarcodeScanButtonVisibility.AUTO.name,
     val themeMode: String = ThemeMode.DARK.name,
     val themeTint: String = ThemeTint.NEUTRAL.name,
     val homeTextAlignment: String = HomeTextAlignment.START.name,
@@ -139,6 +145,7 @@ internal data class ProfileTriggerDto(
     val radiusMeters: Int? = null,
     val geoMode: String? = null,
     val tags: List<NfcTagDto>? = null,
+    val barcodeTags: List<BarcodeTagDto>? = null,
     val nfcMode: String? = null,
     val durationMinutes: Int? = null,
     val maxDailyUses: Int? = null,
@@ -156,6 +163,45 @@ internal data class TimeWindowDto(val startHour: Int, val startMinute: Int, val 
 @Serializable
 internal data class NfcTagDto(val uid: String, val label: String = "")
 
+@Serializable
+internal data class BarcodeTagDto(
+    val id: String,
+    val symbology: String,
+    val saltBase64: String,
+    val verifierHashBase64: String,
+    val maskedTail: String = "",
+    val label: String = "",
+)
+
+private fun RegisteredTag.Barcode.toDto(): BarcodeTagDto = BarcodeTagDto(
+    id = id,
+    symbology = symbology.name,
+    saltBase64 = saltBase64,
+    verifierHashBase64 = verifierHashBase64,
+    maskedTail = maskedTail,
+    label = label,
+)
+
+private fun BarcodeTagDto.toDomain(field: String): RegisteredTag.Barcode {
+    val parsedSymbology = parseEnum<BarcodeSymbology>(symbology, "$field.symbology")
+    val tag = try {
+        RegisteredTag.Barcode(
+            id = id.trim(),
+            symbology = parsedSymbology,
+            saltBase64 = saltBase64.trim(),
+            verifierHashBase64 = verifierHashBase64.trim(),
+            maskedTail = maskedTail.trim(),
+            label = label.trim(),
+        )
+    } catch (e: IllegalArgumentException) {
+        throw ConfigValidationException("Invalid $field: ${e.message}")
+    }
+    if (!BarcodeTagHasher.isValidBase64Verifier(tag)) {
+        throw ConfigValidationException("Invalid base64 salt/hash in $field.")
+    }
+    return tag
+}
+
 internal fun StagedSettingsSnapshot.toDto(): ConfigPayloadDto = ConfigPayloadDto(
     general = GeneralSettingsDto(
         showUnlocks = general.showUnlocks,
@@ -171,7 +217,9 @@ internal fun StagedSettingsSnapshot.toDto(): ConfigPayloadDto = ConfigPayloadDto
         hardenedOwnerName = general.effectiveHardenedOwnerName(),
         hardenedLockScreenInfo = general.hardenedLockScreenInfo.trim(),
         breakGlassTagUid = general.normalizedBreakGlassTagUid(),
+        breakGlassBarcodeTag = general.normalizedBreakGlassBarcodeTag()?.toDto(),
         breakGlassDurationMinutes = general.breakGlassDurationMinutes,
+        barcodeScanButtonVisibility = general.barcodeScanButtonVisibility.name,
         themeMode = general.themeMode.name,
         themeTint = general.themeTint.name,
         homeTextAlignment = general.homeTextAlignment.name,
@@ -264,6 +312,7 @@ private fun ProfileTrigger.toDto(): ProfileTriggerDto = when (this) {
     is ProfileTrigger.Nfc -> ProfileTriggerDto(
         type = "NFC",
         tags = nfc.tags.map { NfcTagDto(uid = it.normalizedUid, label = it.label) },
+        barcodeTags = nfc.barcodeTags.takeIf { it.isNotEmpty() }?.map { it.toDto() },
         nfcMode = nfc.mode.name,
         durationMinutes = nfc.durationMinutes,
         maxDailyUses = nfc.maxDailyUses,
@@ -411,6 +460,11 @@ private fun GeneralSettingsDto.toDomain(): GeneralSettings {
     val normalizedBreakGlass = breakGlassTagUid?.let { raw ->
         NfcTagEntry.normalizeUid(raw).takeIf { it.isNotBlank() }
     }
+    val parsedBreakGlassBarcode = breakGlassBarcodeTag?.toDomain("general.breakGlassBarcodeTag")
+    val parsedScanVisibility = parseEnum<BarcodeScanButtonVisibility>(
+        barcodeScanButtonVisibility,
+        "general.barcodeScanButtonVisibility",
+    )
     val parsedThemeMode = parseEnum<ThemeMode>(themeMode, "general.themeMode")
     val parsedThemeTint = parseEnum<ThemeTint>(themeTint, "general.themeTint")
     val parsedAlignment = parseEnum<HomeTextAlignment>(homeTextAlignment, "general.homeTextAlignment")
@@ -432,7 +486,9 @@ private fun GeneralSettingsDto.toDomain(): GeneralSettings {
         hardenedOwnerName = hardenedOwnerName.trim().ifEmpty { GeneralSettings.DEFAULT_HARDENED_OWNER_NAME },
         hardenedLockScreenInfo = hardenedLockScreenInfo.trim(),
         breakGlassTagUid = normalizedBreakGlass,
+        breakGlassBarcodeTag = parsedBreakGlassBarcode,
         breakGlassDurationMinutes = breakGlassDurationMinutes,
+        barcodeScanButtonVisibility = parsedScanVisibility,
         themeMode = parsedThemeMode,
         themeTint = parsedThemeTint,
         homeTextAlignment = parsedAlignment,
@@ -545,6 +601,9 @@ private fun ProfileTriggerDto.toDomain(context: String): ProfileTrigger = when (
     }
     "NFC" -> {
         val parsedTags = (tags ?: emptyList()).map { NfcTagEntry(uid = it.uid, label = it.label) }
+        val parsedBarcodeTags = (barcodeTags ?: emptyList()).mapIndexed { idx, dto ->
+            dto.toDomain("$context.barcodeTags[$idx]")
+        }
         val mode = nfcMode?.let { parseEnum<NfcTriggerMode>(it, "$context.nfcMode") }
             ?: NfcTriggerMode.TOGGLE_ON_TAP
         val duration = durationMinutes ?: NfcTrigger.DEFAULT_DURATION_MINUTES
@@ -568,6 +627,7 @@ private fun ProfileTriggerDto.toDomain(context: String): ProfileTrigger = when (
         ProfileTrigger.Nfc(
             NfcTrigger(
                 tags = parsedTags,
+                barcodeTags = parsedBarcodeTags,
                 mode = mode,
                 durationMinutes = duration,
                 maxDailyUses = maxDailyUses,

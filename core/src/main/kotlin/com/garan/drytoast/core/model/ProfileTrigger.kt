@@ -38,29 +38,64 @@ sealed interface ProfileTrigger {
     }
 
     /**
-     * Physical NFC tag trigger evaluated via foreground tag tap latching and session expiry.
+     * Physical tag trigger (NFC and/or QR/household barcode) evaluated via tag scan latching and session expiry.
      */
     data class Nfc(val nfc: NfcTrigger = NfcTrigger()) : ProfileTrigger {
         override val requiredCapabilities: Set<ProfileCapability>
-            get() = when {
-                nfc.tags.isEmpty() -> emptySet()
-                nfc.mode == NfcTriggerMode.AUTO_LOCK && nfc.autoLockDays.isNotEmpty() ->
-                    setOf(ProfileCapability.NFC_HARDWARE_ENABLED, ProfileCapability.EXACT_ALARM)
-                else -> setOf(ProfileCapability.NFC_HARDWARE_ENABLED)
+            get() {
+                if (!nfc.hasAnyTags) return emptySet()
+                return buildSet {
+                    if (nfc.hasNfcTags) add(ProfileCapability.NFC_HARDWARE_ENABLED)
+                    if (nfc.hasBarcodeTags) add(ProfileCapability.CAMERA_ACCESS)
+                    if (nfc.mode == NfcTriggerMode.AUTO_LOCK && nfc.autoLockDays.isNotEmpty()) {
+                        add(ProfileCapability.EXACT_ALARM)
+                    }
+                }
             }
+
+        /**
+         * Mixed NFC + Barcode triggers satisfy hardware capability via `(NFC || CAMERA)` so a
+         * non-NFC phone with a barcode tag (or a camera-less phone with an NFC tag) never shows a
+         * false missing-hardware fault.
+         */
+        override fun missingCapabilities(availableCapabilities: Set<ProfileCapability>): Set<ProfileCapability> {
+            if (!nfc.hasAnyTags) return emptySet()
+            return buildSet {
+                if (nfc.mode == NfcTriggerMode.AUTO_LOCK &&
+                    nfc.autoLockDays.isNotEmpty() &&
+                    ProfileCapability.EXACT_ALARM !in availableCapabilities
+                ) {
+                    add(ProfileCapability.EXACT_ALARM)
+                }
+                val nfcUsable = nfc.hasNfcTags && ProfileCapability.NFC_HARDWARE_ENABLED in availableCapabilities
+                val cameraUsable = nfc.hasBarcodeTags && ProfileCapability.CAMERA_ACCESS in availableCapabilities
+                if (!nfcUsable && !cameraUsable) {
+                    if (nfc.hasNfcTags) add(ProfileCapability.NFC_HARDWARE_ENABLED)
+                    if (nfc.hasBarcodeTags) add(ProfileCapability.CAMERA_ACCESS)
+                }
+            }
+        }
 
         override fun isActive(
             currentDay: DayOfWeek,
             currentTime: TimeOfDay,
             currentLocation: LocationFix?,
             wasPreviouslyActive: Boolean,
-        ): Boolean = nfc.tags.isNotEmpty() && wasPreviouslyActive
+        ): Boolean = nfc.hasAnyTags && wasPreviouslyActive
     }
 
     /**
      * OS permissions or hardware capabilities required for this trigger to function reliably.
      */
     val requiredCapabilities: Set<ProfileCapability>
+
+    /**
+     * Evaluates which [ProfileCapability] items are missing given [availableCapabilities].
+     * Defaults to `requiredCapabilities - availableCapabilities`; overridden by [Nfc] for
+     * `(NFC || CAMERA)` mixed-tag disjunction semantics.
+     */
+    fun missingCapabilities(availableCapabilities: Set<ProfileCapability>): Set<ProfileCapability> =
+        requiredCapabilities - availableCapabilities
 
     /**
      * Evaluates whether this trigger is currently active given temporal and spatial context.

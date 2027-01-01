@@ -87,7 +87,7 @@ object AutoLockCycleEvaluator {
         nowEpochMillis: Long,
         zoneId: ZoneId = ZoneId.systemDefault(),
     ): ActiveAutoLockCycle? {
-        if (nfc.mode != NfcTriggerMode.AUTO_LOCK || nfc.tags.isEmpty() || nfc.autoLockDays.isEmpty()) {
+        if (nfc.mode != NfcTriggerMode.AUTO_LOCK || !nfc.hasAnyTags || nfc.autoLockDays.isEmpty()) {
             return null
         }
         val nowDate = resolveReferenceDate(now)
@@ -135,6 +135,7 @@ object AutoLockCycleEvaluator {
         currentLocation: LocationFix? = null,
         previouslyActiveTriggerIds: Set<String> = emptySet(),
         hasTagHardware: Boolean = true,
+        hasCameraHardware: Boolean = false,
         zoneId: ZoneId = ZoneId.systemDefault(),
     ): AutoLockReconcileResult {
         val triggersById = savedTriggers.associateBy { it.id }
@@ -145,7 +146,7 @@ object AutoLockCycleEvaluator {
             }
         }
 
-        if (!hasTagHardware || savedTriggers.isEmpty() || customProfiles.isEmpty()) {
+        if ((!hasTagHardware && !hasCameraHardware) || savedTriggers.isEmpty() || customProfiles.isEmpty()) {
             return AutoLockReconcileResult(
                 updatedLatches = currentLatches,
                 updatedHandledCycles = prunedCycles,
@@ -170,7 +171,10 @@ object AutoLockCycleEvaluator {
         val nextLatches = LinkedHashMap(currentLatches)
         for (saved in savedTriggers) {
             val nfc = (saved.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
-            if (nfc.mode != NfcTriggerMode.AUTO_LOCK || nfc.tags.isEmpty()) continue
+            if (nfc.mode != NfcTriggerMode.AUTO_LOCK || !nfc.hasAnyTags) continue
+            val triggerHasMatchingHardware =
+                (nfc.hasNfcTags && hasTagHardware) || (nfc.hasBarcodeTags && hasCameraHardware)
+            if (!triggerHasMatchingHardware) continue
 
             val hasSatisfiedEnabledProfileRule = customProfiles.any { profile ->
                 profile.enabled &&

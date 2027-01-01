@@ -1,16 +1,21 @@
 package com.garan.drytoast.ui.search
 
+import com.garan.drytoast.barcode.KeyholeLockSummary
 import com.garan.drytoast.core.cascading.CascadingResolutionEngine
 import com.garan.drytoast.core.model.AppAccessState
 import com.garan.drytoast.core.model.AppShortcut
+import com.garan.drytoast.core.model.BarcodeScanButtonVisibility
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.CustomProfile
+import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.FrictionPolicy
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.HomeSetupPromptKind
 import com.garan.drytoast.core.model.HomeSetupPromptResolver
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.ProfileCapabilityIssue
+import com.garan.drytoast.core.model.ProfileTrigger
+import com.garan.drytoast.core.model.RegisteredTag
 import com.garan.drytoast.core.port.LaunchResult
 import com.garan.drytoast.core.port.LocalDayTime
 import com.garan.drytoast.core.port.PackageChangeEvent
@@ -53,6 +58,9 @@ data class SearchUiState(
     val breakGlassRemainingMinutes: Int = 0,
     val isSettingsLoaded: Boolean = false,
     val isSettingsLocked: Boolean = false,
+    val hasEnabledBarcodeProfile: Boolean = false,
+    val isLatchedByBarcodeTrigger: Boolean = false,
+    val keyholeLockSummary: KeyholeLockSummary? = null,
     val showRoleRequiredWarning: Boolean = false,
     val homeSetupPrompt: HomeSetupPromptKind? = null,
     val onboardingAvailableApps: ImmutableList<InstalledApp> = persistentListOf(),
@@ -64,6 +72,15 @@ data class SearchUiState(
     val onboardingDialerPackage: String? = null,
 ) {
     val isBreakGlassActive: Boolean get() = breakGlassRemainingMinutes > 0
+
+    fun shouldShowHomeScanButton(hasCameraHardware: Boolean): Boolean {
+        if (!hasCameraHardware) return false
+        return when (generalSettings.barcodeScanButtonVisibility) {
+            BarcodeScanButtonVisibility.AUTO -> hasEnabledBarcodeProfile
+            BarcodeScanButtonVisibility.ALWAYS -> true
+            BarcodeScanButtonVisibility.HIDDEN -> false
+        }
+    }
 }
 
 internal fun matchesFullShortcutTyping(rawQuery: String, item: SearchItem.Shortcut): Boolean {
@@ -221,6 +238,9 @@ internal fun reduceSnapshotToSearchUiState(
     val nextFriction = if (shouldDismissFriction) null else currentGate
 
     val currentQuery = current.query
+    val hasEnabledBarcodeProfile = resolveHasEnabledBarcodeProfile(effectiveSettings)
+    val isLatchedByBarcodeTrigger = resolveIsLatchedByBarcodeTrigger(effectiveSettings, snapshot)
+    val keyholeLockSummary = resolveKeyholeLockSummary(effectiveSettings, snapshot, nowMillis)
     val nextState = if (currentQuery.isNotBlank()) {
         val response = searchEngine.searchWithAutoLaunch(
             query = currentQuery,
@@ -238,6 +258,9 @@ internal fun reduceSnapshotToSearchUiState(
             breakGlassRemainingMinutes = snapshot.breakGlassRemainingMinutes,
             isSettingsLoaded = true,
             isSettingsLocked = effectiveSettings.isEffectivelySettingsLocked(nowMillis),
+            hasEnabledBarcodeProfile = hasEnabledBarcodeProfile,
+            isLatchedByBarcodeTrigger = isLatchedByBarcodeTrigger,
+            keyholeLockSummary = keyholeLockSummary,
             activeFriction = nextFriction,
             homeSetupPrompt = resolvedPrompt,
             onboardingSelectedQuickActions = editableQuickActions,
@@ -254,6 +277,9 @@ internal fun reduceSnapshotToSearchUiState(
             breakGlassRemainingMinutes = snapshot.breakGlassRemainingMinutes,
             isSettingsLoaded = true,
             isSettingsLocked = effectiveSettings.isEffectivelySettingsLocked(nowMillis),
+            hasEnabledBarcodeProfile = hasEnabledBarcodeProfile,
+            isLatchedByBarcodeTrigger = isLatchedByBarcodeTrigger,
+            keyholeLockSummary = keyholeLockSummary,
             activeFriction = nextFriction,
             homeSetupPrompt = resolvedPrompt,
             onboardingSelectedQuickActions = editableQuickActions,
@@ -263,6 +289,78 @@ internal fun reduceSnapshotToSearchUiState(
         )
     }
     return nextState to shouldDismissFriction
+}
+
+private fun resolveHasEnabledBarcodeProfile(settings: DryToastSettings): Boolean {
+    val triggersById = settings.savedTriggersById
+    return settings.customProfiles.any { profile ->
+        profile.enabled &&
+            profile.resolvedTriggers(triggersById).any {
+                (it as? ProfileTrigger.Nfc)?.nfc?.hasBarcodeTags == true
+            }
+    }
+}
+
+private fun resolveIsLatchedByBarcodeTrigger(settings: DryToastSettings, snapshot: ProfileRuntimeSnapshot): Boolean {
+    if (snapshot.activeNfcLatches.isEmpty()) return false
+    val triggersById = settings.savedTriggersById
+    return snapshot.workingSet.activeProfiles.any { profile ->
+        profile.referencedTriggerIds.any { triggerId ->
+            triggerId in snapshot.activeNfcLatches &&
+                (triggersById[triggerId]?.trigger as? ProfileTrigger.Nfc)?.nfc?.hasBarcodeTags == true
+        }
+    }
+}
+
+internal fun resolveKeyholeLockSummary(
+    settings: DryToastSettings,
+    snapshot: ProfileRuntimeSnapshot,
+    nowMillis: Long,
+): KeyholeLockSummary? {
+    if (settings.isSettingsLocked) return null
+    if (!settings.hasActiveLatchSettingsLock(nowMillis)) return null
+    val triggersById = settings.savedTriggersById
+    for (profile in snapshot.workingSet.activeProfiles) {
+        for (triggerId in profile.referencedTriggerIds) {
+            val latch = snapshot.activeNfcLatches[triggerId] ?: continue
+            if (latch.settingsLockCleared || !latch.isEnforcingProfile) continue
+            val saved = triggersById[triggerId] ?: continue
+            val nfc = (saved.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
+            if (!nfc.lockSettingsWhileActive) continue
+            val reconciled = latch.reconcileWith(nfc, nowMillis) ?: continue
+            val displayTag = formatLatchTargetDisplay(nfc, reconciled.latchedByTagUid)
+            return KeyholeLockSummary(
+                profileName = profile.name,
+                tagDisplaySummary = displayTag,
+                hasNfcTags = nfc.hasNfcTags,
+                hasBarcodeTags = nfc.hasBarcodeTags,
+                expiresAtEpochMillis = reconciled.expiresAtEpochMillis,
+            )
+        }
+    }
+    return null
+}
+
+private fun formatLatchTargetDisplay(nfc: com.garan.drytoast.core.model.NfcTrigger, latchedKey: String?): String? {
+    if (latchedKey != null && latchedKey.startsWith(RegisteredTag.BARCODE_TAG_ID_PREFIX)) {
+        val targetId = latchedKey.removePrefix(RegisteredTag.BARCODE_TAG_ID_PREFIX)
+        nfc.barcodeTags.firstOrNull { it.id == targetId }?.let { bc ->
+            return if (bc.label.isNotBlank()) "'${bc.label}' (${bc.maskedTail})" else bc.maskedTail
+        }
+    }
+    val firstBarcode = nfc.barcodeTags.firstOrNull()
+    if (firstBarcode != null) {
+        return if (firstBarcode.label.isNotBlank()) {
+            "'${firstBarcode.label}' (${firstBarcode.maskedTail})"
+        } else {
+            firstBarcode.maskedTail
+        }
+    }
+    val firstNfc = nfc.tags.firstOrNull()
+    if (firstNfc != null) {
+        return if (firstNfc.label.isNotBlank()) "'${firstNfc.label}'" else firstNfc.normalizedUid
+    }
+    return null
 }
 
 internal fun evaluateSearchItemLaunch(

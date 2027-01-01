@@ -188,6 +188,19 @@ dependencies {
     implementation(libs.kotlinx.collections.immutable)
     implementation(libs.kotlinx.serialization.core)
     implementation(libs.androidx.profileinstaller)
+    implementation(libs.androidx.camera.core) {
+        exclude(group = "androidx.appcompat")
+    }
+    implementation(libs.androidx.camera.camera2) {
+        exclude(group = "androidx.appcompat")
+    }
+    implementation(libs.androidx.camera.lifecycle) {
+        exclude(group = "androidx.appcompat")
+    }
+    implementation(libs.androidx.camera.compose) {
+        exclude(group = "androidx.appcompat")
+    }
+    implementation(libs.zxing.core)
     baselineProfile(project(":benchmark"))
 
     // Jetpack Compose BOM

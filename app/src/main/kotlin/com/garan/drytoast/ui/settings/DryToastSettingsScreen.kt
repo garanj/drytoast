@@ -128,6 +128,8 @@ fun DryToastSettingsScreen(
     onUpdateShowDialerIcon: (Boolean) -> Unit = {},
     onUpdateShowHelpIcon: (Boolean) -> Unit = {},
     onUpdateShowSettingsIcon: (Boolean) -> Unit = {},
+    hasCameraHardware: Boolean = false,
+    onUpdateBarcodeScanButtonVisibility: (com.garan.drytoast.core.model.BarcodeScanButtonVisibility) -> Unit = {},
     onUpdateShowAppShortcuts: (Boolean) -> Unit = {},
     onRemoveQuickActionItem: ((InstalledApp) -> Unit)? = null,
     onMoveQuickActionUp: (InstalledApp) -> Unit = {},
@@ -404,6 +406,18 @@ fun DryToastSettingsScreen(
                     )
                 }
 
+                if (hasCameraHardware ||
+                    uiState.general.barcodeScanButtonVisibility !=
+                    com.garan.drytoast.core.model.BarcodeScanButtonVisibility.AUTO
+                ) {
+                    item(key = "scan_button_visibility") {
+                        SettingsScanButtonVisibilityItem(
+                            selected = uiState.general.barcodeScanButtonVisibility,
+                            onSelect = onUpdateBarcodeScanButtonVisibility,
+                        )
+                    }
+                }
+
                 item(key = "toggle_show_app_shortcuts") {
                     SettingsToggleItem(
                         label = stringResource(R.string.setting_show_app_shortcuts),
@@ -462,7 +476,7 @@ fun DryToastSettingsScreen(
                     val summary = when {
                         breakGlassRemainingMin > 0 ->
                             stringResource(R.string.setting_break_glass_active_summary, breakGlassRemainingMin)
-                        uiState.general.normalizedBreakGlassTagUid() != null ->
+                        uiState.general.hasAnyBreakGlassTag ->
                             stringResource(
                                 R.string.setting_break_glass_configured_summary,
                                 uiState.general.breakGlassDurationMinutes,
@@ -558,62 +572,27 @@ fun DryToastSettingsScreen(
         )
     }
 
-    if (showConfirmRequireRebootDialog) {
-        ConfirmRequireRebootDialog(
-            onConfirm = {
-                showConfirmRequireRebootDialog = false
-                onUpdateRequireReboot(true)
-            },
-            onDismiss = { showConfirmRequireRebootDialog = false },
-        )
-    }
-
-    if (showExportConfigSheet) {
-        ExportConfigBottomSheet(
-            onDismiss = { showExportConfigSheet = false },
-            onConfirmExport = { passphrase ->
-                showExportConfigSheet = false
-                onRequestExport(passphrase)
-            },
-        )
-    }
-
-    if (showImportPassphraseSheet) {
-        ImportPassphraseBottomSheet(
-            errorMessage = importPassphraseError,
-            isWorking = isImportWorking,
-            onDismiss = onDismissImportPassphraseSheet,
-            onSubmitPassphrase = onSubmitImportPassphrase,
-        )
-    }
-
-    if (showImportV1WarningDialog) {
-        ConfirmImportV1OverwriteDialog(
-            onConfirm = onConfirmImportV1Overwrite,
-            onDismiss = onDismissImportV1Warning,
-        )
-    }
-
-    if (showConfirmBlackWallpaperDialog) {
-        ConfirmBlackWallpaperDialog(
-            onConfirm = {
-                showConfirmBlackWallpaperDialog = false
-                if (onApplyPureBlackWallpaperAsync != null) {
-                    coroutineScope.launch {
-                        if (onApplyPureBlackWallpaperAsync()) {
-                            snackbarHostState.currentSnackbarData?.dismiss()
-                            snackbarHostState.showSnackbar(blackWallpaperAppliedMessage)
-                        }
-                    }
-                } else {
-                    onApplyPureBlackWallpaper()
-                    coroutineScope.launch {
-                        snackbarHostState.currentSnackbarData?.dismiss()
-                        snackbarHostState.showSnackbar(blackWallpaperAppliedMessage)
-                    }
-                }
-            },
-            onDismiss = { showConfirmBlackWallpaperDialog = false },
-        )
-    }
+    SettingsConfirmationDialogsHost(
+        showConfirmRequireRebootDialog = showConfirmRequireRebootDialog,
+        onDismissRequireRebootDialog = { showConfirmRequireRebootDialog = false },
+        onUpdateRequireReboot = onUpdateRequireReboot,
+        showExportConfigSheet = showExportConfigSheet,
+        onDismissExportConfigSheet = { showExportConfigSheet = false },
+        onRequestExport = onRequestExport,
+        showImportPassphraseSheet = showImportPassphraseSheet,
+        importPassphraseError = importPassphraseError,
+        isImportWorking = isImportWorking,
+        onDismissImportPassphraseSheet = onDismissImportPassphraseSheet,
+        onSubmitImportPassphrase = onSubmitImportPassphrase,
+        showImportV1WarningDialog = showImportV1WarningDialog,
+        onConfirmImportV1Overwrite = onConfirmImportV1Overwrite,
+        onDismissImportV1Warning = onDismissImportV1Warning,
+        showConfirmBlackWallpaperDialog = showConfirmBlackWallpaperDialog,
+        onDismissConfirmBlackWallpaperDialog = { showConfirmBlackWallpaperDialog = false },
+        onApplyPureBlackWallpaper = onApplyPureBlackWallpaper,
+        onApplyPureBlackWallpaperAsync = onApplyPureBlackWallpaperAsync,
+        coroutineScope = coroutineScope,
+        snackbarHostState = snackbarHostState,
+        blackWallpaperAppliedMessage = blackWallpaperAppliedMessage,
+    )
 }

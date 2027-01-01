@@ -11,6 +11,7 @@ import com.garan.drytoast.core.model.LocationFix
 import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
 import com.garan.drytoast.core.model.ProfileTrigger
+import com.garan.drytoast.core.model.ScannedTag
 import com.garan.drytoast.core.port.AppAccessController
 import com.garan.drytoast.core.port.ClockSource
 import com.garan.drytoast.core.port.HapticEngine
@@ -48,6 +49,13 @@ data class ProfileRuntimeSnapshot(
     val breakGlassRemainingMinutes: Int,
 )
 
+data class TagScanRuntimeResult(
+    val snapshot: ProfileRuntimeSnapshot,
+    val outcome: NfcTapOutcome,
+    val wasBreakGlass: Boolean = false,
+    val breakGlassActivated: Boolean = false,
+)
+
 /**
  * Single mutex-guarded runtime coordinator owning active profile/trigger hysteresis state
  * (`previouslyActiveProfileIds` and `previouslyActiveTriggerIds`), NFC tap latching, Break-Glass
@@ -72,6 +80,7 @@ class ProfileRuntimeCoordinator(
     private val random: Random = Random.Default,
     private val isScreenInteractiveProvider: () -> Boolean = { true },
     private val hasNfcHardwareProvider: () -> Boolean = { true },
+    private val hasCameraHardwareProvider: () -> Boolean = { true },
     private val zoneIdProvider: () -> ZoneId = ZoneId::systemDefault,
 ) {
     private val mutex = Mutex()
@@ -222,7 +231,15 @@ class ProfileRuntimeCoordinator(
     suspend fun processNfcTagScan(
         rawUid: String,
         loadedCandidateComponents: Collection<ComponentKey> = emptyList(),
-    ): ProfileRuntimeSnapshot? {
+    ): ProfileRuntimeSnapshot? = processTagScan(
+        scannedTag = ScannedTag.Nfc(rawUid),
+        loadedCandidateComponents = loadedCandidateComponents,
+    )?.snapshot
+
+    suspend fun processTagScan(
+        scannedTag: ScannedTag,
+        loadedCandidateComponents: Collection<ComponentKey> = emptyList(),
+    ): TagScanRuntimeResult? {
         val preEpoch = lockEpoch
         val preSettings = settingsRepository?.getSettings() ?: lastSettings ?: return null
         var didRefreshLocation = false
@@ -247,8 +264,14 @@ class ProfileRuntimeCoordinator(
                 lastSettings = effective
                 val nowMillis = nowEpochMillisProvider()
 
-                if (cascadingEngine.matchesBreakGlassTag(rawUid, effective.general.breakGlassTagUid)) {
-                    val nextUntil = if (effective.isBreakGlassActive(nowMillis)) {
+                if (cascadingEngine.matchesBreakGlassTag(
+                        scannedTag = scannedTag,
+                        registeredBreakGlassUid = effective.general.breakGlassTagUid,
+                        registeredBreakGlassBarcode = effective.general.breakGlassBarcodeTag,
+                    )
+                ) {
+                    val activating = !effective.isBreakGlassActive(nowMillis)
+                    val nextUntil = if (!activating) {
                         null
                     } else {
                         nowMillis + effective.general.breakGlassDurationMinutes.coerceAtLeast(1) * 60_000L
@@ -272,13 +295,18 @@ class ProfileRuntimeCoordinator(
                             breakGlassActive = snapshot.breakGlassActive,
                         ),
                     )
-                    return@withLock snapshot
+                    return@withLock TagScanRuntimeResult(
+                        snapshot = snapshot,
+                        outcome = if (activating) NfcTapOutcome.LATCHED_ON else NfcTapOutcome.UNLATCHED_OFF,
+                        wasBreakGlass = true,
+                        breakGlassActivated = activating,
+                    )
                 }
 
                 val now = clockSource.now()
                 val currentLocation = locationSource?.currentLocation?.value
-                val tapResult = cascadingEngine.processNfcTagTap(
-                    rawTagUid = rawUid,
+                val tapResult = cascadingEngine.processTagScan(
+                    scannedTag = scannedTag,
                     customProfiles = effective.customProfiles,
                     savedTriggers = effective.savedTriggers,
                     currentDay = now.dayOfWeek,
@@ -332,7 +360,10 @@ class ProfileRuntimeCoordinator(
                         breakGlassActive = snapshot.breakGlassActive,
                     ),
                 )
-                snapshot
+                TagScanRuntimeResult(
+                    snapshot = snapshot,
+                    outcome = tapResult.outcome,
+                )
             } finally {
                 lockEpoch++
             }
@@ -391,6 +422,7 @@ class ProfileRuntimeCoordinator(
             currentLocation = currentLocation,
             previouslyActiveTriggerIds = previouslyActiveTriggerIds,
             hasTagHardware = hasNfcHardwareProvider(),
+            hasCameraHardware = hasCameraHardwareProvider(),
             zoneId = zoneIdProvider(),
         )
         val preWorkingLatches = autoLockResult.updatedLatches

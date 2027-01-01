@@ -149,11 +149,15 @@ class DryToastAppContainer(context: Context) {
     var nfcCapabilityOverrideForTesting: Boolean? = null
 
     @Volatile
+    var cameraCapabilityOverrideForTesting: Boolean? = null
+
+    @Volatile
     var nowEpochMillisOverrideForTesting: Long? = null
 
     @Volatile
     var scheduleAlarmSchedulerOverrideForTesting: ScheduleAlarmScheduler? = null
     var hasNfcHardwareOverrideForTesting: (() -> Boolean)? = null
+    var hasCameraHardwareOverrideForTesting: (() -> Boolean)? = null
 
     @Volatile
     var screenInteractiveOverrideForTesting: Boolean? = null
@@ -309,8 +313,15 @@ class DryToastAppContainer(context: Context) {
             context = appContext,
             exactAlarmOverride = { exactAlarmOverrideForTesting },
             nfcCapabilityOverride = { nfcCapabilityOverrideForTesting },
+            cameraCapabilityOverride = { cameraCapabilityOverrideForTesting },
         )
     }
+
+    fun hasAnyCameraHardware(): Boolean = hasCameraHardwareOverrideForTesting?.invoke()
+        ?: AndroidProfileCapabilityChecker.hasAnyCameraHardware(appContext)
+
+    fun hasAnyNfcHardware(): Boolean = hasNfcHardwareOverrideForTesting?.invoke()
+        ?: (appContext.packageManager?.hasSystemFeature(android.content.pm.PackageManager.FEATURE_NFC) == true)
 
     val isScreenInteractiveProvider: () -> Boolean = {
         screenInteractiveOverrideForTesting
@@ -331,14 +342,8 @@ class DryToastAppContainer(context: Context) {
             nowEpochMillisProvider = activeNowEpochMillisProvider,
             cascadingEngine = CascadingResolutionEngine(),
             isScreenInteractiveProvider = isScreenInteractiveProvider,
-            hasNfcHardwareProvider = {
-                hasNfcHardwareOverrideForTesting?.invoke()
-                    ?: (
-                        appContext.packageManager?.hasSystemFeature(
-                            android.content.pm.PackageManager.FEATURE_NFC,
-                        ) == true
-                        )
-            },
+            hasNfcHardwareProvider = ::hasAnyNfcHardware,
+            hasCameraHardwareProvider = ::hasAnyCameraHardware,
         )
     }
 

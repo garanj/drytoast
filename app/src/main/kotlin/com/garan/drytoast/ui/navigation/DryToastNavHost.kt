@@ -6,6 +6,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -28,7 +29,9 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.ui.NavDisplay
+import com.garan.drytoast.BarcodeScanPurpose
 import com.garan.drytoast.DEEP_LINK_DISABLE_HARDENED
+import com.garan.drytoast.DEEP_LINK_SCAN_TAG
 import com.garan.drytoast.DEEP_LINK_SETTINGS_LOCK
 import com.garan.drytoast.DryToastRoute
 import com.garan.drytoast.buildLauncherActions
@@ -36,6 +39,7 @@ import com.garan.drytoast.core.model.HomeSetupPromptKind
 import com.garan.drytoast.core.model.LocationFix
 import com.garan.drytoast.core.model.NfcTagRegistrationResult
 import com.garan.drytoast.core.model.ProfileCapability
+import com.garan.drytoast.core.model.ScannedTag
 import com.garan.drytoast.core.port.AntiMetricsRepository
 import com.garan.drytoast.core.port.HapticEngine
 import com.garan.drytoast.core.port.LocationSource
@@ -47,15 +51,12 @@ import com.garan.drytoast.ui.motion.DryToastMotion
 import com.garan.drytoast.ui.onboarding.OnboardingScreen
 import com.garan.drytoast.ui.search.SearchViewModel
 import com.garan.drytoast.ui.settings.AppListFilter
-import com.garan.drytoast.ui.settings.AppearanceEditorRoute
-import com.garan.drytoast.ui.settings.BreakGlassScreen
+import com.garan.drytoast.ui.settings.BarcodeTriggerEditorBridge
 import com.garan.drytoast.ui.settings.ConfigureAppsRoute
-import com.garan.drytoast.ui.settings.DisableHardenedModeScreen
-import com.garan.drytoast.ui.settings.HardenedModeScreen
+import com.garan.drytoast.ui.settings.LocalBarcodeTriggerEditorBridge
 import com.garan.drytoast.ui.settings.ProfilesScreen
 import com.garan.drytoast.ui.settings.SETTINGS_EXPANDED_BREAKPOINT
 import com.garan.drytoast.ui.settings.SettingsDetailSection
-import com.garan.drytoast.ui.settings.SettingsLockScreen
 import com.garan.drytoast.ui.settings.SettingsRoute
 import com.garan.drytoast.ui.settings.SettingsTwoPaneSceneStrategy
 import com.garan.drytoast.ui.settings.SettingsViewModel
@@ -89,6 +90,12 @@ internal class MainActivityHostActions(
     val onConfirmSetSettingsLocked: (locked: Boolean, onCompletePopBackStack: () -> Unit) -> Unit = { _, pop ->
         pop()
     },
+    val hasNfcHardware: () -> Boolean = { true },
+    val hasCameraHardware: () -> Boolean = { false },
+    val cameraPermissionOverrideForTesting: () -> Boolean? = { null },
+    val cameraDisabledByPrivacyOverrideForTesting: () -> Boolean? = { null },
+    val torchAvailableOverrideForTesting: () -> Boolean? = { null },
+    val enableLiveCameraBind: () -> Boolean = { true },
 )
 
 /**
@@ -120,11 +127,13 @@ internal fun DryToastNavHost(
     onConsumeDeepLink: () -> Unit = {},
     onboardingInitialPage: Int = 0,
     onResetOnboardingInitialPage: () -> Unit = {},
+    onProvideScannerTestHandler: (((ScannedTag.Barcode) -> Unit)?) -> Unit = {},
 ) {
     val currentConfiguration = LocalConfiguration.current
     val composeContext = LocalContext.current
-    LaunchedEffect(currentConfiguration) {
-        searchViewModel.updateActions(buildLauncherActions(composeContext))
+    val hasCameraHardware = hostActions.hasCameraHardware()
+    LaunchedEffect(currentConfiguration, hasCameraHardware) {
+        searchViewModel.updateActions(buildLauncherActions(composeContext, hasCameraHardware))
     }
 
     val hostViewModelStoreOwner = checkNotNull(LocalViewModelStoreOwner.current) {
@@ -220,6 +229,15 @@ internal fun DryToastNavHost(
                     backStack.add(DryToastRoute.SettingsLock)
                 }
             }
+            DEEP_LINK_SCAN_TAG -> {
+                while (backStack.size > 1) {
+                    backStack.removeLastOrNull()
+                }
+                val scanRoute = DryToastRoute.BarcodeScanner(BarcodeScanPurpose.RUNTIME)
+                if (backStack.lastOrNull() != scanRoute) {
+                    backStack.add(scanRoute)
+                }
+            }
         }
         onConsumeDeepLink()
     }
@@ -236,7 +254,8 @@ internal fun DryToastNavHost(
         if (searchUiState.isSettingsLocked &&
             backStack.size > 1 &&
             liveTopRoute != DryToastRoute.DisableHardenedMode &&
-            liveTopRoute != DryToastRoute.SettingsLock
+            liveTopRoute != DryToastRoute.SettingsLock &&
+            liveTopRoute !is DryToastRoute.BarcodeScanner
         ) {
             while (backStack.size > 1) {
                 backStack.removeLastOrNull()
@@ -367,9 +386,24 @@ internal fun DryToastNavHost(
                         ratingPromptController = ratingPromptController,
                         isDefaultLauncher = isDefaultLauncher,
                         onRequestDefaultLauncher = hostActions.onRequestDefaultLauncher,
+                        hasCameraHardware = hasCameraHardware,
+                        onOpenBarcodeScanner = { purpose ->
+                            val target = DryToastRoute.BarcodeScanner(purpose)
+                            if (backStack.lastOrNull() != target) {
+                                backStack.add(target)
+                            }
+                        },
                         onOpenSettings = {
                             if (searchUiState.isSettingsLocked) {
-                                hostActions.onShowSettingsLockedToast()
+                                if (searchUiState.keyholeLockSummary != null && hasCameraHardware) {
+                                    val keyholeRoute =
+                                        DryToastRoute.BarcodeScanner(BarcodeScanPurpose.KEYHOLE_LOCKED_SETTINGS)
+                                    if (backStack.lastOrNull() != keyholeRoute) {
+                                        backStack.add(keyholeRoute)
+                                    }
+                                } else {
+                                    hostActions.onShowSettingsLockedToast()
+                                }
                             } else if (backStack.lastOrNull() != DryToastRoute.Settings) {
                                 backStack.add(DryToastRoute.Settings)
                             }
@@ -406,6 +440,12 @@ internal fun DryToastNavHost(
                                         } else if (backStack.lastOrNull() != DryToastRoute.Profiles) {
                                             backStack.add(DryToastRoute.Profiles)
                                         }
+                                    }
+                                }
+                                ProfileCapability.CAMERA_ACCESS -> {
+                                    val scanRoute = DryToastRoute.BarcodeScanner(BarcodeScanPurpose.RUNTIME)
+                                    if (backStack.lastOrNull() != scanRoute) {
+                                        backStack.add(scanRoute)
                                     }
                                 }
                             }
@@ -453,95 +493,24 @@ internal fun DryToastNavHost(
                         onNavigateToUrlLists = {
                             navigateFromSettingsMaster(backStack, DryToastRoute.UrlLists, isExpandedSettings)
                         },
+                        hasCameraHardware = hasCameraHardware,
                         onApplyPureBlackWallpaperAsync = hostActions.onApplyPureBlackWallpaperAsync,
                         onSendFeedback = hostActions.onSendFeedback,
                         hapticEngine = hapticEngine,
                     )
                 }
 
-                entry<DryToastRoute.Appearance>(
-                    metadata = SettingsTwoPaneSceneStrategy.detailMetadata(
-                        section = SettingsDetailSection.APPEARANCE,
-                    ),
-                ) {
-                    val activeSettingsVm = resolveSettingsGraphViewModel()
-                    AppearanceEditorRoute(
-                        viewModel = activeSettingsVm,
-                        activeProfiles = searchUiState.activeProfiles,
-                        onBack = popBackIfNotRoot,
-                        hapticEngine = hapticEngine,
-                    )
-                }
-
-                entry<DryToastRoute.HardenedMode>(
-                    metadata = SettingsTwoPaneSceneStrategy.detailMetadata(
-                        section = SettingsDetailSection.HARDENED_MODE,
-                    ),
-                ) {
-                    val activeSettingsVm = resolveSettingsGraphViewModel()
-                    val settingsUiState by activeSettingsVm.uiState.collectAsStateWithLifecycle()
-                    LaunchedEffect(activeSettingsVm) {
-                        activeSettingsVm.refreshHardenedModeStatus()
-                    }
-                    HardenedModeScreen(
-                        isHardenedModeActive = settingsUiState.isHardenedModeActive,
-                        blockNewAppInstalls = settingsUiState.general.blockNewAppInstalls,
-                        hardenedOwnerName = settingsUiState.general.effectiveHardenedOwnerName(),
-                        hardenedLockScreenInfo = settingsUiState.general.hardenedLockScreenInfo,
-                        isSettingsLocked = settingsUiState.isSettingsLocked,
-                        onToggleBlockNewAppInstalls = activeSettingsVm::updateBlockNewAppInstalls,
-                        onSaveLockScreenText = activeSettingsVm::updateHardenedLockScreenText,
-                        onBack = popBackIfNotRoot,
-                    )
-                }
-
-                entry<DryToastRoute.BreakGlass>(
-                    metadata = SettingsTwoPaneSceneStrategy.detailMetadata(
-                        section = SettingsDetailSection.BREAK_GLASS,
-                    ),
-                ) {
-                    val activeSettingsVm = resolveSettingsGraphViewModel()
-                    val settingsUiState by activeSettingsVm.uiState.collectAsStateWithLifecycle()
-                    BreakGlassScreen(
-                        breakGlassTagUid = settingsUiState.general.normalizedBreakGlassTagUid(),
-                        breakGlassDurationMinutes = settingsUiState.general.breakGlassDurationMinutes,
-                        breakGlassUntilEpochMillis = settingsUiState.breakGlassUntilEpochMillis,
-                        savedTriggers = settingsUiState.savedTriggers,
-                        isSettingsLocked = settingsUiState.isSettingsLocked,
-                        onSaveBreakGlassTagUid = activeSettingsVm::updateBreakGlassTagUid,
-                        onUpdateDurationMinutes = activeSettingsVm::updateBreakGlassDurationMinutes,
-                        onEndBreakGlassEarly = activeSettingsVm::endBreakGlassEarly,
-                        onSetNfcRegistrationListener = hostActions.onBindNfcRegistrationListener,
-                        nowEpochMillisProvider = nowEpochMillisProvider,
-                        onBack = popBackIfNotRoot,
-                    )
-                }
-
-                entry<DryToastRoute.DisableHardenedMode> {
-                    val isHardenedModeActive by searchViewModel.isHardenedModeActiveFlow.collectAsStateWithLifecycle()
-                    LaunchedEffect(Unit) {
-                        searchViewModel.refreshHardenedModeStatus()
-                    }
-                    DisableHardenedModeScreen(
-                        isHardenedModeActive = isHardenedModeActive,
-                        nowEpochMillisProvider = nowEpochMillisProvider,
-                        onConfirmDisable = {
-                            hostActions.onConfirmDisableHardenedMode(popBackIfNotRoot)
-                        },
-                        onCancel = popBackIfNotRoot,
-                    )
-                }
-
-                entry<DryToastRoute.SettingsLock> {
-                    SettingsLockScreen(
-                        isSettingsLocked = searchUiState.isSettingsLocked,
-                        nowEpochMillisProvider = nowEpochMillisProvider,
-                        onConfirmSetSettingsLocked = { locked ->
-                            hostActions.onConfirmSetSettingsLocked(locked, popBackIfNotRoot)
-                        },
-                        onCancel = popBackIfNotRoot,
-                    )
-                }
+                registerSecurityAndScannerEntries(
+                    backStack = backStack,
+                    searchViewModel = searchViewModel,
+                    searchUiStateProvider = { searchUiState },
+                    resolveSettingsGraphViewModel = { resolveSettingsGraphViewModel() },
+                    hostActions = hostActions,
+                    hapticEngine = hapticEngine,
+                    nowEpochMillisProvider = nowEpochMillisProvider,
+                    onBack = popBackIfNotRoot,
+                    onProvideScannerTestHandler = onProvideScannerTestHandler,
+                )
 
                 entry<DryToastRoute.Profiles>(
                     metadata = SettingsTwoPaneSceneStrategy.detailMetadata(
@@ -550,39 +519,58 @@ internal fun DryToastNavHost(
                 ) {
                     val activeSettingsVm = resolveSettingsGraphViewModel()
                     val settingsUiState by activeSettingsVm.uiState.collectAsStateWithLifecycle()
+                    val pendingBarcode by activeSettingsVm.pendingRegisteredProfileBarcodeTag
+                        .collectAsStateWithLifecycle()
                     // Collect GPS & location telemetry strictly inside Profiles so location ticks
                     // never invalidate the root NavDisplay or Home/Settings destinations.
                     val currentLocation by locationSource.currentLocation.collectAsStateWithLifecycle()
                     val locationTelemetry by locationSource.telemetry.collectAsStateWithLifecycle()
 
-                    ProfilesScreen(
-                        profiles = settingsUiState.customProfiles,
-                        onSaveProfile = activeSettingsVm::saveCustomProfile,
-                        onDeleteProfile = activeSettingsVm::deleteCustomProfile,
-                        onReorderProfiles = activeSettingsVm::reorderCustomProfiles,
-                        onConfigureProfileApps = { profileId ->
-                            backStack.add(DryToastRoute.ConfigureApps(profileId = profileId))
-                        },
-                        onBack = popBackIfNotRoot,
-                        hapticEngine = hapticEngine,
-                        canScheduleExactAlarms = hostActions.canScheduleExactAlarms,
-                        onRequestExactAlarmPermission = hostActions.onRequestExactAlarmPermission,
-                        currentLocation = currentLocation,
-                        locationTelemetry = locationTelemetry,
-                        onUseCurrentLocation = { onResolved ->
-                            hostActions.onRequestLocation(onResolved)
-                        },
-                        onOpenMapApp = hostActions.onOpenExternalMap,
-                        onEnsureLocationPermissionForProfile = {
-                            hostActions.onRequestLocation(null)
-                        },
-                        savedTriggers = settingsUiState.savedTriggers,
-                        onSaveTrigger = activeSettingsVm::saveTrigger,
-                        onDeleteTrigger = activeSettingsVm::deleteTrigger,
-                        onRegisterNfcScanListener = hostActions.onBindNfcScanListener,
-                        onRegisterNfcRegistrationListener = hostActions.onBindNfcRegistrationListener,
-                        reservedBreakGlassTagUid = settingsUiState.general.normalizedBreakGlassTagUid(),
-                    )
+                    CompositionLocalProvider(
+                        LocalBarcodeTriggerEditorBridge provides BarcodeTriggerEditorBridge(
+                            allowNfcHardware = hostActions.hasNfcHardware(),
+                            allowCameraHardware = hasCameraHardware,
+                            pendingRegisteredBarcode = pendingBarcode,
+                            onConsumePendingRegisteredBarcode = {
+                                activeSettingsVm.consumeRegisteredProfileBarcodeTag()
+                            },
+                            onOpenBarcodeScanner = {
+                                val regRoute = DryToastRoute.BarcodeScanner(BarcodeScanPurpose.REGISTER_PROFILE_TAG)
+                                if (backStack.lastOrNull() != regRoute) {
+                                    backStack.add(regRoute)
+                                }
+                            },
+                        ),
+                    ) {
+                        ProfilesScreen(
+                            profiles = settingsUiState.customProfiles,
+                            onSaveProfile = activeSettingsVm::saveCustomProfile,
+                            onDeleteProfile = activeSettingsVm::deleteCustomProfile,
+                            onReorderProfiles = activeSettingsVm::reorderCustomProfiles,
+                            onConfigureProfileApps = { profileId ->
+                                backStack.add(DryToastRoute.ConfigureApps(profileId = profileId))
+                            },
+                            onBack = popBackIfNotRoot,
+                            hapticEngine = hapticEngine,
+                            canScheduleExactAlarms = hostActions.canScheduleExactAlarms,
+                            onRequestExactAlarmPermission = hostActions.onRequestExactAlarmPermission,
+                            currentLocation = currentLocation,
+                            locationTelemetry = locationTelemetry,
+                            onUseCurrentLocation = { onResolved ->
+                                hostActions.onRequestLocation(onResolved)
+                            },
+                            onOpenMapApp = hostActions.onOpenExternalMap,
+                            onEnsureLocationPermissionForProfile = {
+                                hostActions.onRequestLocation(null)
+                            },
+                            savedTriggers = settingsUiState.savedTriggers,
+                            onSaveTrigger = activeSettingsVm::saveTrigger,
+                            onDeleteTrigger = activeSettingsVm::deleteTrigger,
+                            onRegisterNfcScanListener = hostActions.onBindNfcScanListener,
+                            onRegisterNfcRegistrationListener = hostActions.onBindNfcRegistrationListener,
+                            reservedBreakGlassTagUid = settingsUiState.general.normalizedBreakGlassTagUid(),
+                        )
+                    }
                 }
 
                 entry<DryToastRoute.ConfigureApps>(

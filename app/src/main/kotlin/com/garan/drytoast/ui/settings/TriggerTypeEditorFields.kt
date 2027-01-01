@@ -44,6 +44,7 @@ import com.garan.drytoast.core.model.NfcTagEntry
 import com.garan.drytoast.core.model.NfcTagRegistrationResult
 import com.garan.drytoast.core.model.NfcTrigger
 import com.garan.drytoast.core.model.NfcTriggerMode
+import com.garan.drytoast.core.model.RegisteredTag
 import com.garan.drytoast.core.model.TimeOfDay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -262,6 +263,14 @@ internal fun NfcEditorFields(
     onRemoveTag: (uid: String) -> Unit,
     lastRegistrationResult: NfcTagRegistrationResult? = null,
     breakGlassCollisionUid: String? = null,
+    allowNfcHardware: Boolean = true,
+    allowCameraHardware: Boolean = false,
+    onOpenBarcodeScanner: () -> Unit = {},
+    barcodeTags: List<RegisteredTag.Barcode> = emptyList(),
+    newlyAddedBarcodeTagId: String? = null,
+    onClearAutoFocusBarcodeTagId: () -> Unit = {},
+    onBarcodeLabelChange: (id: String, label: String) -> Unit = { _, _ -> },
+    onRemoveBarcodeTag: (id: String) -> Unit = {},
 ) {
     Text(
         text = stringResource(R.string.trigger_nfc_section_mode),
@@ -477,58 +486,70 @@ internal fun NfcEditorFields(
     }
     val isRegistrationError = errorMessage != null
 
-    ListItem(
-        leadingContent = {
-            Icon(
-                imageVector = DryToastIcons.Nfc,
-                contentDescription = null,
-                tint = if (isRegistrationError) {
-                    MaterialTheme.colorScheme.onErrorContainer
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
-                modifier = Modifier.size(22.dp),
-            )
-        },
-        headlineContent = {
-            Text(
-                text = stringResource(R.string.trigger_nfc_scan_headline),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = if (isRegistrationError) {
-                    MaterialTheme.colorScheme.onErrorContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-            )
-        },
-        supportingContent = {
-            Text(
-                text = errorMessage ?: stringResource(
-                    if (nfcTags.isEmpty()) {
-                        R.string.trigger_nfc_scan_supporting_empty
+    if (allowNfcHardware || isRegistrationError) {
+        ListItem(
+            leadingContent = {
+                Icon(
+                    imageVector = DryToastIcons.Nfc,
+                    contentDescription = null,
+                    tint = if (isRegistrationError) {
+                        MaterialTheme.colorScheme.onErrorContainer
                     } else {
-                        R.string.trigger_nfc_scan_supporting_additional
+                        MaterialTheme.colorScheme.primary
                     },
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (isRegistrationError) {
-                    MaterialTheme.colorScheme.onErrorContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-        },
-        colors = ListItemDefaults.colors(
-            containerColor = if (isRegistrationError) {
-                MaterialTheme.colorScheme.errorContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
+                    modifier = Modifier.size(22.dp),
+                )
             },
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(ProfilesTestTags.TRIGGER_EDITOR_NFC_REGISTRATION_STATUS),
+            headlineContent = {
+                Text(
+                    text = stringResource(R.string.trigger_nfc_scan_headline),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isRegistrationError) {
+                        MaterialTheme.colorScheme.onErrorContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                )
+            },
+            supportingContent = {
+                Text(
+                    text = errorMessage ?: stringResource(
+                        if (nfcTags.isEmpty() && barcodeTags.isEmpty()) {
+                            R.string.trigger_nfc_scan_supporting_empty
+                        } else {
+                            R.string.trigger_nfc_scan_supporting_additional
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isRegistrationError) {
+                        MaterialTheme.colorScheme.onErrorContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            },
+            colors = ListItemDefaults.colors(
+                containerColor = if (isRegistrationError) {
+                    MaterialTheme.colorScheme.errorContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                },
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(ProfilesTestTags.TRIGGER_EDITOR_NFC_REGISTRATION_STATUS),
+        )
+    }
+
+    BarcodeRegisteredTagsEditorSection(
+        allowCameraHardware = allowCameraHardware,
+        onOpenBarcodeScanner = onOpenBarcodeScanner,
+        barcodeTags = barcodeTags,
+        newlyAddedBarcodeTagId = newlyAddedBarcodeTagId,
+        onClearAutoFocusBarcodeTagId = onClearAutoFocusBarcodeTagId,
+        onBarcodeLabelChange = onBarcodeLabelChange,
+        onRemoveBarcodeTag = onRemoveBarcodeTag,
     )
 
     if (nfcTags.isNotEmpty()) {

@@ -38,6 +38,12 @@ interface DpcPolicyBridge {
     fun setOrganizationName(admin: ComponentName, title: CharSequence?)
     fun setShortSupportMessage(admin: ComponentName, message: CharSequence?)
     fun setDeviceOwnerLockScreenInfo(admin: ComponentName, info: CharSequence?)
+    fun setPermissionGrantState(
+        admin: ComponentName,
+        packageName: String,
+        permission: String,
+        grantState: Int,
+    ): Boolean = true
     fun clearDeviceOwnerApp(packageName: String)
     fun removeActiveAdmin(admin: ComponentName) {}
 }
@@ -215,6 +221,15 @@ internal class AndroidDpcPolicyBridge(context: Context) : DpcPolicyBridge {
     override fun setDeviceOwnerLockScreenInfo(admin: ComponentName, info: CharSequence?) {
         runCatching { dpm?.setDeviceOwnerLockScreenInfo(admin, info) }
     }
+
+    override fun setPermissionGrantState(
+        admin: ComponentName,
+        packageName: String,
+        permission: String,
+        grantState: Int,
+    ): Boolean = runCatching {
+        dpm?.setPermissionGrantState(admin, packageName, permission, grantState) == true
+    }.getOrDefault(false)
 
     @Suppress("DEPRECATION")
     override fun clearDeviceOwnerApp(packageName: String) {

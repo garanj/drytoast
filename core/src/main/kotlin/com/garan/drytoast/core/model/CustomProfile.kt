@@ -91,6 +91,17 @@ data class CustomProfile(
         resolvedTriggers(savedTriggersById).flatMapTo(linkedSetOf()) { it.requiredCapabilities }
 
     /**
+     * Evaluates missing [ProfileCapability] items across all [activationRules] (or legacy [trigger]),
+     * preserving `(NFC || CAMERA)` disjunction semantics for mixed NFC + QR/barcode triggers.
+     */
+    fun missingCapabilities(
+        savedTriggersById: Map<String, SavedTrigger>,
+        availableCapabilities: Set<ProfileCapability>,
+    ): Set<ProfileCapability> = resolvedTriggers(savedTriggersById).flatMapTo(linkedSetOf()) {
+        it.missingCapabilities(availableCapabilities)
+    }
+
+    /**
      * Determines whether this profile is currently active based on its enabled state and trigger rules.
      *
      * - When [activationRules] is non-empty, evaluates as `OR` of `AND`s against [activeTriggerIds].

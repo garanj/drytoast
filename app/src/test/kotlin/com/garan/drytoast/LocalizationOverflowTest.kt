@@ -385,11 +385,20 @@ class LocalizationOverflowTest(private val localeQualifier: String, private val 
 
                 1 -> BreakGlassScreen(
                     breakGlassTagUid = "04:AB:CD:12",
+                    breakGlassBarcodeTag = com.garan.drytoast.core.model.BarcodeTagHasher.createRegisteredBarcode(
+                        rawPayload = "https://example.org/safe-qr",
+                        symbology = com.garan.drytoast.core.model.BarcodeSymbology.QR_CODE,
+                        id = "bg-qr",
+                        iterations = 1_000,
+                    ),
                     breakGlassDurationMinutes = 30,
                     breakGlassUntilEpochMillis = 1_000_000L + 15 * 60_000L,
                     savedTriggers = emptyList(),
                     isSettingsLocked = false,
                     onSaveBreakGlassTagUid = {},
+                    onSaveBreakGlassBarcodeTag = {},
+                    onOpenBarcodeScanner = {},
+                    allowCameraHardware = true,
                     onUpdateDurationMinutes = {},
                     onEndBreakGlassEarly = {},
                     onSetNfcRegistrationListener = {},
@@ -418,6 +427,13 @@ class LocalizationOverflowTest(private val localeQualifier: String, private val 
 
     @Test
     fun nfcAutoLockEditorFields_haveNoTextOverflowAcrossAllLocalesAndFontScales() {
+        val sampleBarcode = com.garan.drytoast.core.model.BarcodeTagHasher.createRegisteredBarcode(
+            rawPayload = "5000168001231",
+            symbology = com.garan.drytoast.core.model.BarcodeSymbology.EAN_13,
+            label = "Fridge Cereal",
+            id = "bc-1",
+            iterations = 1_000,
+        )
         setLocalizedContent {
             androidx.compose.foundation.layout.Column(
                 modifier = androidx.compose.ui.Modifier
@@ -442,9 +458,39 @@ class LocalizationOverflowTest(private val localeQualifier: String, private val 
                     nfcTags = listOf(com.garan.drytoast.core.model.NfcTagEntry("04:A2:3F:8B", "Fridge")),
                     onTagLabelChange = { _, _ -> },
                     onRemoveTag = {},
+                    allowNfcHardware = true,
+                    allowCameraHardware = true,
+                    barcodeTags = listOf(sampleBarcode),
                 )
             }
         }
         composeTestRule.assertNoTextOverflow("NfcAutoLockEditor")
+    }
+
+    @Test
+    fun barcodeScanner_hasNoTextOverflowAcrossAllLocalesAndFontScales() {
+        var hasPerm by mutableStateOf(false)
+        setLocalizedContent {
+            com.garan.drytoast.barcode.BarcodeScannerScreen(
+                purpose = BarcodeScanPurpose.KEYHOLE_LOCKED_SETTINGS,
+                hasCameraHardware = true,
+                keyholeLockSummary = com.garan.drytoast.barcode.KeyholeLockSummary(
+                    profileName = "Night Fridge",
+                    tagDisplaySummary = "'Fridge Cereal' (••••1231)",
+                    hasNfcTags = true,
+                    hasBarcodeTags = true,
+                    expiresAtEpochMillis = 1_800_028_800_000L,
+                ),
+                statusMessage = null,
+                isStatusError = false,
+                onBarcodeDecoded = {},
+                onClose = {},
+                enableLiveCameraBind = false,
+                hasCameraPermissionOverride = hasPerm,
+            )
+        }
+        composeTestRule.assertNoTextOverflow("BarcodeScannerPermissionCard")
+        hasPerm = true
+        composeTestRule.assertNoTextOverflow("BarcodeScannerActiveReticle")
     }
 }

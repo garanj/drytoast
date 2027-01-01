@@ -1240,6 +1240,58 @@ abstract class SettingsRepositoryContractTest {
             repository.transformCustomProfile("p-night") { it.copy(enabled = false) }
             assertThat(repository.getSettings().customProfiles.single().enabled).isFalse()
         }
+
+    @Test
+    fun barcodeTriggerAndBreakGlassBarcode_preserveCaseSensitiveLatchKeysAndStagedParityAcrossRepositories() =
+        runTest(testDispatcher) {
+            val cereal = com.garan.drytoast.core.model.BarcodeTagHasher.createRegisteredBarcode(
+                rawPayload = "5000168001231",
+                symbology = com.garan.drytoast.core.model.BarcodeSymbology.EAN_13,
+                label = "Fridge Cereal",
+                id = "cerealCaseSensitiveId",
+                iterations = 1_000,
+            )
+            val bgQr = com.garan.drytoast.core.model.BarcodeTagHasher.createRegisteredBarcode(
+                rawPayload = "https://example.org/emergency-qr",
+                symbology = com.garan.drytoast.core.model.BarcodeSymbology.QR_CODE,
+                id = "bgCaseSensitiveId",
+                iterations = 1_000,
+            )
+            val barcodeTrigger = SavedTrigger(
+                id = "t-bc",
+                name = "Fridge Barcode",
+                trigger = ProfileTrigger.Nfc(
+                    com.garan.drytoast.core.model.NfcTrigger(
+                        barcodeTags = listOf(cereal),
+                        mode = com.garan.drytoast.core.model.NfcTriggerMode.TOGGLE_ON_TAP,
+                    ),
+                ),
+            )
+            repository.saveTrigger(barcodeTrigger)
+            repository.transformGeneralSettings {
+                it.copy(
+                    breakGlassBarcodeTag = bgQr,
+                    barcodeScanButtonVisibility = com.garan.drytoast.core.model.BarcodeScanButtonVisibility.ALWAYS,
+                )
+            }
+            repository.updateNfcLatches(
+                latches = mapOf(
+                    "t-bc" to com.garan.drytoast.core.model.NfcLatchState(
+                        triggerId = "t-bc",
+                        latchedAtEpochMillis = 1_800_000_000_000L,
+                        latchedByTagUid = cereal.tagId,
+                    ),
+                ),
+            )
+
+            val saved = repository.getSettings()
+            assertThat(saved.general.breakGlassBarcodeTag).isEqualTo(bgQr)
+            assertThat(saved.general.barcodeScanButtonVisibility)
+                .isEqualTo(com.garan.drytoast.core.model.BarcodeScanButtonVisibility.ALWAYS)
+            val savedNfc = (saved.savedTriggers.single().trigger as ProfileTrigger.Nfc).nfc
+            assertThat(savedNfc.barcodeTags).containsExactly(cereal)
+            assertThat(saved.nfcLatches["t-bc"]?.latchedByTagUid).isEqualTo("bc:cerealCaseSensitiveId")
+        }
 }
 
 class FakeSettingsRepositoryContractTest : SettingsRepositoryContractTest() {

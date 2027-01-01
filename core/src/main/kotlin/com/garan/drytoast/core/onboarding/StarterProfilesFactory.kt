@@ -30,8 +30,8 @@ data class StarterProfileLabels(
         const val DEFAULT_WORKDAY_TRIGGER_NAME = "Work Hours"
         const val DEFAULT_BEDTIME_PROFILE_NAME = "Bedtime"
         const val DEFAULT_BEDTIME_TRIGGER_NAME = "Night Hours"
-        const val DEFAULT_NFC_DESK_PROFILE_NAME = "Desk NFC Lock"
-        const val DEFAULT_NFC_DESK_TRIGGER_NAME = "Desk NFC Tag"
+        const val DEFAULT_NFC_DESK_PROFILE_NAME = "Desk Tag Lock"
+        const val DEFAULT_NFC_DESK_TRIGGER_NAME = "Desk Tag"
     }
 }
 

@@ -20,13 +20,13 @@ fun interface ProfileCapabilityChecker {
         savedTriggers: List<SavedTrigger> = emptyList(),
     ): List<ProfileCapabilityIssue> {
         val savedTriggersById = savedTriggers.associateBy { it.id }
+        val grantedCapabilities = ProfileCapability.entries
+            .filterTo(linkedSetOf()) { isCapabilityGranted(it) }
         return profiles
             .filter { it.enabled }
             .sortedBy { it.priority }
             .mapNotNull { profile ->
-                val missing = profile.requiredCapabilities(savedTriggersById)
-                    .filterNot { isCapabilityGranted(it) }
-                    .toSet()
+                val missing = profile.missingCapabilities(savedTriggersById, grantedCapabilities)
                 if (missing.isEmpty()) null else ProfileCapabilityIssue(profile, missing)
             }
     }

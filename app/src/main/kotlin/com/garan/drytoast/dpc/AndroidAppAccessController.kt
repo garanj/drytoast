@@ -1,5 +1,7 @@
 package com.garan.drytoast.dpc
 
+import android.Manifest
+import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -9,6 +11,7 @@ import com.garan.drytoast.MainActivity
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.GeneralSettings
+import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.ResolvedRestrictionValue
 import com.garan.drytoast.core.port.AppAccessController
 import com.garan.drytoast.core.port.SettingsRepository
@@ -83,6 +86,7 @@ class AndroidAppAccessController(
     private var lastReconciledDialer: String? = null
     private var lastReconciledDynamicProtected: Set<String>? = null
     private var lastBlockNewAppInstalls: Boolean? = null
+    private var lastCameraPermissionAutoGranted: Boolean? = null
     private var lastOwnerName: String? = null
     private var lastLockScreenInfo: String? = null
     private var hasPendingRetry: Boolean = false
@@ -107,14 +111,47 @@ class AndroidAppAccessController(
 
     override suspend fun enforceHardenedSelfProtection(): Boolean = withContext(ioDispatcher) {
         mutex.withLock {
-            val general = settingsRepository.getSettings().general
+            val currentSettings = settingsRepository.getSettings()
+            val general = currentSettings.general
             val applied = applySelfProtectionImmediate(ownerName = general.effectiveHardenedOwnerName())
             if (applied) {
                 syncInstallAppsRestrictionLocked(general.blockNewAppInstalls)
+                syncCameraPermissionGrantLocked(currentSettings)
                 syncLockScreenBrandingLocked(general)
             }
             applied
         }
+    }
+
+    private fun hasConfiguredBarcodeTags(settings: DryToastSettings): Boolean {
+        if (settings.general.normalizedBreakGlassBarcodeTag() != null) return true
+        if (settings.savedTriggers.any { (it.trigger as? ProfileTrigger.Nfc)?.nfc?.hasBarcodeTags == true }) {
+            return true
+        }
+        val shadow = settings.stagedShadow ?: return false
+        return shadow.general.normalizedBreakGlassBarcodeTag() != null ||
+            shadow.savedTriggers.any { (it.trigger as? ProfileTrigger.Nfc)?.nfc?.hasBarcodeTags == true }
+    }
+
+    private fun syncCameraPermissionGrantLocked(settings: DryToastSettings) {
+        val shouldGrant = hasConfiguredBarcodeTags(settings)
+        if (lastCameraPermissionAutoGranted == shouldGrant) return
+        if (shouldGrant) {
+            bridge.setPermissionGrantState(
+                admin = adminComponent,
+                packageName = selfPackageName,
+                permission = Manifest.permission.CAMERA,
+                grantState = DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED,
+            )
+        } else if (lastCameraPermissionAutoGranted == true) {
+            bridge.setPermissionGrantState(
+                admin = adminComponent,
+                packageName = selfPackageName,
+                permission = Manifest.permission.CAMERA,
+                grantState = DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT,
+            )
+        }
+        lastCameraPermissionAutoGranted = shouldGrant
     }
 
     private fun syncInstallAppsRestrictionLocked(blockNewAppInstalls: Boolean) {
@@ -223,6 +260,7 @@ class AndroidAppAccessController(
         val effectiveBlockNewAppInstalls =
             currentSettings.general.blockNewAppInstalls && !currentSettings.isBreakGlassActive(now)
         syncInstallAppsRestrictionLocked(effectiveBlockNewAppInstalls)
+        syncCameraPermissionGrantLocked(currentSettings)
         syncLockScreenBrandingLocked(currentSettings.general)
 
         val effectiveDialerPackage = defaultDialerPackage.ifBlank { defaultDialerPackageProvider() }
@@ -606,6 +644,12 @@ class AndroidAppAccessController(
             bridge.clearPackagePersistentPreferredActivities(adminComponent, selfPackageName)
             bridge.setUserControlDisabledPackages(adminComponent, emptyList())
             bridge.setUninstallBlocked(adminComponent, selfPackageName, false)
+            bridge.setPermissionGrantState(
+                admin = adminComponent,
+                packageName = selfPackageName,
+                permission = Manifest.permission.CAMERA,
+                grantState = DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT,
+            )
             bridge.setShortSupportMessage(adminComponent, null)
             bridge.setOrganizationName(adminComponent, null)
             bridge.setDeviceOwnerLockScreenInfo(adminComponent, null)
@@ -621,6 +665,7 @@ class AndroidAppAccessController(
         invalidateFastPathLocked()
         lastSuspendedPackages = emptySet()
         lastBlockNewAppInstalls = null
+        lastCameraPermissionAutoGranted = null
         lastOwnerName = null
         lastLockScreenInfo = null
         isSelfProtectionApplied = false

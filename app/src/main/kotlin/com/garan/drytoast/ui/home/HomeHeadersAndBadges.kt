@@ -7,10 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
+import com.garan.drytoast.barcode.BarcodeScannerIcons
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.ui.settings.DryToastIcons
 import com.garan.drytoast.ui.theme.profileBaseColor
@@ -53,6 +57,7 @@ internal fun StandardHomeHeader(
     activeProfiles: ImmutableList<CustomProfile>,
     hasCapabilityIssues: Boolean,
     onCapabilityFaultClick: () -> Unit,
+    onActiveProfilesBadgeClick: (() -> Unit)? = null,
 ) {
     val appearance = LocalHomeAppearance.current
     val horizontalAlignment = appearance.toHorizontalAlignment()
@@ -119,6 +124,7 @@ internal fun StandardHomeHeader(
                         activeProfiles = activeProfiles,
                         hasCapabilityIssues = hasCapabilityIssues,
                         onCapabilityFaultClick = onCapabilityFaultClick,
+                        onActiveProfilesBadgeClick = onActiveProfilesBadgeClick,
                     )
 
                     ActiveProfileSquareBadge(
@@ -177,6 +183,7 @@ internal fun CompactHomeHeader(
     hasCapabilityIssues: Boolean,
     onCapabilityFaultClick: () -> Unit,
     isUltraCompact: Boolean,
+    onActiveProfilesBadgeClick: (() -> Unit)? = null,
 ) {
     val appearance = LocalHomeAppearance.current
     Column(
@@ -219,6 +226,7 @@ internal fun CompactHomeHeader(
                     activeProfiles = activeProfiles,
                     hasCapabilityIssues = hasCapabilityIssues,
                     onCapabilityFaultClick = onCapabilityFaultClick,
+                    onActiveProfilesBadgeClick = onActiveProfilesBadgeClick,
                 )
                 ActiveProfileSquareBadge(
                     profile = SizerReferenceProfile,
@@ -327,16 +335,48 @@ internal fun ProfileAndFaultBadgeCluster(
     activeProfiles: ImmutableList<CustomProfile>,
     hasCapabilityIssues: Boolean,
     onCapabilityFaultClick: () -> Unit,
+    onActiveProfilesBadgeClick: (() -> Unit)? = null,
 ) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (hasCapabilityIssues) {
-            CapabilityFaultSquareBadge(onClick = onCapabilityFaultClick)
+    if (onActiveProfilesBadgeClick != null && activeProfiles.isNotEmpty()) {
+        val cdTapToScan = stringResource(R.string.cd_active_profiles_tap_to_scan)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (hasCapabilityIssues) {
+                CapabilityFaultSquareBadge(onClick = onCapabilityFaultClick)
+                Spacer(modifier = Modifier.width(28.dp))
+            }
+            Box(
+                modifier = Modifier.height(22.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .requiredHeight(48.dp)
+                        .defaultMinSize(minWidth = 48.dp)
+                        .testTag(HOME_ACTIVE_PROFILES_CLUSTER_TEST_TAG)
+                        .clickable(role = Role.Button, onClick = onActiveProfilesBadgeClick)
+                        .semantics { contentDescription = cdTapToScan },
+                ) {
+                    activeProfiles.forEach { profile ->
+                        ActiveProfileSquareBadge(profile = profile)
+                    }
+                }
+            }
         }
-        activeProfiles.forEach { profile ->
-            ActiveProfileSquareBadge(profile = profile)
+    } else {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (hasCapabilityIssues) {
+                CapabilityFaultSquareBadge(onClick = onCapabilityFaultClick)
+            }
+            activeProfiles.forEach { profile ->
+                ActiveProfileSquareBadge(profile = profile)
+            }
         }
     }
 }
@@ -349,28 +389,68 @@ internal fun HomeCanvasFooterBar(
     onHelpClick: () -> Unit,
     showSettingsIcon: Boolean = false,
     onSettingsClick: () -> Unit = {},
+    showScanIcon: Boolean = false,
+    onScanClick: () -> Unit = {},
     dialerAlignment: Alignment = Alignment.Center,
 ) {
-    val effectiveDialerAlignment = if (showSettingsIcon) Alignment.Center else dialerAlignment
-    Box(modifier = Modifier.fillMaxWidth()) {
-        if (showSettingsIcon) {
-            HomeSettingsButton(
-                onClick = onSettingsClick,
-                modifier = Modifier.align(Alignment.CenterStart),
-            )
+    if (!showScanIcon) {
+        val effectiveDialerAlignment = if (showSettingsIcon) Alignment.Center else dialerAlignment
+        Box(modifier = Modifier.fillMaxWidth()) {
+            if (showSettingsIcon) {
+                HomeSettingsButton(
+                    onClick = onSettingsClick,
+                    modifier = Modifier.align(Alignment.CenterStart),
+                )
+            }
+            if (showDialerIcon) {
+                HomeDialerButton(
+                    onClick = onDialerClick,
+                    modifier = Modifier.align(effectiveDialerAlignment),
+                )
+            }
+            if (showHelpIcon) {
+                HomeHelpButton(
+                    onClick = onHelpClick,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+            }
         }
-        if (showDialerIcon) {
-            HomeDialerButton(
-                onClick = onDialerClick,
-                modifier = Modifier.align(effectiveDialerAlignment),
-            )
+    } else {
+        val visibleCount = (if (showSettingsIcon) 1 else 0) +
+            (if (showDialerIcon) 1 else 0) +
+            1 +
+            (if (showHelpIcon) 1 else 0)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = if (visibleCount > 1) Arrangement.SpaceBetween else Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (showSettingsIcon) {
+                HomeSettingsButton(onClick = onSettingsClick)
+            }
+            if (showDialerIcon) {
+                HomeDialerButton(onClick = onDialerClick)
+            }
+            HomeScanButton(onClick = onScanClick)
+            if (showHelpIcon) {
+                HomeHelpButton(onClick = onHelpClick)
+            }
         }
-        if (showHelpIcon) {
-            HomeHelpButton(
-                onClick = onHelpClick,
-                modifier = Modifier.align(Alignment.CenterEnd),
-            )
-        }
+    }
+}
+
+@Composable
+private fun HomeScanButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.testTag(HOME_SCAN_BUTTON_TEST_TAG),
+    ) {
+        Icon(
+            imageVector = BarcodeScannerIcons.BarcodeScan,
+            contentDescription = stringResource(R.string.cd_scan_tag),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 
