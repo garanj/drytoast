@@ -14,6 +14,7 @@ import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.ThemeMode
+import com.garan.drytoast.core.onboarding.StarterProfileLabels
 import com.garan.drytoast.core.settings.SettingsNormalizer
 import kotlinx.coroutines.flow.Flow
 
@@ -171,6 +172,12 @@ interface SettingsRepository {
      * Updates the full ordered list of [CustomProfile]s.
      */
     suspend fun updateCustomProfiles(profiles: List<CustomProfile>)
+
+    /**
+     * Atomically seeds the three disabled-by-default Day-0 starter profiles and their reusable
+     * triggers if both `customProfiles` and `savedTriggers` are currently empty (no-op otherwise).
+     */
+    suspend fun seedStarterProfilesIfEmpty(labels: StarterProfileLabels = StarterProfileLabels()) {}
 
     /**
      * Adds or updates a single [CustomProfile].

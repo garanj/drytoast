@@ -27,6 +27,8 @@ import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.ThemeMode
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.TriggerRule
+import com.garan.drytoast.core.onboarding.StarterProfileLabels
+import com.garan.drytoast.core.onboarding.StarterProfilesFactory
 import com.garan.drytoast.core.port.SettingsRepository
 import com.garan.drytoast.core.restrictions.AppRestrictionLimits
 import com.garan.drytoast.core.restrictions.RestrictionsJson
@@ -1147,6 +1149,42 @@ abstract class SettingsRepositoryContractTest {
 
             repository.importConfiguration(StagedSettingsSnapshot(general = GeneralSettings(showUnlocks = true)))
             assertThat(repository.getSettings().ratingPromptState).isEqualTo(expected)
+        }
+
+    @Test
+    fun seedStarterProfilesIfEmpty_seedsDisabledTemplatesOnceAndNeverClobbersExistingProfiles() =
+        runTest(testDispatcher) {
+            val guardedSocial = ComponentKey("com.social.feed", "MainActivity")
+            repository.updateBaseAppAssignment(guardedSocial, AppAssignment.Guarded())
+
+            repository.seedStarterProfilesIfEmpty(
+                StarterProfileLabels(
+                    workdayProfileName = "Workday",
+                    workdayTriggerName = "Work Hours",
+                    bedtimeProfileName = "Bedtime",
+                    bedtimeTriggerName = "Night Hours",
+                    nfcDeskProfileName = "Desk NFC Lock",
+                    nfcDeskTriggerName = "Desk NFC Tag",
+                ),
+            )
+
+            val seeded = repository.getSettings()
+            assertThat(seeded.customProfiles.map { it.id }).containsExactly(
+                StarterProfilesFactory.WORKDAY_PROFILE_ID,
+                StarterProfilesFactory.BEDTIME_PROFILE_ID,
+                StarterProfilesFactory.NFC_DESK_PROFILE_ID,
+            ).inOrder()
+            assertThat(seeded.customProfiles.all { !it.enabled }).isTrue()
+            assertThat(seeded.customProfiles.first().appAssignments[guardedSocial])
+                .isEqualTo(AppAssignment.Blocked)
+
+            // Calling seedStarterProfilesIfEmpty again after user customized or deleted profiles is a no-op
+            // while at least one profile or trigger exists
+            repository.deleteCustomProfile(StarterProfilesFactory.NFC_DESK_PROFILE_ID)
+            repository.seedStarterProfilesIfEmpty(StarterProfileLabels(workdayProfileName = "Overwritten"))
+            val afterSecondSeed = repository.getSettings()
+            assertThat(afterSecondSeed.customProfiles).hasSize(2)
+            assertThat(afterSecondSeed.customProfiles.first().name).isEqualTo("Workday")
         }
 }
 

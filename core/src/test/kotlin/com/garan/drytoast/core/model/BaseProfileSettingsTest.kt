@@ -55,8 +55,9 @@ class BaseProfileSettingsTest {
     }
 
     @Test
-    fun `unassigned app defaults to Standard Direct access`() {
+    fun `unassigned app defaults to Standard Direct access and fresh defaultFriction is CARET_TRACING`() {
         val settings = BaseProfileSettings()
+        assertThat(settings.defaultFriction).isEqualTo(FrictionChoice.CARET_TRACING)
         assertThat(settings.resolveAccess(clockComponent, isDefaultDialer = false))
             .isEqualTo(AppAccessState.Direct)
     }

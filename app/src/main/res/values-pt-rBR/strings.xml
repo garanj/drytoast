@@ -26,13 +26,13 @@
     <string name="onboarding_p1_eyebrow">01 // FILOSOFIA</string>
     <string name="onboarding_p1_title">DRY TOAST</string>
     <string name="onboarding_p1_subtitle">Calma por padrão.</string>
-    <string name="onboarding_p1_body">O Dry Toast remove grades de ícones, selos de notificação e feeds, oferecendo uma tela limpa e silenciosa. Transforma o celular em uma ferramenta precisa em vez de uma armadilha de atenção.</string>
+    <string name="onboarding_p1_body">Uma tela inicial calma e em texto. Seu celular como ferramenta, não armadilha.</string>
     <string name="onboarding_p1_item1_label">ZERO RUÍDO VISUAL</string>
-    <string name="onboarding_p1_item1_desc">Sem ícones coloridos, contadores ou páginas infinitas na tela inicial.</string>
+    <string name="onboarding_p1_item1_desc">Sem ícones coloridos, contadores ou páginas infinitas.</string>
     <string name="onboarding_p1_item2_label">FILTRO DE ABERTURA</string>
-    <string name="onboarding_p1_item2_desc">Apps restritos são filtrados ao abrir, sem serviços invasivos em segundo plano.</string>
+    <string name="onboarding_p1_item2_desc">Pausa ou oculta apps que distraem antes de abrir.</string>
     <string name="onboarding_p1_item3_label">OFFLINE E PRIVADO</string>
-    <string name="onboarding_p1_item3_desc">Zero permissão de internet e zero telemetria. Tudo fica localmente no aparelho.</string>
+    <string name="onboarding_p1_item3_desc">Sem permissão de internet. Sem rastreio. Tudo no aparelho.</string>
 
     <!-- Onboarding Page 02: Deliberate Launch -->
     <string name="onboarding_p2_eyebrow">02 // NAVEGAÇÃO</string>
@@ -93,8 +93,8 @@
     <!-- Onboarding Page 06: Set Default Launcher -->
     <string name="onboarding_p6_eyebrow">06 // ATIVAÇÃO</string>
     <string name="onboarding_p6_title">LAUNCHER PADRÃO</string>
-    <string name="onboarding_p6_subtitle">Obrigatório para concluir.</string>
-    <string name="onboarding_p6_body">Para funcionar como tela inicial, o Dry Toast precisa ser seu app inicial padrão. Caso contrário, este guia será exibido novamente.</string>
+    <string name="onboarding_p6_subtitle">Defina o Dry Toast como tela inicial.</string>
+    <string name="onboarding_p6_body">Escolha o Dry Toast como app de início padrão para voltar a esta tela ao tocar em Início, ou veja uma prévia primeiro.</string>
 
     <!-- Settings & App Configuration -->
     <string name="settings_title">Configurações</string>
@@ -265,7 +265,7 @@
     <string name="home_help_sheet_title">Guia rápido</string>
     <string name="home_help_sheet_subtitle">Gestos offline, comandos e indicadores de status.</string>
     <string name="home_help_item_search_title">Abrir e buscar</string>
-    <string name="home_help_item_search_body">Toque em \"Digite para abrir…\" ou deslize para cima na tela inicial.</string>
+    <string name="home_help_item_search_body">Toque em \"Deslize ou digite…\" ou deslize para cima na tela inicial.</string>
     <string name="home_help_item_settings_title">Abrir configurações</string>
     <string name="home_help_item_settings_body">Toque no ícone de configurações, mantenha a tela inicial pressionada ou busque configurações. Toque 10× no espaço vazio para ver versão e status.</string>
     <string name="home_help_item_commands_title">Ações integradas</string>
@@ -689,4 +689,14 @@
     <string name="profile_tint_override_summary">Tonalidade: %1$s</string>
     <string name="appearance_show_home_dividers">Mostrar linhas divisórias</string>
     <string name="appearance_show_home_dividers_summary">Exibir linhas horizontais sutis na tela inicial</string>
+    <string name="onboarding_step2_dialer_note">O app Telefone fica sempre fixado na barra inferior.</string>
+    <string name="onboarding_preview_home">Ver tela inicial primeiro</string>
+    <string name="home_default_launcher_eyebrow">TELA PADRÃO</string>
+    <string name="home_default_launcher_prompt">Não definido como padrão · Definir agora</string>
+    <string name="starter_profile_workday_name">Dia útil</string>
+    <string name="starter_trigger_workday_name">Horário comercial</string>
+    <string name="starter_profile_bedtime_name">Hora de dormir</string>
+    <string name="starter_trigger_bedtime_name">Horário noturno</string>
+    <string name="starter_profile_nfc_name">Bloqueio NFC da mesa</string>
+    <string name="starter_trigger_nfc_name">Tag NFC da mesa</string>
 </resources>

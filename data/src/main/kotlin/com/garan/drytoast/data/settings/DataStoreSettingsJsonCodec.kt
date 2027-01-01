@@ -72,9 +72,9 @@ internal object DataStoreSettingsJsonCodec {
             val obj = JSONObject(raw)
             val defaultFriction = runCatching {
                 FrictionChoice.valueOf(
-                    obj.optString("defaultFriction", FrictionChoice.TYPED_INTENTION.name),
+                    obj.optString("defaultFriction", FrictionChoice.CARET_TRACING.name),
                 )
-            }.getOrDefault(FrictionChoice.TYPED_INTENTION)
+            }.getOrDefault(FrictionChoice.CARET_TRACING)
             val savedUrlLists = RestrictionsJson.decodeUrlLists(
                 raw = obj.optString("savedUrlLists", ""),
                 strict = false,

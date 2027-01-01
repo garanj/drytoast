@@ -13,6 +13,8 @@ import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.Profile
 import com.garan.drytoast.core.onboarding.OnboardingDistractionSuggester
+import com.garan.drytoast.core.onboarding.OnboardingEssentialSuggester
+import com.garan.drytoast.core.onboarding.StarterProfileLabels
 import com.garan.drytoast.core.port.AppAccessController
 import com.garan.drytoast.core.port.ClockSource
 import com.garan.drytoast.core.port.HapticEngine
@@ -45,6 +47,7 @@ import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,6 +91,7 @@ class SearchViewModel(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val random: Random = Random.Default,
     runtimeCoordinator: ProfileRuntimeCoordinator? = null,
+    private val starterProfileLabelsProvider: () -> StarterProfileLabels = { StarterProfileLabels() },
 ) : ViewModel() {
 
     @Volatile
@@ -120,7 +124,18 @@ class SearchViewModel(
     }
 
     private val isOnboardingAppsLoaded = AtomicBoolean(false)
-    private var onboardingManagedGuardedKeys: Set<ComponentKey> = emptySet()
+    private val onboardingWriteMutex = Mutex()
+    private var persistedManagedGuardedKeys: Set<ComponentKey> = emptySet()
+
+    private fun enqueueOnboardingIo(block: suspend () -> Unit) {
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            onboardingWriteMutex.withLock {
+                withContext(ioDispatcher) {
+                    block()
+                }
+            }
+        }
+    }
 
     fun loadOnboardingAppsIfNeeded() {
         if (!isOnboardingAppsLoaded.compareAndSet(false, true)) return
@@ -144,25 +159,140 @@ class SearchViewModel(
     }
 
     fun releaseOnboardingApps() {
-        if (!isOnboardingAppsLoaded.getAndSet(false)) return
-        onboardingManagedGuardedKeys = emptySet()
+        val hadLoadedApps = isOnboardingAppsLoaded.getAndSet(false)
+        if (!hadLoadedApps &&
+            _uiState.value.onboardingAvailableApps.isEmpty() &&
+            !_uiState.value.hasInitializedOnboardingQuickActions &&
+            !_uiState.value.hasInitializedOnboardingGuarded
+        ) {
+            return
+        }
         _uiState.update { current ->
             current.copy(
                 onboardingAvailableApps = persistentListOf(),
                 onboardingGamePackages = persistentSetOf(),
                 onboardingSelectedGuardedComponents = persistentSetOf(),
+                hasInitializedOnboardingQuickActions = false,
                 hasInitializedOnboardingGuarded = false,
             )
+        }
+    }
+
+    /**
+     * Pre-selects up to [DEFAULT_PRECHECKED_QUICK_ACTIONS_COUNT] suggested essential tools once
+     * when the user enters Onboarding Step 2 ("Pin Daily Tools") and no Quick Actions are pinned yet.
+     * Subsequent visits back/forward preserve the user's explicit selections (including `0 / 7`).
+     */
+    fun initializeOnboardingQuickActionsDefaultsIfNeeded() {
+        val current = _uiState.value
+        if (current.hasInitializedOnboardingQuickActions || current.onboardingAvailableApps.isEmpty()) return
+        if (current.onboardingSelectedQuickActions.isNotEmpty()) {
+            _uiState.update { it.copy(hasInitializedOnboardingQuickActions = true) }
+            return
+        }
+        val suggested = OnboardingEssentialSuggester.suggest(
+            installedApps = current.onboardingAvailableApps,
+            dialerPackageName = current.onboardingDialerPackage,
+        ).suggested.take(DEFAULT_PRECHECKED_QUICK_ACTIONS_COUNT)
+        setOnboardingQuickActions(suggested)
+    }
+
+    /**
+     * Invoked when the user taps `Skip` on Onboarding Step 1 (`01 // PHILOSOPHY`) to jump straight
+     * to Activation while still pre-populating sensible Quick Action essentials and Guarded
+     * distraction defaults rather than leaving an empty unconfigured home screen.
+     *
+     * Serialized through [onboardingWriteMutex] with `CoroutineStart.UNDISPATCHED` so a subsequent
+     * rapid `completeOnboarding()` call always waits for default Quick Actions and Guarded apps to
+     * commit before seeding Starter Profiles.
+     */
+    fun skipOnboardingToActivationWithDefaults() {
+        val repo = settingsRepository
+        enqueueOnboardingIo {
+            val dialerPkg = refreshDialerPackage()
+            val currentState = _uiState.value
+            val currentApps = currentState.onboardingAvailableApps.ifEmpty {
+                packageIndexSource.getInstalledApps()
+                    .filterNot { it.component.packageName == dialerPkg }
+                    .sortedBy { it.label.lowercase() }
+                    .toImmutableList()
+            }
+            val currentGames = currentState.onboardingGamePackages.ifEmpty {
+                packageIndexSource.getGamePackageNames().toImmutableSet()
+            }
+            if (!_uiState.value.generalSettings.hasCompletedOnboarding) {
+                isOnboardingAppsLoaded.set(true)
+                _uiState.update { current ->
+                    current.copy(
+                        onboardingAvailableApps = currentApps,
+                        onboardingGamePackages = currentGames,
+                        onboardingDialerPackage = dialerPkg,
+                    )
+                }
+            }
+            var effectiveQuick = _uiState.value.onboardingSelectedQuickActions
+            if (!_uiState.value.hasInitializedOnboardingQuickActions && effectiveQuick.isEmpty()) {
+                val suggestedQuick = OnboardingEssentialSuggester.suggest(
+                    installedApps = currentApps,
+                    dialerPackageName = dialerPkg,
+                ).suggested.take(DEFAULT_PRECHECKED_QUICK_ACTIONS_COUNT)
+                val normalizedQuick = SettingsNormalizer.normalizeQuickActions(suggestedQuick).toImmutableList()
+                effectiveQuick = normalizedQuick
+                _uiState.update { current ->
+                    current.copy(
+                        onboardingSelectedQuickActions = normalizedQuick,
+                        hasInitializedOnboardingQuickActions = true,
+                    )
+                }
+                repo?.setQuickActions(normalizedQuick)
+            }
+            if (!_uiState.value.hasInitializedOnboardingGuarded) {
+                val suggestedGuarded = OnboardingDistractionSuggester.suggest(
+                    installedApps = currentApps,
+                    gamePackageNames = currentGames,
+                    pinnedQuickActions = effectiveQuick,
+                    dialerPackageName = dialerPkg,
+                ).suggested
+                    .asSequence()
+                    .map { it.component }
+                    .filterNot { it.packageName == dialerPkg }
+                    .toImmutableSet()
+                val previouslyManaged = persistedManagedGuardedKeys
+                persistedManagedGuardedKeys = suggestedGuarded
+                if (!_uiState.value.generalSettings.hasCompletedOnboarding) {
+                    _uiState.update { current ->
+                        current.copy(
+                            onboardingSelectedGuardedComponents = suggestedGuarded,
+                            hasInitializedOnboardingGuarded = true,
+                        )
+                    }
+                }
+                repo?.transformBaseProfile { base ->
+                    val updatedAssignments = base.appAssignments.toMutableMap()
+                    for (removed in previouslyManaged - suggestedGuarded) {
+                        if (updatedAssignments[removed] is AppAssignment.Guarded) {
+                            updatedAssignments.remove(removed)
+                        }
+                    }
+                    for (added in suggestedGuarded) {
+                        updatedAssignments[added] = AppAssignment.Guarded()
+                    }
+                    base.copy(appAssignments = updatedAssignments)
+                }
+            }
         }
     }
 
     fun setOnboardingQuickActions(quickActions: List<InstalledApp>) {
         val normalized = SettingsNormalizer.normalizeQuickActions(quickActions).toImmutableList()
         _uiState.update { current ->
-            current.copy(onboardingSelectedQuickActions = normalized)
+            current.copy(
+                onboardingSelectedQuickActions = normalized,
+                hasInitializedOnboardingQuickActions = true,
+            )
         }
         val repo = settingsRepository ?: return
-        viewModelScope.launch(ioDispatcher) {
+        enqueueOnboardingIo {
             repo.setQuickActions(normalized)
         }
     }
@@ -189,8 +319,6 @@ class SearchViewModel(
         val sanitized = guardedComponents
             .filterNot { dialerPkg != null && it.packageName == dialerPkg }
             .toImmutableSet()
-        val previouslyManaged = onboardingManagedGuardedKeys
-        onboardingManagedGuardedKeys = sanitized
 
         _uiState.update { current ->
             current.copy(
@@ -198,9 +326,11 @@ class SearchViewModel(
                 hasInitializedOnboardingGuarded = true,
             )
         }
-        val repo = settingsRepository ?: return
-        viewModelScope.launch(ioDispatcher) {
-            repo.transformBaseProfile { base ->
+        val repo = settingsRepository
+        enqueueOnboardingIo {
+            val previouslyManaged = persistedManagedGuardedKeys
+            persistedManagedGuardedKeys = sanitized
+            repo?.transformBaseProfile { base ->
                 val updatedAssignments = base.appAssignments.toMutableMap()
                 for (removed in previouslyManaged - sanitized) {
                     if (updatedAssignments[removed] is AppAssignment.Guarded) {
@@ -228,31 +358,49 @@ class SearchViewModel(
         }
     }
 
-    fun completeOnboarding() {
-        releaseOnboardingApps()
+    fun completeOnboarding(seedStarterProfiles: Boolean = true) {
         val currentState = _uiState.value
-        if (currentState.isSettingsLoaded &&
-            currentState.generalSettings.hasCompletedOnboarding &&
-            onboardingCompletedOverride == null
-        ) {
-            return
-        }
+        val alreadyMarkedComplete =
+            (
+                currentState.isSettingsLoaded &&
+                    currentState.generalSettings.hasCompletedOnboarding &&
+                    onboardingCompletedOverride == null
+                ) ||
+                onboardingCompletedOverride == true
         val nowMillis = nowEpochMillisProvider()
         onboardingCompletedOverride = true
-        _uiState.update { current ->
-            val nextGeneral = current.generalSettings.copy(
-                hasCompletedOnboarding = true,
-                onboardingCompletedAtEpochMillis =
-                current.generalSettings.onboardingCompletedAtEpochMillis ?: nowMillis,
-            )
-            current.copy(
-                generalSettings = nextGeneral,
-                showRoleRequiredWarning = false,
-            )
+        if (!alreadyMarkedComplete) {
+            _uiState.update { current ->
+                val nextGeneral = current.generalSettings.copy(
+                    hasCompletedOnboarding = true,
+                    onboardingCompletedAtEpochMillis =
+                    current.generalSettings.onboardingCompletedAtEpochMillis ?: nowMillis,
+                )
+                current.copy(
+                    generalSettings = nextGeneral,
+                    showRoleRequiredWarning = false,
+                )
+            }
+        } else {
+            setShowRoleRequiredWarning(false)
         }
-        val repo = settingsRepository ?: return
-        viewModelScope.launch(ioDispatcher) {
-            repo.setHasCompletedOnboarding(completed = true, completedAtEpochMillis = nowMillis)
+        val repo = settingsRepository
+        val starterLabels = if (seedStarterProfiles && !alreadyMarkedComplete) {
+            starterProfileLabelsProvider()
+        } else {
+            null
+        }
+        enqueueOnboardingIo {
+            persistedManagedGuardedKeys = emptySet()
+            releaseOnboardingApps()
+            if (repo != null) {
+                if (!alreadyMarkedComplete) {
+                    repo.setHasCompletedOnboarding(completed = true, completedAtEpochMillis = nowMillis)
+                }
+                if (starterLabels != null) {
+                    repo.seedStarterProfilesIfEmpty(starterLabels)
+                }
+            }
         }
     }
 
@@ -272,7 +420,7 @@ class SearchViewModel(
             )
         }
         val repo = settingsRepository ?: return
-        viewModelScope.launch(ioDispatcher) {
+        enqueueOnboardingIo {
             repo.setHasCompletedOnboarding(false)
         }
     }
@@ -297,7 +445,7 @@ class SearchViewModel(
             )
         }
         val repo = settingsRepository ?: return
-        viewModelScope.launch(ioDispatcher) {
+        enqueueOnboardingIo {
             repo.setHasCompletedOnboarding(false)
             if (resetPrompt) {
                 repo.resetHomeSetupPromptWindow(nowMillis)
@@ -859,5 +1007,9 @@ class SearchViewModel(
                 autoLaunchCandidate = response.autoLaunchCandidate,
             )
         }
+    }
+
+    companion object {
+        const val DEFAULT_PRECHECKED_QUICK_ACTIONS_COUNT = 4
     }
 }

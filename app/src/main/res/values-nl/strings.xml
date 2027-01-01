@@ -26,13 +26,13 @@
     <string name="onboarding_p1_eyebrow">01 // FILOSOFIE</string>
     <string name="onboarding_p1_title">DRY TOAST</string>
     <string name="onboarding_p1_subtitle">Standaard rustig.</string>
-    <string name="onboarding_p1_body">Dry Toast verwijdert app-rasters, meldingsbolletjes en feeds en biedt een sobere, rustige basis. Je telefoon wordt weer een hulpmiddel in plaats van een aandachtval.</string>
+    <string name="onboarding_p1_body">Een rustig startscherm op tekstbasis. Je telefoon als hulpmiddel, geen aandachtsval.</string>
     <string name="onboarding_p1_item1_label">GEEN VISUELE RUIS</string>
-    <string name="onboarding_p1_item1_desc">Geen kleurrijke iconen, tellers of eindeloze startschermen.</string>
+    <string name="onboarding_p1_item1_desc">Geen kleurrijke iconen, tellers of eindeloze pagina\'s.</string>
     <string name="onboarding_p1_item2_label">STARTFILTER</string>
-    <string name="onboarding_p1_item2_desc">Beperkte apps worden bij het openen gefilterd zonder opdringerige achtergrondservices.</string>
+    <string name="onboarding_p1_item2_desc">Vertraagt of verbergt afleidende apps vóór het openen.</string>
     <string name="onboarding_p1_item3_label">OFFLINE &amp; PRIVÉ</string>
-    <string name="onboarding_p1_item3_desc">Geen internettoestemming en geen telemetrie. Alle regels blijven lokaal op je toestel.</string>
+    <string name="onboarding_p1_item3_desc">Geen internettoestemming. Geen tracking. Volledig op je toestel.</string>
 
     <!-- Onboarding Page 02: Deliberate Launch -->
     <string name="onboarding_p2_eyebrow">02 // NAVIGATIE</string>
@@ -93,8 +93,8 @@
     <!-- Onboarding Page 06: Set Default Launcher -->
     <string name="onboarding_p6_eyebrow">06 // ACTIVATIE</string>
     <string name="onboarding_p6_title">STANDAARD LAUNCHER</string>
-    <string name="onboarding_p6_subtitle">Vereist om af te ronden.</string>
-    <string name="onboarding_p6_body">Om als startscherm te werken moet Dry Toast je standaard launcher zijn. Anders opent deze wizard opnieuw bij de volgende start.</string>
+    <string name="onboarding_p6_subtitle">Maak Dry Toast je startscherm.</string>
+    <string name="onboarding_p6_body">Stel Dry Toast in als standaard start-app zodat de thuisknop hierheen leidt, of bekijk eerst het startscherm.</string>
 
     <!-- Settings & App Configuration -->
     <string name="settings_title">Instellingen</string>
@@ -265,7 +265,7 @@
     <string name="home_help_sheet_title">Snelle gids</string>
     <string name="home_help_sheet_subtitle">Offline gebaren, commando\'s en statusindicatoren.</string>
     <string name="home_help_item_search_title">Openen &amp; zoeken</string>
-    <string name="home_help_item_search_body">Tik op \"Typ om te openen…\" of veeg omhoog op het startscherm.</string>
+    <string name="home_help_item_search_body">Tik op \"Veeg omhoog of typ…\" of veeg omhoog op het startscherm.</string>
     <string name="home_help_item_settings_title">Instellingen openen</string>
     <string name="home_help_item_settings_body">Tik op het instellingen-icoon, houd het startscherm ingedrukt of zoek instellingen. Tik 10× op lege ruimte voor versie en status.</string>
     <string name="home_help_item_commands_title">Ingebouwde acties</string>
@@ -689,4 +689,14 @@
     <string name="profile_tint_override_summary">Tint: %1$s</string>
     <string name="appearance_show_home_dividers">Scheidingslijnen tonen</string>
     <string name="appearance_show_home_dividers_summary">Toon subtiele horizontale lijnen op het startscherm</string>
+    <string name="onboarding_step2_dialer_note">Je Telefoon-app staat altijd vast onder in de balk.</string>
+    <string name="onboarding_preview_home">Eerst startscherm bekijken</string>
+    <string name="home_default_launcher_eyebrow">STANDAARD LAUNCHER</string>
+    <string name="home_default_launcher_prompt">Niet ingesteld als standaard · Instellen</string>
+    <string name="starter_profile_workday_name">Werkdag</string>
+    <string name="starter_trigger_workday_name">Werkuren</string>
+    <string name="starter_profile_bedtime_name">Bedtijd</string>
+    <string name="starter_trigger_bedtime_name">Nachturen</string>
+    <string name="starter_profile_nfc_name">Bureau-NFC-slot</string>
+    <string name="starter_trigger_nfc_name">Bureau-NFC-tag</string>
 </resources>

@@ -108,6 +108,7 @@ internal fun DryToastNavHost(
     isPendingOnboardingRoleRequest: () -> Boolean,
     hostActions: MainActivityHostActions,
     modifier: Modifier = Modifier,
+    hasCompletedOnboardingInitial: Boolean = false,
     settingsViewModel: SettingsViewModel? = null,
     settingsViewModelFactory: ViewModelProvider.Factory? = null,
     hapticEngine: HapticEngine = NoOpHapticEngine,
@@ -151,17 +152,20 @@ internal fun DryToastNavHost(
         }
     }
 
-    val initialRoute = if (isDefaultLauncherInitial) {
+    val searchUiState by searchViewModel.uiState.collectAsStateWithLifecycle()
+    val isDefaultLauncher by isDefaultLauncherFlow.collectAsStateWithLifecycle()
+    val requiresOnboarding = !searchUiState.generalSettings.hasCompletedOnboarding
+    val initialRoute = if (
+        isDefaultLauncherInitial ||
+        hasCompletedOnboardingInitial ||
+        isPendingOnboardingRoleRequest() ||
+        (searchUiState.isSettingsLoaded && !requiresOnboarding)
+    ) {
         DryToastRoute.Home
     } else {
         DryToastRoute.Onboarding
     }
     val backStack = rememberNavBackStack(initialRoute)
-    val searchUiState by searchViewModel.uiState.collectAsStateWithLifecycle()
-    val isDefaultLauncher by isDefaultLauncherFlow.collectAsStateWithLifecycle()
-    val requiresOnboarding =
-        (!searchUiState.generalSettings.hasCompletedOnboarding && !isPendingOnboardingRoleRequest()) ||
-            !isDefaultLauncher
 
     LaunchedEffect(searchUiState.isSettingsLoaded, requiresOnboarding) {
         if (!searchUiState.isSettingsLoaded) return@LaunchedEffect
@@ -345,9 +349,11 @@ internal fun DryToastNavHost(
                         selectedGuardedComponents = searchUiState.onboardingSelectedGuardedComponents,
                         dialerPackageName = searchUiState.onboardingDialerPackage,
                         onRequestLoadApps = searchViewModel::loadOnboardingAppsIfNeeded,
+                        onEnterQuickActionsStep = searchViewModel::initializeOnboardingQuickActionsDefaultsIfNeeded,
                         onQuickActionsChanged = searchViewModel::setOnboardingQuickActions,
                         onEnterGuardDistractionsStep = searchViewModel::initializeOnboardingGuardedDefaultsIfNeeded,
                         onGuardedComponentsChanged = searchViewModel::setOnboardingGuardedComponents,
+                        onSkipFromPhilosophyPage = searchViewModel::skipOnboardingToActivationWithDefaults,
                     )
                 }
 
@@ -359,6 +365,8 @@ internal fun DryToastNavHost(
                         onDismissIme = hostActions.onDismissIme,
                         antiMetricsRepository = antiMetricsRepository,
                         ratingPromptController = ratingPromptController,
+                        isDefaultLauncher = isDefaultLauncher,
+                        onRequestDefaultLauncher = hostActions.onRequestDefaultLauncher,
                         onOpenSettings = {
                             if (searchUiState.isSettingsLocked) {
                                 hostActions.onShowSettingsLockedToast()

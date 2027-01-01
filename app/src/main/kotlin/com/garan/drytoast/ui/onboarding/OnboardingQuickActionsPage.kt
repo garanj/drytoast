@@ -168,7 +168,14 @@ internal fun OnboardingQuickActionsPage(
                 )
             }
 
-            Spacer(modifier = Modifier.height(if (isCompactHeight) 12.dp else 18.dp))
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.onboarding_step2_dialer_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(modifier = Modifier.height(if (isCompactHeight) 10.dp else 14.dp))
 
             OnboardingHairlineFilterField(
                 query = filterQuery,

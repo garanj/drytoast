@@ -75,10 +75,34 @@ class AndroidSettingsRepositoryTest {
         assertThat(settings.general.requireFullTypingOfGuardedApps).isFalse()
         assertThat(settings.general.hasSeenFirstRunHint).isFalse()
 
-        assertThat(settings.baseProfile.defaultFriction).isEqualTo(FrictionChoice.TYPED_INTENTION)
+        assertThat(settings.baseProfile.defaultFriction).isEqualTo(FrictionChoice.CARET_TRACING)
         assertThat(settings.baseProfile.quickActions).isEmpty()
         assertThat(settings.baseProfile.appAssignments).isEmpty()
     }
+
+    @Test
+    fun defaultFriction_preservesTypedIntentionOnPreV085UpgradesWithoutKey_andPersistsCaretTracingOnFreshInstalls() =
+        runTest(testDispatcher) {
+            // 1. Fresh v0.8.5+ install completing onboarding writes CARET_TRACING explicitly
+            repository.setHasCompletedOnboarding(completed = true, completedAtEpochMillis = 1_700_000_000_000L)
+            assertThat(repository.getSettings().baseProfile.defaultFriction)
+                .isEqualTo(FrictionChoice.CARET_TRACING)
+
+            // 2. Pre-v0.8.5 DataStore file on disk where HAS_COMPLETED_ONBOARDING == true but DEFAULT_FRICTION was absent
+            val legacyDataStore = PreferenceDataStoreFactory.create(
+                scope = TestScope(testDispatcher),
+                produceFile = { tmpFolder.newFile("legacy_pre_v085.preferences_pb") },
+            )
+            legacyDataStore.edit { prefs ->
+                prefs[SettingsPreferenceKeys.HAS_COMPLETED_ONBOARDING] = true
+            }
+            val upgradedRepo = AndroidSettingsRepository(
+                dataStore = legacyDataStore,
+                ioDispatcher = testDispatcher,
+            )
+            assertThat(upgradedRepo.getSettings().baseProfile.defaultFriction)
+                .isEqualTo(FrictionChoice.TYPED_INTENTION)
+        }
 
     @Test
     fun updateGeneralSettings_persistsAndEmitsNewValues() = runTest(testDispatcher) {
@@ -656,7 +680,7 @@ class AndroidSettingsRepositoryTest {
             val whileStaged = repository.getSettings()
             assertThat(whileStaged.hasPendingRebootChanges).isTrue()
             // Live remains unchanged:
-            assertThat(whileStaged.baseProfile.defaultFriction).isEqualTo(FrictionChoice.TYPED_INTENTION)
+            assertThat(whileStaged.baseProfile.defaultFriction).isEqualTo(FrictionChoice.CARET_TRACING)
             assertThat(whileStaged.baseProfile.appAssignments).isEmpty()
             // Editable snapshot reflects staged changes:
             assertThat(whileStaged.editableSnapshot.baseProfile.defaultFriction).isEqualTo(FrictionChoice.DRAG_SORT)
@@ -752,7 +776,7 @@ class AndroidSettingsRepositoryTest {
 
             val lockedSettings = repository.getSettings()
             assertThat(lockedSettings.general.showUnlocks).isFalse()
-            assertThat(lockedSettings.baseProfile.defaultFriction).isEqualTo(FrictionChoice.TYPED_INTENTION)
+            assertThat(lockedSettings.baseProfile.defaultFriction).isEqualTo(FrictionChoice.CARET_TRACING)
             assertThat(lockedSettings.baseProfile.appAssignments).isEmpty()
             assertThat(lockedSettings.customProfiles).isEmpty()
 

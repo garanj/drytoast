@@ -22,6 +22,7 @@ import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.model.ThemeMode
+import com.garan.drytoast.core.onboarding.StarterProfileLabels
 import com.garan.drytoast.core.port.SettingsRepository
 import com.garan.drytoast.core.settings.PersistedSettingsState
 import com.garan.drytoast.core.settings.SettingsStateReducer
@@ -74,6 +75,10 @@ class AndroidSettingsRepository(
 
     private fun writeStartupThemeMode(themeMode: ThemeMode) {
         startupThemePrefs?.edit()?.putString(STARTUP_THEME_MODE_KEY, themeMode.name)?.apply()
+    }
+
+    private fun writeStartupOnboardingCompleted(completed: Boolean) {
+        startupThemePrefs?.edit()?.putBoolean(STARTUP_ONBOARDING_COMPLETED_KEY, completed)?.apply()
     }
 
     override fun observeSettings(): Flow<DryToastSettings> = dataStore.data
@@ -152,6 +157,7 @@ class AndroidSettingsRepository(
                     completedAtEpochMillis = completedAtEpochMillis,
                 )
             }
+            writeStartupOnboardingCompleted(completed)
         }
     }
 
@@ -175,6 +181,14 @@ class AndroidSettingsRepository(
         withContext(ioDispatcher) {
             editState { previous ->
                 SettingsStateReducer.updateCustomProfiles(previous, bootCountProvider(), profiles)
+            }
+        }
+    }
+
+    override suspend fun seedStarterProfilesIfEmpty(labels: StarterProfileLabels) {
+        withContext(ioDispatcher) {
+            editState { previous ->
+                SettingsStateReducer.seedStarterProfilesIfEmpty(previous, bootCountProvider(), labels)
             }
         }
     }
@@ -351,6 +365,7 @@ class AndroidSettingsRepository(
     companion object {
         const val STARTUP_THEME_PREFS_NAME = "dry_toast_theme_startup"
         private const val STARTUP_THEME_MODE_KEY = "theme_mode"
+        private const val STARTUP_ONBOARDING_COMPLETED_KEY = "onboarding_completed"
 
         /**
          * Synchronously reads the mirrored [ThemeMode] before `super.onCreate()` on cold start so
@@ -364,6 +379,18 @@ class AndroidSettingsRepository(
                     .getString(STARTUP_THEME_MODE_KEY, null)
             }.getOrNull()
             return raw?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.DARK
+        }
+
+        /**
+         * Synchronously reads the mirrored `hasCompletedOnboarding` flag on cold start so Home
+         * Preview users never flash Onboarding Page 1 on Frame 0 while DataStore loads.
+         */
+        fun readStartupOnboardingCompleted(context: Context): Boolean {
+            val appContext = context.applicationContext ?: context
+            return runCatching {
+                appContext.getSharedPreferences(STARTUP_THEME_PREFS_NAME, Context.MODE_PRIVATE)
+                    .getBoolean(STARTUP_ONBOARDING_COMPLETED_KEY, false)
+            }.getOrDefault(false)
         }
     }
 }

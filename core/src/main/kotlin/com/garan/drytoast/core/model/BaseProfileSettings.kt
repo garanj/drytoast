@@ -10,7 +10,7 @@ import kotlin.random.Random
  * @property quickActions Pinned applications (component key and display label) displayed on the home surface (up to 7 items).
  */
 data class BaseProfileSettings(
-    val defaultFriction: FrictionChoice = FrictionChoice.TYPED_INTENTION,
+    val defaultFriction: FrictionChoice = FrictionChoice.CARET_TRACING,
     val appAssignments: Map<ComponentKey, AppAssignment> = emptyMap(),
     val quickActions: List<InstalledApp> = emptyList(),
     val appRestrictions: Map<String, Map<String, RestrictionValue>> = emptyMap(),

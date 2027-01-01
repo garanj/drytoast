@@ -268,7 +268,9 @@ internal class DataStoreSettingsMapper {
             prefs[SettingsPreferenceKeys.SHOW_HOME_DIVIDERS] = nextGen.showHomeDividers
         }
 
-        if (prevSettings.baseProfile.defaultFriction != nextSettings.baseProfile.defaultFriction) {
+        if (prefs[SettingsPreferenceKeys.DEFAULT_FRICTION] == null ||
+            prevSettings.baseProfile.defaultFriction != nextSettings.baseProfile.defaultFriction
+        ) {
             prefs[SettingsPreferenceKeys.DEFAULT_FRICTION] = nextSettings.baseProfile.defaultFriction.name
         }
         if (prevSettings.baseProfile.quickActions != nextSettings.baseProfile.quickActions) {
@@ -464,9 +466,14 @@ internal class DataStoreSettingsMapper {
             }.getOrDefault(emptySet())
         }
 
+        val fallbackDefaultFriction = if (prefs[SettingsPreferenceKeys.HAS_COMPLETED_ONBOARDING] == true) {
+            FrictionChoice.TYPED_INTENTION
+        } else {
+            FrictionChoice.CARET_TRACING
+        }
         val defaultFriction = prefs[SettingsPreferenceKeys.DEFAULT_FRICTION]?.let { raw ->
             runCatching { FrictionChoice.valueOf(raw) }.getOrNull()
-        } ?: FrictionChoice.TYPED_INTENTION
+        } ?: fallbackDefaultFriction
 
         val quickActionsRaw = prefs[SettingsPreferenceKeys.QUICK_ACTIONS].orEmpty()
         val appAssignmentsRaw = prefs[SettingsPreferenceKeys.APP_ASSIGNMENTS].orEmpty()

@@ -78,6 +78,17 @@ class HomeSetupPromptAndSuggesterTest {
             ),
         ).isEqualTo(HomeSetupPromptKind.SET_UP_FOCUS_PROFILE)
 
+        val withDisabledStarterProfiles = withQuickActionsNoProfiles.copy(
+            customProfiles = StarterProfilesFactory.create().profiles,
+        )
+        assertThat(
+            HomeSetupPromptResolver.resolve(
+                withDisabledStarterProfiles,
+                isHardenedModeActive = false,
+                nowEpochMillis = baseNow + 60_000L,
+            ),
+        ).isEqualTo(HomeSetupPromptKind.SET_UP_FOCUS_PROFILE)
+
         val completedBoth = withQuickActionsNoProfiles.copy(
             customProfiles = listOf(workProfile),
         )

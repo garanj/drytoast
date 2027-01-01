@@ -9,9 +9,9 @@ Dry Toast (`com.garan.drytoast`) is a free, open-source, text-only Android launc
 <p align="center">
   <img src="docs/play-store/phone/01_home_dark_1080x1920.png" width="180" alt="Dry Toast Home Screen (Dark OLED)" />
   &nbsp;&nbsp;
-  <img src="docs/play-store/phone/02_toaster_toast_light_1080x1920.png" width="180" alt="Dry Toast Toaster Timer Checkpoint (Toast Tint)" />
+  <img src="docs/play-store/phone/02_configure_apps_aqua_light_1080x1920.png" width="180" alt="Dry Toast Configure Apps (Aqua Light)" />
   &nbsp;&nbsp;
-  <img src="docs/play-store/phone/03_appearance_toast_dark_1080x1920.png" width="180" alt="Dry Toast Appearance Editor & Instrument Tints" />
+  <img src="docs/play-store/phone/03_toaster_toast_light_1080x1920.png" width="180" alt="Dry Toast Toaster Timer Checkpoint (Toast Tint)" />
   &nbsp;&nbsp;
   <img src="docs/play-store/phone/05_home_light_eink_1080x1920.png" width="180" alt="Dry Toast Home Screen (Light / E-Ink Serif)" />
 </p>

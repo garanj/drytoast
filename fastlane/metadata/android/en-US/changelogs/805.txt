@@ -1,0 +1,3 @@
+• Toaster Timer is now the default friction checkpoint for new installs, matching onboarding and delivering a calm 8-slice pause out of the box.
+• Streamlined 4-step onboarding across all 11 languages with pre-selected daily tools, a Dialer bottom-bar tip, and "Preview Home first" soft activation.
+• Added 3 ready-to-customize disabled starter profiles (Workday, Bedtime, and Desk NFC Lock) in Settings → Profiles.
