@@ -1,5 +1,6 @@
 package com.garan.drytoast.core.settings
 
+import com.garan.drytoast.core.model.BarcodeTagHasher
 import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.DayOfWeek
@@ -12,6 +13,7 @@ import com.garan.drytoast.core.model.NfcLatchState
 import com.garan.drytoast.core.model.NfcTagEntry
 import com.garan.drytoast.core.model.NfcTrigger
 import com.garan.drytoast.core.model.ProfileTrigger
+import com.garan.drytoast.core.model.RegisteredTag
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
@@ -98,12 +100,25 @@ object SettingsNormalizer {
                         null
                     }
                 }
+                val seenBarcodeIds = HashSet<String>()
+                val normalizedBarcodeTags = trigger.nfc.barcodeTags.mapNotNull { tag ->
+                    val trimmedId = tag.id.trim()
+                    if (trimmedId.isNotEmpty() &&
+                        seenBarcodeIds.add(trimmedId) &&
+                        BarcodeTagHasher.isValidBase64Verifier(tag)
+                    ) {
+                        tag.copy(id = trimmedId, label = tag.label.trim())
+                    } else {
+                        null
+                    }
+                }
                 val canonicalAutoLockDays = DayOfWeek.entries.filterTo(linkedSetOf()) {
                     it in trigger.nfc.autoLockDays
                 }
                 ProfileTrigger.Nfc(
                     NfcTrigger(
                         tags = normalizedTags,
+                        barcodeTags = normalizedBarcodeTags,
                         mode = trigger.nfc.mode,
                         durationMinutes = trigger.nfc.durationMinutes.coerceIn(
                             NfcTrigger.MIN_DURATION_MINUTES,
@@ -285,8 +300,7 @@ object SettingsNormalizer {
             val triggerId = latch.triggerId.trim()
             if (triggerId.isEmpty()) continue
             val normalizedUid = latch.latchedByTagUid
-                ?.let(NfcTagEntry::normalizeUid)
-                ?.ifBlank { null }
+                ?.let(RegisteredTag::normalizeLatchedTagKey)
             map[triggerId] = latch.copy(
                 triggerId = triggerId,
                 latchedByTagUid = normalizedUid,

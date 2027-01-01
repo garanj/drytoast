@@ -48,7 +48,9 @@ data class GeneralSettings(
     val hardenedOwnerName: String = DEFAULT_HARDENED_OWNER_NAME,
     val hardenedLockScreenInfo: String = "",
     val breakGlassTagUid: String? = null,
+    val breakGlassBarcodeTag: RegisteredTag.Barcode? = null,
     val breakGlassDurationMinutes: Int = DEFAULT_BREAK_GLASS_DURATION_MINUTES,
+    val barcodeScanButtonVisibility: BarcodeScanButtonVisibility = BarcodeScanButtonVisibility.AUTO,
     val themeMode: ThemeMode = ThemeMode.DARK,
     val themeTint: ThemeTint = ThemeTint.NEUTRAL,
     val homeTextAlignment: HomeTextAlignment = HomeTextAlignment.START,
@@ -67,6 +69,16 @@ data class GeneralSettings(
         breakGlassTagUid?.let(NfcTagEntry::normalizeUid)?.takeIf { it.isNotBlank() }
 
     /**
+     * Returns the normalized Break-Glass barcode tag, or `null` if unset or malformed.
+     */
+    fun normalizedBreakGlassBarcodeTag(): RegisteredTag.Barcode? = breakGlassBarcodeTag
+        ?.takeIf(BarcodeTagHasher::isValidBase64Verifier)
+        ?.let { it.copy(id = it.id.trim(), label = it.label.trim()) }
+
+    val hasAnyBreakGlassTag: Boolean
+        get() = normalizedBreakGlassTagUid() != null || normalizedBreakGlassBarcodeTag() != null
+
+    /**
      * Returns the trimmed owner name for Android's Device Owner lock screen disclosure,
      * falling back to [DEFAULT_HARDENED_OWNER_NAME] if blank.
      */
@@ -74,13 +86,14 @@ data class GeneralSettings(
 
     /**
      * Returns a copy with canonicalized string fields ([hardenedOwnerName], [hardenedLockScreenInfo],
-     * and [breakGlassTagUid]).
+     * [breakGlassTagUid], and [breakGlassBarcodeTag]).
      */
     fun normalizedConfig(): GeneralSettings = copy(
         onboardingCompletedAtEpochMillis = onboardingCompletedAtEpochMillis?.takeIf { it > 0L },
         hardenedOwnerName = effectiveHardenedOwnerName(),
         hardenedLockScreenInfo = hardenedLockScreenInfo.trim(),
         breakGlassTagUid = normalizedBreakGlassTagUid(),
+        breakGlassBarcodeTag = normalizedBreakGlassBarcodeTag(),
     )
 
     /**

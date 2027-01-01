@@ -49,9 +49,11 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
+import com.garan.drytoast.core.model.BarcodeSymbology
 import com.garan.drytoast.core.model.DayOfWeek
 import com.garan.drytoast.core.model.NfcTagEntry
 import com.garan.drytoast.core.model.NfcTrigger
+import com.garan.drytoast.core.model.RegisteredTag
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.TimeWindow
 
@@ -222,6 +224,30 @@ internal val NfcTagEntryListSaver: Saver<List<NfcTagEntry>, Any> = listSaver(
     restore = { flat ->
         flat.chunked(2).mapNotNull { pair ->
             if (pair.size == 2) NfcTagEntry(uid = pair[0], label = pair[1]) else null
+        }
+    },
+)
+
+internal val BarcodeTagEntryListSaver: Saver<List<RegisteredTag.Barcode>, Any> = listSaver(
+    save = { tags ->
+        tags.flatMap {
+            listOf(it.id, it.symbology.name, it.saltBase64, it.verifierHashBase64, it.maskedTail, it.label)
+        }
+    },
+    restore = { flat ->
+        flat.chunked(6).mapNotNull { chunk ->
+            if (chunk.size != 6) return@mapNotNull null
+            val symbology = runCatching { BarcodeSymbology.valueOf(chunk[1]) }.getOrNull() ?: return@mapNotNull null
+            runCatching {
+                RegisteredTag.Barcode(
+                    id = chunk[0],
+                    symbology = symbology,
+                    saltBase64 = chunk[2],
+                    verifierHashBase64 = chunk[3],
+                    maskedTail = chunk[4],
+                    label = chunk[5],
+                )
+            }.getOrNull()
         }
     },
 )

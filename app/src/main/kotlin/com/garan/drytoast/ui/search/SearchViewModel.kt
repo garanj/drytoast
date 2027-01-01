@@ -12,6 +12,7 @@ import com.garan.drytoast.core.model.FrictionPolicy
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.core.model.Profile
+import com.garan.drytoast.core.model.ScannedTag
 import com.garan.drytoast.core.onboarding.OnboardingDistractionSuggester
 import com.garan.drytoast.core.onboarding.OnboardingEssentialSuggester
 import com.garan.drytoast.core.onboarding.StarterProfileLabels
@@ -33,6 +34,7 @@ import com.garan.drytoast.core.port.SettingsRepository
 import com.garan.drytoast.core.port.SystemClockSource
 import com.garan.drytoast.core.runtime.ProfileRuntimeCoordinator
 import com.garan.drytoast.core.runtime.ProfileRuntimeSnapshot
+import com.garan.drytoast.core.runtime.TagScanRuntimeResult
 import com.garan.drytoast.core.search.ActionCandidate
 import com.garan.drytoast.core.search.AppSearchCandidate
 import com.garan.drytoast.core.search.FuzzyMatcher
@@ -701,11 +703,16 @@ class SearchViewModel(
     }
 
     internal suspend fun processScannedNfcTag(rawUid: String) {
-        val snapshot = coordinator.processNfcTagScan(
-            rawUid = rawUid,
+        processScannedTag(ScannedTag.Nfc(rawUid))
+    }
+
+    suspend fun processScannedTag(scannedTag: ScannedTag): TagScanRuntimeResult? {
+        val result = coordinator.processTagScan(
+            scannedTag = scannedTag,
             loadedCandidateComponents = loadedCandidateComponents(),
-        ) ?: return
-        applySnapshotToUi(snapshot)
+        ) ?: return null
+        applySnapshotToUi(result.snapshot)
+        return result
     }
 
     internal suspend fun reconcileForTesting(settings: DryToastSettings? = null) {

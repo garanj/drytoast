@@ -61,12 +61,12 @@ internal object SettingsAutoLockSupport {
 
         for (saved in nextSnapshot.savedTriggers) {
             val nextNfc = (saved.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
-            if (nextNfc.mode != NfcTriggerMode.AUTO_LOCK || nextNfc.tags.isEmpty()) continue
+            if (nextNfc.mode != NfcTriggerMode.AUTO_LOCK || !nextNfc.hasAnyTags) continue
 
             val prevNfc = (prevTriggersById[saved.id]?.trigger as? ProfileTrigger.Nfc)?.nfc
             val triggerScheduleArmedOrChanged = prevNfc == null ||
                 prevNfc.mode != NfcTriggerMode.AUTO_LOCK ||
-                prevNfc.tags.isEmpty() ||
+                !prevNfc.hasAnyTags ||
                 prevNfc.autoLockDays != nextNfc.autoLockDays ||
                 prevNfc.autoLockTime != nextNfc.autoLockTime
             val newlyEnabledOnProfile = saved.id in nextEnabledTriggerIds && saved.id !in prevEnabledTriggerIds

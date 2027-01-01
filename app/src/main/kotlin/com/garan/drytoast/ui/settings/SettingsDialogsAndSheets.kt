@@ -3,9 +3,13 @@ package com.garan.drytoast.ui.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
@@ -24,12 +28,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,9 +55,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
 import com.garan.drytoast.core.model.AppShortcut
+import com.garan.drytoast.core.model.BarcodeScanButtonVisibility
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.InstalledApp
 import com.garan.drytoast.ui.search.SearchKeyboardOptions
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -354,5 +364,146 @@ internal fun LockScreenTextBottomSheet(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SettingsScanButtonVisibilityItem(
+    selected: BarcodeScanButtonVisibility,
+    onSelect: (BarcodeScanButtonVisibility) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val options = listOf(
+        BarcodeScanButtonVisibility.AUTO to R.string.setting_scan_button_auto,
+        BarcodeScanButtonVisibility.ALWAYS to R.string.setting_scan_button_always,
+        BarcodeScanButtonVisibility.HIDDEN to R.string.setting_scan_button_hidden,
+    )
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.setting_scan_button_visibility),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            options.forEach { (visibility, labelRes) ->
+                val isSelected = selected == visibility
+                FilterChip(
+                    selected = isSelected,
+                    onClick = { onSelect(visibility) },
+                    label = {
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("settings_scan_button_visibility_${visibility.name.lowercase()}"),
+                    shape = RoundedCornerShape(4.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isSelected,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant,
+                        selectedBorderColor = MaterialTheme.colorScheme.primary,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SettingsConfirmationDialogsHost(
+    showConfirmRequireRebootDialog: Boolean,
+    onDismissRequireRebootDialog: () -> Unit,
+    onUpdateRequireReboot: (Boolean) -> Unit,
+    showExportConfigSheet: Boolean,
+    onDismissExportConfigSheet: () -> Unit,
+    onRequestExport: (String?) -> Unit,
+    showImportPassphraseSheet: Boolean,
+    importPassphraseError: String?,
+    isImportWorking: Boolean,
+    onDismissImportPassphraseSheet: () -> Unit,
+    onSubmitImportPassphrase: (String) -> Unit,
+    showImportV1WarningDialog: Boolean,
+    onConfirmImportV1Overwrite: () -> Unit,
+    onDismissImportV1Warning: () -> Unit,
+    showConfirmBlackWallpaperDialog: Boolean,
+    onDismissConfirmBlackWallpaperDialog: () -> Unit,
+    onApplyPureBlackWallpaper: () -> Unit,
+    onApplyPureBlackWallpaperAsync: (suspend () -> Boolean)?,
+    coroutineScope: CoroutineScope,
+    snackbarHostState: SnackbarHostState,
+    blackWallpaperAppliedMessage: String,
+) {
+    if (showConfirmRequireRebootDialog) {
+        ConfirmRequireRebootDialog(
+            onConfirm = {
+                onDismissRequireRebootDialog()
+                onUpdateRequireReboot(true)
+            },
+            onDismiss = onDismissRequireRebootDialog,
+        )
+    }
+    if (showExportConfigSheet) {
+        ExportConfigBottomSheet(
+            onDismiss = onDismissExportConfigSheet,
+            onConfirmExport = { passphrase ->
+                onDismissExportConfigSheet()
+                onRequestExport(passphrase)
+            },
+        )
+    }
+    if (showImportPassphraseSheet) {
+        ImportPassphraseBottomSheet(
+            errorMessage = importPassphraseError,
+            isWorking = isImportWorking,
+            onDismiss = onDismissImportPassphraseSheet,
+            onSubmitPassphrase = onSubmitImportPassphrase,
+        )
+    }
+    if (showImportV1WarningDialog) {
+        ConfirmImportV1OverwriteDialog(
+            onConfirm = onConfirmImportV1Overwrite,
+            onDismiss = onDismissImportV1Warning,
+        )
+    }
+    if (showConfirmBlackWallpaperDialog) {
+        ConfirmBlackWallpaperDialog(
+            onConfirm = {
+                onDismissConfirmBlackWallpaperDialog()
+                if (onApplyPureBlackWallpaperAsync != null) {
+                    coroutineScope.launch {
+                        if (onApplyPureBlackWallpaperAsync()) {
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            snackbarHostState.showSnackbar(blackWallpaperAppliedMessage)
+                        }
+                    }
+                } else {
+                    onApplyPureBlackWallpaper()
+                    coroutineScope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(blackWallpaperAppliedMessage)
+                    }
+                }
+            },
+            onDismiss = onDismissConfirmBlackWallpaperDialog,
+        )
     }
 }

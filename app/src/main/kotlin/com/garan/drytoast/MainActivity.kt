@@ -20,6 +20,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.garan.drytoast.barcode.BarcodeScanShortcutManager
 import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.DayOfWeek
@@ -207,6 +208,11 @@ class MainActivity : ComponentActivity() {
         if (HardenedModeDeepLink.isValidSettingsLockIntent(incoming)) {
             HardenedModeDeepLink.markConsumed(incoming)
             pendingDeepLinkTarget.value = DEEP_LINK_SETTINGS_LOCK
+            return true
+        }
+        if (BarcodeScanShortcutManager.isValidScanIntent(incoming)) {
+            BarcodeScanShortcutManager.markConsumed(incoming)
+            pendingDeepLinkTarget.value = DEEP_LINK_SCAN_TAG
             return true
         }
         val debugOnboarding = DebugOnboardingDeepLink.parseAndConsume(this, incoming) ?: return false
@@ -418,11 +424,8 @@ class MainActivity : ComponentActivity() {
     private fun applyPureBlackWallpaper() {
         lifecycleScope.launch {
             if (applyPureBlackWallpaperAsync()) {
-                Toast.makeText(
-                    this@MainActivity,
-                    getString(R.string.toast_black_wallpaper_applied),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                val msg = getString(R.string.toast_black_wallpaper_applied)
+                Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -443,11 +446,8 @@ class MainActivity : ComponentActivity() {
             activeSettingsViewModelOrNull?.refreshHardenedModeStatus()
             ScheduleTransitionNotifier.notifyTransition()
             appContainer.hapticEngine.targetSnap()
-            Toast.makeText(
-                this@MainActivity,
-                getString(R.string.toast_hardened_mode_disabled),
-                Toast.LENGTH_SHORT,
-            ).show()
+            val msg = getString(R.string.toast_hardened_mode_disabled)
+            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
             onCompletePopBackStack()
         }
     }
@@ -456,16 +456,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             appContainer.settingsRepository.setSettingsLocked(locked)
             appContainer.hapticEngine.targetSnap()
-            val toastRes = if (locked) {
-                R.string.toast_settings_lock_enabled
-            } else {
-                R.string.toast_settings_lock_disabled
-            }
-            Toast.makeText(
-                this@MainActivity,
-                getString(toastRes),
-                Toast.LENGTH_SHORT,
-            ).show()
+            val toastRes = if (locked) R.string.toast_settings_lock_enabled else R.string.toast_settings_lock_disabled
+            Toast.makeText(this@MainActivity, getString(toastRes), Toast.LENGTH_SHORT).show()
             onCompletePopBackStack()
         }
     }
@@ -490,6 +482,9 @@ class MainActivity : ComponentActivity() {
         val container = appContainer
         val appCtx = applicationContext
 
+        val hasCamera = container.hasAnyCameraHardware()
+        BarcodeScanShortcutManager.syncDynamicShortcut(appCtx, hasCamera)
+
         searchViewModel = ViewModelProvider(
             this,
             object : ViewModelProvider.Factory {
@@ -498,7 +493,7 @@ class MainActivity : ComponentActivity() {
                     packageIndexSource = container.packageIndexSource,
                     hapticEngine = container.hapticEngine,
                     dialerPackageResolver = container.dialerPackageResolver,
-                    actions = buildLauncherActions(appCtx),
+                    actions = buildLauncherActions(appCtx, hasCamera),
                     settingsRepository = container.settingsRepository,
                     clockSource = container.activeClockSource,
                     scheduleAlarmScheduler = container.scheduleAlarmScheduler,
@@ -513,7 +508,7 @@ class MainActivity : ComponentActivity() {
             },
         )[SearchViewModel::class.java]
         val localeTags = resources.configuration.locales.toLanguageTags()
-        searchViewModel.updateActions(buildLauncherActions(this))
+        searchViewModel.updateActions(buildLauncherActions(this, hasCamera))
         searchViewModel.onLocaleChanged(localeTags)
         settingsViewModelFactory = createSettingsViewModelFactory(container)
         activeSettingsViewModelOrNull?.onLocaleChanged(localeTags)
@@ -583,6 +578,8 @@ class MainActivity : ComponentActivity() {
                         },
                         onConfirmDisableHardenedMode = ::confirmDisableHardenedMode,
                         onConfirmSetSettingsLocked = ::confirmSetSettingsLocked,
+                        hasNfcHardware = container::hasAnyNfcHardware,
+                        hasCameraHardware = container::hasAnyCameraHardware,
                     )
                 }
 

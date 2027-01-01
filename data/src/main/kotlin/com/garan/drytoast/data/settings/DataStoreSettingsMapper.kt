@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.garan.drytoast.core.model.AppAssignment
+import com.garan.drytoast.core.model.BarcodeScanButtonVisibility
 import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.CustomProfile
@@ -57,7 +58,9 @@ internal object SettingsPreferenceKeys {
     val HARDENED_OWNER_NAME = stringPreferencesKey("hardened_owner_name")
     val HARDENED_LOCK_SCREEN_INFO = stringPreferencesKey("hardened_lock_screen_info")
     val BREAK_GLASS_TAG_UID = stringPreferencesKey("break_glass_tag_uid")
+    val BREAK_GLASS_BARCODE_TAG = stringPreferencesKey("break_glass_barcode_tag")
     val BREAK_GLASS_DURATION_MINUTES = intPreferencesKey("break_glass_duration_minutes")
+    val BARCODE_SCAN_BUTTON_VISIBILITY = stringPreferencesKey("barcode_scan_button_visibility")
     val THEME_MODE = stringPreferencesKey("theme_mode")
     val THEME_TINT = stringPreferencesKey("theme_tint")
     val HOME_TEXT_ALIGNMENT = stringPreferencesKey("home_text_alignment")
@@ -237,8 +240,21 @@ internal class DataStoreSettingsMapper {
                 prefs[SettingsPreferenceKeys.BREAK_GLASS_TAG_UID] = nextBreakGlassUid
             }
         }
+        val prevBreakGlassBarcode = prevGen.normalizedBreakGlassBarcodeTag()
+        val nextBreakGlassBarcode = nextGen.normalizedBreakGlassBarcodeTag()
+        if (prevBreakGlassBarcode != nextBreakGlassBarcode) {
+            if (nextBreakGlassBarcode == null) {
+                prefs.remove(SettingsPreferenceKeys.BREAK_GLASS_BARCODE_TAG)
+            } else {
+                prefs[SettingsPreferenceKeys.BREAK_GLASS_BARCODE_TAG] =
+                    TagCodec.serializeBarcodeTagString(nextBreakGlassBarcode)
+            }
+        }
         if (prevGen.breakGlassDurationMinutes != nextGen.breakGlassDurationMinutes) {
             prefs[SettingsPreferenceKeys.BREAK_GLASS_DURATION_MINUTES] = nextGen.breakGlassDurationMinutes
+        }
+        if (prevGen.barcodeScanButtonVisibility != nextGen.barcodeScanButtonVisibility) {
+            prefs[SettingsPreferenceKeys.BARCODE_SCAN_BUTTON_VISIBILITY] = nextGen.barcodeScanButtonVisibility.name
         }
         if (prevGen.themeMode != nextGen.themeMode) {
             prefs[SettingsPreferenceKeys.THEME_MODE] = nextGen.themeMode.name
@@ -429,8 +445,14 @@ internal class DataStoreSettingsMapper {
                 hardenedOwnerName = prefs[SettingsPreferenceKeys.HARDENED_OWNER_NAME].orEmpty(),
                 hardenedLockScreenInfo = prefs[SettingsPreferenceKeys.HARDENED_LOCK_SCREEN_INFO].orEmpty(),
                 breakGlassTagUid = prefs[SettingsPreferenceKeys.BREAK_GLASS_TAG_UID],
+                breakGlassBarcodeTag = TagCodec.deserializeBarcodeTagString(
+                    prefs[SettingsPreferenceKeys.BREAK_GLASS_BARCODE_TAG],
+                ),
                 breakGlassDurationMinutes = prefs[SettingsPreferenceKeys.BREAK_GLASS_DURATION_MINUTES]
                     ?: GeneralSettings.DEFAULT_BREAK_GLASS_DURATION_MINUTES,
+                barcodeScanButtonVisibility = prefs[SettingsPreferenceKeys.BARCODE_SCAN_BUTTON_VISIBILITY]
+                    ?.let { raw -> runCatching { BarcodeScanButtonVisibility.valueOf(raw) }.getOrNull() }
+                    ?: BarcodeScanButtonVisibility.AUTO,
                 themeMode = prefs[SettingsPreferenceKeys.THEME_MODE]?.let { raw ->
                     runCatching { ThemeMode.valueOf(raw) }.getOrNull()
                 } ?: ThemeMode.DARK,

@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,19 +74,7 @@ import com.garan.drytoast.core.port.NoOpHapticEngine
 @Composable
 fun TriggerEditorSheet(
     initialName: String,
-    initialTrigger: ProfileTrigger = ProfileTrigger.Schedule(
-        ScheduleTrigger(
-            days = setOf(
-                DayOfWeek.MONDAY,
-                DayOfWeek.TUESDAY,
-                DayOfWeek.WEDNESDAY,
-                DayOfWeek.THURSDAY,
-                DayOfWeek.FRIDAY,
-            ),
-            startTime = TimeOfDay(9, 0),
-            endTime = TimeOfDay(17, 0),
-        ),
-    ),
+    initialTrigger: ProfileTrigger = ProfileTrigger.Schedule(),
     isNewTrigger: Boolean,
     onSaveTrigger: (name: String, trigger: ProfileTrigger) -> Unit,
     onDismiss: () -> Unit,
@@ -96,7 +85,9 @@ fun TriggerEditorSheet(
     onOpenMapApp: (LocationFix?) -> Unit = {},
     onRegisterNfcScanListener: (((String) -> Unit)?) -> Unit = {},
     onRegisterNfcRegistrationListener: (((NfcTagRegistrationResult) -> Unit)?) -> Unit = {},
-    allowNfcTriggerType: Boolean = true,
+    allowNfcTriggerType: Boolean = LocalBarcodeTriggerEditorBridge.current.let {
+        it.allowNfcHardware || it.allowCameraHardware
+    },
     reservedBreakGlassTagUid: String? = null,
 ) {
     val sheetState = rememberRestorableModalBottomSheetState()
@@ -200,6 +191,19 @@ fun TriggerEditorSheet(
     }
     var nfcTags by rememberSaveable(stateSaver = NfcTagEntryListSaver) {
         mutableStateOf(seedNfc?.tags ?: emptyList())
+    }
+    var barcodeTags by rememberSaveable(stateSaver = BarcodeTagEntryListSaver) {
+        mutableStateOf(seedNfc?.barcodeTags ?: emptyList())
+    }
+    var newlyAddedBarcodeTagId by rememberSaveable { mutableStateOf<String?>(null) }
+    val barcodeBridge = LocalBarcodeTriggerEditorBridge.current
+    LaunchedEffect(barcodeBridge.pendingRegisteredBarcode) {
+        val incoming = barcodeBridge.pendingRegisteredBarcode ?: return@LaunchedEffect
+        if (barcodeTags.none { it.id == incoming.id }) {
+            barcodeTags = barcodeTags + incoming
+            newlyAddedBarcodeTagId = incoming.id
+        }
+        barcodeBridge.onConsumePendingRegisteredBarcode()
     }
     var lastNfcRegistrationResult by remember { mutableStateOf<NfcTagRegistrationResult?>(null) }
     var nfcBreakGlassCollisionUid by rememberSaveable { mutableStateOf<String?>(null) }
@@ -455,6 +459,24 @@ fun TriggerEditorSheet(
                         lastRegistrationResult = lastNfcRegistrationResult,
                         breakGlassCollisionUid = nfcBreakGlassCollisionUid
                             ?: normalizedReservedBreakGlassUid?.takeIf { hasBreakGlassTagCollision },
+                        allowNfcHardware = barcodeBridge.allowNfcHardware,
+                        allowCameraHardware = barcodeBridge.allowCameraHardware,
+                        onOpenBarcodeScanner = {
+                            dismissSheetIme()
+                            barcodeBridge.onOpenBarcodeScanner()
+                        },
+                        barcodeTags = barcodeTags,
+                        newlyAddedBarcodeTagId = newlyAddedBarcodeTagId,
+                        onClearAutoFocusBarcodeTagId = { newlyAddedBarcodeTagId = null },
+                        onBarcodeLabelChange = { id, updatedLabel ->
+                            barcodeTags = barcodeTags.map { bc ->
+                                if (bc.id == id) bc.copy(label = updatedLabel) else bc
+                            }
+                        },
+                        onRemoveBarcodeTag = { id ->
+                            hapticEngine.rotaryDetent()
+                            barcodeTags = barcodeTags.filterNot { it.id == id }
+                        },
                     )
                 }
             }
@@ -472,7 +494,7 @@ fun TriggerEditorSheet(
             val canSubmit = when (selectedKind) {
                 EditorTriggerKind.SCHEDULE -> selectedDays.isNotEmpty() && !hasZeroDurationSchedule
                 EditorTriggerKind.GEO -> parsedFix != null
-                EditorTriggerKind.NFC -> nfcTags.isNotEmpty() &&
+                EditorTriggerKind.NFC -> (nfcTags.isNotEmpty() || barcodeTags.isNotEmpty()) &&
                     !hasBreakGlassTagCollision &&
                     (nfcMode != NfcTriggerMode.AUTO_LOCK || nfcAutoLockDays.isNotEmpty())
             }
@@ -530,7 +552,7 @@ fun TriggerEditorSheet(
                             }
 
                             EditorTriggerKind.NFC -> {
-                                if (nfcTags.isEmpty() ||
+                                if ((nfcTags.isEmpty() && barcodeTags.isEmpty()) ||
                                     hasBreakGlassTagCollision ||
                                     (nfcMode == NfcTriggerMode.AUTO_LOCK && nfcAutoLockDays.isEmpty())
                                 ) {
@@ -538,6 +560,7 @@ fun TriggerEditorSheet(
                                 }
                                 val newNfc = NfcTrigger(
                                     tags = nfcTags.map { it.copy(label = it.label.trim()) },
+                                    barcodeTags = barcodeTags.map { it.copy(label = it.label.trim()) },
                                     mode = nfcMode,
                                     durationMinutes = nfcDurationMinutes,
                                     maxDailyUses = if (nfcMode == NfcTriggerMode.TIMED_SESSION) {

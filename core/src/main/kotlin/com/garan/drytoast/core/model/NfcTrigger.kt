@@ -121,6 +121,7 @@ sealed interface NfcTagRegistrationResult {
  */
 data class NfcTrigger(
     val tags: List<NfcTagEntry> = emptyList(),
+    val barcodeTags: List<RegisteredTag.Barcode> = emptyList(),
     val mode: NfcTriggerMode = NfcTriggerMode.TOGGLE_ON_TAP,
     val durationMinutes: Int = DEFAULT_DURATION_MINUTES,
     val maxDailyUses: Int? = null,
@@ -145,6 +146,21 @@ data class NfcTrigger(
         }
     }
 
+    val hasNfcTags: Boolean
+        get() = tags.isNotEmpty()
+
+    val hasBarcodeTags: Boolean
+        get() = barcodeTags.isNotEmpty()
+
+    val hasAnyTags: Boolean
+        get() = tags.isNotEmpty() || barcodeTags.isNotEmpty()
+
+    val totalTagCount: Int
+        get() = tags.size + barcodeTags.size
+
+    val allRegisteredTags: List<RegisteredTag>
+        get() = tags.map { RegisteredTag.Nfc(uid = it.normalizedUid, label = it.label) } + barcodeTags
+
     /**
      * Effective daily activation cap (`null` when unlimited or when [mode] is [NfcTriggerMode.TOGGLE_ON_TAP]).
      */
@@ -152,12 +168,47 @@ data class NfcTrigger(
         get() = if (mode == NfcTriggerMode.TIMED_SESSION) maxDailyUses else null
 
     /**
-     * Returns `true` if [rawTagUid] matches any registered tag in [tags].
+     * Returns `true` if [rawTagUid] matches any registered NFC tag in [tags].
      */
     fun matchesTagUid(rawTagUid: String): Boolean {
-        val candidate = NfcTagEntry.normalizeUid(rawTagUid)
+        val stripped = rawTagUid.removePrefix(RegisteredTag.NFC_TAG_ID_PREFIX)
+        val candidate = NfcTagEntry.normalizeUid(stripped)
         if (candidate.isEmpty()) return false
         return tags.any { it.normalizedUid == candidate }
+    }
+
+    /**
+     * Channel-isolated scan matching: [ScannedTag.Nfc] ONLY matches [tags] (returning `"nfc:<UID>"`)
+     * and [ScannedTag.Barcode] ONLY matches [barcodeTags] (returning `"bc:<id>"`).
+     */
+    fun matchesScannedTag(scannedTag: ScannedTag): String? = when (scannedTag) {
+        is ScannedTag.Nfc -> {
+            val candidate = NfcTagEntry.normalizeUid(scannedTag.rawUid)
+            if (candidate.isNotEmpty() && tags.any { it.normalizedUid == candidate }) {
+                "${RegisteredTag.NFC_TAG_ID_PREFIX}$candidate"
+            } else {
+                null
+            }
+        }
+
+        is ScannedTag.Barcode -> {
+            barcodeTags.firstOrNull { registered ->
+                BarcodeTagHasher.matches(registered, scannedTag)
+            }?.tagId
+        }
+    }
+
+    /**
+     * Returns `true` if [latchedTagKey] (either a legacy normalized NFC UID, `"nfc:<UID>"`, or
+     * `"bc:<id>"`) is still registered on this trigger.
+     */
+    fun containsRegisteredTagKey(latchedTagKey: String): Boolean = when {
+        latchedTagKey.startsWith(RegisteredTag.BARCODE_TAG_ID_PREFIX) -> {
+            val targetId = latchedTagKey.removePrefix(RegisteredTag.BARCODE_TAG_ID_PREFIX)
+            barcodeTags.any { it.id == targetId }
+        }
+
+        else -> matchesTagUid(latchedTagKey)
     }
 
     /**
@@ -263,8 +314,8 @@ data class NfcLatchState(
      * Returns `null` if the trigger no longer has tags, no longer includes [latchedByTagUid], or has expired.
      */
     fun reconcileWith(nfc: NfcTrigger, nowEpochMillis: Long): NfcLatchState? {
-        if (nfc.tags.isEmpty()) return null
-        if (latchedByTagUid != null && !nfc.matchesTagUid(latchedByTagUid)) return null
+        if (!nfc.hasAnyTags) return null
+        if (latchedByTagUid != null && !nfc.containsRegisteredTagKey(latchedByTagUid)) return null
         val effectiveExpiresAt = when (nfc.mode) {
             NfcTriggerMode.TOGGLE_ON_TAP -> null
             NfcTriggerMode.TIMED_SESSION -> latchedAtEpochMillis + nfc.durationMinutes * 60_000L

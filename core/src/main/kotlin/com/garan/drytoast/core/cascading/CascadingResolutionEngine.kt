@@ -2,6 +2,7 @@ package com.garan.drytoast.core.cascading
 
 import com.garan.drytoast.core.model.AppAccessState
 import com.garan.drytoast.core.model.AppAssignment
+import com.garan.drytoast.core.model.BarcodeTagHasher
 import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.CustomProfile
@@ -14,7 +15,9 @@ import com.garan.drytoast.core.model.NfcTriggerMode
 import com.garan.drytoast.core.model.Profile
 import com.garan.drytoast.core.model.ProfileDefaultRule
 import com.garan.drytoast.core.model.ProfileTrigger
+import com.garan.drytoast.core.model.RegisteredTag
 import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.ScannedTag
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.port.LocalDayTime
 import kotlin.random.Random
@@ -141,7 +144,7 @@ class CascadingResolutionEngine {
                     }
                 }
                 is ProfileTrigger.Nfc -> {
-                    if (spec.nfc.tags.isNotEmpty()) {
+                    if (spec.nfc.hasAnyTags) {
                         validNfcTriggerIds.add(saved.id)
                         val isLatchedAndValid = if (nfcLatchStates != null) {
                             nfcLatchStates[saved.id]?.reconcileWith(spec.nfc, nowEpochMillis) != null
@@ -241,11 +244,45 @@ class CascadingResolutionEngine {
         nowEpochMillis: Long = 0L,
         currentDailyUsage: Map<String, NfcDailyUsage> = emptyMap(),
         currentLocalDate: String = LocalDayTime.DEFAULT_LOCAL_DATE,
+    ): NfcTapResult = processTagScan(
+        scannedTag = ScannedTag.Nfc(rawTagUid),
+        savedTriggers = savedTriggers,
+        customProfiles = customProfiles,
+        currentDay = currentDay,
+        currentTime = currentTime,
+        currentLocation = currentLocation,
+        previouslyActiveTriggerIds = previouslyActiveTriggerIds,
+        previouslyActiveProfileIds = previouslyActiveProfileIds,
+        currentNfcLatches = currentNfcLatches,
+        nowEpochMillis = nowEpochMillis,
+        currentDailyUsage = currentDailyUsage,
+        currentLocalDate = currentLocalDate,
+    )
+
+    /**
+     * Channel-isolated physical tag scan handler supporting both [ScannedTag.Nfc] and
+     * [ScannedTag.Barcode] without allowing cross-channel spoofing.
+     */
+    fun processTagScan(
+        scannedTag: ScannedTag,
+        savedTriggers: List<SavedTrigger>,
+        customProfiles: List<CustomProfile>,
+        currentDay: DayOfWeek,
+        currentTime: TimeOfDay,
+        currentLocation: LocationFix? = null,
+        previouslyActiveTriggerIds: Set<String> = emptySet(),
+        previouslyActiveProfileIds: Set<String> = emptySet(),
+        currentNfcLatches: Map<String, NfcLatchState> = emptyMap(),
+        nowEpochMillis: Long = 0L,
+        currentDailyUsage: Map<String, NfcDailyUsage> = emptyMap(),
+        currentLocalDate: String = LocalDayTime.DEFAULT_LOCAL_DATE,
     ): NfcTapResult {
-        val normalizedUid = NfcTagEntry.normalizeUid(rawTagUid)
+        val matchedTagKeysByTriggerId = LinkedHashMap<String, String>()
         val matchingNfcTriggers = savedTriggers.filter { saved ->
             val nfcSpec = saved.trigger as? ProfileTrigger.Nfc ?: return@filter false
-            nfcSpec.nfc.matchesTagUid(normalizedUid)
+            val matchedKey = nfcSpec.nfc.matchesScannedTag(scannedTag) ?: return@filter false
+            matchedTagKeysByTriggerId[saved.id] = matchedKey
+            true
         }
         if (matchingNfcTriggers.isEmpty()) {
             return NfcTapResult(
@@ -275,7 +312,7 @@ class CascadingResolutionEngine {
             customProfiles = customProfiles,
         )
 
-        // If any matching NFC trigger is currently active or holds an unexpired AUTO_LOCK latch -> toggle it OFF
+        // If any matching tag trigger is currently active or holds an unexpired AUTO_LOCK latch -> toggle it OFF
         val activeMatches = matchingNfcTriggers.filter { it.id in currentlyActiveIds || it.id in validCurrentLatches }
         if (activeMatches.isNotEmpty()) {
             val idsToUnlatch = activeMatches.mapTo(linkedSetOf()) { it.id }
@@ -287,15 +324,15 @@ class CascadingResolutionEngine {
             )
         }
 
-        // Otherwise, matching NFC triggers are currently OFF -> check if ambient companion AND conditions
-        // in a single-NFC rule allow latching
+        // Otherwise, matching tag triggers are currently OFF -> check if ambient companion AND conditions
+        // in a single-tag rule allow latching
         val ambientActiveIds = savedTriggers.mapNotNullTo(linkedSetOf()) { saved ->
             if (saved.trigger !is ProfileTrigger.Nfc && saved.id in currentlyActiveIds) saved.id else null
         }
 
         val companionSatisfiedTriggers = matchingNfcTriggers.filter { nfcTrigger ->
             val nfcSpec = (nfcTrigger.trigger as? ProfileTrigger.Nfc)?.nfc ?: return@filter false
-            if (nfcSpec.tags.isEmpty()) return@filter false
+            if (!nfcSpec.hasAnyTags) return@filter false
             customProfiles.any { profile ->
                 profile.enabled &&
                     profile.activationRules.any { rule ->
@@ -336,11 +373,15 @@ class CascadingResolutionEngine {
                 NfcTriggerMode.TIMED_SESSION -> nowEpochMillis + nfc.durationMinutes * 60_000L
                 NfcTriggerMode.AUTO_LOCK -> nfc.autoLockSafetyMinutes?.let { nowEpochMillis + it * 60_000L }
             }
+            val latchedKey = when (scannedTag) {
+                is ScannedTag.Nfc -> NfcTagEntry.normalizeUid(scannedTag.rawUid)
+                is ScannedTag.Barcode -> matchedTagKeysByTriggerId[saved.id]
+            }
             newLatches[saved.id] = NfcLatchState(
                 triggerId = saved.id,
                 latchedAtEpochMillis = nowEpochMillis,
                 expiresAtEpochMillis = expiresAt,
-                latchedByTagUid = normalizedUid,
+                latchedByTagUid = latchedKey,
             )
             if (nfc.mode == NfcTriggerMode.TIMED_SESSION) {
                 newDailyUsage[saved.id] = nfc.markTapUsed(currentDailyUsage[saved.id], currentLocalDate)
@@ -448,6 +489,21 @@ class CascadingResolutionEngine {
             ?: return false
         val tapped = NfcTagEntry.normalizeUid(rawTagUid)
         return tapped.isNotBlank() && tapped == registered
+    }
+
+    /**
+     * Channel-isolated Break-Glass check: [ScannedTag.Nfc] only matches [registeredBreakGlassUid]
+     * and [ScannedTag.Barcode] only matches [registeredBreakGlassBarcode].
+     */
+    fun matchesBreakGlassTag(
+        scannedTag: ScannedTag,
+        registeredBreakGlassUid: String?,
+        registeredBreakGlassBarcode: RegisteredTag.Barcode?,
+    ): Boolean = when (scannedTag) {
+        is ScannedTag.Nfc -> matchesBreakGlassTag(scannedTag.rawUid, registeredBreakGlassUid)
+        is ScannedTag.Barcode ->
+            registeredBreakGlassBarcode != null &&
+                BarcodeTagHasher.matches(registeredBreakGlassBarcode, scannedTag)
     }
 
     /**

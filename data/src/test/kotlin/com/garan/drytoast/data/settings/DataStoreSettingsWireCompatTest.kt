@@ -737,4 +737,66 @@ class DataStoreSettingsWireCompatTest {
             assertThat(loadedLatch.isEnforcingProfile).isFalse()
             assertThat(persisted.nfcAutoLockHandledCycles).containsEntry("auto-tag-only", "2027-01-01T21:30")
         }
+
+    @Test
+    fun barcodeTagsBreakGlassBarcodeAndLatchedBarcodeTagId_roundTripAcrossLiveAndStagedDataStore() =
+        runTest(testDispatcher) {
+            val cerealTag = com.garan.drytoast.core.model.BarcodeTagHasher.createRegisteredBarcode(
+                rawPayload = "5000168001234",
+                symbology = com.garan.drytoast.core.model.BarcodeSymbology.EAN_13,
+                label = "Fridge Cereal",
+                id = "cereal-1",
+                iterations = 1_000,
+            )
+            val breakGlassQr = com.garan.drytoast.core.model.BarcodeTagHasher.createRegisteredBarcode(
+                rawPayload = "https://example.org/emergency-card",
+                symbology = com.garan.drytoast.core.model.BarcodeSymbology.QR_CODE,
+                label = "Safe Card",
+                id = "bg-qr-1",
+                iterations = 1_000,
+            )
+            repository.transformGeneralSettings {
+                it.copy(
+                    breakGlassBarcodeTag = breakGlassQr,
+                    barcodeScanButtonVisibility = com.garan.drytoast.core.model.BarcodeScanButtonVisibility.ALWAYS,
+                )
+            }
+            repository.saveTrigger(
+                SavedTrigger(
+                    id = "cereal-trig",
+                    name = "Kitchen",
+                    trigger = ProfileTrigger.Nfc(
+                        com.garan.drytoast.core.model.NfcTrigger(
+                            barcodeTags = listOf(cerealTag),
+                            mode = com.garan.drytoast.core.model.NfcTriggerMode.TOGGLE_ON_TAP,
+                        ),
+                    ),
+                ),
+            )
+            repository.updateNfcLatches(
+                latches = mapOf(
+                    "cereal-trig" to com.garan.drytoast.core.model.NfcLatchState(
+                        triggerId = "cereal-trig",
+                        latchedAtEpochMillis = 5_000L,
+                        latchedByTagUid = cerealTag.tagId, // "bc:cereal-1" (mixed/lower case must be preserved!)
+                    ),
+                ),
+                dailyUsage = emptyMap(),
+            )
+
+            val freshReader = AndroidSettingsRepository(
+                dataStore = dataStore,
+                ioDispatcher = testDispatcher,
+                bootCountProvider = { currentBootCount },
+            )
+            val loaded = freshReader.getSettings()
+            assertThat(loaded.general.breakGlassBarcodeTag).isEqualTo(breakGlassQr)
+            assertThat(loaded.general.barcodeScanButtonVisibility)
+                .isEqualTo(com.garan.drytoast.core.model.BarcodeScanButtonVisibility.ALWAYS)
+            val loadedNfc = (loaded.savedTriggersById.getValue("cereal-trig").trigger as ProfileTrigger.Nfc).nfc
+            assertThat(loadedNfc.barcodeTags).containsExactly(cerealTag)
+            val loadedLatch = loaded.nfcLatches.getValue("cereal-trig")
+            assertThat(loadedLatch.latchedByTagUid).isEqualTo("bc:cereal-1")
+            assertThat(loadedLatch.reconcileWith(loadedNfc, 6_000L)).isNotNull()
+        }
 }

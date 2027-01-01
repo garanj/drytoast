@@ -126,29 +126,37 @@ internal fun formatNfcSummary(nfc: NfcTrigger, resources: Resources? = null): St
             }
         }
     }
+    val totalCount = nfc.totalTagCount
     return when {
-        nfc.tags.isEmpty() ->
+        totalCount == 0 ->
             resources?.getString(R.string.trigger_summary_nfc_no_tags_format, modeText)
                 ?: "$modeText · No tags registered"
-        nfc.tags.size == 1 -> {
-            val single = nfc.tags.first()
-            val tagDesc = if (single.label.isNotBlank()) "${single.label} (${single.uid})" else single.uid
+        totalCount == 1 -> {
+            val tagDesc = if (nfc.tags.isNotEmpty()) {
+                val single = nfc.tags.first()
+                if (single.label.isNotBlank()) "${single.label} (${single.uid})" else single.uid
+            } else {
+                val bc = nfc.barcodeTags.first()
+                val typeName = bc.symbology.name.replace('_', '-')
+                if (bc.label.isNotBlank()) "${bc.label} (${bc.maskedTail})" else "$typeName (${bc.maskedTail})"
+            }
             "$modeText · $tagDesc"
         }
         else -> {
-            val labeled = nfc.tags.mapNotNull { it.label.takeIf { l -> l.isNotBlank() } }
+            val labeled = nfc.tags.mapNotNull { it.label.takeIf(String::isNotBlank) } +
+                nfc.barcodeTags.mapNotNull { it.label.takeIf(String::isNotBlank) }
             if (labeled.isNotEmpty()) {
                 val joined = labeled.joinToString(", ")
                 resources?.getString(
                     R.string.trigger_summary_nfc_multi_tags_labeled_format,
                     modeText,
-                    nfc.tags.size,
+                    totalCount,
                     joined,
                 )
-                    ?: "$modeText · ${nfc.tags.size} tags ($joined)"
+                    ?: "$modeText · $totalCount tags ($joined)"
             } else {
-                resources?.getString(R.string.trigger_summary_nfc_multi_tags_format, modeText, nfc.tags.size)
-                    ?: "$modeText · ${nfc.tags.size} tags"
+                resources?.getString(R.string.trigger_summary_nfc_multi_tags_format, modeText, totalCount)
+                    ?: "$modeText · $totalCount tags"
             }
         }
     }

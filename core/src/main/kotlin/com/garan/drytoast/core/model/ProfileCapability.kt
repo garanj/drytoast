@@ -12,6 +12,9 @@ enum class ProfileCapability {
 
     /** Required by NFC triggers (`NfcAdapter.isEnabled`). */
     NFC_HARDWARE_ENABLED,
+
+    /** Required by QR / household barcode tag triggers (`FEATURE_CAMERA_ANY` + `CAMERA` permission). */
+    CAMERA_ACCESS,
 }
 
 /**

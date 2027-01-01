@@ -21,6 +21,7 @@ class AndroidProfileCapabilityChecker(
     private val exactAlarmOverride: (() -> Boolean?)? = null,
     private val locationCapabilityOverride: (() -> Boolean?)? = null,
     private val nfcCapabilityOverride: (() -> Boolean?)? = null,
+    private val cameraCapabilityOverride: (() -> Boolean?)? = null,
 ) : ProfileCapabilityChecker {
 
     override fun isCapabilityGranted(capability: ProfileCapability): Boolean = when (capability) {
@@ -81,5 +82,28 @@ class AndroidProfileCapabilityChecker(
                 }.getOrDefault(false)
             }
         }
+        ProfileCapability.CAMERA_ACCESS -> {
+            val overrideValue = cameraCapabilityOverride?.invoke()
+            if (overrideValue != null) {
+                overrideValue
+            } else {
+                runCatching {
+                    hasAnyCameraHardware(context) &&
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.CAMERA,
+                        ) == PackageManager.PERMISSION_GRANTED
+                }.getOrDefault(false)
+            }
+        }
+    }
+
+    companion object {
+        fun hasAnyCameraHardware(context: Context): Boolean = runCatching {
+            val pm = context.packageManager ?: return false
+            pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) ||
+                pm.hasSystemFeature(PackageManager.FEATURE_CAMERA) ||
+                pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT)
+        }.getOrDefault(false)
     }
 }

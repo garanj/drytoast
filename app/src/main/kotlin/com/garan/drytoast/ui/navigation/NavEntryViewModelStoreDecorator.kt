@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
+import com.garan.drytoast.BarcodeScanPurpose
 import com.garan.drytoast.DryToastAppContainer
 import com.garan.drytoast.DryToastRoute
 import com.garan.drytoast.schedule.ScheduleTransitionNotifier
@@ -48,6 +49,9 @@ internal fun NavKey.isSettingsGraphRoute(): Boolean = when (this) {
     is DryToastRoute.AppRestrictionEditor,
     is DryToastRoute.UrlLists,
     -> true
+    is DryToastRoute.BarcodeScanner ->
+        purpose == BarcodeScanPurpose.REGISTER_PROFILE_TAG ||
+            purpose == BarcodeScanPurpose.REGISTER_BREAK_GLASS
     else -> false
 }
 

@@ -66,6 +66,8 @@ import java.util.Locale
 const val HOME_DIALER_BUTTON_TEST_TAG = "home_dialer_button"
 const val HOME_HELP_BUTTON_TEST_TAG = "home_help_button"
 const val HOME_SETTINGS_BUTTON_TEST_TAG = "home_settings_button"
+const val HOME_SCAN_BUTTON_TEST_TAG = "home_scan_button"
+const val HOME_ACTIVE_PROFILES_CLUSTER_TEST_TAG = "home_active_profiles_cluster"
 const val HOME_HEADER_STANDARD_TEST_TAG = "home_header_standard"
 const val HOME_HEADER_COMPACT_TEST_TAG = "home_header_compact"
 const val HOME_CANVAS_CONTENT_TEST_TAG = "home_canvas_content"
@@ -139,6 +141,9 @@ fun DryToastHomeCanvas(
     onHelpClick: () -> Unit = {},
     showSettingsIcon: Boolean = true,
     onSettingsClick: () -> Unit = {},
+    showScanIcon: Boolean = false,
+    onScanClick: () -> Unit = {},
+    onActiveProfilesBadgeClick: (() -> Unit)? = null,
     contentTopSpacing: Dp = 0.dp,
     clockProvider: () -> ZonedDateTime = { ZonedDateTime.now() },
     onTimeTick: () -> Unit = {},
@@ -359,6 +364,7 @@ fun DryToastHomeCanvas(
                             hasCapabilityIssues = hasCapabilityIssues,
                             onCapabilityFaultClick = onCapabilityFaultClick,
                             isUltraCompact = false,
+                            onActiveProfilesBadgeClick = onActiveProfilesBadgeClick,
                         )
                     } else {
                         StandardHomeHeader(
@@ -369,6 +375,7 @@ fun DryToastHomeCanvas(
                             activeProfiles = activeProfiles,
                             hasCapabilityIssues = hasCapabilityIssues,
                             onCapabilityFaultClick = onCapabilityFaultClick,
+                            onActiveProfilesBadgeClick = onActiveProfilesBadgeClick,
                         )
                     }
                 }
@@ -402,7 +409,7 @@ fun DryToastHomeCanvas(
                         bottomBannerContent?.invoke()
                     }
 
-                    if (showSettingsIcon || showDialerIcon || showHelpIcon) {
+                    if (showSettingsIcon || showDialerIcon || showScanIcon || showHelpIcon) {
                         HomeCanvasFooterBar(
                             showDialerIcon = showDialerIcon,
                             onDialerClick = onDialerClick,
@@ -410,6 +417,8 @@ fun DryToastHomeCanvas(
                             onHelpClick = onHelpClick,
                             showSettingsIcon = showSettingsIcon,
                             onSettingsClick = onSettingsClick,
+                            showScanIcon = showScanIcon,
+                            onScanClick = onScanClick,
                         )
                     }
                 }
@@ -443,6 +452,9 @@ fun DryToastHomeCanvas(
                     onHelpClick = onHelpClick,
                     showSettingsIcon = showSettingsIcon,
                     onSettingsClick = onSettingsClick,
+                    showScanIcon = showScanIcon,
+                    onScanClick = onScanClick,
+                    onActiveProfilesBadgeClick = onActiveProfilesBadgeClick,
                     primaryPaneContent = content,
                     secondaryPaneContent = secondaryPaneContent,
                     bottomBannerContent = bottomBannerContent,
@@ -489,6 +501,7 @@ fun DryToastHomeCanvas(
                                 hasCapabilityIssues = hasCapabilityIssues,
                                 onCapabilityFaultClick = onCapabilityFaultClick,
                                 isUltraCompact = isUltraCompact,
+                                onActiveProfilesBadgeClick = onActiveProfilesBadgeClick,
                             )
                         } else {
                             StandardHomeHeader(
@@ -499,6 +512,7 @@ fun DryToastHomeCanvas(
                                 activeProfiles = activeProfiles,
                                 hasCapabilityIssues = hasCapabilityIssues,
                                 onCapabilityFaultClick = onCapabilityFaultClick,
+                                onActiveProfilesBadgeClick = onActiveProfilesBadgeClick,
                             )
                         }
 
@@ -529,7 +543,7 @@ fun DryToastHomeCanvas(
                         bottomBannerContent?.invoke()
                     }
 
-                    if (showSettingsIcon || showDialerIcon || showHelpIcon) {
+                    if (showSettingsIcon || showDialerIcon || showScanIcon || showHelpIcon) {
                         HomeCanvasFooterBar(
                             showDialerIcon = showDialerIcon,
                             onDialerClick = onDialerClick,
@@ -537,6 +551,8 @@ fun DryToastHomeCanvas(
                             onHelpClick = onHelpClick,
                             showSettingsIcon = showSettingsIcon,
                             onSettingsClick = onSettingsClick,
+                            showScanIcon = showScanIcon,
+                            onScanClick = onScanClick,
                         )
                     }
                 }
