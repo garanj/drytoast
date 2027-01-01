@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
 import com.garan.drytoast.core.model.DayOfWeek
 import com.garan.drytoast.core.model.NfcTagEntry
+import com.garan.drytoast.core.model.NfcTrigger
 import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.TimeWindow
 
@@ -135,7 +136,13 @@ internal sealed interface TimeEditTarget {
     data object UniformEnd : TimeEditTarget
     data class DayStart(val day: DayOfWeek) : TimeEditTarget
     data class DayEnd(val day: DayOfWeek) : TimeEditTarget
+    data object NfcAutoLock : TimeEditTarget
 }
+
+internal val TimeOfDaySaver: Saver<TimeOfDay, Any> = listSaver(
+    save = { t -> listOf(t.hour, t.minute) },
+    restore = { ints -> TimeOfDay(ints[0], ints[1]) },
+)
 
 internal val DayOfWeekSetSaver: Saver<Set<DayOfWeek>, Any> = listSaver(
     save = { days -> days.map { it.name } },
@@ -192,6 +199,7 @@ internal val TimeEditTargetSaver = Saver<TimeEditTarget?, String>(
             is TimeEditTarget.UniformEnd -> "UE"
             is TimeEditTarget.DayStart -> "DS:${target.day.name}"
             is TimeEditTarget.DayEnd -> "DE:${target.day.name}"
+            is TimeEditTarget.NfcAutoLock -> "NAL"
         }
     },
     restore = { encoded ->
@@ -199,6 +207,7 @@ internal val TimeEditTargetSaver = Saver<TimeEditTarget?, String>(
             encoded.isEmpty() -> null
             encoded == "US" -> TimeEditTarget.UniformStart
             encoded == "UE" -> TimeEditTarget.UniformEnd
+            encoded == "NAL" -> TimeEditTarget.NfcAutoLock
             encoded.startsWith("DS:") ->
                 runCatching { TimeEditTarget.DayStart(DayOfWeek.valueOf(encoded.removePrefix("DS:"))) }.getOrNull()
             encoded.startsWith("DE:") ->
@@ -397,6 +406,8 @@ internal fun ScheduleTimeEditDialogHost(
     onCommitUniformWindow: (TimeWindow) -> Unit,
     onCommitDayWindow: (DayOfWeek, TimeWindow) -> Unit,
     onDismiss: () -> Unit,
+    nfcAutoLockTime: TimeOfDay = NfcTrigger.DEFAULT_AUTO_LOCK_TIME,
+    onCommitNfcAutoLockTime: (TimeOfDay) -> Unit = {},
 ) {
     val currentLocale = LocalLocale.current.platformLocale
     when (activeTimeEdit) {
@@ -449,6 +460,15 @@ internal fun ScheduleTimeEditDialogHost(
                 onConfirm = { h, m ->
                     onCommitDayWindow(activeTimeEdit.day, currentWindow.copy(endTime = TimeOfDay(h, m)))
                 },
+                onDismiss = onDismiss,
+            )
+        }
+        is TimeEditTarget.NfcAutoLock -> {
+            DryToastTimeInputDialog(
+                title = stringResource(R.string.trigger_nfc_auto_lock_time),
+                initialHour = nfcAutoLockTime.hour,
+                initialMinute = nfcAutoLockTime.minute,
+                onConfirm = { h, m -> onCommitNfcAutoLockTime(TimeOfDay(h, m)) },
                 onDismiss = onDismiss,
             )
         }

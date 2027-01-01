@@ -653,4 +653,88 @@ class DataStoreSettingsWireCompatTest {
             assertThat(afterWrite.general.showUnlocks).isTrue()
             assertThat(afterWrite.general.hardenedOwnerName).isEqualTo("Recovered")
         }
+
+    @Test
+    fun autoLockTriggerLatchesAndHandledCycles_roundTripAndLegacyNfcPayloadsUpgradeWithSafeDefaults() =
+        runTest(testDispatcher) {
+            // 1. Pre-v0.9.0 NFC trigger JSON without autoLock* keys upgrades with TOGGLE_ON_TAP / lockSettings = false
+            dataStore.edit { prefs ->
+                prefs[stringPreferencesKey("saved_triggers")] = """
+                    [
+                      {
+                        "id": "legacy-nfc",
+                        "name": "Desk",
+                        "trigger": {
+                          "type": "NFC",
+                          "mode": "TOGGLE_ON_TAP",
+                          "durationMinutes": 60,
+                          "tags": [{"uid": "04:A2:3F:8B", "label": "Desk"}]
+                        }
+                      }
+                    ]
+                """.trimIndent()
+            }
+            val upgraded = (repository.getSettings().savedTriggers.single().trigger as ProfileTrigger.Nfc).nfc
+            assertThat(upgraded.mode).isEqualTo(com.garan.drytoast.core.model.NfcTriggerMode.TOGGLE_ON_TAP)
+            assertThat(upgraded.lockSettingsWhileActive).isFalse()
+            assertThat(upgraded.autoLockSafetyMinutes).isEqualTo(720)
+
+            // 2. Full AUTO_LOCK trigger (both Tag-only and 8h safety), extended latch metadata, and handled cycles
+            val tagOnlyAuto = SavedTrigger(
+                id = "auto-tag-only",
+                name = "Fridge",
+                trigger = ProfileTrigger.Nfc(
+                    com.garan.drytoast.core.model.NfcTrigger(
+                        tags = listOf(com.garan.drytoast.core.model.NfcTagEntry("04:A2:3F:8B", "Fridge")),
+                        mode = com.garan.drytoast.core.model.NfcTriggerMode.AUTO_LOCK,
+                        autoLockDays = setOf(
+                            com.garan.drytoast.core.model.DayOfWeek.MONDAY,
+                            com.garan.drytoast.core.model.DayOfWeek.FRIDAY,
+                        ),
+                        autoLockTime = com.garan.drytoast.core.model.TimeOfDay(21, 30),
+                        autoLockSafetyMinutes = null,
+                        lockSettingsWhileActive = true,
+                    ),
+                ),
+            )
+            repository.saveTrigger(tagOnlyAuto)
+            repository.updateNfcLatches(
+                latches = mapOf(
+                    "auto-tag-only" to com.garan.drytoast.core.model.NfcLatchState(
+                        triggerId = "auto-tag-only",
+                        latchedAtEpochMillis = 10_000L,
+                        expiresAtEpochMillis = null,
+                        latchedByTagUid = null,
+                        cycleAnchorEpochMillis = 9_000L,
+                        autoLockCycleKey = "2027-01-01T21:30",
+                        settingsLockCleared = false,
+                        isEnforcingProfile = false,
+                    ),
+                ),
+                dailyUsage = null,
+                autoLockHandledCycles = mapOf("auto-tag-only" to "2027-01-01T21:30"),
+            )
+
+            val freshReader = AndroidSettingsRepository(
+                dataStore = dataStore,
+                ioDispatcher = testDispatcher,
+                bootCountProvider = { currentBootCount },
+            )
+            val persisted = freshReader.getSettings()
+            val loadedNfc = (persisted.savedTriggersById.getValue("auto-tag-only").trigger as ProfileTrigger.Nfc).nfc
+            assertThat(loadedNfc.mode).isEqualTo(com.garan.drytoast.core.model.NfcTriggerMode.AUTO_LOCK)
+            assertThat(loadedNfc.autoLockDays).containsExactly(
+                com.garan.drytoast.core.model.DayOfWeek.MONDAY,
+                com.garan.drytoast.core.model.DayOfWeek.FRIDAY,
+            ).inOrder()
+            assertThat(loadedNfc.autoLockTime).isEqualTo(com.garan.drytoast.core.model.TimeOfDay(21, 30))
+            assertThat(loadedNfc.autoLockSafetyMinutes).isNull()
+            assertThat(loadedNfc.lockSettingsWhileActive).isTrue()
+
+            val loadedLatch = persisted.nfcLatches.getValue("auto-tag-only")
+            assertThat(loadedLatch.cycleAnchorEpochMillis).isEqualTo(9_000L)
+            assertThat(loadedLatch.autoLockCycleKey).isEqualTo("2027-01-01T21:30")
+            assertThat(loadedLatch.isEnforcingProfile).isFalse()
+            assertThat(persisted.nfcAutoLockHandledCycles).containsEntry("auto-tag-only", "2027-01-01T21:30")
+        }
 }

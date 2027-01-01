@@ -86,7 +86,13 @@ class DryToastAppContainer(context: Context) {
     val packageIndexSource: PackageIndexSource
         get() = packageIndexSourceOverrideForTesting ?: defaultPackageIndexSource
     val hapticEngine by lazy { AndroidHapticEngine(appContext) }
-    val settingsRepository by lazy { AndroidSettingsRepository(appContext) }
+    val settingsRepository by lazy {
+        AndroidSettingsRepository(
+            context = appContext,
+            clockSource = activeClockSource,
+            nowEpochMillisProvider = activeNowEpochMillisProvider,
+        )
+    }
     val themeModeFlow: StateFlow<ThemeMode> by lazy {
         settingsRepository.observeSettings()
             .map { it.general.themeMode }
@@ -147,6 +153,7 @@ class DryToastAppContainer(context: Context) {
 
     @Volatile
     var scheduleAlarmSchedulerOverrideForTesting: ScheduleAlarmScheduler? = null
+    var hasNfcHardwareOverrideForTesting: (() -> Boolean)? = null
 
     @Volatile
     var screenInteractiveOverrideForTesting: Boolean? = null
@@ -324,6 +331,14 @@ class DryToastAppContainer(context: Context) {
             nowEpochMillisProvider = activeNowEpochMillisProvider,
             cascadingEngine = CascadingResolutionEngine(),
             isScreenInteractiveProvider = isScreenInteractiveProvider,
+            hasNfcHardwareProvider = {
+                hasNfcHardwareOverrideForTesting?.invoke()
+                    ?: (
+                        appContext.packageManager?.hasSystemFeature(
+                            android.content.pm.PackageManager.FEATURE_NFC,
+                        ) == true
+                        )
+            },
         )
     }
 

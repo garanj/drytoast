@@ -78,6 +78,7 @@ internal object SettingsPreferenceKeys {
     val BASE_APP_RESTRICTIONS = stringPreferencesKey("base_app_restrictions")
     val NFC_LATCHES = stringPreferencesKey("nfc_latches")
     val NFC_DAILY_USAGE = stringPreferencesKey("nfc_daily_usage")
+    val NFC_AUTO_LOCK_HANDLED_CYCLES = stringPreferencesKey("nfc_auto_lock_handled_cycles")
     val STAGED_SHADOW = stringPreferencesKey("staged_shadow_settings")
     val STAGED_AT_BOOT_COUNT = intPreferencesKey("staged_at_boot_count")
     val SETTINGS_LOCKED = booleanPreferencesKey("settings_locked")
@@ -113,6 +114,8 @@ internal class DataStoreSettingsMapper {
     private var cachedNfcLatches: Map<String, NfcLatchState> = emptyMap()
     private var cachedNfcDailyUsageRaw: String? = null
     private var cachedNfcDailyUsage: Map<String, NfcDailyUsage> = emptyMap()
+    private var cachedAutoLockCyclesRaw: String? = null
+    private var cachedAutoLockCycles: Map<String, String> = emptyMap()
     private var cachedStagedShadowRaw: String? = null
     private var cachedStagedShadow: StagedSettingsSnapshot? = null
 
@@ -318,6 +321,15 @@ internal class DataStoreSettingsMapper {
             prefs[SettingsPreferenceKeys.NFC_DAILY_USAGE] =
                 DataStoreSettingsJsonCodec.serializeNfcDailyUsage(nextSettings.nfcDailyUsage)
         }
+        if (prevSettings.nfcAutoLockHandledCycles != nextSettings.nfcAutoLockHandledCycles) {
+            val serialized =
+                DataStoreSettingsJsonCodec.serializeNfcAutoLockHandledCycles(nextSettings.nfcAutoLockHandledCycles)
+            if (serialized.isEmpty()) {
+                prefs.remove(SettingsPreferenceKeys.NFC_AUTO_LOCK_HANDLED_CYCLES)
+            } else {
+                prefs[SettingsPreferenceKeys.NFC_AUTO_LOCK_HANDLED_CYCLES] = serialized
+            }
+        }
         if (prevSettings.isSettingsLocked != nextSettings.isSettingsLocked) {
             prefs[SettingsPreferenceKeys.SETTINGS_LOCKED] = nextSettings.isSettingsLocked
         }
@@ -483,6 +495,7 @@ internal class DataStoreSettingsMapper {
         val customProfilesRaw = prefs[SettingsPreferenceKeys.CUSTOM_PROFILES].orEmpty()
         val nfcLatchesRaw = prefs[SettingsPreferenceKeys.NFC_LATCHES].orEmpty()
         val nfcDailyUsageRaw = prefs[SettingsPreferenceKeys.NFC_DAILY_USAGE].orEmpty()
+        val autoLockCyclesRaw = prefs[SettingsPreferenceKeys.NFC_AUTO_LOCK_HANDLED_CYCLES].orEmpty()
 
         val quickActions: List<InstalledApp>
         val appAssignments: Map<ComponentKey, AppAssignment>
@@ -492,6 +505,7 @@ internal class DataStoreSettingsMapper {
         val migratedProfiles: List<CustomProfile>
         val nfcLatches: Map<String, NfcLatchState>
         val nfcDailyUsage: Map<String, NfcDailyUsage>
+        val nfcAutoLockHandledCycles: Map<String, String>
 
         synchronized(cacheLock) {
             quickActions = if (quickActionsRaw == cachedQuickActionsRaw) {
@@ -604,6 +618,17 @@ internal class DataStoreSettingsMapper {
                 cachedNfcDailyUsage = parsed
                 parsed
             }
+
+            nfcAutoLockHandledCycles = if (autoLockCyclesRaw == cachedAutoLockCyclesRaw) {
+                cachedAutoLockCycles
+            } else {
+                val parsed = runCatching {
+                    DataStoreSettingsJsonCodec.deserializeNfcAutoLockHandledCycles(autoLockCyclesRaw)
+                }.getOrDefault(emptyMap())
+                cachedAutoLockCyclesRaw = autoLockCyclesRaw
+                cachedAutoLockCycles = parsed
+                parsed
+            }
         }
 
         val baseProfile = runCatching {
@@ -637,6 +662,7 @@ internal class DataStoreSettingsMapper {
                 savedUrlLists = savedUrlLists,
                 nfcLatches = nfcLatches,
                 nfcDailyUsage = nfcDailyUsage,
+                nfcAutoLockHandledCycles = nfcAutoLockHandledCycles,
                 isSettingsLocked = isSettingsLocked,
                 dpcSuspendedPackages = dpcSuspendedPackages,
                 dpcRestrictedPackages = dpcRestrictedPackages,

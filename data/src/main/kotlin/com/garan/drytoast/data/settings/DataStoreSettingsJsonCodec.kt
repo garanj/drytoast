@@ -267,6 +267,18 @@ internal object DataStoreSettingsJsonCodec {
             if (latch.latchedByTagUid != null) {
                 obj.put("latchedByTagUid", latch.latchedByTagUid)
             }
+            if (latch.cycleAnchorEpochMillis != null) {
+                obj.put("cycleAnchorEpochMillis", latch.cycleAnchorEpochMillis)
+            }
+            if (latch.autoLockCycleKey != null) {
+                obj.put("autoLockCycleKey", latch.autoLockCycleKey)
+            }
+            if (latch.settingsLockCleared) {
+                obj.put("settingsLockCleared", true)
+            }
+            if (!latch.isEnforcingProfile) {
+                obj.put("isEnforcingProfile", false)
+            }
             jsonArray.put(obj)
         }
         return jsonArray.toString()
@@ -292,11 +304,25 @@ internal object DataStoreSettingsJsonCodec {
                 } else {
                     null
                 }
+                val cycleAnchor = if (obj.has("cycleAnchorEpochMillis") && !obj.isNull("cycleAnchorEpochMillis")) {
+                    obj.getLong("cycleAnchorEpochMillis")
+                } else {
+                    null
+                }
+                val autoLockCycleKey = if (obj.has("autoLockCycleKey") && !obj.isNull("autoLockCycleKey")) {
+                    obj.optString("autoLockCycleKey", "").trim().ifEmpty { null }
+                } else {
+                    null
+                }
                 map[triggerId] = NfcLatchState(
                     triggerId = triggerId,
                     latchedAtEpochMillis = latchedAt,
                     expiresAtEpochMillis = expiresAt,
                     latchedByTagUid = latchedByTagUid,
+                    cycleAnchorEpochMillis = cycleAnchor,
+                    autoLockCycleKey = autoLockCycleKey,
+                    settingsLockCleared = obj.optBoolean("settingsLockCleared", false),
+                    isEnforcingProfile = obj.optBoolean("isEnforcingProfile", true),
                 )
             }
         }
@@ -333,6 +359,36 @@ internal object DataStoreSettingsJsonCodec {
             }
         }
         return SettingsNormalizer.normalizeNfcDailyUsage(map)
+    }
+
+    fun serializeNfcAutoLockHandledCycles(cycles: Map<String, String>): String {
+        if (cycles.isEmpty()) return ""
+        val jsonArray = JSONArray()
+        for ((triggerId, cycleKey) in cycles) {
+            if (triggerId.isBlank() || cycleKey.isBlank()) continue
+            val obj = JSONObject()
+            obj.put("triggerId", triggerId)
+            obj.put("cycleKey", cycleKey)
+            jsonArray.put(obj)
+        }
+        return jsonArray.toString()
+    }
+
+    fun deserializeNfcAutoLockHandledCycles(raw: String): Map<String, String> {
+        if (raw.isBlank()) return emptyMap()
+        val jsonArray = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyMap()
+        val map = LinkedHashMap<String, String>()
+        for (i in 0 until jsonArray.length()) {
+            runCatching {
+                val obj = jsonArray.optJSONObject(i) ?: return@runCatching
+                val triggerId = obj.optString("triggerId", "").trim()
+                val cycleKey = obj.optString("cycleKey", "").trim()
+                if (triggerId.isNotEmpty() && cycleKey.isNotEmpty()) {
+                    map[triggerId] = cycleKey
+                }
+            }
+        }
+        return SettingsNormalizer.normalizeNfcAutoLockHandledCycles(map)
     }
 
     fun serializeCustomProfiles(profiles: List<CustomProfile>): String {
@@ -482,6 +538,18 @@ internal object DataStoreSettingsJsonCodec {
                 if (nfc.maxDailyUses != null) {
                     triggerObj.put("maxDailyUses", nfc.maxDailyUses)
                 }
+                val autoLockDaysArray = JSONArray()
+                nfc.autoLockDays.forEach { autoLockDaysArray.put(it.name) }
+                triggerObj.put("autoLockDays", autoLockDaysArray)
+                triggerObj.put("autoLockHour", nfc.autoLockTime.hour)
+                triggerObj.put("autoLockMinute", nfc.autoLockTime.minute)
+                if (nfc.autoLockSafetyMinutes != null) {
+                    triggerObj.put("autoLockSafetyMinutes", nfc.autoLockSafetyMinutes)
+                    triggerObj.put("autoLockTagOnly", false)
+                } else {
+                    triggerObj.put("autoLockTagOnly", true)
+                }
+                triggerObj.put("lockSettingsWhileActive", nfc.lockSettingsWhileActive)
                 val tagsArray = JSONArray()
                 for (tag in nfc.tags) {
                     val tagObj = JSONObject()
@@ -597,12 +665,48 @@ internal object DataStoreSettingsJsonCodec {
                         }
                     }
                 }
+                val autoLockDays = if (triggerObj.has("autoLockDays")) {
+                    val arr = triggerObj.optJSONArray("autoLockDays")
+                    val set = LinkedHashSet<DayOfWeek>()
+                    if (arr != null) {
+                        for (d in 0 until arr.length()) {
+                            runCatching { DayOfWeek.valueOf(arr.getString(d)) }.getOrNull()?.let { set.add(it) }
+                        }
+                    }
+                    set
+                } else {
+                    NfcTrigger.DEFAULT_AUTO_LOCK_DAYS
+                }
+                val autoLockTime = TimeOfDay(
+                    triggerObj.optInt("autoLockHour", NfcTrigger.DEFAULT_AUTO_LOCK_TIME.hour).coerceIn(0, 23),
+                    triggerObj.optInt("autoLockMinute", NfcTrigger.DEFAULT_AUTO_LOCK_TIME.minute).coerceIn(0, 59),
+                )
+                val autoLockSafetyMinutes = when {
+                    triggerObj.optBoolean("autoLockTagOnly", false) -> null
+                    triggerObj.has("autoLockSafetyMinutes") && !triggerObj.isNull("autoLockSafetyMinutes") -> {
+                        triggerObj.optInt("autoLockSafetyMinutes", NfcTrigger.DEFAULT_AUTO_LOCK_SAFETY_MINUTES)
+                            .coerceIn(
+                                NfcTrigger.MIN_AUTO_LOCK_SAFETY_MINUTES,
+                                NfcTrigger.MAX_AUTO_LOCK_SAFETY_MINUTES,
+                            )
+                    }
+                    else -> NfcTrigger.DEFAULT_AUTO_LOCK_SAFETY_MINUTES
+                }
+                val lockSettingsWhileActive = if (triggerObj.has("lockSettingsWhileActive")) {
+                    triggerObj.optBoolean("lockSettingsWhileActive", mode == NfcTriggerMode.AUTO_LOCK)
+                } else {
+                    mode == NfcTriggerMode.AUTO_LOCK
+                }
                 ProfileTrigger.Nfc(
                     NfcTrigger(
                         tags = tags,
                         mode = mode,
                         durationMinutes = durationMinutes,
                         maxDailyUses = maxDailyUses,
+                        autoLockDays = autoLockDays,
+                        autoLockTime = autoLockTime,
+                        autoLockSafetyMinutes = autoLockSafetyMinutes,
+                        lockSettingsWhileActive = lockSettingsWhileActive,
                     ),
                 )
             }

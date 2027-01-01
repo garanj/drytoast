@@ -513,6 +513,17 @@
     <string name="trigger_nfc_mode_timed">तय समय का सत्र</string>
     <string name="trigger_nfc_mode_toggle_desc">पंजीकृत टैग टैप करने पर ट्रिगर चालू रहता है; बंद करने के लिए दोबारा टैप करें।</string>
     <string name="trigger_nfc_mode_timed_desc">पंजीकृत टैग टैप करने पर चुनी गई अवधि के लिए चालू होता है, या पहले बंद करने के लिए दोबारा टैप करें।</string>
+    <string name="trigger_nfc_mode_auto_lock">ऑटो-लॉक</string>
+    <string name="trigger_nfc_mode_auto_lock_desc">तय समय पर अपने-आप चालू हो जाता है; अगले तय लॉक तक बंद करने के लिए पंजीकृत टैग टैप करें।</string>
+    <string name="trigger_nfc_auto_lock_time">ऑटो-लॉक समय</string>
+    <string name="trigger_nfc_section_safety_unlock">सुरक्षा ऑटो-अनलॉक</string>
+    <string name="trigger_nfc_safety_tag_only">केवल टैग</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">यदि पंजीकृत टैग उपलब्ध न हो तो %1$s बाद अपने-आप अनलॉक हो जाता है।</string>
+    <string name="trigger_nfc_safety_tag_only_warning">पंजीकृत टैग टैप होने तक लॉक रहता है। यात्रा में टैग छूट जाने पर केवल Break-Glass या दूसरा डिवाइस सेटिंग्स अनलॉक कर सकता है।</string>
+    <string name="trigger_nfc_lock_settings_title">सक्रिय रहने पर सेटिंग्स लॉक रखें</string>
+    <string name="trigger_nfc_lock_settings_supporting">पंजीकृत टैग टैप किए बिना सेटिंग्स में प्रोफ़ाइल बदलने या बंद करने से रोकता है</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">ऑटो-लॉक %1$s (%2$s सुरक्षा)</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">ऑटो-लॉक %1$s (केवल टैग)</string>
     <string name="trigger_nfc_section_duration">सत्र की अवधि</string>
     <string name="trigger_nfc_section_max_uses">प्रतिदिन अधिकतम उपयोग</string>
     <string name="trigger_nfc_max_uses_unlimited">असीमित</string>

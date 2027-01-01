@@ -187,15 +187,33 @@ class CascadingResolutionEngine {
         activeTriggerIds: Set<String>,
         nfcLatchStates: Map<String, NfcLatchState>?,
         nowEpochMillis: Long,
+        customProfiles: List<CustomProfile> = emptyList(),
     ): Map<String, NfcLatchState> {
-        if (nfcLatchStates.isNullOrEmpty() || activeTriggerIds.isEmpty()) return emptyMap()
+        if (nfcLatchStates.isNullOrEmpty()) return emptyMap()
         val triggersById = savedTriggers.associateBy { it.id }
         val result = LinkedHashMap<String, NfcLatchState>()
         for ((triggerId, latch) in nfcLatchStates) {
-            if (triggerId !in activeTriggerIds) continue
             val nfcSpec = (triggersById[triggerId]?.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
             val reconciled = latch.reconcileWith(nfcSpec, nowEpochMillis) ?: continue
-            result[triggerId] = reconciled
+            val isCurrentlyActive = triggerId in activeTriggerIds
+            if (isCurrentlyActive) {
+                result[triggerId] = if (reconciled.isEnforcingProfile) {
+                    reconciled
+                } else {
+                    reconciled.copy(isEnforcingProfile = true)
+                }
+            } else if (nfcSpec.mode == NfcTriggerMode.AUTO_LOCK &&
+                customProfiles.any { it.enabled && triggerId in it.referencedTriggerIds }
+            ) {
+                // Keep unexpired AUTO_LOCK latch intact while companion Geo/Schedule conditions are false
+                // so a 2-second Quick Settings Location toggle cannot destroy tonight's lock, while
+                // marking isEnforcingProfile = false so Settings unlocks when genuinely away from home.
+                result[triggerId] = if (!reconciled.isEnforcingProfile) {
+                    reconciled
+                } else {
+                    reconciled.copy(isEnforcingProfile = false)
+                }
+            }
         }
         return result
     }
@@ -254,10 +272,11 @@ class CascadingResolutionEngine {
             activeTriggerIds = currentlyActiveIds,
             nfcLatchStates = currentNfcLatches,
             nowEpochMillis = nowEpochMillis,
+            customProfiles = customProfiles,
         )
 
-        // If any matching NFC trigger is currently active -> toggle it OFF (does not increment daily usage)
-        val activeMatches = matchingNfcTriggers.filter { it.id in currentlyActiveIds }
+        // If any matching NFC trigger is currently active or holds an unexpired AUTO_LOCK latch -> toggle it OFF
+        val activeMatches = matchingNfcTriggers.filter { it.id in currentlyActiveIds || it.id in validCurrentLatches }
         if (activeMatches.isNotEmpty()) {
             val idsToUnlatch = activeMatches.mapTo(linkedSetOf()) { it.id }
             return NfcTapResult(
@@ -315,6 +334,7 @@ class CascadingResolutionEngine {
             val expiresAt = when (nfc.mode) {
                 NfcTriggerMode.TOGGLE_ON_TAP -> null
                 NfcTriggerMode.TIMED_SESSION -> nowEpochMillis + nfc.durationMinutes * 60_000L
+                NfcTriggerMode.AUTO_LOCK -> nfc.autoLockSafetyMinutes?.let { nowEpochMillis + it * 60_000L }
             }
             newLatches[saved.id] = NfcLatchState(
                 triggerId = saved.id,
@@ -466,6 +486,7 @@ class CascadingResolutionEngine {
             activeTriggerIds = activeTriggerIds,
             nfcLatchStates = nfcLatchStates,
             nowEpochMillis = nowEpochMillis,
+            customProfiles = customProfiles,
         )
 
         if (isBreakGlassActive) {

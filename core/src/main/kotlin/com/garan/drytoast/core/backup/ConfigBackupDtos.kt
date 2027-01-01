@@ -142,6 +142,12 @@ internal data class ProfileTriggerDto(
     val nfcMode: String? = null,
     val durationMinutes: Int? = null,
     val maxDailyUses: Int? = null,
+    val autoLockDays: List<String>? = null,
+    val autoLockHour: Int? = null,
+    val autoLockMinute: Int? = null,
+    val autoLockSafetyMinutes: Int? = null,
+    val autoLockTagOnly: Boolean? = null,
+    val lockSettingsWhileActive: Boolean? = null,
 )
 
 @Serializable
@@ -261,6 +267,12 @@ private fun ProfileTrigger.toDto(): ProfileTriggerDto = when (this) {
         nfcMode = nfc.mode.name,
         durationMinutes = nfc.durationMinutes,
         maxDailyUses = nfc.maxDailyUses,
+        autoLockDays = nfc.autoLockDays.map { it.name },
+        autoLockHour = nfc.autoLockTime.hour,
+        autoLockMinute = nfc.autoLockTime.minute,
+        autoLockSafetyMinutes = nfc.autoLockSafetyMinutes,
+        autoLockTagOnly = (nfc.autoLockSafetyMinutes == null),
+        lockSettingsWhileActive = nfc.lockSettingsWhileActive,
     )
 }
 
@@ -536,12 +548,33 @@ private fun ProfileTriggerDto.toDomain(context: String): ProfileTrigger = when (
         val mode = nfcMode?.let { parseEnum<NfcTriggerMode>(it, "$context.nfcMode") }
             ?: NfcTriggerMode.TOGGLE_ON_TAP
         val duration = durationMinutes ?: NfcTrigger.DEFAULT_DURATION_MINUTES
+        val parsedAutoLockDays = autoLockDays?.mapTo(linkedSetOf()) {
+            parseEnum<DayOfWeek>(it, "$context.autoLockDays")
+        } ?: NfcTrigger.DEFAULT_AUTO_LOCK_DAYS
+        val parsedAutoLockTime = if (autoLockHour != null || autoLockMinute != null) {
+            TimeOfDay(
+                hour = autoLockHour ?: NfcTrigger.DEFAULT_AUTO_LOCK_TIME.hour,
+                minute = autoLockMinute ?: NfcTrigger.DEFAULT_AUTO_LOCK_TIME.minute,
+            )
+        } else {
+            NfcTrigger.DEFAULT_AUTO_LOCK_TIME
+        }
+        val parsedSafetyMinutes = when {
+            autoLockTagOnly == true -> null
+            autoLockSafetyMinutes != null -> autoLockSafetyMinutes
+            else -> NfcTrigger.DEFAULT_AUTO_LOCK_SAFETY_MINUTES
+        }
+        val parsedLockSettings = lockSettingsWhileActive ?: (mode == NfcTriggerMode.AUTO_LOCK)
         ProfileTrigger.Nfc(
             NfcTrigger(
                 tags = parsedTags,
                 mode = mode,
                 durationMinutes = duration,
                 maxDailyUses = maxDailyUses,
+                autoLockDays = parsedAutoLockDays,
+                autoLockTime = parsedAutoLockTime,
+                autoLockSafetyMinutes = parsedSafetyMinutes,
+                lockSettingsWhileActive = parsedLockSettings,
             ),
         )
     }

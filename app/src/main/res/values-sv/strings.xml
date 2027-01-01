@@ -506,6 +506,17 @@
     <string name="trigger_nfc_mode_timed">Tidsbegränsad</string>
     <string name="trigger_nfc_mode_toggle_desc">Blippa en registrerad tagg för att slå på; blippa igen för att stänga av.</string>
     <string name="trigger_nfc_mode_timed_desc">Blippa en tagg för vald tid, eller blippa igen för att avsluta i förtid.</string>
+    <string name="trigger_nfc_mode_auto_lock">Autolås</string>
+    <string name="trigger_nfc_mode_auto_lock_desc">Aktiveras automatiskt vid schemalagd tid; blippa en registrerad tagg för att stänga av till nästa låsning.</string>
+    <string name="trigger_nfc_auto_lock_time">Tid för autolås</string>
+    <string name="trigger_nfc_section_safety_unlock">SÄKERHETSUPPLÅSNING</string>
+    <string name="trigger_nfc_safety_tag_only">Endast tagg</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">Låses upp automatiskt efter %1$s om du inte kan nå en registrerad tagg.</string>
+    <string name="trigger_nfc_safety_tag_only_warning">Förblir låst tills en registrerad tagg blippas. På resa utan tagg kan endast Break-Glass eller en andra enhet låsa upp Inställningar.</string>
+    <string name="trigger_nfc_lock_settings_title">Lås Inställningar medan aktiv</string>
+    <string name="trigger_nfc_lock_settings_supporting">Förhindrar redigering eller avstängning av profiler i Inställningar tills en registrerad tagg blippas</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">Autolås %1$s (%2$s gräns)</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Autolås %1$s (endast tagg)</string>
     <string name="trigger_nfc_section_duration">SESSIONSLÄNGD</string>
     <string name="trigger_nfc_section_max_uses">MAX ANVÄNDNINGAR PER DAG</string>
     <string name="trigger_nfc_max_uses_unlimited">Obegränsat</string>

@@ -12,7 +12,9 @@ import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.SavedUrlList
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.onboarding.StarterProfileLabels
+import com.garan.drytoast.core.port.ClockSource
 import com.garan.drytoast.core.port.SettingsRepository
+import com.garan.drytoast.core.port.SystemClockSource
 import com.garan.drytoast.core.settings.SettingsStateReducer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +30,8 @@ import kotlinx.coroutines.flow.update
 class FakeSettingsRepository(
     initialSettings: DryToastSettings = DryToastSettings(),
     private val bootCountProvider: () -> Int? = { null },
+    private val clockSource: ClockSource = SystemClockSource,
+    private val nowEpochMillisProvider: () -> Long = System::currentTimeMillis,
 ) : SettingsRepository {
 
     private val persistedState = MutableStateFlow(
@@ -38,11 +42,22 @@ class FakeSettingsRepository(
     )
 
     override fun observeSettings(): Flow<DryToastSettings> = persistedState
-        .map { state -> SettingsStateReducer.resolveForRead(state, bootCountProvider()) }
+        .map { state ->
+            SettingsStateReducer.resolveForRead(
+                state = state,
+                currentBootCount = bootCountProvider(),
+                now = clockSource.now(),
+                nowEpochMillis = nowEpochMillisProvider(),
+            )
+        }
         .distinctUntilChanged()
 
-    override suspend fun getSettings(): DryToastSettings =
-        SettingsStateReducer.resolveForRead(persistedState.value, bootCountProvider())
+    override suspend fun getSettings(): DryToastSettings = SettingsStateReducer.resolveForRead(
+        state = persistedState.value,
+        currentBootCount = bootCountProvider(),
+        now = clockSource.now(),
+        nowEpochMillis = nowEpochMillisProvider(),
+    )
 
     override suspend fun updateGeneralSettings(general: GeneralSettings) {
         transformGeneralSettings { general }
@@ -50,7 +65,12 @@ class FakeSettingsRepository(
 
     override suspend fun transformGeneralSettings(transform: (GeneralSettings) -> GeneralSettings) {
         persistedState.update { state ->
-            SettingsStateReducer.transformGeneralSettings(state, bootCountProvider(), transform)
+            SettingsStateReducer.transformGeneralSettings(
+                state,
+                bootCountProvider(),
+                nowEpochMillisProvider(),
+                transform,
+            )
         }
     }
 
@@ -60,7 +80,7 @@ class FakeSettingsRepository(
 
     override suspend fun transformBaseProfile(transform: (BaseProfileSettings) -> BaseProfileSettings) {
         persistedState.update { state ->
-            SettingsStateReducer.transformBaseProfile(state, bootCountProvider(), transform)
+            SettingsStateReducer.transformBaseProfile(state, bootCountProvider(), nowEpochMillisProvider(), transform)
         }
     }
 
@@ -92,61 +112,122 @@ class FakeSettingsRepository(
 
     override suspend fun removeApps(keys: Set<ComponentKey>) {
         if (keys.isEmpty()) return
-        persistedState.update { state -> SettingsStateReducer.removeApps(state, bootCountProvider(), keys) }
+        persistedState.update { state ->
+            SettingsStateReducer.removeApps(state, bootCountProvider(), keys, nowEpochMillisProvider())
+        }
     }
 
     override suspend fun updateCustomProfiles(profiles: List<CustomProfile>) {
         persistedState.update { state ->
-            SettingsStateReducer.updateCustomProfiles(state, bootCountProvider(), profiles)
+            SettingsStateReducer.updateCustomProfiles(
+                state,
+                bootCountProvider(),
+                profiles,
+                clockSource.now(),
+                nowEpochMillisProvider(),
+            )
         }
     }
 
     override suspend fun seedStarterProfilesIfEmpty(labels: StarterProfileLabels) {
         persistedState.update { state ->
-            SettingsStateReducer.seedStarterProfilesIfEmpty(state, bootCountProvider(), labels)
+            SettingsStateReducer.seedStarterProfilesIfEmpty(
+                state,
+                bootCountProvider(),
+                labels,
+                clockSource.now(),
+                nowEpochMillisProvider(),
+            )
         }
     }
 
     override suspend fun saveCustomProfile(profile: CustomProfile) {
-        persistedState.update { state -> SettingsStateReducer.saveCustomProfile(state, bootCountProvider(), profile) }
+        persistedState.update { state ->
+            SettingsStateReducer.saveCustomProfile(
+                state,
+                bootCountProvider(),
+                profile,
+                clockSource.now(),
+                nowEpochMillisProvider(),
+            )
+        }
     }
 
     override suspend fun transformCustomProfile(profileId: String, transform: (CustomProfile) -> CustomProfile) {
         persistedState.update { state ->
-            SettingsStateReducer.transformCustomProfile(state, bootCountProvider(), profileId, transform)
+            SettingsStateReducer.transformCustomProfile(
+                state,
+                bootCountProvider(),
+                profileId,
+                clockSource.now(),
+                nowEpochMillisProvider(),
+                transform,
+            )
         }
     }
 
     override suspend fun deleteCustomProfile(profileId: String) {
         persistedState.update { state ->
-            SettingsStateReducer.deleteCustomProfile(state, bootCountProvider(), profileId)
+            SettingsStateReducer.deleteCustomProfile(
+                state,
+                bootCountProvider(),
+                profileId,
+                clockSource.now(),
+                nowEpochMillisProvider(),
+            )
         }
     }
 
     override suspend fun saveTrigger(trigger: SavedTrigger) {
-        persistedState.update { state -> SettingsStateReducer.saveTrigger(state, bootCountProvider(), trigger) }
+        persistedState.update { state ->
+            SettingsStateReducer.saveTrigger(
+                state,
+                bootCountProvider(),
+                trigger,
+                clockSource.now(),
+                nowEpochMillisProvider(),
+            )
+        }
     }
 
     override suspend fun deleteTrigger(triggerId: String) {
-        persistedState.update { state -> SettingsStateReducer.deleteTrigger(state, bootCountProvider(), triggerId) }
+        persistedState.update { state ->
+            SettingsStateReducer.deleteTrigger(
+                state,
+                bootCountProvider(),
+                triggerId,
+                clockSource.now(),
+                nowEpochMillisProvider(),
+            )
+        }
     }
 
     override suspend fun saveUrlList(list: SavedUrlList) {
-        persistedState.update { state -> SettingsStateReducer.saveUrlList(state, bootCountProvider(), list) }
+        persistedState.update { state ->
+            SettingsStateReducer.saveUrlList(state, bootCountProvider(), list, nowEpochMillisProvider())
+        }
     }
 
     override suspend fun deleteUrlList(urlListId: String) {
-        persistedState.update { state -> SettingsStateReducer.deleteUrlList(state, bootCountProvider(), urlListId) }
+        persistedState.update { state ->
+            SettingsStateReducer.deleteUrlList(state, bootCountProvider(), urlListId, nowEpochMillisProvider())
+        }
     }
 
     override suspend fun discardPendingChanges() {
-        persistedState.update(SettingsStateReducer::discardPendingChanges)
+        persistedState.update { state ->
+            SettingsStateReducer.discardPendingChanges(state, nowEpochMillisProvider())
+        }
     }
 
     override suspend fun promotePendingSettingsOnBoot(): Boolean {
         var promoted = false
         persistedState.update { state ->
-            val (next, didPromote) = SettingsStateReducer.promotePendingSettingsOnBoot(state)
+            val (next, didPromote) = SettingsStateReducer.promotePendingSettingsOnBoot(
+                state,
+                clockSource.now(),
+                nowEpochMillisProvider(),
+            )
             promoted = didPromote
             next
         }
@@ -173,7 +254,17 @@ class FakeSettingsRepository(
         latches: Map<String, NfcLatchState>,
         dailyUsage: Map<String, NfcDailyUsage>?,
     ) {
-        persistedState.update { state -> SettingsStateReducer.updateNfcLatches(state, latches, dailyUsage) }
+        updateNfcLatches(latches = latches, dailyUsage = dailyUsage, autoLockHandledCycles = null)
+    }
+
+    override suspend fun updateNfcLatches(
+        latches: Map<String, NfcLatchState>,
+        dailyUsage: Map<String, NfcDailyUsage>?,
+        autoLockHandledCycles: Map<String, String>?,
+    ) {
+        persistedState.update { state ->
+            SettingsStateReducer.updateNfcLatches(state, latches, dailyUsage, autoLockHandledCycles)
+        }
     }
 
     override suspend fun updateBreakGlassUntil(untilEpochMillis: Long?) {
@@ -183,7 +274,13 @@ class FakeSettingsRepository(
     override suspend fun importConfiguration(snapshot: StagedSettingsSnapshot): Boolean {
         var applied = false
         persistedState.update { state ->
-            val (next, didApply) = SettingsStateReducer.importConfiguration(state, bootCountProvider(), snapshot)
+            val (next, didApply) = SettingsStateReducer.importConfiguration(
+                state,
+                bootCountProvider(),
+                snapshot,
+                clockSource.now(),
+                nowEpochMillisProvider(),
+            )
             applied = didApply
             next
         }

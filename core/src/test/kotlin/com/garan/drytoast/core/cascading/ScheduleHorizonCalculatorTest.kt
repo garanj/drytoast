@@ -560,4 +560,68 @@ class ScheduleHorizonCalculatorTest {
             ),
         ).isNull()
     }
+
+    @Test
+    fun findNextTransition_autoLockNfcTriggers_emitsBoundariesIncludingDstSpringForwardGap() {
+        val autoLockSaved = SavedTrigger(
+            id = "nfc-night",
+            name = "Night Fridge",
+            trigger = ProfileTrigger.Nfc(
+                com.garan.drytoast.core.model.NfcTrigger(
+                    tags = listOf(com.garan.drytoast.core.model.NfcTagEntry("04:A2:3F:8B")),
+                    mode = com.garan.drytoast.core.model.NfcTriggerMode.AUTO_LOCK,
+                    autoLockDays = setOf(DayOfWeek.SUNDAY),
+                    autoLockTime = TimeOfDay(2, 30),
+                ),
+            ),
+        )
+        val untaggedSaved = SavedTrigger(
+            id = "nfc-untagged",
+            name = "Untagged",
+            trigger = ProfileTrigger.Nfc(
+                com.garan.drytoast.core.model.NfcTrigger(
+                    tags = emptyList(),
+                    mode = com.garan.drytoast.core.model.NfcTriggerMode.AUTO_LOCK,
+                    autoLockDays = setOf(DayOfWeek.SUNDAY),
+                    autoLockTime = TimeOfDay(1, 0),
+                ),
+            ),
+        )
+        val enabledProfile = CustomProfile(
+            id = "night",
+            name = "Night",
+            enabled = true,
+            trigger = null,
+            activationRules = listOf(com.garan.drytoast.core.model.TriggerRule(listOf("nfc-night"))),
+        )
+        val untaggedProfile = CustomProfile(
+            id = "untagged",
+            name = "Untagged",
+            enabled = true,
+            trigger = null,
+            activationRules = listOf(com.garan.drytoast.core.model.TriggerRule(listOf("nfc-untagged"))),
+        )
+        val disabledProfile = enabledProfile.copy(id = "disabled", enabled = false)
+
+        // Disabled profile returns null
+        assertThat(
+            calculator.findNextTransition(
+                customProfiles = listOf(disabledProfile, untaggedProfile),
+                currentDay = DayOfWeek.SUNDAY,
+                currentTime = TimeOfDay(0, 15),
+                savedTriggers = listOf(autoLockSaved, untaggedSaved),
+            ),
+        ).isNull()
+
+        // DST Spring-Forward in America/New_York (Sun 2026-03-08: 02:30 does not exist -> fires at 03:00 EDT)
+        val nyZone = ZoneId.of("America/New_York")
+        val beforeGap = ZonedDateTime.of(2026, 3, 8, 1, 45, 0, 0, nyZone)
+        val expectedGapTransition = ZonedDateTime.of(2026, 3, 8, 3, 0, 0, 0, nyZone)
+        val nextMillis = calculator.findNextTransitionEpochMillis(
+            customProfiles = listOf(enabledProfile, untaggedProfile),
+            now = beforeGap,
+            savedTriggers = listOf(autoLockSaved, untaggedSaved),
+        )
+        assertThat(nextMillis).isEqualTo(expectedGapTransition.toInstant().toEpochMilli())
+    }
 }

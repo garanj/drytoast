@@ -506,6 +506,17 @@
     <string name="trigger_nfc_mode_timed">時間制限</string>
     <string name="trigger_nfc_mode_toggle_desc">登録タグをかざすとオン、もう一度かざすとオフになります。</string>
     <string name="trigger_nfc_mode_timed_desc">指定時間だけオンになり、もう一度かざすと途中で終了できます。</string>
+    <string name="trigger_nfc_mode_auto_lock">自動ロック</string>
+    <string name="trigger_nfc_mode_auto_lock_desc">指定時刻に自動でオンになります。登録済みタグをかざすと次回の予定時刻まで解除されます。</string>
+    <string name="trigger_nfc_auto_lock_time">自動ロック時刻</string>
+    <string name="trigger_nfc_section_safety_unlock">安全自動解除</string>
+    <string name="trigger_nfc_safety_tag_only">タグのみ</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">登録済みタグを使えない場合、%1$s後に自動で解除されます。</string>
+    <string name="trigger_nfc_safety_tag_only_warning">登録済みタグをかざすまで維持されます。外出先でタグがない場合、設定の解除にはBreak-Glassまたは別端末が必要です。</string>
+    <string name="trigger_nfc_lock_settings_title">有効中は設定をロック</string>
+    <string name="trigger_nfc_lock_settings_supporting">登録済みタグをかざすまでプロファイルの編集や無効化を防ぎます</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">自動ロック %1$s (%2$s上限)</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">自動ロック %1$s (タグのみ)</string>
     <string name="trigger_nfc_section_duration">セッション時間</string>
     <string name="trigger_nfc_section_max_uses">1日の最大使用回数</string>
     <string name="trigger_nfc_max_uses_unlimited">無制限</string>

@@ -1,5 +1,7 @@
 package com.garan.drytoast
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -83,6 +85,7 @@ class LocalizationOverflowTest(private val localeQualifier: String, private val 
                 "pl",
                 "pt-rBR",
                 "sv",
+                "hi",
             )
             val params = mutableListOf<Array<Any>>()
             for (loc in allLocales) {
@@ -411,5 +414,37 @@ class LocalizationOverflowTest(private val localeQualifier: String, private val 
         composeTestRule.assertNoTextOverflow("BreakGlass")
         screen = 2
         composeTestRule.assertNoTextOverflow("Profiles")
+    }
+
+    @Test
+    fun nfcAutoLockEditorFields_haveNoTextOverflowAcrossAllLocalesAndFontScales() {
+        setLocalizedContent {
+            androidx.compose.foundation.layout.Column(
+                modifier = androidx.compose.ui.Modifier
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                    .padding(horizontal = 16.dp),
+            ) {
+                com.garan.drytoast.ui.settings.NfcEditorFields(
+                    nfcMode = com.garan.drytoast.core.model.NfcTriggerMode.AUTO_LOCK,
+                    onNfcModeChange = {},
+                    nfcDurationMinutes = 60,
+                    onNfcDurationMinutesChange = {},
+                    nfcMaxDailyUses = null,
+                    onNfcMaxDailyUsesChange = {},
+                    nfcAutoLockDays = com.garan.drytoast.core.model.DayOfWeek.entries.toSet(),
+                    onNfcAutoLockDaysChange = {},
+                    nfcAutoLockTime = com.garan.drytoast.core.model.TimeOfDay(22, 0),
+                    onEditNfcAutoLockTimeClick = {},
+                    nfcAutoLockSafetyMinutes = 720,
+                    onNfcAutoLockSafetyMinutesChange = {},
+                    nfcLockSettingsWhileActive = true,
+                    onNfcLockSettingsWhileActiveChange = {},
+                    nfcTags = listOf(com.garan.drytoast.core.model.NfcTagEntry("04:A2:3F:8B", "Fridge")),
+                    onTagLabelChange = { _, _ -> },
+                    onRemoveTag = {},
+                )
+            }
+        }
+        composeTestRule.assertNoTextOverflow("NfcAutoLockEditor")
     }
 }

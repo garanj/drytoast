@@ -396,6 +396,7 @@ class ArchitectureAndConfigGuardTest {
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/ProfileRuleComponents.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/ScheduleEditorFields.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/TriggerTypeEditorFields.kt",
+            "app/src/main/kotlin/com/garan/drytoast/ui/settings/NfcAutoLockEditorFields.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/ManagedAppsScreen.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/AppRestrictionEditorScreen.kt",
             "app/src/main/kotlin/com/garan/drytoast/ui/settings/AppRestrictionEditorComponents.kt",
