@@ -2,6 +2,7 @@ package com.garan.drytoast.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,11 +20,13 @@ import com.garan.drytoast.R
 import com.garan.drytoast.barcode.BarcodeScannerScreen
 import com.garan.drytoast.barcode.barcodeRejectionReasonMessage
 import com.garan.drytoast.core.cascading.NfcTapOutcome
-import com.garan.drytoast.core.model.BarcodeTagHasher
 import com.garan.drytoast.core.model.BarcodeTagRejectionReason
 import com.garan.drytoast.core.model.BarcodeTagValidationResult
 import com.garan.drytoast.core.model.BarcodeTagValidator
+import com.garan.drytoast.core.model.LocationFix
+import com.garan.drytoast.core.model.NfcTagRegistrationResult
 import com.garan.drytoast.core.model.ProfileTrigger
+import com.garan.drytoast.core.model.RegisteredTag
 import com.garan.drytoast.core.model.RuntimeRescueAction
 import com.garan.drytoast.core.model.ScannedTag
 import com.garan.drytoast.core.port.HapticEngine
@@ -38,6 +41,39 @@ import com.garan.drytoast.ui.settings.SettingsLockScreen
 import com.garan.drytoast.ui.settings.SettingsTwoPaneSceneStrategy
 import com.garan.drytoast.ui.settings.SettingsViewModel
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Narrow Activity-hosted platform callbacks passed into [DryToastNavHost] without exposing an
+ * `Activity` reference to Compose navigation entries or ViewModels (`AGENTS.md` Prime Invariant #6).
+ */
+@Stable
+internal class MainActivityHostActions(
+    val onRequestDefaultLauncher: () -> Unit = {},
+    val canScheduleExactAlarms: () -> Boolean = { true },
+    val onRequestExactAlarmPermission: () -> Unit = {},
+    val onResolveBackgroundLocationCapability: () -> Unit = {},
+    val onOpenNfcSettings: () -> Boolean = { false },
+    val onRequestLocation: (((LocationFix) -> Unit)?) -> Unit = {},
+    val onOpenExternalMap: (LocationFix?) -> Unit = {},
+    val onDismissIme: () -> Unit = {},
+    val onShowSettingsLockedToast: () -> Unit = {},
+    val onApplyPureBlackWallpaper: () -> Unit = {},
+    val onApplyPureBlackWallpaperAsync: suspend () -> Boolean = { false },
+    val onSendFeedback: () -> Unit = {},
+    val onBindNfcScanListener: (((String) -> Unit)?) -> Unit = {},
+    val onBindNfcRegistrationListener: (((NfcTagRegistrationResult) -> Unit)?) -> Unit = {},
+    val onConfirmDisableHardenedMode: (onCompletePopBackStack: () -> Unit) -> Unit = { it() },
+    val onConfirmSetSettingsLocked: (locked: Boolean, onCompletePopBackStack: () -> Unit) -> Unit = { _, pop ->
+        pop()
+    },
+    val hasNfcHardware: () -> Boolean = { true },
+    val hasCameraHardware: () -> Boolean = { false },
+    val cameraPermissionOverrideForTesting: () -> Boolean? = { null },
+    val cameraDisabledByPrivacyOverrideForTesting: () -> Boolean? = { null },
+    val torchAvailableOverrideForTesting: () -> Boolean? = { null },
+    val enableLiveCameraBind: () -> Boolean = { true },
+)
 
 internal fun EntryProviderScope<NavKey>.registerSecurityAndScannerEntries(
     backStack: MutableList<NavKey>,
@@ -47,6 +83,9 @@ internal fun EntryProviderScope<NavKey>.registerSecurityAndScannerEntries(
     hostActions: MainActivityHostActions,
     hapticEngine: HapticEngine,
     nowEpochMillisProvider: () -> Long,
+    draftSeedBarcodeTagIdsProvider: () -> Set<String> = { emptySet() },
+    draftBarcodeTagsProvider: () -> List<RegisteredTag.Barcode> = { emptyList() },
+    onEmitRegisteredProfileBarcode: (targetDraftSessionId: String, tag: RegisteredTag.Barcode) -> Unit = { _, _ -> },
     onBack: () -> Unit,
     onProvideScannerTestHandler: (((ScannedTag.Barcode) -> Unit)?) -> Unit = {},
 ) {
@@ -160,11 +199,20 @@ internal fun EntryProviderScope<NavKey>.registerSecurityAndScannerEntries(
         }
         val registrationState = registrationVm?.uiState?.collectAsStateWithLifecycle()?.value
 
+        var rejectionReason by rememberSaveable { mutableStateOf<BarcodeTagRejectionReason?>(null) }
+        var runtimeNoticeRes by rememberSaveable { mutableStateOf<Int?>(null) }
+        var isScanCompleted by remember { mutableStateOf(false) }
+        val scanInFlight = remember { AtomicBoolean(false) }
+
         // If Keyhole Scanner is open and the user taps a physical NFC tag via foreground dispatch,
         // Settings unlocks immediately -> transition straight into Settings!
         LaunchedEffect(purpose, searchUiState.isSettingsLocked) {
-            if (purpose == BarcodeScanPurpose.KEYHOLE_LOCKED_SETTINGS && !searchUiState.isSettingsLocked) {
-                if (backStack.lastOrNull() is DryToastRoute.BarcodeScanner) {
+            if (!isScanCompleted &&
+                purpose == BarcodeScanPurpose.KEYHOLE_LOCKED_SETTINGS &&
+                !searchUiState.isSettingsLocked
+            ) {
+                isScanCompleted = true
+                if (backStack.lastOrNull() == route) {
                     backStack.removeLastOrNull()
                     if (backStack.lastOrNull() != DryToastRoute.Settings) {
                         backStack.add(DryToastRoute.Settings)
@@ -172,10 +220,6 @@ internal fun EntryProviderScope<NavKey>.registerSecurityAndScannerEntries(
                 }
             }
         }
-
-        var rejectionReason by rememberSaveable { mutableStateOf<BarcodeTagRejectionReason?>(null) }
-        var runtimeNoticeRes by rememberSaveable { mutableStateOf<Int?>(null) }
-        var isHandlingMatch by remember { mutableStateOf(false) }
 
         val rejectionText = rejectionReason?.let { barcodeRejectionReasonMessage(it) }
         val runtimeNoticeText = runtimeNoticeRes?.let { stringResource(it) }
@@ -188,6 +232,7 @@ internal fun EntryProviderScope<NavKey>.registerSecurityAndScannerEntries(
             keyholeLockSummary = searchUiState.keyholeLockSummary,
             statusMessage = rejectionText ?: runtimeNoticeText,
             isStatusError = rejectionReason != null || runtimeNoticeRes != null,
+            isScanningPaused = isScanCompleted,
             hasCameraPermissionOverride = hostActions.cameraPermissionOverrideForTesting(),
             isCameraDisabledByPrivacyToggleOverride = hostActions.cameraDisabledByPrivacyOverrideForTesting(),
             isTorchAvailableOverride = hostActions.torchAvailableOverrideForTesting(),
@@ -195,66 +240,116 @@ internal fun EntryProviderScope<NavKey>.registerSecurityAndScannerEntries(
             onProvideTestScanHandler = onProvideScannerTestHandler,
             onClose = onBack,
             onBarcodeDecoded = { scanned ->
-                if (isHandlingMatch) return@BarcodeScannerScreen
+                if (isScanCompleted || !scanInFlight.compareAndSet(false, true)) {
+                    return@BarcodeScannerScreen
+                }
                 when (purpose) {
                     BarcodeScanPurpose.REGISTER_PROFILE_TAG -> {
-                        val vm = registrationVm ?: return@BarcodeScannerScreen
-                        val reservedBg = registrationState?.general?.normalizedBreakGlassBarcodeTag()
-                        when (
-                            val validation = BarcodeTagValidator.validateForRegistration(
-                                rawPayload = scanned.rawPayload,
-                                symbology = scanned.symbology,
-                                reservedBreakGlassBarcode = reservedBg,
-                            )
+                        val vm = registrationVm
+                        val regState = registrationState
+                        if (vm == null ||
+                            regState == null ||
+                            !regState.isSettingsLoaded ||
+                            regState.isSettingsLocked ||
+                            searchUiState.isSettingsLocked
                         ) {
-                            is BarcodeTagValidationResult.Rejected -> {
-                                hapticEngine.resistanceDetent()
-                                rejectionReason = validation.reason
-                            }
-                            is BarcodeTagValidationResult.Valid -> {
-                                isHandlingMatch = true
-                                rejectionReason = null
-                                val created = BarcodeTagHasher.createRegisteredBarcode(
+                            scanInFlight.set(false)
+                            return@BarcodeScannerScreen
+                        }
+                        val reservedBg = regState.general.normalizedBreakGlassBarcodeTag()
+                        val seedIds = draftSeedBarcodeTagIdsProvider()
+                        val otherSavedBarcodes = regState.savedTriggers.flatMap { saved ->
+                            (saved.trigger as? ProfileTrigger.Nfc)?.nfc?.barcodeTags.orEmpty()
+                                .filter { it.id !in seedIds }
+                        }
+                        val reservedProfileBarcodes = otherSavedBarcodes + draftBarcodeTagsProvider()
+                        val targetSessionId = route.targetDraftSessionId
+                        scope.launch {
+                            var keepLockedCompleted = false
+                            try {
+                                val (validation, created) = vm.validateAndCreateBarcodeTag(
                                     rawPayload = scanned.rawPayload,
                                     symbology = scanned.symbology,
+                                    reservedBreakGlassBarcode = reservedBg,
+                                    reservedProfileBarcodes = reservedProfileBarcodes,
                                 )
-                                hapticEngine.relaySnap()
-                                @Suppress("DEPRECATION")
-                                view.announceForAccessibility(announcedRegistered)
-                                vm.emitRegisteredProfileBarcodeTag(created)
-                                onBack()
+                                if (searchUiStateProvider().isSettingsLocked) return@launch
+                                when (validation) {
+                                    is BarcodeTagValidationResult.Rejected -> {
+                                        hapticEngine.resistanceDetent()
+                                        rejectionReason = validation.reason
+                                    }
+                                    is BarcodeTagValidationResult.Valid -> {
+                                        val createdTag = created ?: return@launch
+                                        keepLockedCompleted = true
+                                        isScanCompleted = true
+                                        rejectionReason = null
+                                        hapticEngine.relaySnap()
+                                        @Suppress("DEPRECATION")
+                                        view.announceForAccessibility(announcedRegistered)
+                                        if (targetSessionId != null) {
+                                            onEmitRegisteredProfileBarcode(targetSessionId, createdTag)
+                                        }
+                                        if (backStack.lastOrNull() == route) {
+                                            onBack()
+                                        }
+                                    }
+                                }
+                            } finally {
+                                if (!keepLockedCompleted) {
+                                    scanInFlight.set(false)
+                                }
                             }
                         }
                     }
 
                     BarcodeScanPurpose.REGISTER_BREAK_GLASS -> {
-                        val vm = registrationVm ?: return@BarcodeScannerScreen
-                        val existingProfileBarcodes = registrationState?.savedTriggers?.flatMap { saved ->
-                            (saved.trigger as? ProfileTrigger.Nfc)?.nfc?.barcodeTags.orEmpty()
-                        }.orEmpty()
-                        when (
-                            val validation = BarcodeTagValidator.validateForRegistration(
-                                rawPayload = scanned.rawPayload,
-                                symbology = scanned.symbology,
-                                reservedProfileBarcodes = existingProfileBarcodes,
-                            )
+                        val vm = registrationVm
+                        val regState = registrationState
+                        if (vm == null ||
+                            regState == null ||
+                            !regState.isSettingsLoaded ||
+                            regState.isSettingsLocked ||
+                            searchUiState.isSettingsLocked
                         ) {
-                            is BarcodeTagValidationResult.Rejected -> {
-                                hapticEngine.resistanceDetent()
-                                rejectionReason = validation.reason
-                            }
-                            is BarcodeTagValidationResult.Valid -> {
-                                isHandlingMatch = true
-                                rejectionReason = null
-                                val created = BarcodeTagHasher.createRegisteredBarcode(
+                            scanInFlight.set(false)
+                            return@BarcodeScannerScreen
+                        }
+                        val existingProfileBarcodes = regState.savedTriggers.flatMap { saved ->
+                            (saved.trigger as? ProfileTrigger.Nfc)?.nfc?.barcodeTags.orEmpty()
+                        }
+                        scope.launch {
+                            var keepLockedCompleted = false
+                            try {
+                                val (validation, created) = vm.validateAndCreateBarcodeTag(
                                     rawPayload = scanned.rawPayload,
                                     symbology = scanned.symbology,
+                                    reservedProfileBarcodes = existingProfileBarcodes,
                                 )
-                                hapticEngine.relaySnap()
-                                @Suppress("DEPRECATION")
-                                view.announceForAccessibility(announcedRegistered)
-                                vm.updateBreakGlassBarcodeTag(created)
-                                onBack()
+                                if (searchUiStateProvider().isSettingsLocked) return@launch
+                                when (validation) {
+                                    is BarcodeTagValidationResult.Rejected -> {
+                                        hapticEngine.resistanceDetent()
+                                        rejectionReason = validation.reason
+                                    }
+                                    is BarcodeTagValidationResult.Valid -> {
+                                        val createdTag = created ?: return@launch
+                                        keepLockedCompleted = true
+                                        isScanCompleted = true
+                                        rejectionReason = null
+                                        hapticEngine.relaySnap()
+                                        @Suppress("DEPRECATION")
+                                        view.announceForAccessibility(announcedRegistered)
+                                        vm.updateBreakGlassBarcodeTag(createdTag)
+                                        if (backStack.lastOrNull() == route) {
+                                            onBack()
+                                        }
+                                    }
+                                }
+                            } finally {
+                                if (!keepLockedCompleted) {
+                                    scanInFlight.set(false)
+                                }
                             }
                         }
                     }
@@ -264,7 +359,11 @@ internal fun EntryProviderScope<NavKey>.registerSecurityAndScannerEntries(
                     -> {
                         val rescue = BarcodeTagValidator.classifyRuntimeRescueUri(scanned.rawPayload)
                         if (rescue != null) {
-                            isHandlingMatch = true
+                            if (backStack.lastOrNull() != route) {
+                                scanInFlight.set(false)
+                                return@BarcodeScannerScreen
+                            }
+                            isScanCompleted = true
                             hapticEngine.relaySnap()
                             while (backStack.size > 1) {
                                 backStack.removeLastOrNull()
@@ -282,42 +381,52 @@ internal fun EntryProviderScope<NavKey>.registerSecurityAndScannerEntries(
                         }
 
                         scope.launch {
-                            val result = searchViewModel.processScannedTag(scanned)
-                            if (result == null) return@launch
-                            when {
-                                result.wasBreakGlass ||
-                                    result.outcome == NfcTapOutcome.LATCHED_ON ||
-                                    result.outcome == NfcTapOutcome.UNLATCHED_OFF
-                                -> {
-                                    isHandlingMatch = true
-                                    runtimeNoticeRes = null
-                                    @Suppress("DEPRECATION")
-                                    view.announceForAccessibility(announcedMatched)
-                                    if (purpose == BarcodeScanPurpose.KEYHOLE_LOCKED_SETTINGS &&
-                                        !result.snapshot.settings.isEffectivelySettingsLocked(nowEpochMillisProvider())
-                                    ) {
-                                        if (backStack.lastOrNull() is DryToastRoute.BarcodeScanner) {
-                                            backStack.removeLastOrNull()
+                            var keepLockedCompleted = false
+                            try {
+                                val result = searchViewModel.processScannedTag(scanned)
+                                if (result == null) return@launch
+                                when {
+                                    result.wasBreakGlass ||
+                                        result.outcome == NfcTapOutcome.LATCHED_ON ||
+                                        result.outcome == NfcTapOutcome.UNLATCHED_OFF
+                                    -> {
+                                        keepLockedCompleted = true
+                                        isScanCompleted = true
+                                        runtimeNoticeRes = null
+                                        @Suppress("DEPRECATION")
+                                        view.announceForAccessibility(announcedMatched)
+                                        if (backStack.lastOrNull() == route) {
+                                            if (purpose == BarcodeScanPurpose.KEYHOLE_LOCKED_SETTINGS &&
+                                                !result.snapshot.settings.isEffectivelySettingsLocked(
+                                                    nowEpochMillisProvider(),
+                                                )
+                                            ) {
+                                                backStack.removeLastOrNull()
+                                                if (backStack.lastOrNull() != DryToastRoute.Settings) {
+                                                    backStack.add(DryToastRoute.Settings)
+                                                }
+                                            } else {
+                                                onBack()
+                                            }
                                         }
-                                        if (backStack.lastOrNull() != DryToastRoute.Settings) {
-                                            backStack.add(DryToastRoute.Settings)
-                                        }
-                                    } else {
-                                        onBack()
+                                    }
+
+                                    result.outcome == NfcTapOutcome.COMPANION_CONDITIONS_NOT_MET -> {
+                                        runtimeNoticeRes = R.string.barcode_scanner_companion_unmet_notice
+                                    }
+
+                                    result.outcome == NfcTapOutcome.DAILY_LIMIT_REACHED -> {
+                                        runtimeNoticeRes = R.string.barcode_scanner_daily_limit_notice
+                                    }
+
+                                    result.outcome == NfcTapOutcome.UNRECOGNIZED_TAG -> {
+                                        hapticEngine.resistanceDetent()
+                                        runtimeNoticeRes = R.string.barcode_scanner_unrecognized_notice
                                     }
                                 }
-
-                                result.outcome == NfcTapOutcome.COMPANION_CONDITIONS_NOT_MET -> {
-                                    runtimeNoticeRes = R.string.barcode_scanner_companion_unmet_notice
-                                }
-
-                                result.outcome == NfcTapOutcome.DAILY_LIMIT_REACHED -> {
-                                    runtimeNoticeRes = R.string.barcode_scanner_daily_limit_notice
-                                }
-
-                                result.outcome == NfcTapOutcome.UNRECOGNIZED_TAG -> {
-                                    hapticEngine.resistanceDetent()
-                                    runtimeNoticeRes = R.string.barcode_scanner_unrecognized_notice
+                            } finally {
+                                if (!keepLockedCompleted) {
+                                    scanInFlight.set(false)
                                 }
                             }
                         }

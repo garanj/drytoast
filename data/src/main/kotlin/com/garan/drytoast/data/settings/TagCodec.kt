@@ -26,6 +26,7 @@ internal object TagCodec {
         put("verifierHashBase64", tag.verifierHashBase64)
         put("maskedTail", tag.maskedTail)
         put("label", tag.label)
+        put("kdfIterations", tag.kdfIterations)
     }
 
     fun deserializeBarcodeTag(obj: JSONObject?): RegisteredTag.Barcode? {
@@ -37,6 +38,12 @@ internal object TagCodec {
         val saltBase64 = obj.optString("saltBase64", "").trim()
         val verifierHashBase64 = obj.optString("verifierHashBase64", "").trim()
         if (id.isEmpty() || saltBase64.isEmpty() || verifierHashBase64.isEmpty()) return null
+        val kdfIterations = if (obj.has("kdfIterations") && !obj.isNull("kdfIterations")) {
+            val rawIter = obj.opt("kdfIterations")
+            if (rawIter is Number) rawIter.toInt() else return null
+        } else {
+            BarcodeTagHasher.DEFAULT_ITERATIONS
+        }
         return runCatching {
             RegisteredTag.Barcode(
                 id = id,
@@ -45,6 +52,7 @@ internal object TagCodec {
                 verifierHashBase64 = verifierHashBase64,
                 maskedTail = obj.optString("maskedTail", "").trim(),
                 label = obj.optString("label", "").trim(),
+                kdfIterations = kdfIterations,
             )
         }.getOrNull()?.takeIf(BarcodeTagHasher::isValidBase64Verifier)
     }

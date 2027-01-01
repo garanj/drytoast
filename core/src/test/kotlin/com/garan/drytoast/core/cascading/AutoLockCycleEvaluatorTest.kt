@@ -259,4 +259,141 @@ class AutoLockCycleEvaluatorTest {
         )
         assertThat(saturdayAfternoon.updatedLatches).isEmpty()
     }
+
+    @Test
+    fun tagOnlyLatch_withSettingsLockClearedTonight_resetsSettingsLockClearedOnNextNightRollover() {
+        val saved = SavedTrigger(
+            id = "nfc-night",
+            name = "Fridge",
+            trigger = ProfileTrigger.Nfc(
+                NfcTrigger(
+                    tags = listOf(fridgeTag),
+                    mode = NfcTriggerMode.AUTO_LOCK,
+                    autoLockTime = TimeOfDay(22, 0),
+                    autoLockSafetyMinutes = null, // Tag-only
+                    lockSettingsWhileActive = true,
+                ),
+            ),
+        )
+        val profile = CustomProfile(
+            id = "p-night",
+            name = "Night",
+            enabled = true,
+            trigger = null,
+            activationRules = listOf(TriggerRule(listOf("nfc-night"))),
+        )
+
+        val mon2200 = 1_800_000_000_000L
+        val monLatched = AutoLockCycleEvaluator.reconcileAutoLockLatches(
+            savedTriggers = listOf(saved),
+            customProfiles = listOf(profile),
+            currentLatches = emptyMap(),
+            handledCycles = emptyMap(),
+            now = LocalDayTime(DayOfWeek.MONDAY, TimeOfDay(22, 0), "2027-01-04"),
+            nowEpochMillis = mon2200,
+        )
+        // User releases Settings Lock via Website TOTP on Monday night without tapping the physical tag
+        val monClearedLatches = monLatched.updatedLatches.mapValues { (_, l) -> l.copy(settingsLockCleared = true) }
+
+        // Tuesday 22:00 rolls over into a new scheduled cycle -> MUST reset settingsLockCleared back to false!
+        val tue2200 = mon2200 + 24 * 60 * 60_000L
+        val tueRolled = AutoLockCycleEvaluator.reconcileAutoLockLatches(
+            savedTriggers = listOf(saved),
+            customProfiles = listOf(profile),
+            currentLatches = monClearedLatches,
+            handledCycles = monLatched.updatedHandledCycles,
+            now = LocalDayTime(DayOfWeek.TUESDAY, TimeOfDay(22, 0), "2027-01-05"),
+            nowEpochMillis = tue2200,
+        )
+        val tueLatch = tueRolled.updatedLatches["nfc-night"]!!
+        assertThat(tueLatch.autoLockCycleKey).isEqualTo("2027-01-05T22:00")
+        assertThat(tueLatch.settingsLockCleared).isFalse()
+    }
+
+    @Test
+    fun clockJumpForwardPastSafetyExpiryAndBack_relocksTonightWhenExpiredByTimeoutNotTagTap() {
+        val saved = SavedTrigger(
+            id = "nfc-night",
+            name = "Fridge",
+            trigger = ProfileTrigger.Nfc(
+                NfcTrigger(
+                    tags = listOf(fridgeTag),
+                    mode = NfcTriggerMode.AUTO_LOCK,
+                    autoLockTime = TimeOfDay(22, 0),
+                    autoLockSafetyMinutes = 480, // 8h -> expires Tue 06:00
+                ),
+            ),
+        )
+        val profile = CustomProfile(
+            id = "p-night",
+            name = "Night",
+            enabled = true,
+            trigger = null,
+            activationRules = listOf(TriggerRule(listOf("nfc-night"))),
+        )
+
+        val mon2205 = 1_800_000_300_000L
+        val latched = AutoLockCycleEvaluator.reconcileAutoLockLatches(
+            savedTriggers = listOf(saved),
+            customProfiles = listOf(profile),
+            currentLatches = emptyMap(),
+            handledCycles = emptyMap(),
+            now = LocalDayTime(DayOfWeek.MONDAY, TimeOfDay(22, 5), "2027-01-04"),
+            nowEpochMillis = mon2205,
+        )
+        assertThat(latched.updatedLatches).containsKey("nfc-night")
+
+        // User jumps system clock forward to Tue 07:00 -> latch expires by wall-clock timeout (NOT physical tag tap)
+        val tue0700 = mon2205 + 9 * 60 * 60_000L
+        val afterForwardJump = AutoLockCycleEvaluator.reconcileAutoLockLatches(
+            savedTriggers = listOf(saved),
+            customProfiles = listOf(profile),
+            currentLatches = latched.updatedLatches,
+            handledCycles = latched.updatedHandledCycles,
+            now = LocalDayTime(DayOfWeek.TUESDAY, TimeOfDay(7, 0), "2027-01-05"),
+            nowEpochMillis = tue0700,
+        )
+        assertThat(afterForwardJump.updatedLatches).isEmpty()
+        assertThat(afterForwardJump.updatedHandledCycles).doesNotContainKey("nfc-night")
+
+        // User jumps system clock back to Mon 22:10 -> MUST re-latch immediately!
+        val mon2210 = mon2205 + 5 * 60_000L
+        val afterBackJump = AutoLockCycleEvaluator.reconcileAutoLockLatches(
+            savedTriggers = listOf(saved),
+            customProfiles = listOf(profile),
+            currentLatches = afterForwardJump.updatedLatches,
+            handledCycles = afterForwardJump.updatedHandledCycles,
+            now = LocalDayTime(DayOfWeek.MONDAY, TimeOfDay(22, 10), "2027-01-04"),
+            nowEpochMillis = mon2210,
+        )
+        assertThat(afterBackJump.updatedLatches).containsKey("nfc-night")
+    }
+
+    @Test
+    fun dstFallBackFirstRepeatedHour_withRealEpochMillis_computesExact60MinuteElapsedFrom0030() {
+        val nyZone = ZoneId.of("America/New_York")
+        val nfc = NfcTrigger(
+            tags = listOf(fridgeTag),
+            mode = NfcTriggerMode.AUTO_LOCK,
+            autoLockDays = setOf(DayOfWeek.SUNDAY),
+            autoLockTime = TimeOfDay(0, 30),
+            autoLockSafetyMinutes = 90,
+        )
+        // 2026-11-01 00:30 EDT (-04:00) + 60m = first 01:30 EDT (-04:00) -> still within 90m safety window!
+        val boundary0030Edt = java.time.ZonedDateTime.of(2026, 11, 1, 0, 30, 0, 0, nyZone).toInstant().toEpochMilli()
+        val first0130Edt = boundary0030Edt + 60 * 60_000L
+
+        val cycle = AutoLockCycleEvaluator.findActiveCycle(
+            nfc = nfc,
+            now = LocalDayTime(DayOfWeek.SUNDAY, TimeOfDay(1, 30), "2026-11-01"),
+            nowEpochMillis = first0130Edt,
+            zoneId = nyZone,
+        )
+        assertThat(cycle).isEqualTo(
+            ActiveAutoLockCycle(
+                cycleKey = "2026-11-01T00:30",
+                cycleAnchorEpochMillis = boundary0030Edt,
+            ),
+        )
+    }
 }

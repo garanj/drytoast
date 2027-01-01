@@ -798,5 +798,25 @@ class DataStoreSettingsWireCompatTest {
             val loadedLatch = loaded.nfcLatches.getValue("cereal-trig")
             assertThat(loadedLatch.latchedByTagUid).isEqualTo("bc:cereal-1")
             assertThat(loadedLatch.reconcileWith(loadedNfc, 6_000L)).isNotNull()
+
+            // Verify legacy barcode JSON without kdfIterations defaults to DEFAULT_ITERATIONS (10_000)
+            // and out-of-bounds kdfIterations JSON drops cleanly without crashing
+            val legacyTagJson = org.json.JSONObject().apply {
+                put("id", "legacy-bc")
+                put("symbology", "EAN_13")
+                put("saltBase64", cerealTag.saltBase64)
+                put("verifierHashBase64", cerealTag.verifierHashBase64)
+                put("maskedTail", "••••1234")
+                put("label", "Legacy")
+            }
+            val parsedLegacy = TagCodec.deserializeBarcodeTag(legacyTagJson)
+            assertThat(parsedLegacy).isNotNull()
+            assertThat(parsedLegacy!!.kdfIterations)
+                .isEqualTo(com.garan.drytoast.core.model.BarcodeTagHasher.DEFAULT_ITERATIONS)
+
+            val outOfBoundsJson = org.json.JSONObject(legacyTagJson.toString()).apply {
+                put("kdfIterations", 999_999_999)
+            }
+            assertThat(TagCodec.deserializeBarcodeTag(outOfBoundsJson)).isNull()
         }
 }

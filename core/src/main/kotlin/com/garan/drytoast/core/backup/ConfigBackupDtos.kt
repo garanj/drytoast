@@ -171,6 +171,7 @@ internal data class BarcodeTagDto(
     val verifierHashBase64: String,
     val maskedTail: String = "",
     val label: String = "",
+    val kdfIterations: Int = BarcodeTagHasher.DEFAULT_ITERATIONS,
 )
 
 private fun RegisteredTag.Barcode.toDto(): BarcodeTagDto = BarcodeTagDto(
@@ -180,6 +181,7 @@ private fun RegisteredTag.Barcode.toDto(): BarcodeTagDto = BarcodeTagDto(
     verifierHashBase64 = verifierHashBase64,
     maskedTail = maskedTail,
     label = label,
+    kdfIterations = kdfIterations,
 )
 
 private fun BarcodeTagDto.toDomain(field: String): RegisteredTag.Barcode {
@@ -192,6 +194,7 @@ private fun BarcodeTagDto.toDomain(field: String): RegisteredTag.Barcode {
             verifierHashBase64 = verifierHashBase64.trim(),
             maskedTail = maskedTail.trim(),
             label = label.trim(),
+            kdfIterations = kdfIterations,
         )
     } catch (e: IllegalArgumentException) {
         throw ConfigValidationException("Invalid $field: ${e.message}")

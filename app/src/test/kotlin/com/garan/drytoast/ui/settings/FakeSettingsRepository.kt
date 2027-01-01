@@ -235,7 +235,15 @@ class FakeSettingsRepository(
     }
 
     override suspend fun setSettingsLocked(locked: Boolean) {
-        persistedState.update { state -> SettingsStateReducer.setSettingsLocked(state, locked) }
+        persistedState.update { state ->
+            SettingsStateReducer.setSettingsLocked(
+                state = state,
+                locked = locked,
+                currentBootCount = bootCountProvider(),
+                now = clockSource.now(),
+                nowEpochMillis = nowEpochMillisProvider(),
+            )
+        }
     }
 
     override suspend fun updateDpcSuspendedPackages(packages: Set<String>) {
@@ -263,7 +271,14 @@ class FakeSettingsRepository(
         autoLockHandledCycles: Map<String, String>?,
     ) {
         persistedState.update { state ->
-            SettingsStateReducer.updateNfcLatches(state, latches, dailyUsage, autoLockHandledCycles)
+            SettingsStateReducer.updateNfcLatches(
+                state = state,
+                latches = latches,
+                dailyUsage = dailyUsage,
+                autoLockHandledCycles = autoLockHandledCycles,
+                now = clockSource.now(),
+                nowEpochMillis = nowEpochMillisProvider(),
+            )
         }
     }
 

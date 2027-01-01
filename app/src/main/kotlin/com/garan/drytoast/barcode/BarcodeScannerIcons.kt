@@ -1,5 +1,10 @@
 package com.garan.drytoast.barcode
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
@@ -128,5 +133,37 @@ object BarcodeScannerIcons {
                 close()
             }
         }.build()
+    }
+}
+
+@Composable
+internal fun MonochromeCornerTickReticle(modifier: Modifier = Modifier) {
+    val tickColor = MaterialTheme.colorScheme.onBackground
+    val guideColor = MaterialTheme.colorScheme.outlineVariant
+    Canvas(modifier = modifier) {
+        val strokePx = 1.5.dp.toPx()
+        val hairlinePx = 1.dp.toPx()
+        val tickLen = 28.dp.toPx()
+        val w = size.width
+        val h = size.height
+
+        drawLine(
+            color = guideColor,
+            start = Offset(x = tickLen, y = h / 2f),
+            end = Offset(x = w - tickLen, y = h / 2f),
+            strokeWidth = hairlinePx,
+        )
+
+        drawLine(tickColor, Offset(0f, 0f), Offset(tickLen, 0f), strokePx)
+        drawLine(tickColor, Offset(0f, 0f), Offset(0f, tickLen), strokePx)
+
+        drawLine(tickColor, Offset(w - tickLen, 0f), Offset(w, 0f), strokePx)
+        drawLine(tickColor, Offset(w, 0f), Offset(w, tickLen), strokePx)
+
+        drawLine(tickColor, Offset(0f, h - tickLen), Offset(0f, h), strokePx)
+        drawLine(tickColor, Offset(0f, h), Offset(tickLen, h), strokePx)
+
+        drawLine(tickColor, Offset(w - tickLen, h), Offset(w, h), strokePx)
+        drawLine(tickColor, Offset(w, h - tickLen), Offset(w, h), strokePx)
     }
 }

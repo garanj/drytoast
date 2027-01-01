@@ -741,7 +741,8 @@
     <string name="barcode_scanner_permission_title">Kamerabehörighet behövs</string>
     <string name="barcode_scanner_permission_body">Kamerabilder kontrolleras endast lokalt i minnet och sparas eller skickas aldrig.</string>
     <string name="barcode_scanner_permission_action">Ge kamerabehörighet</string>
-    <string name="barcode_scanner_camera_disabled_notice">Kameran är avstängd i Snabbinställningar. Slå på den för att skanna.</string>
+    <string name="barcode_scanner_camera_disabled_notice">Kameran är avstängd i Snabbinställningar eller blockerad av enhetspolicy.</string>
+    <string name="barcode_scanner_camera_unavailable_notice">Kameran används för närvarande av en annan app eller är tillfälligt otillgänglig.</string>
     <string name="barcode_scanner_no_camera_notice">Ingen kamera hittades på den här enheten.</string>
     <string name="barcode_scanner_unrecognized_notice">Okänd tagg — skanna en registrerad tagg</string>
     <string name="barcode_scanner_companion_unmet_notice">Tillhörande schema- eller platsvillkor är inte aktivt</string>

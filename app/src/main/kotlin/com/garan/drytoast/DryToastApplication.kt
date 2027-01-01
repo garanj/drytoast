@@ -320,6 +320,12 @@ class DryToastAppContainer(context: Context) {
     fun hasAnyCameraHardware(): Boolean = hasCameraHardwareOverrideForTesting?.invoke()
         ?: AndroidProfileCapabilityChecker.hasAnyCameraHardware(appContext)
 
+    fun hasUsableCameraForAutoLock(): Boolean = hasCameraHardwareOverrideForTesting?.invoke()
+        ?: (
+            AndroidProfileCapabilityChecker.hasAnyCameraHardware(appContext) &&
+                !AndroidProfileCapabilityChecker.isCameraDisabledByDevicePolicy(appContext)
+            )
+
     fun hasAnyNfcHardware(): Boolean = hasNfcHardwareOverrideForTesting?.invoke()
         ?: (appContext.packageManager?.hasSystemFeature(android.content.pm.PackageManager.FEATURE_NFC) == true)
 
@@ -343,7 +349,9 @@ class DryToastAppContainer(context: Context) {
             cascadingEngine = CascadingResolutionEngine(),
             isScreenInteractiveProvider = isScreenInteractiveProvider,
             hasNfcHardwareProvider = ::hasAnyNfcHardware,
-            hasCameraHardwareProvider = ::hasAnyCameraHardware,
+            hasCameraHardwareProvider = ::hasUsableCameraForAutoLock,
+            sameBarcodeCooldownMillis = 1_500L,
+            monotonicMillisProvider = { System.nanoTime() / 1_000_000L },
         )
     }
 

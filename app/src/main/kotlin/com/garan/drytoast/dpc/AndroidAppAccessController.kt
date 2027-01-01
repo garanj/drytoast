@@ -135,23 +135,46 @@ class AndroidAppAccessController(
 
     private fun syncCameraPermissionGrantLocked(settings: DryToastSettings) {
         val shouldGrant = hasConfiguredBarcodeTags(settings)
-        if (lastCameraPermissionAutoGranted == shouldGrant) return
+        val cached = lastCameraPermissionAutoGranted
+        if (cached == shouldGrant) return
         if (shouldGrant) {
-            bridge.setPermissionGrantState(
-                admin = adminComponent,
-                packageName = selfPackageName,
-                permission = Manifest.permission.CAMERA,
-                grantState = DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED,
-            )
-        } else if (lastCameraPermissionAutoGranted == true) {
-            bridge.setPermissionGrantState(
-                admin = adminComponent,
-                packageName = selfPackageName,
-                permission = Manifest.permission.CAMERA,
-                grantState = DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT,
-            )
+            val alreadyGranted = cached == null &&
+                bridge.getPermissionGrantState(
+                    admin = adminComponent,
+                    packageName = selfPackageName,
+                    permission = Manifest.permission.CAMERA,
+                ) == DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
+            if (alreadyGranted ||
+                bridge.setPermissionGrantState(
+                    admin = adminComponent,
+                    packageName = selfPackageName,
+                    permission = Manifest.permission.CAMERA,
+                    grantState = DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED,
+                )
+            ) {
+                lastCameraPermissionAutoGranted = true
+            }
+        } else {
+            val needsReset = cached == true ||
+                (
+                    cached == null &&
+                        bridge.getPermissionGrantState(
+                            admin = adminComponent,
+                            packageName = selfPackageName,
+                            permission = Manifest.permission.CAMERA,
+                        ) == DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
+                    )
+            if (!needsReset ||
+                bridge.setPermissionGrantState(
+                    admin = adminComponent,
+                    packageName = selfPackageName,
+                    permission = Manifest.permission.CAMERA,
+                    grantState = DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT,
+                )
+            ) {
+                lastCameraPermissionAutoGranted = false
+            }
         }
-        lastCameraPermissionAutoGranted = shouldGrant
     }
 
     private fun syncInstallAppsRestrictionLocked(blockNewAppInstalls: Boolean) {

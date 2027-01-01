@@ -213,4 +213,208 @@ class SettingsAutoLockAndActiveLatchLockTest {
         assertThat(promoted.settings.nfcAutoLockHandledCycles["nfc-night"])
             .isEqualTo("2027-01-01T22:00")
     }
+
+    @Test
+    fun atomicReducerMerge_preservesConcurrentTotpUnlockAndPreArmKeysAgainstStaleCoordinatorLatchWrites() {
+        val nowMillis = 1_800_000_000_000L
+        val now = LocalDayTime(DayOfWeek.FRIDAY, TimeOfDay(22, 30), "2027-01-01")
+        val t1 = SavedTrigger(
+            id = "t1",
+            name = "Night 1",
+            trigger = ProfileTrigger.Nfc(
+                NfcTrigger(
+                    tags = listOf(NfcTagEntry("04:A2:3F:8B", "Fridge")),
+                    mode = NfcTriggerMode.AUTO_LOCK,
+                    autoLockTime = TimeOfDay(22, 0),
+                    autoLockSafetyMinutes = 480,
+                    lockSettingsWhileActive = true,
+                ),
+            ),
+        )
+        val profile = CustomProfile(
+            id = "p1",
+            name = "Night",
+            enabled = true,
+            trigger = null,
+            activationRules = listOf(com.garan.drytoast.core.model.TriggerRule(listOf("t1"))),
+        )
+        val activeLatch = NfcLatchState(
+            triggerId = "t1",
+            latchedAtEpochMillis = nowMillis - 30 * 60_000L,
+            expiresAtEpochMillis = nowMillis + 7 * 60 * 60_000L,
+            autoLockCycleKey = "2027-01-01T22:00",
+            settingsLockCleared = false,
+            isEnforcingProfile = true,
+        )
+
+        var state = SettingsStateReducer.createInitialState(
+            initialSettings = DryToastSettings(
+                customProfiles = listOf(profile),
+                savedTriggers = listOf(t1),
+                nfcLatches = mapOf("t1" to activeLatch),
+                nfcAutoLockHandledCycles = mapOf("t1" to "2027-01-01T22:00"),
+            ),
+            currentBootCount = 10,
+        )
+
+        // 1. Concurrent Website TOTP / ADB unlock marks settingsLockCleared = true
+        state = SettingsStateReducer.setSettingsLocked(state, locked = false)
+        assertThat(state.settings.isEffectivelySettingsLocked(nowMillis)).isFalse()
+
+        // 2. Now user creates a second 22:00 Auto-lock trigger t2 at 22:30 -> pre-arms t2 for tonight
+        val t2 = SavedTrigger(
+            id = "t2",
+            name = "Night 2",
+            trigger = ProfileTrigger.Nfc(
+                NfcTrigger(
+                    tags = listOf(NfcTagEntry("04:11:22:33", "Pantry")),
+                    mode = NfcTriggerMode.AUTO_LOCK,
+                    autoLockTime = TimeOfDay(22, 0),
+                ),
+            ),
+        )
+        state =
+            SettingsStateReducer.saveTrigger(
+                state,
+                currentBootCount = 10,
+                trigger = t2,
+                now = now,
+                nowEpochMillis = nowMillis,
+            )
+        assertThat(state.settings.nfcAutoLockHandledCycles["t2"]).isEqualTo("2027-01-01T22:00")
+
+        // 3. Stale in-flight coordinator reconcile commits old snapshot (t1Cleared=false, t2 missing)
+        state = SettingsStateReducer.updateNfcLatches(
+            state = state,
+            latches = mapOf("t1" to activeLatch), // stale settingsLockCleared = false!
+            dailyUsage = null,
+            autoLockHandledCycles = mapOf("t1" to "2027-01-01T22:00"), // stale missing t2!
+            now = now,
+        )
+
+        // Both concurrent TOTP release on t1 AND pre-arm key on t2 MUST survive!
+        assertThat(state.settings.nfcLatches["t1"]?.settingsLockCleared).isTrue()
+        assertThat(state.settings.isEffectivelySettingsLocked(nowMillis)).isFalse()
+        assertThat(state.settings.nfcAutoLockHandledCycles["t2"]).isEqualTo("2027-01-01T22:00")
+    }
+
+    @Test
+    fun stagedRebootChanges_deferPromotionWhileActiveAutoLockLatchLocksSettings_thenPromoteOnceUnlocked() {
+        val nowMillis = 1_800_000_000_000L
+        val t1 = SavedTrigger(
+            id = "t1",
+            name = "Fridge",
+            trigger = ProfileTrigger.Nfc(
+                NfcTrigger(
+                    tags = listOf(NfcTagEntry("04:A2:3F:8B", "Fridge")),
+                    mode = NfcTriggerMode.AUTO_LOCK,
+                    autoLockTime = TimeOfDay(22, 0),
+                    autoLockSafetyMinutes = 480,
+                    lockSettingsWhileActive = true,
+                ),
+            ),
+        )
+        val profile = CustomProfile(
+            id = "p1",
+            name = "Night",
+            enabled = true,
+            trigger = null,
+            activationRules = listOf(com.garan.drytoast.core.model.TriggerRule(listOf("t1"))),
+        )
+
+        // 1. Afternoon (15:00, unlocked, requireReboot = true): user stages "disable Night profile" at bootCount = 10
+        var state = SettingsStateReducer.createInitialState(
+            initialSettings = DryToastSettings(
+                general = com.garan.drytoast.core.model.GeneralSettings(requireRebootForSettingsChange = true),
+                customProfiles = listOf(profile),
+                savedTriggers = listOf(t1),
+            ),
+            currentBootCount = 10,
+        )
+        state = SettingsStateReducer.saveCustomProfile(
+            state = state,
+            currentBootCount = 10,
+            profile = profile.copy(enabled = false),
+            now = LocalDayTime(DayOfWeek.FRIDAY, TimeOfDay(15, 0), "2027-01-01"),
+            nowEpochMillis = nowMillis - 7 * 60 * 60_000L,
+        )
+        assertThat(state.settings.stagedShadow).isNotNull()
+
+        // 2. Night (22:05): live Night profile auto-latches ON, locking Settings
+        state = SettingsStateReducer.updateNfcLatches(
+            state = state,
+            latches = mapOf(
+                "t1" to NfcLatchState(
+                    triggerId = "t1",
+                    latchedAtEpochMillis = nowMillis - 5 * 60_000L,
+                    expiresAtEpochMillis = nowMillis + 8 * 60 * 60_000L,
+                    autoLockCycleKey = "2027-01-01T22:00",
+                    isEnforcingProfile = true,
+                ),
+            ),
+            dailyUsage = null,
+            autoLockHandledCycles = mapOf("t1" to "2027-01-01T22:00"),
+        )
+        assertThat(state.settings.hasActiveLatchSettingsLock(nowMillis)).isTrue()
+
+        // 3. User reboots at 22:06 (bootCount = 11) trying to promote "disable Night profile" to escape lock!
+        //    Promotion MUST be deferred while the active latch locks Settings!
+        val readWhileLatched = SettingsStateReducer.resolveForRead(
+            state = state,
+            currentBootCount = 11,
+            nowEpochMillis = nowMillis,
+        )
+        assertThat(readWhileLatched.customProfiles.single().enabled).isTrue()
+
+        val (afterBootAttempt, didPromoteWhileLatched) = SettingsStateReducer.promotePendingSettingsOnBoot(
+            state = state,
+            nowEpochMillis = nowMillis,
+        )
+        assertThat(didPromoteWhileLatched).isFalse()
+        assertThat(afterBootAttempt.settings.customProfiles.single().enabled).isTrue()
+        assertThat(afterBootAttempt.stagedAtBootCount).isEqualTo(10)
+
+        // 4. Morning after safety expiry (nowMillis + 9h) -> active latch lock is gone, so stagedShadow promotes!
+        val morningMillis = nowMillis + 9 * 60 * 60_000L
+        val readInMorning = SettingsStateReducer.resolveForRead(
+            state = afterBootAttempt,
+            currentBootCount = 11,
+            nowEpochMillis = morningMillis,
+        )
+        assertThat(readInMorning.customProfiles.single().enabled).isFalse()
+    }
+
+    @Test
+    fun `updateNfcLatches drops stale handled cycles for deleted triggers`() {
+        val nowMillis = 1_800_000_000_000L
+        val t1 = SavedTrigger(
+            id = "t1",
+            name = "Bedtime",
+            trigger = ProfileTrigger.Nfc(
+                NfcTrigger(
+                    tags = listOf(fridgeTag),
+                    mode = NfcTriggerMode.AUTO_LOCK,
+                    autoLockTime = TimeOfDay(22, 0),
+                ),
+            ),
+        )
+        var state = SettingsStateReducer.createInitialState(
+            initialSettings = DryToastSettings(savedTriggers = listOf(t1)),
+            currentBootCount = 5,
+        )
+
+        // Stale background evaluation tries to write a cycle key for an already-deleted trigger "deleted-trig"
+        state = SettingsStateReducer.updateNfcLatches(
+            state = state,
+            latches = emptyMap(),
+            dailyUsage = null,
+            autoLockHandledCycles = mapOf(
+                "t1" to "2027-01-01T22:00",
+                "deleted-trig" to "2027-01-01T22:00",
+            ),
+            nowEpochMillis = nowMillis,
+        )
+        assertThat(state.settings.nfcAutoLockHandledCycles).containsExactly("t1", "2027-01-01T22:00")
+        assertThat(state.settings.nfcAutoLockHandledCycles).doesNotContainKey("deleted-trig")
+    }
 }

@@ -5,11 +5,13 @@ import com.garan.drytoast.core.cascading.CascadingResolutionEngine
 import com.garan.drytoast.core.cascading.NfcTapOutcome
 import com.garan.drytoast.core.cascading.ResolvedWorkingSet
 import com.garan.drytoast.core.model.AppAccessState
+import com.garan.drytoast.core.model.BarcodeTagHasher
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.LocationFix
 import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
+import com.garan.drytoast.core.model.NfcTagEntry
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.ScannedTag
 import com.garan.drytoast.core.port.AppAccessController
@@ -30,7 +32,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.security.MessageDigest
 import java.time.ZoneId
+import kotlin.math.abs
 import kotlin.random.Random
 
 /**
@@ -82,9 +86,18 @@ class ProfileRuntimeCoordinator(
     private val hasNfcHardwareProvider: () -> Boolean = { true },
     private val hasCameraHardwareProvider: () -> Boolean = { true },
     private val zoneIdProvider: () -> ZoneId = ZoneId::systemDefault,
+    private val sameTagCooldownMillis: Long = 0L,
+    private val sameBarcodeCooldownMillis: Long = 0L,
+    private val monotonicMillisProvider: () -> Long = nowEpochMillisProvider,
 ) {
     private val mutex = Mutex()
     private var hadScheduledScreenOffGuardedLeaseAlarm: Boolean = false
+
+    @Volatile
+    private var lastAcceptedScanDigest: String? = null
+
+    @Volatile
+    private var lastAcceptedScanMonoMillis: Long = 0L
 
     @Volatile
     private var lockEpoch: Long = 0L
@@ -240,6 +253,11 @@ class ProfileRuntimeCoordinator(
         scannedTag: ScannedTag,
         loadedCandidateComponents: Collection<ComponentKey> = emptyList(),
     ): TagScanRuntimeResult? {
+        val cooldownMillis = effectiveCooldownMillis(scannedTag)
+        val scanDigest = computeScanCooldownDigest(scannedTag)
+        if (isWithinAcceptedCooldown(scanDigest, cooldownMillis)) {
+            return null
+        }
         val preEpoch = lockEpoch
         val preSettings = settingsRepository?.getSettings() ?: lastSettings ?: return null
         var didRefreshLocation = false
@@ -249,6 +267,9 @@ class ProfileRuntimeCoordinator(
         }
         return mutex.withLock {
             try {
+                if (isWithinAcceptedCooldown(scanDigest, cooldownMillis)) {
+                    return@withLock null
+                }
                 val reusablePreSettings = if (!didRefreshLocation && lockEpoch == preEpoch) {
                     preSettings
                 } else {
@@ -270,6 +291,7 @@ class ProfileRuntimeCoordinator(
                         registeredBreakGlassBarcode = effective.general.breakGlassBarcodeTag,
                     )
                 ) {
+                    recordAcceptedScanCooldown(scanDigest, cooldownMillis)
                     val activating = !effective.isBreakGlassActive(nowMillis)
                     val nextUntil = if (!activating) {
                         null
@@ -323,23 +345,33 @@ class ProfileRuntimeCoordinator(
                 val usageChanged = tapResult.updatedDailyUsage != currentNfcDailyUsage
                 currentNfcLatches = tapResult.updatedLatches
                 currentNfcDailyUsage = tapResult.updatedDailyUsage
-                val updatedSettings = effective.copy(
+                var updatedSettings = effective.copy(
                     nfcLatches = currentNfcLatches,
                     nfcDailyUsage = currentNfcDailyUsage,
                     nfcAutoLockHandledCycles = currentAutoLockHandledCycles,
                 )
-                lastSettings = updatedSettings
                 if (latchesChanged || usageChanged) {
                     settingsRepository?.updateNfcLatches(
                         latches = currentNfcLatches,
                         dailyUsage = currentNfcDailyUsage,
                         autoLockHandledCycles = currentAutoLockHandledCycles,
                     )
+                    val mergedRepoSettings = settingsRepository?.getSettings()
+                    if (mergedRepoSettings != null) {
+                        currentNfcLatches = mergedRepoSettings.nfcLatches
+                        currentNfcDailyUsage = mergedRepoSettings.nfcDailyUsage
+                        currentAutoLockHandledCycles = mergedRepoSettings.nfcAutoLockHandledCycles
+                        updatedSettings = mergedRepoSettings
+                    }
                 }
+                lastSettings = updatedSettings
                 when (tapResult.outcome) {
                     NfcTapOutcome.LATCHED_ON,
                     NfcTapOutcome.UNLATCHED_OFF,
-                    -> hapticEngine.relaySnap()
+                    -> {
+                        recordAcceptedScanCooldown(scanDigest, cooldownMillis)
+                        hapticEngine.relaySnap()
+                    }
                     NfcTapOutcome.COMPANION_CONDITIONS_NOT_MET,
                     NfcTapOutcome.DAILY_LIMIT_REACHED,
                     -> hapticEngine.resistanceDetent()
@@ -492,6 +524,11 @@ class ProfileRuntimeCoordinator(
                 dailyUsage = null,
                 autoLockHandledCycles = currentAutoLockHandledCycles,
             )
+            val mergedRepoSettings = settingsRepository?.getSettings()
+            if (mergedRepoSettings != null) {
+                currentNfcLatches = mergedRepoSettings.nfcLatches
+                currentAutoLockHandledCycles = mergedRepoSettings.nfcAutoLockHandledCycles
+            }
             hadScheduledScreenOffGuardedLeaseAlarm = hasActiveScreenOffGuardedLease()
             scheduleAlarmScheduler.syncNextScheduleAlarm(
                 profiles = effectiveSettings.customProfiles,
@@ -502,10 +539,12 @@ class ProfileRuntimeCoordinator(
                     breakGlassActive = breakGlassActive,
                 ),
             )
-            effectiveSettings.copy(
-                nfcLatches = currentNfcLatches,
-                nfcAutoLockHandledCycles = currentAutoLockHandledCycles,
-            ).also { lastSettings = it }
+            (
+                mergedRepoSettings ?: effectiveSettings.copy(
+                    nfcLatches = currentNfcLatches,
+                    nfcAutoLockHandledCycles = currentAutoLockHandledCycles,
+                )
+                ).also { lastSettings = it }
         } else {
             effectiveSettings
         }
@@ -569,5 +608,39 @@ class ProfileRuntimeCoordinator(
         return settings.customProfiles.any { profile ->
             profile.enabled && profile.resolvedTriggers(triggersById).any { it is ProfileTrigger.Geo }
         }
+    }
+
+    private fun effectiveCooldownMillis(scannedTag: ScannedTag): Long = when (scannedTag) {
+        is ScannedTag.Barcode -> maxOf(sameTagCooldownMillis, sameBarcodeCooldownMillis)
+        is ScannedTag.Nfc -> sameTagCooldownMillis
+    }
+
+    private fun isWithinAcceptedCooldown(scanDigest: String, cooldownMillis: Long): Boolean {
+        if (cooldownMillis <= 0L) return false
+        val previousDigest = lastAcceptedScanDigest ?: return false
+        if (previousDigest != scanDigest) return false
+        val elapsed = abs(monotonicMillisProvider() - lastAcceptedScanMonoMillis)
+        return elapsed < cooldownMillis
+    }
+
+    private fun recordAcceptedScanCooldown(scanDigest: String, cooldownMillis: Long) {
+        if (cooldownMillis <= 0L) return
+        lastAcceptedScanDigest = scanDigest
+        lastAcceptedScanMonoMillis = monotonicMillisProvider()
+    }
+
+    private fun computeScanCooldownDigest(scannedTag: ScannedTag): String {
+        val rawKey = when (scannedTag) {
+            is ScannedTag.Nfc -> "nfc:${NfcTagEntry.normalizeUid(scannedTag.rawUid)}"
+            is ScannedTag.Barcode ->
+                "bc:${BarcodeTagHasher.canonicalize(scannedTag.rawPayload, scannedTag.symbology).toHashInput()}"
+        }
+        val digestBytes = MessageDigest.getInstance("SHA-256").digest(rawKey.toByteArray(Charsets.UTF_8))
+        val sb = StringBuilder(digestBytes.size * 2)
+        for (b in digestBytes) {
+            sb.append(((b.toInt() ushr 4) and 0xF).toString(16))
+            sb.append((b.toInt() and 0xF).toString(16))
+        }
+        return sb.toString()
     }
 }

@@ -137,6 +137,81 @@ class ZxingLumaAnalyzerTest {
         assertThat(initialAllocs).isEqualTo(0)
     }
 
+    @Test
+    fun `repeatEmissionCooldownMillis suppresses 30fps repeats until blank frames and respects isPaused`() {
+        var nowMonoMs = 5_000L
+        val emitted = mutableListOf<ScannedTag.Barcode>()
+        val runtimeAnalyzer = ZxingLumaAnalyzer(
+            requiredConsecutiveMatches = 1,
+            repeatEmissionCooldownMillis = 1_500L,
+            monotonicMillisProvider = { nowMonoMs },
+            onBarcodeDecoded = { emitted += it },
+        )
+        val code = "5000168001234"
+        val frame = matrixToYuvBuffer(renderMatrix(code, BarcodeFormat.EAN_13), 640, 480, 640)
+        val blank = ByteBuffer.allocate(640 * 480).apply {
+            for (i in 0 until 640 * 480) put(i, 0xFF.toByte())
+        }
+
+        // 30 consecutive camera frames over 1 second -> emits EXACTLY ONCE!
+        repeat(30) {
+            runtimeAnalyzer.processLumaFrame(frame.duplicate(), 640, 480, 640)
+            nowMonoMs += 33L
+        }
+        assertThat(emitted).hasSize(1)
+
+        // Removing the barcode for 2 blank frames clears the repeat cooldown immediately
+        runtimeAnalyzer.processLumaFrame(blank.duplicate(), 640, 480, 640)
+        runtimeAnalyzer.processLumaFrame(blank.duplicate(), 640, 480, 640)
+        runtimeAnalyzer.processLumaFrame(frame.duplicate(), 640, 480, 640)
+        assertThat(emitted).hasSize(2)
+
+        // Once isPaused = true, all subsequent frames are ignored immediately
+        runtimeAnalyzer.isPaused = true
+        nowMonoMs += 5_000L
+        runtimeAnalyzer.processLumaFrame(frame.duplicate(), 640, 480, 640)
+        assertThat(emitted).hasSize(2)
+    }
+
+    @Test
+    fun `dispatchDecodedBarcodeOnMain marshals background worker onto main queue and drops queued frames on pause`() {
+        val mainQueue = ArrayDeque<Runnable>()
+        val queuedMainExecutor = java.util.concurrent.Executor { runnable -> mainQueue.addLast(runnable) }
+        val isDisposed = java.util.concurrent.atomic.AtomicBoolean(false)
+        val isPaused = java.util.concurrent.atomic.AtomicBoolean(false)
+        val delivered = mutableListOf<ScannedTag.Barcode>()
+        val sample = ScannedTag.Barcode("5000168001234", BarcodeSymbology.EAN_13)
+
+        // Background camera thread posts TWO frames before the main thread drains its queue
+        val bgPool = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            repeat(2) {
+                bgPool.submit {
+                    dispatchDecodedBarcodeOnMain(
+                        mainExecutor = queuedMainExecutor,
+                        isDisposed = isDisposed,
+                        isPaused = isPaused,
+                        onMainDecoded = { scanned ->
+                            delivered += scanned
+                            // Frame 1 marks scanning paused on Main thread (terminal match accepted)
+                            isPaused.set(true)
+                        },
+                        scanned = sample,
+                    )
+                }.get()
+            }
+        } finally {
+            bgPool.shutdown()
+        }
+
+        // Both runnables were enqueued prior to frame 1 running, yet draining mainQueue delivers ONLY frame 1!
+        assertThat(mainQueue).hasSize(2)
+        while (mainQueue.isNotEmpty()) {
+            mainQueue.removeFirst().run()
+        }
+        assertThat(delivered).containsExactly(sample)
+    }
+
     private fun renderMatrix(payload: String, format: BarcodeFormat): BitMatrix = when (format) {
         BarcodeFormat.QR_CODE -> writer.encode(payload, format, 260, 260)
         else -> writer.encode(payload, format, 360, 140)

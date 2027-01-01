@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
@@ -60,12 +58,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.garan.drytoast.BarcodeScanPurpose
 import com.garan.drytoast.R
 import com.garan.drytoast.core.model.BarcodeTagRejectionReason
 import com.garan.drytoast.core.model.ScannedTag
+import com.garan.drytoast.schedule.AndroidProfileCapabilityChecker
 import com.garan.drytoast.ui.settings.DryToastIcons
+import com.garan.drytoast.ui.util.ImeUtils.findActivity
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -93,6 +97,7 @@ object BarcodeScannerTestTags {
     const val PERMISSION_CARD = "barcode_scanner_permission_card"
     const val PERMISSION_GRANT_BUTTON = "barcode_scanner_permission_grant"
     const val CAMERA_DISABLED_CARD = "barcode_scanner_camera_disabled_card"
+    const val CAMERA_UNAVAILABLE_CARD = "barcode_scanner_camera_unavailable_card"
     const val NO_CAMERA_CARD = "barcode_scanner_no_camera_card"
 }
 
@@ -132,6 +137,7 @@ fun BarcodeScannerScreen(
     keyholeLockSummary: KeyholeLockSummary? = null,
     statusMessage: String? = null,
     isStatusError: Boolean = false,
+    isScanningPaused: Boolean = false,
     hasCameraPermissionOverride: Boolean? = null,
     isCameraDisabledByPrivacyToggleOverride: Boolean? = null,
     isTorchAvailableOverride: Boolean? = null,
@@ -141,19 +147,29 @@ fun BarcodeScannerScreen(
     BackHandler(onBack = onClose)
 
     val context = LocalContext.current
-    var runtimePermissionGranted by remember {
-        mutableStateOf(
-            hasCameraPermissionOverride
-                ?: (
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                        PackageManager.PERMISSION_GRANTED
-                    ),
-        )
+    val lifecycleOwner = LocalLifecycleOwner.current
+    fun resolveCurrentPermissionGranted(): Boolean = hasCameraPermissionOverride
+        ?: (
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+            )
+
+    var runtimePermissionGranted by remember { mutableStateOf(resolveCurrentPermissionGranted()) }
+    var dpmCameraDisabled by remember {
+        mutableStateOf(AndroidProfileCapabilityChecker.isCameraDisabledByDevicePolicy(context))
     }
     LaunchedEffect(hasCameraPermissionOverride) {
-        if (hasCameraPermissionOverride != null) {
-            runtimePermissionGranted = hasCameraPermissionOverride
+        runtimePermissionGranted = resolveCurrentPermissionGranted()
+    }
+    DisposableEffect(lifecycleOwner, context, hasCameraPermissionOverride) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                runtimePermissionGranted = resolveCurrentPermissionGranted()
+                dpmCameraDisabled = AndroidProfileCapabilityChecker.isCameraDisabledByDevicePolicy(context)
+            }
         }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     var permissionDeniedOnce by rememberSaveable { mutableStateOf(false) }
@@ -168,10 +184,15 @@ fun BarcodeScannerScreen(
 
     var torchEnabled by rememberSaveable { mutableStateOf(false) }
     var liveTorchAvailable by remember { mutableStateOf(false) }
-    var liveCameraDisabledByPrivacy by remember { mutableStateOf(false) }
+    var liveCameraUnavailableReason by remember { mutableStateOf<ScannerCameraUnavailableReason?>(null) }
 
     val torchAvailable = isTorchAvailableOverride ?: liveTorchAvailable
-    val cameraDisabledByPrivacy = isCameraDisabledByPrivacyToggleOverride ?: liveCameraDisabledByPrivacy
+    val effectiveUnavailableReason = when {
+        isCameraDisabledByPrivacyToggleOverride == true || dpmCameraDisabled ->
+            ScannerCameraUnavailableReason.DISABLED_OR_BLOCKED
+        isCameraDisabledByPrivacyToggleOverride == false -> null
+        else -> liveCameraUnavailableReason
+    }
     val requiredMatches = when (purpose) {
         BarcodeScanPurpose.REGISTER_PROFILE_TAG,
         BarcodeScanPurpose.REGISTER_BREAK_GLASS,
@@ -202,12 +223,13 @@ fun BarcodeScannerScreen(
             .semantics { testTagsAsResourceId = true }
             .testTag(BarcodeScannerTestTags.SCREEN),
     ) {
-        if (hasCameraHardware && runtimePermissionGranted && enableLiveCameraBind) {
+        if (hasCameraHardware && runtimePermissionGranted && !dpmCameraDisabled && enableLiveCameraBind) {
             BarcodeScannerCameraPreview(
                 requiredConsecutiveMatches = requiredMatches,
+                isScanningPaused = isScanningPaused,
                 torchEnabled = torchEnabled,
                 onTorchAvailableChanged = { liveTorchAvailable = it },
-                onCameraDisabledByPrivacyToggleChanged = { liveCameraDisabledByPrivacy = it },
+                onCameraUnavailableReasonChanged = { liveCameraUnavailableReason = it },
                 onBarcodeDecoded = { scanned -> currentOnDecoded(scanned) },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -251,7 +273,11 @@ fun BarcodeScannerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    if (hasCameraHardware && runtimePermissionGranted && torchAvailable) {
+                    if (hasCameraHardware &&
+                        runtimePermissionGranted &&
+                        effectiveUnavailableReason == null &&
+                        torchAvailable
+                    ) {
                         val torchCd = stringResource(
                             if (torchEnabled) {
                                 R.string.barcode_scanner_torch_on
@@ -335,7 +361,13 @@ fun BarcodeScannerScreen(
                         body = stringResource(R.string.barcode_scanner_permission_body),
                         actionLabel = stringResource(R.string.barcode_scanner_permission_action),
                         onAction = {
-                            if (permissionDeniedOnce) {
+                            val activity = context.findActivity()
+                            val canShowSecondPrompt = activity != null &&
+                                ActivityCompat.shouldShowRequestPermissionRationale(
+                                    activity,
+                                    Manifest.permission.CAMERA,
+                                )
+                            if (permissionDeniedOnce && !canShowSecondPrompt) {
                                 val appDetails = Intent(
                                     Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                     Uri.fromParts("package", context.packageName, null),
@@ -350,13 +382,23 @@ fun BarcodeScannerScreen(
                     )
                 }
 
-                cameraDisabledByPrivacy -> {
+                effectiveUnavailableReason == ScannerCameraUnavailableReason.DISABLED_OR_BLOCKED -> {
                     ScannerNoticeCard(
                         title = null,
                         body = stringResource(R.string.barcode_scanner_camera_disabled_notice),
                         actionLabel = null,
                         onAction = null,
                         testTag = BarcodeScannerTestTags.CAMERA_DISABLED_CARD,
+                    )
+                }
+
+                effectiveUnavailableReason == ScannerCameraUnavailableReason.IN_USE_OR_UNAVAILABLE -> {
+                    ScannerNoticeCard(
+                        title = null,
+                        body = stringResource(R.string.barcode_scanner_camera_unavailable_notice),
+                        actionLabel = null,
+                        onAction = null,
+                        testTag = BarcodeScannerTestTags.CAMERA_UNAVAILABLE_CARD,
                     )
                 }
 
@@ -410,7 +452,7 @@ fun BarcodeScannerScreen(
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
-            if (hasCameraHardware && runtimePermissionGranted && !cameraDisabledByPrivacy) {
+            if (hasCameraHardware && runtimePermissionGranted && effectiveUnavailableReason == null) {
                 Surface(
                     shape = RoundedCornerShape(4.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f),
@@ -484,43 +526,6 @@ private fun KeyholeScannerBanner(summary: KeyholeLockSummary) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-    }
-}
-
-@Composable
-private fun MonochromeCornerTickReticle(modifier: Modifier = Modifier) {
-    val tickColor = MaterialTheme.colorScheme.onBackground
-    val guideColor = MaterialTheme.colorScheme.outlineVariant
-    Canvas(modifier = modifier) {
-        val strokePx = 1.5.dp.toPx()
-        val hairlinePx = 1.dp.toPx()
-        val tickLen = 28.dp.toPx()
-        val w = size.width
-        val h = size.height
-
-        // Subtle 1dp center horizontal alignment hairline for 1D household barcodes
-        drawLine(
-            color = guideColor,
-            start = Offset(x = tickLen, y = h / 2f),
-            end = Offset(x = w - tickLen, y = h / 2f),
-            strokeWidth = hairlinePx,
-        )
-
-        // Top-left tick
-        drawLine(tickColor, Offset(0f, 0f), Offset(tickLen, 0f), strokePx)
-        drawLine(tickColor, Offset(0f, 0f), Offset(0f, tickLen), strokePx)
-
-        // Top-right tick
-        drawLine(tickColor, Offset(w - tickLen, 0f), Offset(w, 0f), strokePx)
-        drawLine(tickColor, Offset(w, 0f), Offset(w, tickLen), strokePx)
-
-        // Bottom-left tick
-        drawLine(tickColor, Offset(0f, h - tickLen), Offset(0f, h), strokePx)
-        drawLine(tickColor, Offset(0f, h), Offset(tickLen, h), strokePx)
-
-        // Bottom-right tick
-        drawLine(tickColor, Offset(w - tickLen, h), Offset(w, h), strokePx)
-        drawLine(tickColor, Offset(w, h - tickLen), Offset(w, h), strokePx)
     }
 }
 

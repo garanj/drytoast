@@ -170,10 +170,13 @@ class CascadingResolutionEngine {
             candidateNfcIds.filterTo(linkedSetOf()) { nfcId ->
                 customProfiles.any { profile ->
                     profile.enabled &&
-                        profile.activationRules.any { rule ->
-                            nfcId in rule.triggerIds &&
-                                rule.triggerIds.all { it == nfcId || it in ambientActiveIds }
-                        }
+                        (
+                            profile.activationRules.any { rule ->
+                                nfcId in rule.triggerIds &&
+                                    rule.triggerIds.all { it == nfcId || it in ambientActiveIds }
+                            } ||
+                                (profile.activationRules.isEmpty() && nfcId == "trigger-${profile.id}")
+                            )
                 }
             }
         }
@@ -184,6 +187,11 @@ class CascadingResolutionEngine {
     /**
      * Reconciles [nfcLatchStates] against the current [savedTriggers] definitions and [activeTriggerIds],
      * pruning expired or unreferenced latches and updating expiry timestamps if trigger mode/duration changed.
+     *
+     * When [currentLocation] is `null` (Location Services disabled or permission missing), an
+     * already-enforcing [NfcTriggerMode.AUTO_LOCK] latch whose only unsatisfied companion condition
+     * is a [ProfileTrigger.Geo] trigger retains `isEnforcingProfile = true` so toggling Location
+     * off in Quick Settings cannot unlock Dry Toast Settings to delete or disable the lock.
      */
     fun reconcileNfcLatches(
         savedTriggers: List<SavedTrigger>,
@@ -191,6 +199,7 @@ class CascadingResolutionEngine {
         nfcLatchStates: Map<String, NfcLatchState>?,
         nowEpochMillis: Long,
         customProfiles: List<CustomProfile> = emptyList(),
+        currentLocation: LocationFix? = null,
     ): Map<String, NfcLatchState> {
         if (nfcLatchStates.isNullOrEmpty()) return emptyMap()
         val triggersById = savedTriggers.associateBy { it.id }
@@ -206,19 +215,50 @@ class CascadingResolutionEngine {
                     reconciled.copy(isEnforcingProfile = true)
                 }
             } else if (nfcSpec.mode == NfcTriggerMode.AUTO_LOCK &&
-                customProfiles.any { it.enabled && triggerId in it.referencedTriggerIds }
+                customProfiles.any { profile ->
+                    profile.enabled &&
+                        (
+                            triggerId in profile.referencedTriggerIds ||
+                                (profile.activationRules.isEmpty() && triggerId == "trigger-${profile.id}")
+                            )
+                }
             ) {
-                // Keep unexpired AUTO_LOCK latch intact while companion Geo/Schedule conditions are false
-                // so a 2-second Quick Settings Location toggle cannot destroy tonight's lock, while
-                // marking isEnforcingProfile = false so Settings unlocks when genuinely away from home.
-                result[triggerId] = if (!reconciled.isEnforcingProfile) {
+                val keepEnforcingWhileLocationUnknown = reconciled.isEnforcingProfile &&
+                    currentLocation == null &&
+                    hasRuleBlockedOnlyByUnknownGeo(
+                        triggerId = triggerId,
+                        customProfiles = customProfiles,
+                        activeTriggerIds = activeTriggerIds,
+                        triggersById = triggersById,
+                    )
+                result[triggerId] = if (reconciled.isEnforcingProfile == keepEnforcingWhileLocationUnknown) {
                     reconciled
                 } else {
-                    reconciled.copy(isEnforcingProfile = false)
+                    reconciled.copy(isEnforcingProfile = keepEnforcingWhileLocationUnknown)
                 }
             }
         }
         return result
+    }
+
+    private fun hasRuleBlockedOnlyByUnknownGeo(
+        triggerId: String,
+        customProfiles: List<CustomProfile>,
+        activeTriggerIds: Set<String>,
+        triggersById: Map<String, SavedTrigger>,
+    ): Boolean = customProfiles.any { profile ->
+        profile.enabled &&
+            profile.activationRules.any { rule ->
+                triggerId in rule.triggerIds &&
+                    rule.triggerIds.any { otherId ->
+                        otherId != triggerId && triggersById[otherId]?.trigger is ProfileTrigger.Geo
+                    } &&
+                    rule.triggerIds.all { otherId ->
+                        otherId == triggerId ||
+                            otherId in activeTriggerIds ||
+                            triggersById[otherId]?.trigger is ProfileTrigger.Geo
+                    }
+            }
     }
 
     /**
@@ -310,6 +350,7 @@ class CascadingResolutionEngine {
             nfcLatchStates = currentNfcLatches,
             nowEpochMillis = nowEpochMillis,
             customProfiles = customProfiles,
+            currentLocation = currentLocation,
         )
 
         // If any matching tag trigger is currently active or holds an unexpired AUTO_LOCK latch -> toggle it OFF
@@ -543,6 +584,7 @@ class CascadingResolutionEngine {
             nfcLatchStates = nfcLatchStates,
             nowEpochMillis = nowEpochMillis,
             customProfiles = customProfiles,
+            currentLocation = currentLocation,
         )
 
         if (isBreakGlassActive) {

@@ -741,7 +741,8 @@
     <string name="barcode_scanner_permission_title">Permiso de cámara necesario</string>
     <string name="barcode_scanner_permission_body">Los fotogramas se procesan solo en memoria local para verificar el código y nunca se guardan ni envían.</string>
     <string name="barcode_scanner_permission_action">Conceder permiso de cámara</string>
-    <string name="barcode_scanner_camera_disabled_notice">La cámara está desactivada en Ajustes rápidos. Actívala para escanear.</string>
+    <string name="barcode_scanner_camera_disabled_notice">La cámara está desactivada en Ajustes rápidos o bloqueada por la política del dispositivo.</string>
+    <string name="barcode_scanner_camera_unavailable_notice">Otra aplicación está usando la cámara o no está disponible temporalmente.</string>
     <string name="barcode_scanner_no_camera_notice">No se detectó cámara en este dispositivo.</string>
     <string name="barcode_scanner_unrecognized_notice">Etiqueta no reconocida — escanea una registrada</string>
     <string name="barcode_scanner_companion_unmet_notice">La condición de horario o ubicación no está activa</string>

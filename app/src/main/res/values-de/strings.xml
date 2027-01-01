@@ -741,7 +741,8 @@
     <string name="barcode_scanner_permission_title">Kameraberechtigung erforderlich</string>
     <string name="barcode_scanner_permission_body">Kamerabilder werden nur lokal im Speicher geprüft und niemals gespeichert oder übertragen.</string>
     <string name="barcode_scanner_permission_action">Kameraberechtigung erteilen</string>
-    <string name="barcode_scanner_camera_disabled_notice">Kamerazugriff ist in den Schnelleinstellungen deaktiviert. Zum Scannen aktivieren.</string>
+    <string name="barcode_scanner_camera_disabled_notice">Die Kamera ist in den Schnelleinstellungen deaktiviert oder durch eine Geräterichtlinie gesperrt.</string>
+    <string name="barcode_scanner_camera_unavailable_notice">Die Kamera wird derzeit von einer anderen App verwendet oder ist vorübergehend nicht verfügbar.</string>
     <string name="barcode_scanner_no_camera_notice">Keine Kamera auf diesem Gerät erkannt.</string>
     <string name="barcode_scanner_unrecognized_notice">Unbekannter Tag — registrierten Tag scannen</string>
     <string name="barcode_scanner_companion_unmet_notice">Begleitende Zeitplan- oder Standortbedingung ist nicht aktiv</string>

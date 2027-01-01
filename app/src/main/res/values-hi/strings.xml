@@ -748,7 +748,8 @@
     <string name="barcode_scanner_permission_title">कैमरा अनुमति आवश्यक</string>
     <string name="barcode_scanner_permission_body">कैमरा फ़्रेम केवल डिवाइस पर अस्थायी रूप से जाँचे जाते हैं और कभी सहेजे या भेजे नहीं जाते।</string>
     <string name="barcode_scanner_permission_action">कैमरा अनुमति दें</string>
-    <string name="barcode_scanner_camera_disabled_notice">त्वरित सेटिंग्स में कैमरा बंद है। स्कैन करने के लिए चालू करें।</string>
+    <string name="barcode_scanner_camera_disabled_notice">कैमरा त्वरित सेटिंग्स में बंद है या डिवाइस नीति द्वारा अक्षम किया गया है।</string>
+    <string name="barcode_scanner_camera_unavailable_notice">कैमरा वर्तमान में किसी अन्य ऐप द्वारा उपयोग में है या अस्थायी रूप से अनुपलब्ध है।</string>
     <string name="barcode_scanner_no_camera_notice">इस डिवाइस पर कोई कैमरा नहीं मिला।</string>
     <string name="barcode_scanner_unrecognized_notice">अज्ञात टैग — पंजीकृत टैग स्कैन करें</string>
     <string name="barcode_scanner_companion_unmet_notice">साथी समय या स्थान शर्त सक्रिय नहीं है</string>

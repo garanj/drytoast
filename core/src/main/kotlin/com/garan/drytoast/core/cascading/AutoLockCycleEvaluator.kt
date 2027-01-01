@@ -91,8 +91,12 @@ object AutoLockCycleEvaluator {
             return null
         }
         val nowDate = resolveReferenceDate(now)
-        val nowLocalTime = LocalTime.of(now.timeOfDay.hour, now.timeOfDay.minute)
-        val nowInstant = resolveLocalDateTimeInstant(LocalDateTime.of(nowDate, nowLocalTime), zoneId)
+        val nowInstant = resolveNowInstant(
+            nowDate = nowDate,
+            timeOfDay = now.timeOfDay,
+            nowEpochMillis = nowEpochMillis,
+            zoneId = zoneId,
+        )
         val targetLocalTime = LocalTime.of(nfc.autoLockTime.hour, nfc.autoLockTime.minute)
         val catchUpMillis =
             (nfc.autoLockSafetyMinutes ?: NfcTrigger.DEFAULT_TAG_ONLY_CATCH_UP_MINUTES) * 60_000L
@@ -103,7 +107,7 @@ object AutoLockCycleEvaluator {
             if (candidateDay !in nfc.autoLockDays) continue
 
             val boundaryLdt = LocalDateTime.of(candidateDate, targetLocalTime)
-            val boundaryInstant = resolveLocalDateTimeInstant(boundaryLdt, zoneId)
+            val boundaryInstant = resolveBoundaryInstant(boundaryLdt, zoneId)
             val elapsedMillis = Duration.between(boundaryInstant, nowInstant).toMillis()
             if (elapsedMillis in 0L until catchUpMillis) {
                 return ActiveAutoLockCycle(
@@ -135,7 +139,7 @@ object AutoLockCycleEvaluator {
         currentLocation: LocationFix? = null,
         previouslyActiveTriggerIds: Set<String> = emptySet(),
         hasTagHardware: Boolean = true,
-        hasCameraHardware: Boolean = false,
+        hasCameraHardware: Boolean = true,
         zoneId: ZoneId = ZoneId.systemDefault(),
     ): AutoLockReconcileResult {
         val triggersById = savedTriggers.associateBy { it.id }
@@ -146,9 +150,20 @@ object AutoLockCycleEvaluator {
             }
         }
 
+        val nextLatches = LinkedHashMap(currentLatches)
+        for ((id, priorLatch) in currentLatches) {
+            val nfc = (triggersById[id]?.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
+            if (nfc.mode == NfcTriggerMode.AUTO_LOCK && priorLatch.reconcileWith(nfc, nowEpochMillis) == null) {
+                nextLatches.remove(id)
+                if (priorLatch.autoLockCycleKey != null && prunedCycles[id] == priorLatch.autoLockCycleKey) {
+                    prunedCycles.remove(id)
+                }
+            }
+        }
+
         if ((!hasTagHardware && !hasCameraHardware) || savedTriggers.isEmpty() || customProfiles.isEmpty()) {
             return AutoLockReconcileResult(
-                updatedLatches = currentLatches,
+                updatedLatches = nextLatches,
                 updatedHandledCycles = prunedCycles,
             )
         }
@@ -168,7 +183,6 @@ object AutoLockCycleEvaluator {
             }
         }
 
-        val nextLatches = LinkedHashMap(currentLatches)
         for (saved in savedTriggers) {
             val nfc = (saved.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
             if (nfc.mode != NfcTriggerMode.AUTO_LOCK || !nfc.hasAnyTags) continue
@@ -197,14 +211,18 @@ object AutoLockCycleEvaluator {
 
             val existing = nextLatches[saved.id]?.reconcileWith(nfc, nowEpochMillis)
             if (existing != null) {
-                if (prunedCycles[saved.id] != activeCycle.cycleKey) {
+                if (existing.autoLockCycleKey != activeCycle.cycleKey ||
+                    prunedCycles[saved.id] != activeCycle.cycleKey
+                ) {
                     val currentAnchor = existing.cycleAnchorEpochMillis ?: existing.latchedAtEpochMillis
                     val mergedAnchor = maxOf(currentAnchor, activeCycle.cycleAnchorEpochMillis)
                     val mergedExpiresAt = nfc.autoLockSafetyMinutes?.let { mergedAnchor + it * 60_000L }
+                    val isNewScheduledCycle = existing.autoLockCycleKey != activeCycle.cycleKey
                     nextLatches[saved.id] = existing.copy(
                         cycleAnchorEpochMillis = mergedAnchor,
                         expiresAtEpochMillis = mergedExpiresAt,
                         autoLockCycleKey = activeCycle.cycleKey,
+                        settingsLockCleared = if (isNewScheduledCycle) false else existing.settingsLockCleared,
                         isEnforcingProfile = true,
                     )
                     prunedCycles[saved.id] = activeCycle.cycleKey
@@ -233,12 +251,31 @@ object AutoLockCycleEvaluator {
         )
     }
 
-    private fun resolveLocalDateTimeInstant(localDateTime: LocalDateTime, zoneId: ZoneId): Instant {
+    private fun resolveNowInstant(
+        nowDate: LocalDate,
+        timeOfDay: com.garan.drytoast.core.model.TimeOfDay,
+        nowEpochMillis: Long,
+        zoneId: ZoneId,
+    ): Instant {
+        val localTime = LocalTime.of(timeOfDay.hour, timeOfDay.minute)
+        val localLdt = LocalDateTime.of(nowDate, localTime)
+        if (nowEpochMillis > 0L) {
+            val epochInstant = Instant.ofEpochMilli(nowEpochMillis)
+            val zdt = epochInstant.atZone(zoneId)
+            val skewMinutes = kotlin.math.abs(Duration.between(localLdt, zdt.toLocalDateTime()).toMinutes())
+            if (skewMinutes <= 5L) {
+                return epochInstant
+            }
+        }
+        return resolveBoundaryInstant(localLdt, zoneId)
+    }
+
+    private fun resolveBoundaryInstant(localDateTime: LocalDateTime, zoneId: ZoneId): Instant {
         val transition = zoneId.rules.getTransition(localDateTime)
         return when {
             transition == null -> localDateTime.atZone(zoneId).toInstant()
             transition.isGap -> transition.instant
-            else -> localDateTime.toInstant(transition.offsetAfter)
+            else -> localDateTime.toInstant(transition.offsetBefore)
         }
     }
 

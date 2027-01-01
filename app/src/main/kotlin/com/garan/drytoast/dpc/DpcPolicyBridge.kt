@@ -38,6 +38,8 @@ interface DpcPolicyBridge {
     fun setOrganizationName(admin: ComponentName, title: CharSequence?)
     fun setShortSupportMessage(admin: ComponentName, message: CharSequence?)
     fun setDeviceOwnerLockScreenInfo(admin: ComponentName, info: CharSequence?)
+    fun getPermissionGrantState(admin: ComponentName, packageName: String, permission: String): Int =
+        DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT
     fun setPermissionGrantState(
         admin: ComponentName,
         packageName: String,
@@ -221,6 +223,12 @@ internal class AndroidDpcPolicyBridge(context: Context) : DpcPolicyBridge {
     override fun setDeviceOwnerLockScreenInfo(admin: ComponentName, info: CharSequence?) {
         runCatching { dpm?.setDeviceOwnerLockScreenInfo(admin, info) }
     }
+
+    override fun getPermissionGrantState(admin: ComponentName, packageName: String, permission: String): Int =
+        runCatching {
+            dpm?.getPermissionGrantState(admin, packageName, permission)
+                ?: DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT
+        }.getOrDefault(DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT)
 
     override fun setPermissionGrantState(
         admin: ComponentName,

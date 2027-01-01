@@ -741,7 +741,8 @@
     <string name="barcode_scanner_permission_title">Autorisation caméra requise</string>
     <string name="barcode_scanner_permission_body">Les images sont analysées localement en mémoire et ne sont jamais enregistrées ni transmises.</string>
     <string name="barcode_scanner_permission_action">Autoriser la caméra</string>
-    <string name="barcode_scanner_camera_disabled_notice">La caméra est désactivée dans les réglages rapides. Réactivez-la pour scanner.</string>
+    <string name="barcode_scanner_camera_disabled_notice">L’appareil photo est désactivé dans les réglages rapides ou par une stratégie d’appareil.</string>
+    <string name="barcode_scanner_camera_unavailable_notice">L’appareil photo est utilisé par une autre application ou temporairement indisponible.</string>
     <string name="barcode_scanner_no_camera_notice">Aucune caméra détectée sur cet appareil.</string>
     <string name="barcode_scanner_unrecognized_notice">Badge non reconnu — scannez un badge enregistré</string>
     <string name="barcode_scanner_companion_unmet_notice">La condition horaire ou de lieu associée est inactive</string>

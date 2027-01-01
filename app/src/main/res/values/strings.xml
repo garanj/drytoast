@@ -755,7 +755,8 @@
     <string name="barcode_scanner_permission_title">Camera permission needed</string>
     <string name="barcode_scanner_permission_body">Camera frames are checked ephemerally on-device for barcode verification and never saved or sent anywhere.</string>
     <string name="barcode_scanner_permission_action">Grant Camera Permission</string>
-    <string name="barcode_scanner_camera_disabled_notice">Camera is turned off in system Quick Settings. Turn Camera Access back on to scan.</string>
+    <string name="barcode_scanner_camera_disabled_notice">Camera is turned off in system Quick Settings or disabled by device policy.</string>
+    <string name="barcode_scanner_camera_unavailable_notice">Camera is currently in use by another app or temporarily unavailable.</string>
     <string name="barcode_scanner_no_camera_notice">No camera hardware detected on this device.</string>
     <string name="barcode_scanner_unrecognized_notice">Unrecognized tag — scan a registered tag</string>
     <string name="barcode_scanner_companion_unmet_notice">Companion schedule or location condition is not active</string>

@@ -19,6 +19,7 @@ import com.google.zxing.oned.UPCEReader
 import com.google.zxing.qrcode.QRCodeReader
 import java.nio.ByteBuffer
 import java.util.EnumMap
+import kotlin.math.abs
 
 /**
  * Decoded optical frame before consecutive-frame confirmation gating.
@@ -40,6 +41,8 @@ data class DecodedBarcodeFrame(val rawPayload: String, val symbology: BarcodeSym
  */
 class ZxingLumaAnalyzer(
     private val requiredConsecutiveMatches: Int = 1,
+    private val repeatEmissionCooldownMillis: Long = 0L,
+    private val monotonicMillisProvider: () -> Long = { System.nanoTime() / 1_000_000L },
     private val onBarcodeDecoded: (ScannedTag.Barcode) -> Unit = {},
 ) : ImageAnalysis.Analyzer {
 
@@ -47,7 +50,13 @@ class ZxingLumaAnalyzer(
         require(requiredConsecutiveMatches >= 1) {
             "requiredConsecutiveMatches must be >= 1, was $requiredConsecutiveMatches"
         }
+        require(repeatEmissionCooldownMillis >= 0L) {
+            "repeatEmissionCooldownMillis must be >= 0, was $repeatEmissionCooldownMillis"
+        }
     }
+
+    @Volatile
+    var isPaused: Boolean = false
 
     private val qrReader = QRCodeReader()
     private val oneDReaders: Array<Reader> = arrayOf(
@@ -66,6 +75,10 @@ class ZxingLumaAnalyzer(
     private var candidatePayload: String? = null
     private var candidateSymbology: BarcodeSymbology? = null
     private var consecutiveMatches: Int = 0
+    private var lastEmittedPayload: String? = null
+    private var lastEmittedSymbology: BarcodeSymbology? = null
+    private var lastEmittedMonoMillis: Long = 0L
+    private var consecutiveBlankFrames: Int = 0
 
     internal var scratchAllocationCountForTesting: Int = 0
         private set
@@ -99,6 +112,7 @@ class ZxingLumaAnalyzer(
         rowStride: Int,
         pixelStride: Int = 1,
     ): ScannedTag.Barcode? {
+        if (isPaused) return null
         val decoded = decodeLumaFrame(
             yBuffer = yBuffer,
             width = width,
@@ -108,7 +122,23 @@ class ZxingLumaAnalyzer(
         )
         if (decoded == null) {
             resetConfirmationState()
+            consecutiveBlankFrames++
+            if (consecutiveBlankFrames >= BLANK_FRAMES_TO_CLEAR_REPEAT_COOLDOWN) {
+                lastEmittedPayload = null
+                lastEmittedSymbology = null
+            }
             return null
+        }
+
+        consecutiveBlankFrames = 0
+        if (repeatEmissionCooldownMillis > 0L &&
+            decoded.rawPayload == lastEmittedPayload &&
+            decoded.symbology == lastEmittedSymbology
+        ) {
+            val elapsed = abs(monotonicMillisProvider() - lastEmittedMonoMillis)
+            if (elapsed < repeatEmissionCooldownMillis) {
+                return null
+            }
         }
 
         if (decoded.rawPayload == candidatePayload && decoded.symbology == candidateSymbology) {
@@ -121,6 +151,9 @@ class ZxingLumaAnalyzer(
 
         if (consecutiveMatches >= requiredConsecutiveMatches) {
             resetConfirmationState()
+            lastEmittedPayload = decoded.rawPayload
+            lastEmittedSymbology = decoded.symbology
+            lastEmittedMonoMillis = monotonicMillisProvider()
             val confirmed = ScannedTag.Barcode(
                 rawPayload = decoded.rawPayload,
                 symbology = decoded.symbology,
@@ -258,6 +291,8 @@ class ZxingLumaAnalyzer(
         }
     } catch (_: ReaderException) {
         null
+    } catch (_: Exception) {
+        null
     } finally {
         reader.reset()
     }
@@ -265,6 +300,8 @@ class ZxingLumaAnalyzer(
     companion object {
         const val DEFAULT_WIDTH = 640
         const val DEFAULT_HEIGHT = 480
+        const val DEFAULT_REPEAT_EMISSION_COOLDOWN_MILLIS = 1_500L
+        const val BLANK_FRAMES_TO_CLEAR_REPEAT_COOLDOWN = 2
 
         private fun BarcodeFormat.toDryToastSymbology(): BarcodeSymbology? = when (this) {
             BarcodeFormat.QR_CODE -> BarcodeSymbology.QR_CODE
