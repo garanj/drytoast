@@ -24,41 +24,120 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.garan.drytoast.core.model.ScannedTag
+import kotlinx.coroutines.CancellationException
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Reason the live camera viewfinder is currently unavailable despite granted runtime `CAMERA` permission.
+ */
+internal enum class ScannerCameraUnavailableReason {
+    /** Camera disabled by Android 12+ Camera Quick Settings privacy toggle, DND, or Device Policy. */
+    DISABLED_OR_BLOCKED,
+
+    /** Camera held exclusively by another app or failed to open/bind. */
+    IN_USE_OR_UNAVAILABLE,
+}
+
+/**
+ * Marshals a background-decoded [ScannedTag.Barcode] onto [mainExecutor], checking both
+ * [isDisposed] and [isPaused] before posting AND again on the Main thread before invoking
+ * [onMainDecoded] so queued frames never fire after a terminal match or screen teardown.
+ */
+internal fun dispatchDecodedBarcodeOnMain(
+    mainExecutor: Executor,
+    isDisposed: AtomicBoolean,
+    isPaused: AtomicBoolean,
+    onMainDecoded: (ScannedTag.Barcode) -> Unit,
+    scanned: ScannedTag.Barcode,
+) {
+    if (isDisposed.get() || isPaused.get()) return
+    mainExecutor.execute {
+        if (!isDisposed.get() && !isPaused.get()) {
+            onMainDecoded(scanned)
+        }
+    }
+}
+
+internal fun mapCameraStateErrorToUnavailableReason(errorCode: Int?): ScannerCameraUnavailableReason? =
+    when (errorCode) {
+        null -> null
+        CameraState.ERROR_CAMERA_DISABLED,
+        CameraState.ERROR_DO_NOT_DISTURB_MODE_ENABLED,
+        -> ScannerCameraUnavailableReason.DISABLED_OR_BLOCKED
+        CameraState.ERROR_CAMERA_IN_USE,
+        CameraState.ERROR_MAX_CAMERAS_IN_USE,
+        CameraState.ERROR_OTHER_RECOVERABLE_ERROR,
+        CameraState.ERROR_CAMERA_FATAL_ERROR,
+        CameraState.ERROR_STREAM_CONFIG,
+        -> ScannerCameraUnavailableReason.IN_USE_OR_UNAVAILABLE
+        else -> ScannerCameraUnavailableReason.IN_USE_OR_UNAVAILABLE
+    }
 
 /**
  * Low-footprint `640×480` CameraX preview + [ZxingLumaAnalyzer] binding that selects
- * `DEFAULT_BACK_CAMERA` falling back to `DEFAULT_FRONT_CAMERA`, observes Android 12+
- * `CameraState.ERROR_CAMERA_DISABLED` (global Camera Quick Settings privacy mute), and
- * deterministically unbinds all surfaces and shuts down the analysis executor on exit to keep
- * resting Home PSS `< 30 MB`.
+ * `DEFAULT_BACK_CAMERA` falling back to `DEFAULT_FRONT_CAMERA`, marshals decoded callbacks onto the
+ * Main thread, observes camera privacy/in-use error states, and clears the analyzer before unbinding
+ * and shutting down the analysis executor on exit to prevent `RejectedExecutionException` races and
+ * keep resting Home PSS `< 30 MB`.
  */
 @Composable
 internal fun BarcodeScannerCameraPreview(
     requiredConsecutiveMatches: Int,
+    isScanningPaused: Boolean,
     torchEnabled: Boolean,
     onTorchAvailableChanged: (Boolean) -> Unit,
-    onCameraDisabledByPrivacyToggleChanged: (Boolean) -> Unit,
+    onCameraUnavailableReasonChanged: (ScannerCameraUnavailableReason?) -> Unit,
     onBarcodeDecoded: (ScannedTag.Barcode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
     val currentOnDecoded by rememberUpdatedState(onBarcodeDecoded)
     val currentOnTorchAvailable by rememberUpdatedState(onTorchAvailableChanged)
-    val currentOnCameraDisabled by rememberUpdatedState(onCameraDisabledByPrivacyToggleChanged)
+    val currentOnCameraUnavailable by rememberUpdatedState(onCameraUnavailableReasonChanged)
 
     var surfaceRequest by remember { mutableStateOf<SurfaceRequest?>(null) }
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
     var boundProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    var boundAnalysis by remember { mutableStateOf<ImageAnalysis?>(null) }
+    var boundAnalyzer by remember { mutableStateOf<ZxingLumaAnalyzer?>(null) }
+    val isDisposed = remember { AtomicBoolean(false) }
+    val isPausedRef = remember { AtomicBoolean(isScanningPaused) }
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
 
+    LaunchedEffect(isScanningPaused) {
+        isPausedRef.set(isScanningPaused)
+        boundAnalyzer?.isPaused = isScanningPaused
+        if (isScanningPaused) {
+            runCatching { boundAnalysis?.clearAnalyzer() }
+        } else {
+            val activeAnalyzer = boundAnalyzer
+            if (activeAnalyzer != null && !isDisposed.get()) {
+                runCatching { boundAnalysis?.setAnalyzer(analysisExecutor, activeAnalyzer) }
+            }
+        }
+    }
+
     LaunchedEffect(context, lifecycleOwner, requiredConsecutiveMatches) {
-        val provider = runCatching { ProcessCameraProvider.awaitInstance(context) }.getOrNull()
-            ?: return@LaunchedEffect
+        val provider = try {
+            ProcessCameraProvider.awaitInstance(context)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Exception) {
+            null
+        }
+        if (isDisposed.get()) return@LaunchedEffect
+        if (provider == null) {
+            currentOnCameraUnavailable(ScannerCameraUnavailableReason.IN_USE_OR_UNAVAILABLE)
+            return@LaunchedEffect
+        }
         boundProvider = provider
 
         val selector = when {
@@ -87,26 +166,48 @@ internal fun BarcodeScannerCameraPreview(
                 }
             }
 
+        val analyzer = ZxingLumaAnalyzer(
+            requiredConsecutiveMatches = requiredConsecutiveMatches,
+            repeatEmissionCooldownMillis = ZxingLumaAnalyzer.DEFAULT_REPEAT_EMISSION_COOLDOWN_MILLIS,
+            onBarcodeDecoded = { scanned ->
+                dispatchDecodedBarcodeOnMain(
+                    mainExecutor = mainExecutor,
+                    isDisposed = isDisposed,
+                    isPaused = isPausedRef,
+                    onMainDecoded = { mainScanned -> currentOnDecoded(mainScanned) },
+                    scanned = scanned,
+                )
+            },
+        ).also { it.isPaused = isPausedRef.get() }
+
         val imageAnalysis = ImageAnalysis.Builder()
             .setResolutionSelector(resolutionSelector)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
             .build()
             .apply {
-                setAnalyzer(
-                    analysisExecutor,
-                    ZxingLumaAnalyzer(
-                        requiredConsecutiveMatches = requiredConsecutiveMatches,
-                        onBarcodeDecoded = { scanned -> currentOnDecoded(scanned) },
-                    ),
-                )
+                if (!isPausedRef.get()) {
+                    setAnalyzer(analysisExecutor, analyzer)
+                }
             }
+        val previousAnalysis = boundAnalysis
+        runCatching { previousAnalysis?.clearAnalyzer() }
+        boundAnalyzer = analyzer
+        boundAnalysis = imageAnalysis
 
-        runCatching {
+        if (isDisposed.get()) {
+            runCatching { imageAnalysis.clearAnalyzer() }
+            return@LaunchedEffect
+        }
+
+        val bindResult = runCatching {
             provider.unbindAll()
             val camera = provider.bindToLifecycle(lifecycleOwner, selector, preview, imageAnalysis)
             boundCamera = camera
             currentOnTorchAvailable(camera.cameraInfo.hasFlashUnit())
+        }
+        if (bindResult.isFailure) {
+            currentOnCameraUnavailable(ScannerCameraUnavailableReason.IN_USE_OR_UNAVAILABLE)
         }
     }
 
@@ -114,8 +215,7 @@ internal fun BarcodeScannerCameraPreview(
         val camera = boundCamera
         val stateLiveData = camera?.cameraInfo?.cameraState
         val observer = Observer<CameraState> { state ->
-            val errCode = state.error?.code
-            currentOnCameraDisabled(errCode == CameraState.ERROR_CAMERA_DISABLED)
+            currentOnCameraUnavailable(mapCameraStateErrorToUnavailableReason(state.error?.code))
         }
         stateLiveData?.observe(lifecycleOwner, observer)
         onDispose {
@@ -132,9 +232,15 @@ internal fun BarcodeScannerCameraPreview(
 
     DisposableEffect(Unit) {
         onDispose {
+            isDisposed.set(true)
+            isPausedRef.set(true)
+            boundAnalyzer?.isPaused = true
+            runCatching { boundAnalysis?.clearAnalyzer() }
             runCatching { boundProvider?.unbindAll() }
             surfaceRequest = null
             boundCamera = null
+            boundAnalysis = null
+            boundAnalyzer = null
             currentOnTorchAvailable(false)
             analysisExecutor.shutdown()
         }

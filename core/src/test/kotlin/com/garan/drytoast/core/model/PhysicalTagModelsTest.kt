@@ -95,13 +95,50 @@ class PhysicalTagModelsTest {
     }
 
     @Test
-    fun `maskedTail scales by barcode length so short EAN_8 and UPC_E expose at most 2 digits`() {
-        assertThat(BarcodeTagHasher.computeMaskedTail("96385074", BarcodeSymbology.EAN_8)).isEqualTo("••74")
-        assertThat(BarcodeTagHasher.computeMaskedTail("04252614", BarcodeSymbology.UPC_E)).isEqualTo("••14")
+    fun `maskedTail omits trailing digits on short EAN_8 and UPC_E codes and scales on longer payloads`() {
+        assertThat(BarcodeTagHasher.computeMaskedTail("96385074", BarcodeSymbology.EAN_8)).isEqualTo("••••")
+        assertThat(BarcodeTagHasher.computeMaskedTail("04252614", BarcodeSymbology.UPC_E)).isEqualTo("••••")
+        assertThat(BarcodeTagHasher.computeMaskedTail("SHORT123", BarcodeSymbology.CODE_128)).isEqualTo("••••")
+        assertThat(BarcodeTagHasher.computeMaskedTail("MEDIUM1234", BarcodeSymbology.CODE_128)).isEqualTo("••••34")
         assertThat(BarcodeTagHasher.computeMaskedTail("5000168001234", BarcodeSymbology.EAN_13)).isEqualTo("••••1234")
         assertThat(
-            BarcodeTagHasher.computeMaskedTail("https://example.org/fridge-lock", BarcodeSymbology.QR_CODE),
+            BarcodeTagHasher.computeMaskedTail("https://example.org/fridge-lock\n", BarcodeSymbology.QR_CODE),
         ).isEqualTo("••••lock")
+    }
+
+    @Test
+    fun `persisted kdfIterations verifies custom iteration counts and rejects out-of-bounds backups`() {
+        val customIterTag = BarcodeTagHasher.createRegisteredBarcode(
+            rawPayload = "5000168001234",
+            symbology = BarcodeSymbology.EAN_13,
+            id = "tag-custom-kdf",
+            iterations = 25_000,
+        )
+        assertThat(customIterTag.kdfIterations).isEqualTo(25_000)
+
+        // Verify matches() uses the tag's own persisted kdfIterations (25_000), not DEFAULT_ITERATIONS (10_000)!
+        assertThat(
+            BarcodeTagHasher.matches(
+                registered = customIterTag,
+                scanned = ScannedTag.Barcode("5000168001234", BarcodeSymbology.EAN_13),
+            ),
+        ).isTrue()
+
+        val codec = ConfigBackupCodec(pbkdf2Iterations = 1_000)
+        val json = codec.encode(StagedSettingsSnapshot(general = GeneralSettings(breakGlassBarcodeTag = customIterTag)))
+        val decoded = (codec.decode(json) as ConfigImportResult.Success).snapshot.general.breakGlassBarcodeTag!!
+        assertThat(decoded.kdfIterations).isEqualTo(25_000)
+        assertThat(
+            BarcodeTagHasher.matches(
+                registered = decoded,
+                scanned = ScannedTag.Barcode("5000168001234", BarcodeSymbology.EAN_13),
+            ),
+        ).isTrue()
+
+        // Malicious backup attempting CPU DoS with kdfIterations = 999_999_999 is rejected cleanly
+        val tamperedDoSJson = json.replace("\"kdfIterations\": 25000", "\"kdfIterations\": 999999999")
+            .replace("\"kdfIterations\":25000", "\"kdfIterations\":999999999")
+        assertThat(codec.decode(tamperedDoSJson) is ConfigImportResult.Success).isFalse()
     }
 
     @Test

@@ -331,9 +331,13 @@ internal fun NfcLockSettingsWhileActiveRow(checked: Boolean, onCheckedChange: (B
 internal data class BarcodeTriggerEditorBridge(
     val allowNfcHardware: Boolean = true,
     val allowCameraHardware: Boolean = false,
-    val pendingRegisteredBarcode: RegisteredTag.Barcode? = null,
-    val onConsumePendingRegisteredBarcode: () -> Unit = {},
-    val onOpenBarcodeScanner: () -> Unit = {},
+    val pendingRegistration: PendingDraftBarcodeRegistration? = null,
+    val onConsumePendingRegistration: () -> Unit = {},
+    val onOpenBarcodeScanner: (
+        draftSessionId: String,
+        seedBarcodeTagIds: Set<String>,
+        draftBarcodeTags: List<RegisteredTag.Barcode>,
+    ) -> Unit = { _, _, _ -> },
 )
 
 internal val LocalBarcodeTriggerEditorBridge = compositionLocalOf { BarcodeTriggerEditorBridge() }

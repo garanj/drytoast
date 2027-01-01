@@ -61,5 +61,8 @@ sealed interface DryToastRoute : NavKey {
     data object UrlLists : DryToastRoute
 
     @Serializable
-    data class BarcodeScanner(val purpose: BarcodeScanPurpose = BarcodeScanPurpose.RUNTIME) : DryToastRoute
+    data class BarcodeScanner(
+        val purpose: BarcodeScanPurpose = BarcodeScanPurpose.RUNTIME,
+        val targetDraftSessionId: String? = null,
+    ) : DryToastRoute
 }

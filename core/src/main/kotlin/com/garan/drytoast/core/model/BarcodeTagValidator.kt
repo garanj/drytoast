@@ -1,6 +1,7 @@
 package com.garan.drytoast.core.model
 
 import com.garan.drytoast.core.backup.ConfigBackupCodec
+import java.text.Normalizer
 
 /**
  * Reason a scanned QR or barcode payload was rejected during tag registration.
@@ -77,10 +78,34 @@ object BarcodeTagValidator {
         symbology: BarcodeSymbology,
         reservedBreakGlassBarcode: RegisteredTag.Barcode? = null,
         reservedProfileBarcodes: Collection<RegisteredTag.Barcode> = emptyList(),
-        pbkdf2Iterations: Int = BarcodeTagHasher.DEFAULT_ITERATIONS,
+        pbkdf2Iterations: Int? = null,
     ): BarcodeTagValidationResult {
         val trimmed = rawPayload.trim()
-        if (trimmed.isEmpty() || trimmed.any { it.code < 0x20 || it.code == 0x7F }) {
+        if (trimmed.isEmpty()) {
+            return BarcodeTagValidationResult.Rejected(BarcodeTagRejectionReason.EMPTY_OR_CONTROL_CHARS)
+        }
+
+        // Run NFKC + format-char-stripped + whitespace-collapsed reserved checks on `trimmed` BEFORE
+        // character/length filtering so leading spaces, BOM (U+FEFF), zero-width chars (U+200B), fullwidth
+        // lookalikes, or embedded newlines around `drytoast:` / provisioning / console / backup payloads
+        // always surface the reserved error.
+        val reservedProbe = normalizeForReservedCheck(trimmed)
+        if (reservedProbe.startsWith(DRY_TOAST_SCHEME_PREFIX)) {
+            return BarcodeTagValidationResult.Rejected(BarcodeTagRejectionReason.RESERVED_DRY_TOAST_URI)
+        }
+        if (reservedProbe.contains(CONSOLE_URL_FRAGMENT)) {
+            return BarcodeTagValidationResult.Rejected(BarcodeTagRejectionReason.RESERVED_CONSOLE_URL)
+        }
+        if (reservedProbe.startsWith("{") &&
+            (reservedProbe.contains(PROVISIONING_EXTRA_KEY) || reservedProbe.contains(DRY_TOAST_PACKAGE_FRAGMENT))
+        ) {
+            return BarcodeTagValidationResult.Rejected(BarcodeTagRejectionReason.RESERVED_PROVISIONING_PAYLOAD)
+        }
+        if (reservedProbe.startsWith("{") && reservedProbe.contains(ConfigBackupCodec.FORMAT_ID.lowercase())) {
+            return BarcodeTagValidationResult.Rejected(BarcodeTagRejectionReason.RESERVED_BACKUP_JSON)
+        }
+
+        if (hasDisallowedCodePoints(rawPayload)) {
             return BarcodeTagValidationResult.Rejected(BarcodeTagRejectionReason.EMPTY_OR_CONTROL_CHARS)
         }
         if (trimmed.length < MIN_PAYLOAD_LENGTH) {
@@ -88,22 +113,6 @@ object BarcodeTagValidator {
         }
         if (trimmed.length > MAX_PAYLOAD_LENGTH) {
             return BarcodeTagValidationResult.Rejected(BarcodeTagRejectionReason.TOO_LONG)
-        }
-
-        val lower = trimmed.lowercase()
-        if (lower.startsWith(DRY_TOAST_SCHEME_PREFIX)) {
-            return BarcodeTagValidationResult.Rejected(BarcodeTagRejectionReason.RESERVED_DRY_TOAST_URI)
-        }
-        if (lower.contains(CONSOLE_URL_FRAGMENT)) {
-            return BarcodeTagValidationResult.Rejected(BarcodeTagRejectionReason.RESERVED_CONSOLE_URL)
-        }
-        if (lower.startsWith("{") &&
-            (lower.contains(PROVISIONING_EXTRA_KEY) || lower.contains(DRY_TOAST_PACKAGE_FRAGMENT))
-        ) {
-            return BarcodeTagValidationResult.Rejected(BarcodeTagRejectionReason.RESERVED_PROVISIONING_PAYLOAD)
-        }
-        if (lower.startsWith("{") && lower.contains(ConfigBackupCodec.FORMAT_ID.lowercase())) {
-            return BarcodeTagValidationResult.Rejected(BarcodeTagRejectionReason.RESERVED_BACKUP_JSON)
         }
 
         if (reservedBreakGlassBarcode != null &&
@@ -133,5 +142,63 @@ object BarcodeTagValidator {
             canonicalPayload = BarcodeTagHasher.canonicalize(trimmed, symbology),
             symbology = symbology,
         )
+    }
+
+    private const val GS1_GROUP_SEPARATOR = 0x1D
+
+    private fun isAllowedControlCodePoint(cp: Int): Boolean =
+        cp == '\t'.code || cp == '\n'.code || cp == '\r'.code || cp == GS1_GROUP_SEPARATOR
+
+    private fun hasDisallowedCodePoints(value: String): Boolean {
+        var idx = 0
+        while (idx < value.length) {
+            val ch = value[idx]
+            if (ch.isHighSurrogate()) {
+                if (idx + 1 >= value.length || !value[idx + 1].isLowSurrogate()) {
+                    return true
+                }
+            } else if (ch.isLowSurrogate()) {
+                return true
+            }
+            val cp = value.codePointAt(idx)
+            if (!isAllowedControlCodePoint(cp)) {
+                val category = Character.getType(cp)
+                if (cp < 0x20 ||
+                    cp in 0x7F..0x9F ||
+                    category == Character.CONTROL.toInt() ||
+                    category == Character.FORMAT.toInt() ||
+                    category == Character.SURROGATE.toInt()
+                ) {
+                    return true
+                }
+            }
+            idx += Character.charCount(cp)
+        }
+        return false
+    }
+
+    private const val MAX_RESERVED_PROBE_CHARS = 4_096
+
+    private fun normalizeForReservedCheck(rawPayload: String): String {
+        val bounded = if (rawPayload.length > MAX_RESERVED_PROBE_CHARS) {
+            rawPayload.substring(0, MAX_RESERVED_PROBE_CHARS)
+        } else {
+            rawPayload
+        }
+        val nfkc = Normalizer.normalize(bounded, Normalizer.Form.NFKC)
+        val sb = StringBuilder(nfkc.length)
+        var idx = 0
+        while (idx < nfkc.length) {
+            val cp = nfkc.codePointAt(idx)
+            val category = Character.getType(cp)
+            if (category != Character.FORMAT.toInt() &&
+                category != Character.CONTROL.toInt() &&
+                !Character.isWhitespace(cp)
+            ) {
+                sb.appendCodePoint(Character.toLowerCase(cp))
+            }
+            idx += Character.charCount(cp)
+        }
+        return sb.toString()
     }
 }

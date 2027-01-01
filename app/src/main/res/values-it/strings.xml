@@ -741,7 +741,8 @@
     <string name="barcode_scanner_permission_title">Autorizzazione fotocamera necessaria</string>
     <string name="barcode_scanner_permission_body">I fotogrammi vengono verificati solo localmente in memoria e non vengono mai salvati o inviati.</string>
     <string name="barcode_scanner_permission_action">Concedi fotocamera</string>
-    <string name="barcode_scanner_camera_disabled_notice">La fotocamera è disattivata nelle impostazioni rapide. Riattivala per scansionare.</string>
+    <string name="barcode_scanner_camera_disabled_notice">La fotocamera è disattivata nelle Impostazioni rapide o bloccata dai criteri del dispositivo.</string>
+    <string name="barcode_scanner_camera_unavailable_notice">La fotocamera è attualmente in uso da un’altra app o temporaneamente non disponibile.</string>
     <string name="barcode_scanner_no_camera_notice">Nessuna fotocamera rilevata su questo dispositivo.</string>
     <string name="barcode_scanner_unrecognized_notice">Tag non riconosciuto — scansiona un tag registrato</string>
     <string name="barcode_scanner_companion_unmet_notice">La condizione di orario o posizione associata non è attiva</string>

@@ -1,5 +1,6 @@
 package com.garan.drytoast.core.settings
 
+import com.garan.drytoast.core.cascading.AutoLockCycleEvaluator
 import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.CustomProfile
@@ -7,6 +8,8 @@ import com.garan.drytoast.core.model.DryToastSettings
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.NfcDailyUsage
 import com.garan.drytoast.core.model.NfcLatchState
+import com.garan.drytoast.core.model.NfcTriggerMode
+import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.RatingPromptState
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.SavedUrlList
@@ -71,7 +74,11 @@ object SettingsStateReducer {
             runtimeGeneralSource = raw.general,
         )
         val recordedBoot = state.stagedAtBootCount
-        if (recordedBoot != null && currentBootCount != null && currentBootCount > recordedBoot) {
+        if (recordedBoot != null &&
+            currentBootCount != null &&
+            currentBootCount > recordedBoot &&
+            !raw.hasActiveLatchSettingsLock(nowEpochMillis)
+        ) {
             return applyLiveSnapshotToSettings(raw, syncedShadow, now, nowEpochMillis)
         }
         return if (raw.hasSameConfigurationAs(syncedShadow)) {
@@ -471,6 +478,9 @@ object SettingsStateReducer {
             val cleaned = if (state.stagedAtBootCount != null) state.copy(stagedAtBootCount = null) else state
             return cleaned to false
         }
+        if (state.settings.hasActiveLatchSettingsLock(nowEpochMillis)) {
+            return state to false
+        }
         val normalizedShadow = SettingsNormalizer.normalizeStagedSnapshot(
             snapshot = shadow,
             runtimeGeneralSource = state.settings.general,
@@ -481,10 +491,20 @@ object SettingsStateReducer {
         ) to true
     }
 
-    fun setSettingsLocked(state: PersistedSettingsState, locked: Boolean): PersistedSettingsState {
+    fun setSettingsLocked(
+        state: PersistedSettingsState,
+        locked: Boolean,
+        currentBootCount: Int? = null,
+        now: LocalDayTime? = null,
+        nowEpochMillis: Long = 0L,
+    ): PersistedSettingsState {
         val updatedSettings = SettingsAutoLockSupport.applySetSettingsLocked(state.settings, locked)
-        if (updatedSettings == state.settings) return state
-        return state.copy(settings = updatedSettings)
+        val nextState = if (updatedSettings == state.settings) state else state.copy(settings = updatedSettings)
+        return if (!locked) {
+            promoteIfBootCountAdvanced(nextState, currentBootCount, now, nowEpochMillis)
+        } else {
+            nextState
+        }
     }
 
     fun updateDpcSuspendedPackages(state: PersistedSettingsState, packages: Set<String>): PersistedSettingsState {
@@ -518,15 +538,43 @@ object SettingsStateReducer {
         latches: Map<String, NfcLatchState>,
         dailyUsage: Map<String, NfcDailyUsage>?,
         autoLockHandledCycles: Map<String, String>? = null,
+        now: LocalDayTime? = null,
+        nowEpochMillis: Long = 0L,
     ): PersistedSettingsState {
-        val normalizedLatches = SettingsNormalizer.normalizeNfcLatches(latches)
+        val rawNormalizedLatches = SettingsNormalizer.normalizeNfcLatches(latches)
+        val normalizedLatches = if (rawNormalizedLatches.isEmpty() || state.settings.nfcLatches.isEmpty()) {
+            rawNormalizedLatches
+        } else {
+            LinkedHashMap<String, NfcLatchState>(rawNormalizedLatches.size).apply {
+                for ((triggerId, incoming) in rawNormalizedLatches) {
+                    val stored = state.settings.nfcLatches[triggerId]
+                    val merged = if (stored != null &&
+                        stored.settingsLockCleared &&
+                        !incoming.settingsLockCleared &&
+                        incoming.autoLockCycleKey == stored.autoLockCycleKey &&
+                        incoming.latchedAtEpochMillis <= stored.latchedAtEpochMillis
+                    ) {
+                        incoming.copy(settingsLockCleared = true)
+                    } else {
+                        incoming
+                    }
+                    put(triggerId, merged)
+                }
+            }
+        }
         val normalizedUsage = if (dailyUsage != null) {
             SettingsNormalizer.normalizeNfcDailyUsage(dailyUsage)
         } else {
             state.settings.nfcDailyUsage
         }
         val normalizedCycles = if (autoLockHandledCycles != null) {
-            SettingsNormalizer.normalizeNfcAutoLockHandledCycles(autoLockHandledCycles)
+            mergeAutoLockHandledCyclesAtomically(
+                currentSettings = state.settings,
+                incomingCycles = SettingsNormalizer.normalizeNfcAutoLockHandledCycles(autoLockHandledCycles),
+                mergedLatches = normalizedLatches,
+                now = now,
+                nowEpochMillis = nowEpochMillis,
+            )
         } else {
             state.settings.nfcAutoLockHandledCycles
         }
@@ -543,6 +591,69 @@ object SettingsStateReducer {
                 nfcAutoLockHandledCycles = normalizedCycles,
             ),
         )
+    }
+
+    private fun mergeAutoLockHandledCyclesAtomically(
+        currentSettings: DryToastSettings,
+        incomingCycles: Map<String, String>,
+        mergedLatches: Map<String, NfcLatchState>,
+        now: LocalDayTime?,
+        nowEpochMillis: Long,
+    ): Map<String, String> {
+        val activeAutoLockById = LinkedHashMap<String, com.garan.drytoast.core.model.NfcTrigger>()
+        for (saved in currentSettings.savedTriggers) {
+            val nfc = (saved.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
+            if (nfc.mode == NfcTriggerMode.AUTO_LOCK) {
+                activeAutoLockById[saved.id] = nfc
+            }
+        }
+        currentSettings.stagedShadow?.savedTriggers?.forEach { saved ->
+            val nfc = (saved.trigger as? ProfileTrigger.Nfc)?.nfc
+            if (nfc != null && nfc.mode == NfcTriggerMode.AUTO_LOCK) {
+                activeAutoLockById[saved.id] = nfc
+            }
+        }
+        if (activeAutoLockById.isEmpty()) return emptyMap()
+
+        val merged = LinkedHashMap<String, String>()
+        for ((triggerId, incomingKey) in incomingCycles) {
+            if (triggerId in activeAutoLockById) {
+                merged[triggerId] = incomingKey
+            }
+        }
+        if (currentSettings.nfcAutoLockHandledCycles.isEmpty()) return merged
+
+        val prunedStored = if (now != null) {
+            AutoLockCycleEvaluator.pruneFutureHandledCycles(currentSettings.nfcAutoLockHandledCycles, now)
+        } else {
+            currentSettings.nfcAutoLockHandledCycles
+        }
+        for ((triggerId, storedKey) in prunedStored) {
+            val nfc = activeAutoLockById[triggerId] ?: continue
+            val priorLatch = currentSettings.nfcLatches[triggerId]
+            val priorLatchExpiredAtNow = nowEpochMillis <= 0L || priorLatch?.reconcileWith(nfc, nowEpochMillis) == null
+            val wasTimeoutExpiringLatchedCycle = priorLatch != null &&
+                priorLatchExpiredAtNow &&
+                priorLatch.autoLockCycleKey == storedKey &&
+                triggerId !in mergedLatches &&
+                triggerId !in merged
+            if (wasTimeoutExpiringLatchedCycle) continue
+
+            val incomingKey = merged[triggerId]
+            val expectedTimeSuffix = "T${nfc.autoLockTime.formatted()}"
+            val storedMatchesCurrentSchedule = storedKey.endsWith(expectedTimeSuffix)
+            val incomingMatchesCurrentSchedule = incomingKey?.endsWith(expectedTimeSuffix) == true
+            val preferStored = when {
+                incomingKey == null -> true
+                storedMatchesCurrentSchedule && !incomingMatchesCurrentSchedule -> true
+                !storedMatchesCurrentSchedule && incomingMatchesCurrentSchedule -> false
+                else -> storedKey > incomingKey
+            }
+            if (preferStored) {
+                merged[triggerId] = storedKey
+            }
+        }
+        return merged
     }
 
     fun updateBreakGlassUntil(state: PersistedSettingsState, untilEpochMillis: Long?): PersistedSettingsState {
@@ -581,6 +692,7 @@ object SettingsStateReducer {
         nowEpochMillis: Long = 0L,
     ): PersistedSettingsState {
         val shadow = state.settings.stagedShadow ?: return state
+        if (state.settings.hasActiveLatchSettingsLock(nowEpochMillis)) return state
         val recordedBoot = state.stagedAtBootCount
         if (recordedBoot != null && currentBootCount != null && currentBootCount > recordedBoot) {
             val normalizedShadow = SettingsNormalizer.normalizeStagedSnapshot(

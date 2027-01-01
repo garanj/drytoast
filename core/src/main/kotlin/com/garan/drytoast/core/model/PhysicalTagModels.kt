@@ -61,11 +61,16 @@ sealed interface RegisteredTag {
         val verifierHashBase64: String,
         val maskedTail: String,
         override val label: String = "",
+        val kdfIterations: Int = BarcodeTagHasher.DEFAULT_ITERATIONS,
     ) : RegisteredTag {
         init {
             require(id.isNotBlank()) { "Barcode tag ID must not be blank" }
             require(saltBase64.isNotBlank()) { "Barcode tag saltBase64 must not be blank" }
             require(verifierHashBase64.isNotBlank()) { "Barcode tag verifierHashBase64 must not be blank" }
+            require(kdfIterations in BarcodeTagHasher.MIN_ITERATIONS..BarcodeTagHasher.MAX_ITERATIONS) {
+                "Barcode tag kdfIterations must be in " +
+                    "${BarcodeTagHasher.MIN_ITERATIONS}..${BarcodeTagHasher.MAX_ITERATIONS}, was $kdfIterations"
+            }
         }
 
         override val tagId: String
@@ -109,12 +114,15 @@ data class CanonicalBarcodePayload(val family: String, val payload: String) {
 
 /**
  * Pure-JVM salted `PBKDF2WithHmacSHA256` verifier and GTIN-13 canonicalizer for
- * [RegisteredTag.Barcode]. Unencrypted config backups store only the salt, verifier hash, and
- * length-scaled [RegisteredTag.Barcode.maskedTail] — never raw barcode digits.
+ * [RegisteredTag.Barcode]. Unencrypted config backups store the per-tag random salt, verifier hash,
+ * iteration count, and length-scaled [RegisteredTag.Barcode.maskedTail] (which omits all trailing
+ * characters for short `<= 8`-character codes such as `EAN-8` and `UPC-E`).
  */
 object BarcodeTagHasher {
     const val KDF_ALGORITHM = "PBKDF2WithHmacSHA256"
     const val DEFAULT_ITERATIONS = 10_000
+    const val MIN_ITERATIONS = 1_000
+    const val MAX_ITERATIONS = 100_000
     const val SALT_LENGTH_BYTES = 16
     const val HASH_LENGTH_BITS = 256
 
@@ -151,21 +159,26 @@ object BarcodeTagHasher {
 
     /**
      * Computes a length-scaled masked display suffix for a barcode payload:
-     * - `<= 8` chars (`EAN-8`, `UPC-E`, short codes): max `2` trailing chars (`••56`)
-     * - `9..11` chars: max `3` trailing chars (`•••456`)
-     * - `>= 12` chars (`EAN-13`, `UPC-A`, `QR_CODE`, `CODE_128`): max `4` trailing chars (`••••0016`)
+     * - `<= 8` chars (`EAN-8`, `UPC-E`, short codes): `0` trailing chars (`••••`) so short numeric
+     *   retail codes do not leak digit suffixes in plaintext backups
+     * - `9..11` chars: max `2` trailing printable chars (`••••56`)
+     * - `>= 12` chars (`EAN-13`, `UPC-A`, `QR_CODE`, `CODE_128`): max `4` trailing printable chars (`••••0016`)
      */
     fun computeMaskedTail(rawPayload: String, symbology: BarcodeSymbology): String {
-        val trimmed = rawPayload.trim()
-        if (trimmed.isEmpty()) return ""
-        val tailChars = when {
-            symbology == BarcodeSymbology.EAN_8 || symbology == BarcodeSymbology.UPC_E || trimmed.length <= 8 -> 2
-            trimmed.length < 12 -> 3
-            else -> 4
-        }.coerceAtMost(trimmed.length)
-        val suffix = trimmed.takeLast(tailChars)
-        val dots = "•".repeat(tailChars.coerceAtLeast(2))
-        return "$dots$suffix"
+        val codePoints = rawPayload.trim()
+            .codePoints()
+            .filter { cp -> cp >= 0x20 && cp != 0x7F && !Character.isWhitespace(cp) }
+            .toArray()
+        if (codePoints.isEmpty()) return ""
+        if (symbology == BarcodeSymbology.EAN_8 || symbology == BarcodeSymbology.UPC_E || codePoints.size <= 8) {
+            return "••••"
+        }
+        val tailCount = if (codePoints.size < 12) 2 else 4
+        val sb = StringBuilder(4 + tailCount * 2).append("••••")
+        for (i in (codePoints.size - tailCount) until codePoints.size) {
+            sb.appendCodePoint(codePoints[i])
+        }
+        return sb.toString()
     }
 
     /**
@@ -179,9 +192,10 @@ object BarcodeTagHasher {
         saltBytes: ByteArray? = null,
         iterations: Int = DEFAULT_ITERATIONS,
     ): RegisteredTag.Barcode {
+        val effectiveIterations = iterations.coerceIn(MIN_ITERATIONS, MAX_ITERATIONS)
         val canonical = canonicalize(rawPayload, symbology)
         val salt = saltBytes?.copyOf() ?: ByteArray(SALT_LENGTH_BYTES).also { secureRandom.nextBytes(it) }
-        val hash = deriveVerifierBytes(canonical.toHashInput(), salt, iterations)
+        val hash = deriveVerifierBytes(canonical.toHashInput(), salt, effectiveIterations)
         val encoder = Base64.getEncoder()
         return RegisteredTag.Barcode(
             id = id.trim(),
@@ -190,22 +204,21 @@ object BarcodeTagHasher {
             verifierHashBase64 = encoder.encodeToString(hash),
             maskedTail = computeMaskedTail(rawPayload, symbology),
             label = label.trim(),
+            kdfIterations = effectiveIterations,
         )
     }
 
     /**
-     * Constant-time verification of [scanned] against [registered].
+     * Constant-time verification of [scanned] against [registered], defaulting to
+     * [RegisteredTag.Barcode.kdfIterations] so future KDF parameter upgrades never break stored tags.
      */
-    fun matches(
-        registered: RegisteredTag.Barcode,
-        scanned: ScannedTag.Barcode,
-        iterations: Int = DEFAULT_ITERATIONS,
-    ): Boolean = matchesRawPayload(
-        registered = registered,
-        rawPayload = scanned.rawPayload,
-        symbology = scanned.symbology,
-        iterations = iterations,
-    )
+    fun matches(registered: RegisteredTag.Barcode, scanned: ScannedTag.Barcode, iterations: Int? = null): Boolean =
+        matchesRawPayload(
+            registered = registered,
+            rawPayload = scanned.rawPayload,
+            symbology = scanned.symbology,
+            iterations = iterations,
+        )
 
     /**
      * Constant-time verification of [rawPayload] + [symbology] against [registered].
@@ -214,13 +227,15 @@ object BarcodeTagHasher {
         registered: RegisteredTag.Barcode,
         rawPayload: String,
         symbology: BarcodeSymbology,
-        iterations: Int = DEFAULT_ITERATIONS,
+        iterations: Int? = null,
     ): Boolean {
         val salt = decodeBase64(registered.saltBase64) ?: return false
         val expectedHash = decodeBase64(registered.verifierHashBase64) ?: return false
         if (salt.isEmpty() || expectedHash.isEmpty()) return false
+        val effectiveIterations = (iterations ?: registered.kdfIterations)
+            .coerceIn(MIN_ITERATIONS, MAX_ITERATIONS)
         val canonical = canonicalize(rawPayload, symbology)
-        val candidateHash = deriveVerifierBytes(canonical.toHashInput(), salt, iterations)
+        val candidateHash = deriveVerifierBytes(canonical.toHashInput(), salt, effectiveIterations)
         return try {
             MessageDigest.isEqual(expectedHash, candidateHash)
         } finally {

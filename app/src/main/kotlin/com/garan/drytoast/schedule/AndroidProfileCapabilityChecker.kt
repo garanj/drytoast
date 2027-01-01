@@ -2,6 +2,7 @@ package com.garan.drytoast.schedule
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
@@ -89,6 +90,7 @@ class AndroidProfileCapabilityChecker(
             } else {
                 runCatching {
                     hasAnyCameraHardware(context) &&
+                        !isCameraDisabledByDevicePolicy(context) &&
                         ContextCompat.checkSelfPermission(
                             context,
                             Manifest.permission.CAMERA,
@@ -104,6 +106,11 @@ class AndroidProfileCapabilityChecker(
             pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) ||
                 pm.hasSystemFeature(PackageManager.FEATURE_CAMERA) ||
                 pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT)
+        }.getOrDefault(false)
+
+        fun isCameraDisabledByDevicePolicy(context: Context): Boolean = runCatching {
+            val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
+            dpm?.getCameraDisabled(null) == true
         }.getOrDefault(false)
     }
 }

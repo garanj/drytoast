@@ -741,7 +741,8 @@
     <string name="barcode_scanner_permission_title">Wymagany dostęp do aparatu</string>
     <string name="barcode_scanner_permission_body">Klatki z aparatu są analizowane wyłącznie lokalnie w pamięci i nigdy nie są zapisywane ani wysyłane.</string>
     <string name="barcode_scanner_permission_action">Przyznaj dostęp do aparatu</string>
-    <string name="barcode_scanner_camera_disabled_notice">Aparat jest wyłączony w Szybkich ustawieniach. Włącz go, aby skanować.</string>
+    <string name="barcode_scanner_camera_disabled_notice">Aparat jest wyłączony w Szybkich ustawieniach lub zablokowany przez zasady urządzenia.</string>
+    <string name="barcode_scanner_camera_unavailable_notice">Aparat jest obecnie używany przez inną aplikację lub tymczasowo niedostępny.</string>
     <string name="barcode_scanner_no_camera_notice">Nie wykryto aparatu na tym urządzeniu.</string>
     <string name="barcode_scanner_unrecognized_notice">Nierozpoznany tag — zeskanuj zarejestrowany tag</string>
     <string name="barcode_scanner_companion_unmet_notice">Powiązany warunek harmonogramu lub lokalizacji jest nieaktywny</string>

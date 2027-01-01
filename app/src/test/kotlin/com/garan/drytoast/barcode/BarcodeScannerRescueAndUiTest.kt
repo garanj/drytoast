@@ -25,8 +25,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
+import com.garan.drytoast.BarcodeScanPurpose
 import com.garan.drytoast.DryToastAppContainer
 import com.garan.drytoast.MainActivity
+import com.garan.drytoast.core.model.BarcodeScanButtonVisibility
 import com.garan.drytoast.core.model.BarcodeSymbology
 import com.garan.drytoast.core.model.BarcodeTagHasher
 import com.garan.drytoast.core.model.BarcodeTagValidator
@@ -547,6 +549,261 @@ class BarcodeScannerRescueAndUiTest {
             // Intent is marked consumed so configuration recreation never re-triggers the shortcut!
             assertThat(BarcodeScanShortcutManager.isValidScanIntent(scanIntent)).isFalse()
         }
+    }
+
+    @Test
+    fun multiFrameBurstScan_onBreakGlassAndToggleTrigger_togglesExactlyOnceWithoutUndoingItself() = runTest {
+        val standardDispatcher = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)
+        val breakGlassPayload = "https://example.org/bg-burst-card"
+        val breakGlassQr = BarcodeTagHasher.createRegisteredBarcode(
+            rawPayload = breakGlassPayload,
+            symbology = BarcodeSymbology.QR_CODE,
+            id = "bg-burst",
+            iterations = 1_000,
+        )
+        val cerealPayload = "5000168001234"
+        val cereal = BarcodeTagHasher.createRegisteredBarcode(
+            rawPayload = cerealPayload,
+            symbology = BarcodeSymbology.EAN_13,
+            label = "Cereal",
+            id = "cereal-burst",
+            iterations = 1_000,
+        )
+        val toggleTrigger = SavedTrigger(
+            id = "t-toggle",
+            name = "Toggle",
+            trigger = ProfileTrigger.Nfc(
+                NfcTrigger(
+                    barcodeTags = listOf(cereal),
+                    mode = NfcTriggerMode.TOGGLE_ON_TAP,
+                ),
+            ),
+        )
+        val profile = CustomProfile(
+            id = "p-focus",
+            name = "Focus",
+            enabled = true,
+            trigger = null,
+            activationRules = listOf(TriggerRule(listOf("t-toggle"))),
+            defaultRule = ProfileDefaultRule.GUARD_ALL,
+        )
+        val nowMillis = 1_800_000_000_000L
+        val fakeRepo = FakeSettingsRepository(
+            initialSettings = DryToastSettings(
+                general = GeneralSettings(
+                    hasCompletedOnboarding = true,
+                    breakGlassBarcodeTag = breakGlassQr,
+                    barcodeScanButtonVisibility = BarcodeScanButtonVisibility.ALWAYS,
+                ),
+                savedTriggers = listOf(toggleTrigger),
+                customProfiles = listOf(profile),
+            ),
+            nowEpochMillisProvider = { nowMillis },
+        )
+        val (searchVm, settingsVm) = buildViewModels(fakeRepo, standardDispatcher, nowMillis)
+        testScheduler.advanceUntilIdle()
+        var activeScanHandler: ((ScannedTag.Barcode) -> Unit)? = null
+
+        composeRule.setContent {
+            DryToastTheme {
+                DryToastNavHost(
+                    searchViewModel = searchVm,
+                    settingsViewModel = settingsVm,
+                    appLauncher = stubAppLauncher,
+                    locationSource = stubLocationSource,
+                    isDefaultLauncherInitial = true,
+                    hasCompletedOnboardingInitial = true,
+                    isDefaultLauncherFlow = MutableStateFlow(true),
+                    isPendingOnboardingRoleRequest = { false },
+                    nowEpochMillisProvider = { nowMillis },
+                    onProvideScannerTestHandler = { activeScanHandler = it },
+                    hostActions = MainActivityHostActions(
+                        hasCameraHardware = { true },
+                        hasNfcHardware = { true },
+                        cameraPermissionOverrideForTesting = { true },
+                        enableLiveCameraBind = { false },
+                    ),
+                )
+            }
+        }
+        testScheduler.advanceUntilIdle()
+        composeRule.waitForIdle()
+
+        // 1. Open Runtime Scanner and fire 6 consecutive Break-Glass QR frames BEFORE IO coroutine resumes!
+        composeRule.onNodeWithTag(HOME_SCAN_BUTTON_TEST_TAG).assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag(BarcodeScannerTestTags.SCREEN).assertIsDisplayed()
+        composeRule.runOnIdle {
+            repeat(6) {
+                activeScanHandler?.invoke(ScannedTag.Barcode(breakGlassPayload, BarcodeSymbology.QR_CODE))
+            }
+        }
+        composeRule.waitForIdle()
+        testScheduler.advanceUntilIdle()
+        composeRule.waitForIdle()
+
+        // Break-Glass MUST remain ACTIVE (even frame count 6 would have turned it ON then OFF without single-flight!)
+        assertThat(fakeRepo.getSettings().isBreakGlassActive(nowMillis)).isTrue()
+
+        // 2. Clear Break-Glass, open Runtime Scanner again, and fire 6 consecutive TOGGLE_ON_TAP barcode frames!
+        fakeRepo.updateBreakGlassUntil(null)
+        testScheduler.advanceUntilIdle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(HOME_SCAN_BUTTON_TEST_TAG).assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag(BarcodeScannerTestTags.SCREEN).assertIsDisplayed()
+        composeRule.runOnIdle {
+            repeat(6) {
+                activeScanHandler?.invoke(ScannedTag.Barcode(cerealPayload, BarcodeSymbology.EAN_13))
+            }
+        }
+        composeRule.waitForIdle()
+        testScheduler.advanceUntilIdle()
+        composeRule.waitForIdle()
+
+        // Toggle trigger MUST remain LATCHED ON (not toggled 6 times back to OFF!)
+        assertThat(fakeRepo.getSettings().nfcLatches).containsKey("t-toggle")
+    }
+
+    @Test
+    fun profileTagRegistration_rejectsDuplicatesAcrossTriggersAndDraft_andEvictsRegistrationScannerWhenSettingsLocks() =
+        runTest {
+            val testDispatcher = UnconfinedTestDispatcher(testScheduler)
+            val nowMillis = 1_800_000_000_000L
+            val existingPayload = "5000168001234"
+            val existingBarcode = BarcodeTagHasher.createRegisteredBarcode(
+                rawPayload = existingPayload,
+                symbology = BarcodeSymbology.EAN_13,
+                label = "Existing Fridge",
+                id = "bc-existing",
+                iterations = 1_000,
+            )
+            val savedTriggerA = SavedTrigger(
+                id = "t-existing",
+                name = "Fridge A",
+                trigger = ProfileTrigger.Nfc(NfcTrigger(barcodeTags = listOf(existingBarcode))),
+            )
+            val fakeRepo = FakeSettingsRepository(
+                initialSettings = DryToastSettings(
+                    general = GeneralSettings(hasCompletedOnboarding = true),
+                    savedTriggers = listOf(savedTriggerA),
+                ),
+                nowEpochMillisProvider = { nowMillis },
+            )
+            val (searchVm, settingsVm) = buildViewModels(fakeRepo, testDispatcher, nowMillis)
+            var activeScanHandler: ((ScannedTag.Barcode) -> Unit)? = null
+
+            composeRule.setContent {
+                DryToastTheme {
+                    DryToastNavHost(
+                        searchViewModel = searchVm,
+                        settingsViewModel = settingsVm,
+                        appLauncher = stubAppLauncher,
+                        locationSource = stubLocationSource,
+                        isDefaultLauncherInitial = true,
+                        hasCompletedOnboardingInitial = true,
+                        isDefaultLauncherFlow = MutableStateFlow(true),
+                        isPendingOnboardingRoleRequest = { false },
+                        nowEpochMillisProvider = { nowMillis },
+                        onProvideScannerTestHandler = { activeScanHandler = it },
+                        hostActions = MainActivityHostActions(
+                            hasCameraHardware = { true },
+                            hasNfcHardware = { false },
+                            cameraPermissionOverrideForTesting = { true },
+                            enableLiveCameraBind = { false },
+                        ),
+                    )
+                }
+            }
+
+            // Navigate to Add Trigger -> Tag type -> Open Barcode Scanner
+            composeRule.onNodeWithTag(HOME_SETTINGS_BUTTON_TEST_TAG).performClick()
+            composeRule.onNodeWithTag(SettingsTestTags.SETTINGS_LIST)
+                .performScrollToNode(hasTestTag(SettingsTestTags.NAV_PROFILES))
+            composeRule.onNodeWithTag(SettingsTestTags.NAV_PROFILES)
+                .performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag(ProfilesTestTags.TAB_TRIGGERS)
+                .performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag(ProfilesTestTags.ADD_TRIGGER_BUTTON)
+                .performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag(ProfilesTestTags.TRIGGER_EDITOR_TYPE_NFC)
+                .performScrollTo()
+                .performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.onNodeWithTag(ProfilesTestTags.TRIGGER_EDITOR_SCAN_BARCODE_BUTTON)
+                .performScrollTo()
+                .performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.onNodeWithTag(BarcodeScannerTestTags.SCREEN).assertIsDisplayed()
+
+            // 1. Scanning barcode already registered on savedTriggerA -> REJECTED with collision banner!
+            composeRule.runOnIdle {
+                activeScanHandler?.invoke(ScannedTag.Barcode(existingPayload, BarcodeSymbology.EAN_13))
+            }
+            composeRule.onNodeWithTag(BarcodeScannerTestTags.STATUS_BANNER).assertIsDisplayed()
+
+            // 2. Scanning distinct barcode B -> accepted into Trigger B's unsaved draft
+            val newPayload = "https://example.org/pantry-tag-b"
+            composeRule.runOnIdle {
+                activeScanHandler?.invoke(ScannedTag.Barcode(newPayload, BarcodeSymbology.QR_CODE))
+            }
+            composeRule.waitForIdle()
+
+            // 3. Re-opening scanner from the SAME unsaved draft and scanning barcode B again -> REJECTED!
+            composeRule.onNodeWithTag(ProfilesTestTags.TRIGGER_EDITOR_SCAN_BARCODE_BUTTON)
+                .performScrollTo()
+                .performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.onNodeWithTag(BarcodeScannerTestTags.SCREEN).assertIsDisplayed()
+            composeRule.runOnIdle {
+                activeScanHandler?.invoke(ScannedTag.Barcode(newPayload, BarcodeSymbology.QR_CODE))
+            }
+            composeRule.onNodeWithTag(BarcodeScannerTestTags.STATUS_BANNER).assertIsDisplayed()
+
+            // 4. Locking Settings while REGISTER_PROFILE_TAG scanner is open immediately evicts back to Home!
+            fakeRepo.setSettingsLocked(true)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag(HOME_CANVAS_TEST_TAG).assertIsDisplayed()
+        }
+
+    @Test
+    fun barcodeScannerScreen_rechecksCameraPermissionOnLifecycleResume() {
+        val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val shadowApp = org.robolectric.Shadows.shadowOf(context)
+        shadowApp.denyPermissions(android.Manifest.permission.CAMERA)
+
+        val customLifecycleOwner = object : androidx.lifecycle.LifecycleOwner {
+            val registry = androidx.lifecycle.LifecycleRegistry(this).apply {
+                currentState = androidx.lifecycle.Lifecycle.State.RESUMED
+            }
+            override val lifecycle: androidx.lifecycle.Lifecycle get() = registry
+        }
+
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.lifecycle.compose.LocalLifecycleOwner provides customLifecycleOwner,
+            ) {
+                DryToastTheme {
+                    BarcodeScannerScreen(
+                        purpose = BarcodeScanPurpose.RUNTIME,
+                        hasCameraHardware = true,
+                        onBarcodeDecoded = {},
+                        onClose = {},
+                        enableLiveCameraBind = false,
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag(BarcodeScannerTestTags.PERMISSION_CARD).assertIsDisplayed()
+
+        // Simulate user granting CAMERA in Android App Info Settings and returning (ON_PAUSE -> ON_RESUME)
+        composeRule.runOnIdle {
+            customLifecycleOwner.registry.handleLifecycleEvent(androidx.lifecycle.Lifecycle.Event.ON_PAUSE)
+            shadowApp.grantPermissions(android.Manifest.permission.CAMERA)
+            customLifecycleOwner.registry.handleLifecycleEvent(androidx.lifecycle.Lifecycle.Event.ON_RESUME)
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(BarcodeScannerTestTags.RETICLE).assertIsDisplayed()
     }
 
     private fun buildViewModels(

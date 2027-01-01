@@ -741,7 +741,8 @@
     <string name="barcode_scanner_permission_title">Cameratoestemming nodig</string>
     <string name="barcode_scanner_permission_body">Camerabeelden worden uitsluitend lokaal in het geheugen gecontroleerd en nooit opgeslagen of verzonden.</string>
     <string name="barcode_scanner_permission_action">Cameratoestemming geven</string>
-    <string name="barcode_scanner_camera_disabled_notice">Camera staat uit in Snelle instellingen. Zet aan om te scannen.</string>
+    <string name="barcode_scanner_camera_disabled_notice">De camera is uitgeschakeld in Snelle instellingen of geblokkeerd door apparaatbeleid.</string>
+    <string name="barcode_scanner_camera_unavailable_notice">De camera wordt momenteel gebruikt door een andere app of is tijdelijk niet beschikbaar.</string>
     <string name="barcode_scanner_no_camera_notice">Geen camera gedetecteerd op dit apparaat.</string>
     <string name="barcode_scanner_unrecognized_notice">Onbekende tag — scan een geregistreerde tag</string>
     <string name="barcode_scanner_companion_unmet_notice">Bijbehorende tijd- of locatievoorwaarde is niet actief</string>

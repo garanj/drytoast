@@ -346,7 +346,13 @@ class AndroidSettingsRepository(
     override suspend fun setSettingsLocked(locked: Boolean) {
         withContext(ioDispatcher) {
             editState { previous ->
-                SettingsStateReducer.setSettingsLocked(previous, locked)
+                SettingsStateReducer.setSettingsLocked(
+                    state = previous,
+                    locked = locked,
+                    currentBootCount = bootCountProvider(),
+                    now = clockSource.now(),
+                    nowEpochMillis = nowEpochMillisProvider(),
+                )
             }
         }
     }
@@ -389,7 +395,14 @@ class AndroidSettingsRepository(
     ) {
         withContext(ioDispatcher) {
             editState { previous ->
-                SettingsStateReducer.updateNfcLatches(previous, latches, dailyUsage, autoLockHandledCycles)
+                SettingsStateReducer.updateNfcLatches(
+                    state = previous,
+                    latches = latches,
+                    dailyUsage = dailyUsage,
+                    autoLockHandledCycles = autoLockHandledCycles,
+                    now = clockSource.now(),
+                    nowEpochMillis = nowEpochMillisProvider(),
+                )
             }
         }
     }

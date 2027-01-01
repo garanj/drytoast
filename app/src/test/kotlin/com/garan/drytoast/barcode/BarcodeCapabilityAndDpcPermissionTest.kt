@@ -6,6 +6,7 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
+import com.garan.drytoast.DryToastAppContainer
 import com.garan.drytoast.core.cascading.AutoLockCycleEvaluator
 import com.garan.drytoast.core.model.BarcodeSymbology
 import com.garan.drytoast.core.model.BarcodeTagHasher
@@ -233,5 +234,108 @@ class BarcodeCapabilityAndDpcPermissionTest {
         assertThat(permissionGrants.last()).isEqualTo(
             Manifest.permission.CAMERA to DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT,
         )
+    }
+
+    @Test
+    fun coldStartDpcController_resetsStalePolicyGrantedCameraWhenNoTagsRemain_andRetriesFailedSetGrant() = runTest {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val testDispatcher = UnconfinedTestDispatcher(testScheduler)
+        val fakeRepo = FakeSettingsRepository()
+        var simulatedOsGrantState = DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
+        var failNextSetGrant = false
+        val grantCalls = mutableListOf<Int>()
+
+        val bridge = object : DpcPolicyBridge {
+            override fun isDeviceOwnerApp(packageName: String): Boolean = true
+            override fun setPackagesSuspended(
+                admin: ComponentName,
+                packageNames: Array<String>,
+                suspended: Boolean,
+            ): Array<String> = emptyArray()
+            override fun setUninstallBlocked(admin: ComponentName, packageName: String, uninstallBlocked: Boolean) {}
+            override fun setUserControlDisabledPackages(admin: ComponentName, packages: List<String>) {}
+            override fun addUserRestriction(admin: ComponentName, key: String) {}
+            override fun clearUserRestriction(admin: ComponentName, key: String) {}
+            override fun addPersistentPreferredActivity(
+                admin: ComponentName,
+                filter: android.content.IntentFilter,
+                activity: ComponentName,
+            ) {}
+            override fun clearPackagePersistentPreferredActivities(admin: ComponentName, packageName: String) {}
+            override fun setBackupServiceEnabled(admin: ComponentName, enabled: Boolean) {}
+            override fun setOrganizationName(admin: ComponentName, title: CharSequence?) {}
+            override fun setShortSupportMessage(admin: ComponentName, message: CharSequence?) {}
+            override fun setDeviceOwnerLockScreenInfo(admin: ComponentName, info: CharSequence?) {}
+            override fun getPermissionGrantState(admin: ComponentName, packageName: String, permission: String): Int =
+                simulatedOsGrantState
+            override fun setPermissionGrantState(
+                admin: ComponentName,
+                packageName: String,
+                permission: String,
+                grantState: Int,
+            ): Boolean {
+                grantCalls += grantState
+                if (failNextSetGrant) {
+                    failNextSetGrant = false
+                    return false
+                }
+                simulatedOsGrantState = grantState
+                return true
+            }
+            override fun clearDeviceOwnerApp(packageName: String) {}
+        }
+
+        val coldController = AndroidAppAccessController(
+            context = app,
+            settingsRepository = fakeRepo,
+            bridge = bridge,
+            adminComponent = DryToastDeviceAdminReceiver.getComponentName(app),
+            ioDispatcher = testDispatcher,
+        )
+
+        // 1. Cold start with ZERO barcode tags in settings while OS still has GRANTED pinned from prior session ->
+        //    queries getPermissionGrantState and resets CAMERA back to DEFAULT!
+        coldController.enforceHardenedSelfProtection()
+        assertThat(grantCalls).containsExactly(DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT)
+        assertThat(simulatedOsGrantState).isEqualTo(DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT)
+
+        // 2. First setPermissionGrantState failure does NOT poison cache -> retries on next call!
+        val qr = BarcodeTagHasher.createRegisteredBarcode(
+            rawPayload = "https://example.org/fridge-qr",
+            symbology = BarcodeSymbology.QR_CODE,
+            id = "retry-qr",
+            iterations = 1_000,
+        )
+        fakeRepo.transformGeneralSettings { it.copy(breakGlassBarcodeTag = qr) }
+        failNextSetGrant = true
+        coldController.enforceHardenedSelfProtection()
+        assertThat(simulatedOsGrantState).isEqualTo(DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT)
+
+        coldController.enforceHardenedSelfProtection()
+        assertThat(simulatedOsGrantState).isEqualTo(DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+    }
+
+    @Test
+    fun devicePolicyCameraDisabled_marksCameraAccessCapabilityMissingAndBlocksAutoLockCameraEligibility() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val shadowPm = shadowOf(app.packageManager)
+        val shadowApp = shadowOf(app)
+        shadowPm.setSystemFeature(PackageManager.FEATURE_CAMERA_ANY, true)
+        shadowApp.grantPermissions(Manifest.permission.CAMERA)
+
+        val dpm = app.getSystemService(Application.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        val admin = DryToastDeviceAdminReceiver.getComponentName(app)
+        val shadowDpm = shadowOf(dpm)
+        shadowDpm.setActiveAdmin(admin)
+        shadowDpm.setDeviceOwner(admin)
+        try {
+            dpm.setCameraDisabled(admin, true)
+            val checker = AndroidProfileCapabilityChecker(context = app)
+            assertThat(AndroidProfileCapabilityChecker.isCameraDisabledByDevicePolicy(app)).isTrue()
+            assertThat(checker.isCapabilityGranted(ProfileCapability.CAMERA_ACCESS)).isFalse()
+            assertThat(DryToastAppContainer.from(app).hasUsableCameraForAutoLock()).isFalse()
+        } finally {
+            dpm.setCameraDisabled(admin, false)
+        }
     }
 }

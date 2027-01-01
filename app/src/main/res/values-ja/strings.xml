@@ -741,7 +741,8 @@
     <string name="barcode_scanner_permission_title">カメラ権限が必要です</string>
     <string name="barcode_scanner_permission_body">カメラ映像は端末内のメモリ上でのみ照合され、保存や外部送信は一切行われません。</string>
     <string name="barcode_scanner_permission_action">カメラ権限を許可</string>
-    <string name="barcode_scanner_camera_disabled_notice">クイック設定でカメラアクセスがオフになっています。オンにしてスキャンしてください。</string>
+    <string name="barcode_scanner_camera_disabled_notice">クイック設定またはデバイスポリシーによりカメラが無効になっています。</string>
+    <string name="barcode_scanner_camera_unavailable_notice">カメラが他のアプリで使用中か、一時的に利用できません。</string>
     <string name="barcode_scanner_no_camera_notice">この端末にはカメラが検出されませんでした。</string>
     <string name="barcode_scanner_unrecognized_notice">未登録のコードです — 登録済みタグをスキャンしてください</string>
     <string name="barcode_scanner_companion_unmet_notice">併用のスケジュールまたは場所条件が満たされていません</string>

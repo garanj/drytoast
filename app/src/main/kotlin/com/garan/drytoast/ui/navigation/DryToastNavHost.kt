@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,9 +35,8 @@ import com.garan.drytoast.DEEP_LINK_SETTINGS_LOCK
 import com.garan.drytoast.DryToastRoute
 import com.garan.drytoast.buildLauncherActions
 import com.garan.drytoast.core.model.HomeSetupPromptKind
-import com.garan.drytoast.core.model.LocationFix
-import com.garan.drytoast.core.model.NfcTagRegistrationResult
 import com.garan.drytoast.core.model.ProfileCapability
+import com.garan.drytoast.core.model.RegisteredTag
 import com.garan.drytoast.core.model.ScannedTag
 import com.garan.drytoast.core.port.AntiMetricsRepository
 import com.garan.drytoast.core.port.HapticEngine
@@ -51,9 +49,12 @@ import com.garan.drytoast.ui.motion.DryToastMotion
 import com.garan.drytoast.ui.onboarding.OnboardingScreen
 import com.garan.drytoast.ui.search.SearchViewModel
 import com.garan.drytoast.ui.settings.AppListFilter
+import com.garan.drytoast.ui.settings.BarcodeTagEntryListSaver
 import com.garan.drytoast.ui.settings.BarcodeTriggerEditorBridge
 import com.garan.drytoast.ui.settings.ConfigureAppsRoute
 import com.garan.drytoast.ui.settings.LocalBarcodeTriggerEditorBridge
+import com.garan.drytoast.ui.settings.PendingDraftBarcodeRegistration
+import com.garan.drytoast.ui.settings.PendingDraftBarcodeRegistrationSaver
 import com.garan.drytoast.ui.settings.ProfilesScreen
 import com.garan.drytoast.ui.settings.SETTINGS_EXPANDED_BREAKPOINT
 import com.garan.drytoast.ui.settings.SettingsDetailSection
@@ -65,38 +66,6 @@ import com.garan.drytoast.ui.settings.navigateFromSettingsMaster
 import com.garan.drytoast.ui.settings.rememberSettingsTwoPaneSceneStrategy
 import com.garan.drytoast.ui.settings.rememberSyncedExpandedSettingsState
 import kotlinx.coroutines.flow.StateFlow
-
-/**
- * Narrow Activity-hosted platform callbacks passed into [DryToastNavHost] without exposing an
- * `Activity` reference to Compose navigation entries or ViewModels (`AGENTS.md` Prime Invariant #6).
- */
-@Stable
-internal class MainActivityHostActions(
-    val onRequestDefaultLauncher: () -> Unit = {},
-    val canScheduleExactAlarms: () -> Boolean = { true },
-    val onRequestExactAlarmPermission: () -> Unit = {},
-    val onResolveBackgroundLocationCapability: () -> Unit = {},
-    val onOpenNfcSettings: () -> Boolean = { false },
-    val onRequestLocation: (((LocationFix) -> Unit)?) -> Unit = {},
-    val onOpenExternalMap: (LocationFix?) -> Unit = {},
-    val onDismissIme: () -> Unit = {},
-    val onShowSettingsLockedToast: () -> Unit = {},
-    val onApplyPureBlackWallpaper: () -> Unit = {},
-    val onApplyPureBlackWallpaperAsync: suspend () -> Boolean = { false },
-    val onSendFeedback: () -> Unit = {},
-    val onBindNfcScanListener: (((String) -> Unit)?) -> Unit = {},
-    val onBindNfcRegistrationListener: (((NfcTagRegistrationResult) -> Unit)?) -> Unit = {},
-    val onConfirmDisableHardenedMode: (onCompletePopBackStack: () -> Unit) -> Unit = { it() },
-    val onConfirmSetSettingsLocked: (locked: Boolean, onCompletePopBackStack: () -> Unit) -> Unit = { _, pop ->
-        pop()
-    },
-    val hasNfcHardware: () -> Boolean = { true },
-    val hasCameraHardware: () -> Boolean = { false },
-    val cameraPermissionOverrideForTesting: () -> Boolean? = { null },
-    val cameraDisabledByPrivacyOverrideForTesting: () -> Boolean? = { null },
-    val torchAvailableOverrideForTesting: () -> Boolean? = { null },
-    val enableLiveCameraBind: () -> Boolean = { true },
-)
 
 /**
  * Root Jetpack Navigation 3 host for Dry Toast (`NavDisplay` + `SettingsTwoPaneSceneStrategy`).
@@ -230,12 +199,13 @@ internal fun DryToastNavHost(
                 }
             }
             DEEP_LINK_SCAN_TAG -> {
-                while (backStack.size > 1) {
-                    backStack.removeLastOrNull()
+                if (searchUiState.isSettingsLocked) {
+                    while (backStack.size > 1) {
+                        backStack.removeLastOrNull()
+                    }
                 }
-                val scanRoute = DryToastRoute.BarcodeScanner(BarcodeScanPurpose.RUNTIME)
-                if (backStack.lastOrNull() != scanRoute) {
-                    backStack.add(scanRoute)
+                if (backStack.lastOrNull() !is DryToastRoute.BarcodeScanner) {
+                    backStack.add(DryToastRoute.BarcodeScanner(BarcodeScanPurpose.RUNTIME))
                 }
             }
         }
@@ -251,16 +221,24 @@ internal fun DryToastNavHost(
 
     LaunchedEffect(searchUiState.isSettingsLocked, topRoute) {
         val liveTopRoute = backStack.lastOrNull()
-        if (searchUiState.isSettingsLocked &&
-            backStack.size > 1 &&
-            liveTopRoute != DryToastRoute.DisableHardenedMode &&
-            liveTopRoute != DryToastRoute.SettingsLock &&
-            liveTopRoute !is DryToastRoute.BarcodeScanner
-        ) {
-            while (backStack.size > 1) {
-                backStack.removeLastOrNull()
+        val isAllowedLockedScanner = (liveTopRoute as? DryToastRoute.BarcodeScanner)?.let {
+            it.purpose == BarcodeScanPurpose.RUNTIME || it.purpose == BarcodeScanPurpose.KEYHOLE_LOCKED_SETTINGS
+        } == true
+        if (searchUiState.isSettingsLocked && backStack.size > 1) {
+            if (isAllowedLockedScanner && backStack.size > 2) {
+                // Strip any intermediate Settings routes beneath an active runtime/Keyhole scanner
+                while (backStack.size > 2) {
+                    backStack.removeAt(1)
+                }
+            } else if (liveTopRoute != DryToastRoute.DisableHardenedMode &&
+                liveTopRoute != DryToastRoute.SettingsLock &&
+                !isAllowedLockedScanner
+            ) {
+                while (backStack.size > 1) {
+                    backStack.removeLastOrNull()
+                }
+                hostActions.onShowSettingsLockedToast()
             }
-            hostActions.onShowSettingsLockedToast()
         }
     }
 
@@ -288,11 +266,21 @@ internal fun DryToastNavHost(
         val rawIsExpandedSettings = maxWidth >= SETTINGS_EXPANDED_BREAKPOINT
         var baseConfigureAppsFilter by rememberSaveable { mutableStateOf(AppListFilter.ALL) }
         var baseConfigureAppsExpandedAppId by rememberSaveable { mutableStateOf<String?>(null) }
+        var pendingBarcodeReg by rememberSaveable(stateSaver = PendingDraftBarcodeRegistrationSaver) {
+            mutableStateOf<PendingDraftBarcodeRegistration?>(null)
+        }
+        var draftSeedBarcodeTagIds by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+        var draftBarcodeTags by rememberSaveable(stateSaver = BarcodeTagEntryListSaver) {
+            mutableStateOf<List<RegisteredTag.Barcode>>(emptyList())
+        }
         val inSettingsHierarchy = backStack.any { it.isSettingsGraphRoute() }
         LaunchedEffect(inSettingsHierarchy) {
             if (!inSettingsHierarchy) {
                 baseConfigureAppsFilter = AppListFilter.ALL
                 baseConfigureAppsExpandedAppId = null
+                pendingBarcodeReg = null
+                draftSeedBarcodeTagIds = emptyList()
+                draftBarcodeTags = emptyList()
             }
         }
         val isExpandedSettings = rememberSyncedExpandedSettingsState(
@@ -508,6 +496,14 @@ internal fun DryToastNavHost(
                     hostActions = hostActions,
                     hapticEngine = hapticEngine,
                     nowEpochMillisProvider = nowEpochMillisProvider,
+                    draftSeedBarcodeTagIdsProvider = { draftSeedBarcodeTagIds.toSet() },
+                    draftBarcodeTagsProvider = { draftBarcodeTags },
+                    onEmitRegisteredProfileBarcode = { sessionId, createdTag ->
+                        pendingBarcodeReg = PendingDraftBarcodeRegistration(
+                            targetDraftSessionId = sessionId,
+                            tag = createdTag,
+                        )
+                    },
                     onBack = popBackIfNotRoot,
                     onProvideScannerTestHandler = onProvideScannerTestHandler,
                 )
@@ -519,8 +515,6 @@ internal fun DryToastNavHost(
                 ) {
                     val activeSettingsVm = resolveSettingsGraphViewModel()
                     val settingsUiState by activeSettingsVm.uiState.collectAsStateWithLifecycle()
-                    val pendingBarcode by activeSettingsVm.pendingRegisteredProfileBarcodeTag
-                        .collectAsStateWithLifecycle()
                     // Collect GPS & location telemetry strictly inside Profiles so location ticks
                     // never invalidate the root NavDisplay or Home/Settings destinations.
                     val currentLocation by locationSource.currentLocation.collectAsStateWithLifecycle()
@@ -530,12 +524,15 @@ internal fun DryToastNavHost(
                         LocalBarcodeTriggerEditorBridge provides BarcodeTriggerEditorBridge(
                             allowNfcHardware = hostActions.hasNfcHardware(),
                             allowCameraHardware = hasCameraHardware,
-                            pendingRegisteredBarcode = pendingBarcode,
-                            onConsumePendingRegisteredBarcode = {
-                                activeSettingsVm.consumeRegisteredProfileBarcodeTag()
-                            },
-                            onOpenBarcodeScanner = {
-                                val regRoute = DryToastRoute.BarcodeScanner(BarcodeScanPurpose.REGISTER_PROFILE_TAG)
+                            pendingRegistration = pendingBarcodeReg,
+                            onConsumePendingRegistration = { pendingBarcodeReg = null },
+                            onOpenBarcodeScanner = { sessionId, seedIds, currentDraftBarcodes ->
+                                draftSeedBarcodeTagIds = seedIds.toList()
+                                draftBarcodeTags = currentDraftBarcodes
+                                val regRoute = DryToastRoute.BarcodeScanner(
+                                    purpose = BarcodeScanPurpose.REGISTER_PROFILE_TAG,
+                                    targetDraftSessionId = sessionId,
+                                )
                                 if (backStack.lastOrNull() != regRoute) {
                                     backStack.add(regRoute)
                                 }
@@ -573,38 +570,14 @@ internal fun DryToastNavHost(
                     }
                 }
 
-                entry<DryToastRoute.ConfigureApps>(
-                    metadata = { route ->
-                        SettingsTwoPaneSceneStrategy.detailMetadata(
-                            section = SettingsDetailSection.CONFIGURE_APPS,
-                            isSubDetail = route.profileId != null,
-                        )
-                    },
-                ) { route ->
-                    val activeSettingsVm = resolveSettingsGraphViewModel()
-                    val settingsUiState by activeSettingsVm.uiState.collectAsStateWithLifecycle()
-                    ConfigureAppsRoute(
-                        profileId = route.profileId,
-                        settingsUiState = settingsUiState,
-                        settingsViewModel = activeSettingsVm,
-                        hapticEngine = hapticEngine,
-                        baseConfigureAppsFilter = baseConfigureAppsFilter,
-                        onBaseConfigureAppsFilterChange = { baseConfigureAppsFilter = it },
-                        baseConfigureAppsExpandedAppId = baseConfigureAppsExpandedAppId,
-                        onBaseConfigureAppsExpandedAppIdChange = { baseConfigureAppsExpandedAppId = it },
-                        onBack = popBackIfNotRoot,
-                        ensureLoadedOnMount = true,
-                        onNavigateToManagedApps = route.profileId?.let { targetProfileId ->
-                            {
-                                backStack.add(DryToastRoute.ManagedApps(profileId = targetProfileId))
-                            }
-                        },
-                    )
-                }
-
                 registerAppRestrictionsEntries(
                     backStack = backStack,
                     resolveSettingsGraphViewModel = { resolveSettingsGraphViewModel() },
+                    hapticEngine = hapticEngine,
+                    baseConfigureAppsFilter = baseConfigureAppsFilter,
+                    onBaseConfigureAppsFilterChange = { baseConfigureAppsFilter = it },
+                    baseConfigureAppsExpandedAppId = baseConfigureAppsExpandedAppId,
+                    onBaseConfigureAppsExpandedAppIdChange = { baseConfigureAppsExpandedAppId = it },
                     onBack = popBackIfNotRoot,
                 )
             },

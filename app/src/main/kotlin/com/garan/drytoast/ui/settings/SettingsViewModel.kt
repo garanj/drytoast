@@ -7,6 +7,10 @@ import com.garan.drytoast.core.backup.ConfigImportError
 import com.garan.drytoast.core.backup.ConfigImportResult
 import com.garan.drytoast.core.model.AppAssignment
 import com.garan.drytoast.core.model.AppRestrictionDefinition
+import com.garan.drytoast.core.model.BarcodeSymbology
+import com.garan.drytoast.core.model.BarcodeTagHasher
+import com.garan.drytoast.core.model.BarcodeTagValidationResult
+import com.garan.drytoast.core.model.BarcodeTagValidator
 import com.garan.drytoast.core.model.BaseProfileSettings
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.FrictionChoice
@@ -16,6 +20,7 @@ import com.garan.drytoast.core.model.HomeTextWeight
 import com.garan.drytoast.core.model.HomeTypeface
 import com.garan.drytoast.core.model.HomeVerticalAnchor
 import com.garan.drytoast.core.model.InstalledApp
+import com.garan.drytoast.core.model.RegisteredTag
 import com.garan.drytoast.core.model.RestrictionOverride
 import com.garan.drytoast.core.model.RestrictionValue
 import com.garan.drytoast.core.model.SavedTrigger
@@ -375,21 +380,6 @@ class SettingsViewModel(
         }
     }
 
-    private val _pendingRegisteredProfileBarcodeTag =
-        MutableStateFlow<com.garan.drytoast.core.model.RegisteredTag.Barcode?>(null)
-    val pendingRegisteredProfileBarcodeTag: StateFlow<com.garan.drytoast.core.model.RegisteredTag.Barcode?> =
-        _pendingRegisteredProfileBarcodeTag.asStateFlow()
-
-    fun emitRegisteredProfileBarcodeTag(tag: com.garan.drytoast.core.model.RegisteredTag.Barcode) {
-        _pendingRegisteredProfileBarcodeTag.value = tag
-    }
-
-    fun consumeRegisteredProfileBarcodeTag(): com.garan.drytoast.core.model.RegisteredTag.Barcode? {
-        val current = _pendingRegisteredProfileBarcodeTag.value
-        _pendingRegisteredProfileBarcodeTag.value = null
-        return current
-    }
-
     fun updateBreakGlassTagUid(uid: String?) {
         val normalized = uid?.let(com.garan.drytoast.core.model.NfcTagEntry::normalizeUid)?.takeIf {
             it.isNotBlank()
@@ -400,7 +390,11 @@ class SettingsViewModel(
     }
 
     fun updateBreakGlassBarcodeTag(barcodeTag: com.garan.drytoast.core.model.RegisteredTag.Barcode?) {
+        if (_uiState.value.isSettingsLocked) return
         viewModelScope.launch(ioDispatcher) {
+            if (settingsRepository.getSettings().isEffectivelySettingsLocked(System.currentTimeMillis())) {
+                return@launch
+            }
             settingsRepository.transformGeneralSettings {
                 it.copy(breakGlassBarcodeTag = barcodeTag)
             }
@@ -650,6 +644,33 @@ class SettingsViewModel(
         viewModelScope.launch(ioDispatcher) {
             settingsRepository.deleteUrlList(urlListId)
         }
+    }
+
+    /**
+     * Runs PBKDF2-HMAC-SHA256 barcode collision verification and new tag derivation off the Main
+     * thread on [ioDispatcher] so multi-tag collision checks never drop UI frames.
+     */
+    suspend fun validateAndCreateBarcodeTag(
+        rawPayload: String,
+        symbology: BarcodeSymbology,
+        reservedBreakGlassBarcode: RegisteredTag.Barcode? = null,
+        reservedProfileBarcodes: List<RegisteredTag.Barcode> = emptyList(),
+    ): Pair<BarcodeTagValidationResult, RegisteredTag.Barcode?> = withContext(ioDispatcher) {
+        val validation = BarcodeTagValidator.validateForRegistration(
+            rawPayload = rawPayload,
+            symbology = symbology,
+            reservedBreakGlassBarcode = reservedBreakGlassBarcode,
+            reservedProfileBarcodes = reservedProfileBarcodes,
+        )
+        val created = if (validation is BarcodeTagValidationResult.Valid) {
+            BarcodeTagHasher.createRegisteredBarcode(
+                rawPayload = rawPayload,
+                symbology = symbology,
+            )
+        } else {
+            null
+        }
+        validation to created
     }
 
     fun updateBaseAppRestriction(packageName: String, key: String, value: RestrictionValue?) {

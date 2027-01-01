@@ -83,12 +83,12 @@ class BarcodeTagValidatorTest {
             iterations = 1_000,
         )
 
-        // Same cereal box scanned as 0-prefixed EAN-13 must collide with Break-Glass UPC-A!
+        // Same cereal box scanned as 0-prefixed EAN-13 must collide with Break-Glass UPC-A,
+        // even when pbkdf2Iterations is omitted (uses breakGlassTag.kdfIterations)!
         val breakGlassCollision = BarcodeTagValidator.validateForRegistration(
             rawPayload = "0012345678905",
             symbology = BarcodeSymbology.EAN_13,
             reservedBreakGlassBarcode = breakGlassTag,
-            pbkdf2Iterations = 1_000,
         )
         assertThat(breakGlassCollision).isEqualTo(
             BarcodeTagValidationResult.Rejected(BarcodeTagRejectionReason.BREAK_GLASS_COLLISION),
@@ -98,11 +98,38 @@ class BarcodeTagValidatorTest {
             rawPayload = "0012345678905",
             symbology = BarcodeSymbology.EAN_13,
             reservedProfileBarcodes = listOf(breakGlassTag),
-            pbkdf2Iterations = 1_000,
         )
         assertThat(profileCollision).isEqualTo(
             BarcodeTagValidationResult.Rejected(BarcodeTagRejectionReason.PROFILE_TAG_COLLISION),
         )
+    }
+
+    @Test
+    fun `accepts multi-line and GS1 payloads while blocking BOM zero-width NFKC lookalikes and bidi controls`() {
+        val multilineQr = "BEGIN:VCARD\r\nFN:Kitchen Fridge\nTEL:\t0123456789\r\nEND:VCARD"
+        assertThat(BarcodeTagValidator.validateForRegistration(multilineQr, BarcodeSymbology.QR_CODE))
+            .isInstanceOf(BarcodeTagValidationResult.Valid::class.java)
+
+        val gs1Payload = "0105000168001234\u001D17271231"
+        assertThat(BarcodeTagValidator.validateForRegistration(gs1Payload, BarcodeSymbology.CODE_128))
+            .isInstanceOf(BarcodeTagValidationResult.Valid::class.java)
+
+        val spoofedReservedUris = listOf(
+            "\uFEFFdrytoast://settings/lock",
+            "drytoast\u200B://hardened/disable",
+            "drytoast\n://scan",
+            "ｄｒｙｔｏａｓｔ://settings/lock",
+            " ".repeat(5_000) + "drytoast://settings/lock",
+        )
+        for (spoofed in spoofedReservedUris) {
+            assertThat(BarcodeTagValidator.validateForRegistration(spoofed, BarcodeSymbology.QR_CODE))
+                .isEqualTo(BarcodeTagValidationResult.Rejected(BarcodeTagRejectionReason.RESERVED_DRY_TOAST_URI))
+        }
+
+        for (disallowed in listOf("safe\u202Eevil", "abc\u200Ddef", "abc\u0085def", "abc\u0000def")) {
+            assertThat(BarcodeTagValidator.validateForRegistration(disallowed, BarcodeSymbology.QR_CODE))
+                .isEqualTo(BarcodeTagValidationResult.Rejected(BarcodeTagRejectionReason.EMPTY_OR_CONTROL_CHARS))
+        }
     }
 
     @Test

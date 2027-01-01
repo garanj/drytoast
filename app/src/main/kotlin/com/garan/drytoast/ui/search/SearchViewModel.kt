@@ -706,13 +706,13 @@ class SearchViewModel(
         processScannedTag(ScannedTag.Nfc(rawUid))
     }
 
-    suspend fun processScannedTag(scannedTag: ScannedTag): TagScanRuntimeResult? {
+    suspend fun processScannedTag(scannedTag: ScannedTag): TagScanRuntimeResult? = withContext(ioDispatcher) {
         val result = coordinator.processTagScan(
             scannedTag = scannedTag,
             loadedCandidateComponents = loadedCandidateComponents(),
-        ) ?: return null
+        ) ?: return@withContext null
         applySnapshotToUi(result.snapshot)
-        return result
+        result
     }
 
     internal suspend fun reconcileForTesting(settings: DryToastSettings? = null) {

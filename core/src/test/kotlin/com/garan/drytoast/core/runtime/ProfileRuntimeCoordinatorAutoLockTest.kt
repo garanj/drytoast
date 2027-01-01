@@ -196,20 +196,81 @@ class ProfileRuntimeCoordinatorAutoLockTest {
         assertThat(lockedSnap.workingSet.activeProfiles.map { it.id }).containsExactly("home-night")
         assertThat(stateFlow.value.isEffectivelySettingsLocked(nowMillis)).isTrue()
 
-        // C. User toggles Location OFF (location becomes null) -> profile & settings lock pause while away/unknown,
-        //    WITHOUT destroying the underlying AUTO_LOCK latch!
+        // C1. User toggles Location OFF on the couch (location becomes null / unknown) ->
+        //     profile pauses fail-safe, underlying AUTO_LOCK latch is preserved, AND Settings Lock STAYS ON
+        //     so toggling Location OFF in Quick Settings can NEVER unlock Dry Toast Settings to delete the lock!
         locationFlow.value = null
         val whileLocationOff = coordinator.reconcile()!!
         assertThat(whileLocationOff.workingSet.activeProfiles).isEmpty()
-        assertThat(whileLocationOff.activeNfcLatches["nfc-fridge"]?.isEnforcingProfile).isFalse()
+        assertThat(whileLocationOff.activeNfcLatches["nfc-fridge"]?.isEnforcingProfile).isTrue()
+        assertThat(stateFlow.value.isEffectivelySettingsLocked(nowMillis)).isTrue()
+
+        // C2. User genuinely leaves Home with Location ON (confirmed fix outside 100m geofence) ->
+        //     Settings unlocks while genuinely away from Home, preserving the latch for when they return!
+        locationFlow.value = LocationFix(51.6000, -0.1000)
+        val whileGenuinelyAway = coordinator.reconcile()!!
+        assertThat(whileGenuinelyAway.workingSet.activeProfiles).isEmpty()
+        assertThat(whileGenuinelyAway.activeNfcLatches["nfc-fridge"]?.isEnforcingProfile).isFalse()
         assertThat(stateFlow.value.isEffectivelySettingsLocked(nowMillis)).isFalse()
 
-        // D. User turns Location back ON 3 seconds later at home -> Night Lock immediately snaps back ON!
+        // D. User returns Home -> Night Lock and Settings Lock immediately snap back ON!
         locationFlow.value = LocationFix(51.5, -0.1)
         val restored = coordinator.reconcile()!!
         assertThat(restored.workingSet.activeProfiles.map { it.id }).containsExactly("home-night")
         assertThat(restored.activeNfcLatches["nfc-fridge"]?.isEnforcingProfile).isTrue()
         assertThat(stateFlow.value.isEffectivelySettingsLocked(nowMillis)).isTrue()
+    }
+
+    @Test
+    fun sameTagCooldownMillis_suppressesRapidDuplicateToggleAcrossBarcodeAndBreakGlassScans() = runTest {
+        val breakGlassQr = com.garan.drytoast.core.model.BarcodeTagHasher.createRegisteredBarcode(
+            rawPayload = "https://example.org/emergency-card",
+            symbology = com.garan.drytoast.core.model.BarcodeSymbology.QR_CODE,
+            id = "bg-card",
+            iterations = 1_000,
+        )
+        val stateFlow = MutableStateFlow(
+            DryToastSettings(
+                general = com.garan.drytoast.core.model.GeneralSettings(
+                    breakGlassBarcodeTag = breakGlassQr,
+                    breakGlassDurationMinutes = 30,
+                ),
+            ),
+        )
+        var monoMs = 10_000L
+        val repo = SimpleAutoLockSettingsRepository(stateFlow)
+        val coordinator = ProfileRuntimeCoordinator(
+            settingsRepository = repo,
+            packageIndexSourceProvider = { emptyPackageIndex },
+            dialerPackageResolver = { "com.android.dialer" },
+            clockSource = { LocalDayTime(DayOfWeek.FRIDAY, TimeOfDay(22, 10), "2027-01-01") },
+            nowEpochMillisProvider = { 3_000_000_000L },
+            sameTagCooldownMillis = 1_500L,
+            monotonicMillisProvider = { monoMs },
+        )
+        val scanned = com.garan.drytoast.core.model.ScannedTag.Barcode(
+            rawPayload = "https://example.org/emergency-card",
+            symbology = com.garan.drytoast.core.model.BarcodeSymbology.QR_CODE,
+        )
+
+        // Frame 1 activates Break-Glass
+        val first = coordinator.processTagScan(scanned)!!
+        assertThat(first.wasBreakGlass).isTrue()
+        assertThat(first.breakGlassActivated).isTrue()
+        assertThat(stateFlow.value.isBreakGlassActive(3_000_000_000L)).isTrue()
+
+        // Frame 2 arriving 40ms later while barcode is still in camera view is suppressed (does NOT undo Break-Glass!)
+        monoMs += 40L
+        val duplicate = coordinator.processTagScan(scanned)
+        assertThat(duplicate).isNull()
+        assertThat(stateFlow.value.isBreakGlassActive(3_000_000_000L)).isTrue()
+
+        // Deliberate second scan 1,600ms later deactivates Break-Glass cleanly
+        monoMs += 1_600L
+        val second = coordinator.processTagScan(scanned)!!
+        assertThat(second.wasBreakGlass).isTrue()
+        assertThat(second.breakGlassActivated).isFalse()
+        assertThat(stateFlow.value.isBreakGlassActive(3_000_000_000L)).isFalse()
     }
 
     @Test
@@ -270,6 +331,10 @@ private class SimpleAutoLockSettingsRepository(private val state: MutableStateFl
     override suspend fun updateCustomProfiles(profiles: List<CustomProfile>) {}
     override suspend fun saveCustomProfile(profile: CustomProfile) {}
     override suspend fun deleteCustomProfile(profileId: String) {}
+
+    override suspend fun updateBreakGlassUntil(untilEpochMillis: Long?) {
+        state.value = state.value.copy(breakGlassUntilEpochMillis = untilEpochMillis)
+    }
 
     override suspend fun updateNfcLatches(
         latches: Map<String, NfcLatchState>,

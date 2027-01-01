@@ -231,13 +231,23 @@ internal val NfcTagEntryListSaver: Saver<List<NfcTagEntry>, Any> = listSaver(
 internal val BarcodeTagEntryListSaver: Saver<List<RegisteredTag.Barcode>, Any> = listSaver(
     save = { tags ->
         tags.flatMap {
-            listOf(it.id, it.symbology.name, it.saltBase64, it.verifierHashBase64, it.maskedTail, it.label)
+            listOf(
+                it.id,
+                it.symbology.name,
+                it.saltBase64,
+                it.verifierHashBase64,
+                it.maskedTail,
+                it.label,
+                it.kdfIterations.toString(),
+            )
         }
     },
     restore = { flat ->
-        flat.chunked(6).mapNotNull { chunk ->
-            if (chunk.size != 6) return@mapNotNull null
+        flat.chunked(7).mapNotNull { chunk ->
+            if (chunk.size != 7) return@mapNotNull null
             val symbology = runCatching { BarcodeSymbology.valueOf(chunk[1]) }.getOrNull() ?: return@mapNotNull null
+            val kdfIterations = chunk[6].toIntOrNull()
+                ?: com.garan.drytoast.core.model.BarcodeTagHasher.DEFAULT_ITERATIONS
             runCatching {
                 RegisteredTag.Barcode(
                     id = chunk[0],
@@ -246,8 +256,58 @@ internal val BarcodeTagEntryListSaver: Saver<List<RegisteredTag.Barcode>, Any> =
                     verifierHashBase64 = chunk[3],
                     maskedTail = chunk[4],
                     label = chunk[5],
+                    kdfIterations = kdfIterations,
                 )
             }.getOrNull()
+        }
+    },
+)
+
+internal data class PendingDraftBarcodeRegistration(val targetDraftSessionId: String, val tag: RegisteredTag.Barcode)
+
+internal val PendingDraftBarcodeRegistrationSaver: Saver<PendingDraftBarcodeRegistration?, Any> = listSaver(
+    save = { pending ->
+        if (pending == null) {
+            emptyList()
+        } else {
+            val t = pending.tag
+            listOf(
+                pending.targetDraftSessionId,
+                t.id,
+                t.symbology.name,
+                t.saltBase64,
+                t.verifierHashBase64,
+                t.maskedTail,
+                t.label,
+                t.kdfIterations.toString(),
+            )
+        }
+    },
+    restore = { flat ->
+        if (flat.size != 8) {
+            null
+        } else {
+            val symbology = runCatching { BarcodeSymbology.valueOf(flat[2]) }.getOrNull()
+            val kdfIterations = flat[7].toIntOrNull()
+                ?: com.garan.drytoast.core.model.BarcodeTagHasher.DEFAULT_ITERATIONS
+            if (symbology == null) {
+                null
+            } else {
+                runCatching {
+                    PendingDraftBarcodeRegistration(
+                        targetDraftSessionId = flat[0],
+                        tag = RegisteredTag.Barcode(
+                            id = flat[1],
+                            symbology = symbology,
+                            saltBase64 = flat[3],
+                            verifierHashBase64 = flat[4],
+                            maskedTail = flat[5],
+                            label = flat[6],
+                            kdfIterations = kdfIterations,
+                        ),
+                    )
+                }.getOrNull()
+            }
         }
     },
 )

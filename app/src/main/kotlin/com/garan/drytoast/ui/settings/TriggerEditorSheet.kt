@@ -195,15 +195,16 @@ fun TriggerEditorSheet(
     var barcodeTags by rememberSaveable(stateSaver = BarcodeTagEntryListSaver) {
         mutableStateOf(seedNfc?.barcodeTags ?: emptyList())
     }
+    val draftSessionId = rememberSaveable { java.util.UUID.randomUUID().toString() }
     var newlyAddedBarcodeTagId by rememberSaveable { mutableStateOf<String?>(null) }
     val barcodeBridge = LocalBarcodeTriggerEditorBridge.current
-    LaunchedEffect(barcodeBridge.pendingRegisteredBarcode) {
-        val incoming = barcodeBridge.pendingRegisteredBarcode ?: return@LaunchedEffect
-        if (barcodeTags.none { it.id == incoming.id }) {
-            barcodeTags = barcodeTags + incoming
-            newlyAddedBarcodeTagId = incoming.id
+    LaunchedEffect(barcodeBridge.pendingRegistration, draftSessionId) {
+        val incoming = barcodeBridge.pendingRegistration ?: return@LaunchedEffect
+        if (incoming.targetDraftSessionId == draftSessionId && barcodeTags.none { it.id == incoming.tag.id }) {
+            barcodeTags = barcodeTags + incoming.tag
+            newlyAddedBarcodeTagId = incoming.tag.id
         }
-        barcodeBridge.onConsumePendingRegisteredBarcode()
+        barcodeBridge.onConsumePendingRegistration()
     }
     var lastNfcRegistrationResult by remember { mutableStateOf<NfcTagRegistrationResult?>(null) }
     var nfcBreakGlassCollisionUid by rememberSaveable { mutableStateOf<String?>(null) }
@@ -463,7 +464,11 @@ fun TriggerEditorSheet(
                         allowCameraHardware = barcodeBridge.allowCameraHardware,
                         onOpenBarcodeScanner = {
                             dismissSheetIme()
-                            barcodeBridge.onOpenBarcodeScanner()
+                            barcodeBridge.onOpenBarcodeScanner(
+                                draftSessionId,
+                                seedNfc?.barcodeTags.orEmpty().mapTo(HashSet()) { it.id },
+                                barcodeTags,
+                            )
                         },
                         barcodeTags = barcodeTags,
                         newlyAddedBarcodeTagId = newlyAddedBarcodeTagId,
