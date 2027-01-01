@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Foqos for Android: How Dry Toast Compares (Free, Open-Source NFC Blocker) | Dry Toast</title>
+  <meta name="description" content="Foqos is iOS-only because it is built on Apple's Screen Time API. Here is how Dry Toast brings the same free, open-source, $0.50 NFC sticker workflow and OS-level app blocking to Android.">
+  <link rel="canonical" href="https://drytoast.app/guides/foqos-for-android">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Dry Toast">
+  <meta property="og:title" content="Foqos for Android: How Dry Toast Compares (Free, Open-Source NFC Blocker)">
+  <meta property="og:description" content="Foqos is iOS-only because it relies on Apple's Screen Time API. Here is how Dry Toast brings the same free, open-source, $0.50 NFC sticker workflow and OS-level app blocking to Android.">
+  <meta property="og:url" content="https://drytoast.app/guides/foqos-for-android">
+  <meta property="og:image" content="https://drytoast.app/images/demo-poster.jpg">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="720">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Foqos for Android: How Dry Toast Compares (Free, Open-Source NFC Blocker)">
+  <meta name="twitter:description" content="Foqos is iOS-only because it relies on Apple's Screen Time API. Here is how Dry Toast brings the same free, open-source, $0.50 NFC sticker workflow and OS-level app blocking to Android.">
+  <meta name="twitter:image" content="https://drytoast.app/images/demo-poster.jpg">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .diagram-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.35rem 1.15rem;
+      margin: 1.75rem 0 2rem;
+    }
+    .diagram-card svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .diagram-caption {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 0.9rem;
+      text-align: center;
+    }
+    .two-col-notes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin: 1.5rem 0 2rem;
+    }
+    .note-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.2rem;
+    }
+    .note-box h3 {
+      margin: 0 0 0.65rem;
+      font-size: 1rem;
+      color: var(--text);
+    }
+    .note-box ul {
+      margin: 0;
+      padding-left: 1.15rem;
+      font-size: 0.95rem;
+    }
+    .note-box li {
+      margin-bottom: 0.5rem;
+    }
+    @media (max-width: 640px) {
+      .two-col-notes {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "Foqos for Android: How Dry Toast Compares (Free, Open-Source NFC Blocker)",
+    "description": "Foqos is iOS-only because it relies on Apple's Screen Time API. Here is how Dry Toast brings the same free, open-source, $0.50 NFC sticker workflow and OS-level app blocking to Android.",
+    "datePublished": "2027-01-01",
+    "dateModified": "2027-01-01",
+    "mainEntityOfPage": "https://drytoast.app/guides/foqos-for-android",
+    "image": "https://drytoast.app/images/demo-poster.jpg",
+    "publisher": {
+      "@type": "Organization",
+      "name": "Dry Toast",
+      "url": "https://drytoast.app/"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Is Foqos available on Android?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Foqos is built specifically for iOS using Swift and Apple's FamilyControls and Screen Time APIs, which do not exist on Android. There is no official Android build from the Foqos project."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does Dry Toast compare to Foqos for Android users?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Dry Toast (com.garan.drytoast) shares the same core philosophy as Foqos: 100% free, permissive open-source (Apache-2.0), local-only with no account or subscription, and compatible with generic $0.50 NTAG213, NTAG215, or NTAG216 NFC stickers. Where Foqos runs alongside the iOS home screen using Apple Screen Time, Dry Toast replaces your Android home screen with a calm plain-text launcher, adds optional per-app friction checkpoints, and offers OS-level app suspension via Android Device Owner (Hardened Mode) with zero internet permission and zero AccessibilityService."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can an iPhone running Foqos and an Android phone running Dry Toast use NFC stickers from the same pack?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Both apps work with standard writable NDEF NFC stickers and PVC cards (NTAG213, NTAG215, and NTAG216). Because each app writes its own small NDEF binding record during registration, in a mixed iPhone and Android household it works best to stick two $0.50 tags side by side at the same check-in spot (one registered to Foqos, one registered to Dry Toast)."
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header>
+    <a href="/" class="logo-link">
+      <svg class="logo-caret" viewBox="22 25 64 56" aria-hidden="true">
+        <path fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linejoin="round" d="M35,77 C33.3,77 32,75.7 32,74 L32,48 C27.5,46.8 25.5,43 26.5,38.5 C27.8,32.5 36.5,29 54,29 C71.5,29 80.2,32.5 81.5,38.5 C82.5,43 80.5,46.8 76,48 L76,74 C76,75.7 74.7,77 73,77 Z"/>
+      </svg>
+      <span>Dry Toast</span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="/why">Why</a>
+      <a href="/features">Features</a>
+      <a href="/configuration">Configuration</a>
+      <a href="/hardened">Hardened Mode</a>
+      <a href="/guides" class="active" aria-current="page">Guides</a>
+      <a href="/console">Console</a>
+      <a href="https://play.google.com/store/apps/details?id=com.garan.drytoast" class="nav-cta">Get it on Play</a>
+    </nav>
+  </header>
+
+  <main class="essay">
+    <article>
+      <p class="guide-kicker">Guide &middot; iOS to Android Comparison</p>
+      <h1>Foqos for Android: How Dry Toast Compares</h1>
+      <p>
+        On iPhone, <strong>Foqos</strong> proved something refreshing: you do not need a $59 hardware puck or a recurring subscription to put a physical switch in front of your distracting apps. A free, open-source app paired with a $0.50 NFC sticker stuck across the room works just as well, without sending your usage habits to a cloud server.
+      </p>
+      <p>
+        If you are on Android (or switching from iPhone to Android), you quickly run into a catch: <strong>Foqos is iOS-only.</strong> It is written natively in Swift around Apple's <code>FamilyControls</code> and Screen Time framework, which has no cross-platform equivalent on Android.
+      </p>
+      <p>
+        <a href="/">Dry Toast</a> (<code>com.garan.drytoast</code>) is built from the same principles for Android: 100% free, open-source (Apache-2.0), completely offline with zero internet permission, and compatible with the exact same pack of $0.50 NTAG213 or NTAG215 stickers. Because Android gives launchers and device-owner tools different capabilities than iOS, Dry Toast pairs that physical NFC ritual with a calm plain-text home screen and optional OS-level package suspension, all without touching Android's <code>AccessibilityService</code>.
+      </p>
+
+      <div class="diagram-card">
+        <svg viewBox="0 0 680 215" role="img" aria-label="Side-by-side architectural comparison of Foqos on iOS using Apple Screen Time versus Dry Toast on Android using Launcher Gatekeeping and Device Owner">
+          <g transform="translate(14, 12)">
+            <rect x="0" y="0" width="312" height="188" rx="10" fill="#101010" stroke="#2c2c2c" stroke-width="1.5"/>
+            <text x="20" y="28" fill="#9e9e9e" font-family="monospace" font-size="10.5" letter-spacing="1">FOQOS &middot; IOS</text>
+            <text x="20" y="52" fill="#ffffff" font-family="sans-serif" font-size="14" font-weight="600">Standalone Screen Time Controller</text>
+            <line x1="20" y1="66" x2="292" y2="66" stroke="#222222"/>
+            <text x="20" y="88" fill="#cfcfcf" font-family="sans-serif" font-size="12">1. Trigger: Tap generic NFC tag, scan QR, or schedule</text>
+            <text x="20" y="112" fill="#cfcfcf" font-family="sans-serif" font-size="12">2. Home screen: Keeps standard iOS icon grid</text>
+            <text x="20" y="136" fill="#cfcfcf" font-family="sans-serif" font-size="12">3. Enforcement: Apple FamilyControls / Screen Time</text>
+            <text x="20" y="164" fill="#8f8f8f" font-family="monospace" font-size="10.5">MIT Open Source &middot; Free &middot; Local-only</text>
+          </g>
+
+          <g transform="translate(354, 12)">
+            <rect x="0" y="0" width="312" height="188" rx="10" fill="#120e0b" stroke="#8a745c" stroke-width="1.5"/>
+            <text x="20" y="28" fill="#c8b39a" font-family="monospace" font-size="10.5" letter-spacing="1">DRY TOAST &middot; ANDROID</text>
+            <text x="20" y="52" fill="#ffffff" font-family="sans-serif" font-size="14" font-weight="600">Minimalist Launcher + OS Gatekeeper</text>
+            <line x1="20" y1="66" x2="292" y2="66" stroke="#2c241d"/>
+            <text x="20" y="88" fill="#e5ded6" font-family="sans-serif" font-size="12">1. Trigger: Tap generic NFC tag, schedule, or location</text>
+            <text x="20" y="112" fill="#e5ded6" font-family="sans-serif" font-size="12">2. Home screen: Text-only launcher + friction pauses</text>
+            <text x="20" y="136" fill="#e5ded6" font-family="sans-serif" font-size="12">3. Enforcement: Launcher filter + optional Device Owner</text>
+            <text x="20" y="164" fill="#c8b39a" font-family="monospace" font-size="10.5">Apache-2.0 &middot; Zero INTERNET &middot; Zero Accessibility</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">Same philosophy, native OS primitives: Apple Screen Time on iOS versus Android Launcher + DevicePolicyManager on Android.</div>
+      </div>
+
+      <h2>Dry Toast vs. Foqos at a glance</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Dimension</th>
+              <th>Foqos (iOS)</th>
+              <th>Dry Toast (Android)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Platform</td>
+              <td>iOS (iPhone)</td>
+              <td>Android 10+</td>
+            </tr>
+            <tr>
+              <td>Price &amp; license</td>
+              <td>Free, open source (MIT)</td>
+              <td>Free, open source (Apache-2.0)</td>
+            </tr>
+            <tr>
+              <td>Accounts &amp; network</td>
+              <td>No account, local on-device data</td>
+              <td>No account, zero internet permission (<code>android.permission.INTERNET</code> absent)</td>
+            </tr>
+            <tr>
+              <td>Compatible NFC tags</td>
+              <td>Any generic NDEF NFC tag ($0.50 NTAG213/215/216)</td>
+              <td>Any writable NDEF NFC tag or card ($0.50 NTAG213/215/216)</td>
+            </tr>
+            <tr>
+              <td>Profile triggers</td>
+              <td>NFC tags, QR codes, and schedules</td>
+              <td>NFC tags, time schedules, and location geofences (combinable with AND / OR logic)</td>
+            </tr>
+            <tr>
+              <td>Home screen role</td>
+              <td>Standalone utility (keeps iOS icon grid)</td>
+              <td>Replaces home screen with a plain-text OLED or Light / E-Ink launcher</td>
+            </tr>
+            <tr>
+              <td>Breaks &amp; soft friction</td>
+              <td>Timed breaks and countdown unblocks</td>
+              <td>Timed NFC sessions (with daily tap caps) plus per-app Guarded friction checkpoints</td>
+            </tr>
+            <tr>
+              <td>OS-level enforcement</td>
+              <td>Apple <code>FamilyControls</code> / Screen Time shield</td>
+              <td>Launcher filtering (Standard) or Android Device Owner <code>setPackagesSuspended</code> (<a href="/hardened">Hardened Mode</a>, zero <code>AccessibilityService</code>)</td>
+            </tr>
+            <tr>
+              <td>Web domain blocking</td>
+              <td>Safari / iOS web domains via Screen Time</td>
+              <td>Per-profile Chrome &amp; Firefox <code>URLBlocklist</code> / <code>URLAllowlist</code> via Managed App Restrictions (Hardened Mode)</td>
+            </tr>
+            <tr>
+              <td>Anti-bypass &amp; recovery</td>
+              <td>Strict mode locks &amp; emergency unblock</td>
+              <td>Reboot-to-Apply, offline second-device QR <a href="/console">Settings Lock</a>, and physical Break-Glass NFC card</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cta-group">
+        <a href="https://play.google.com/store/apps/details?id=com.garan.drytoast" class="cta-primary">Download Dry Toast on Google Play &rarr;</a>
+        <span class="cta-secondary-row">
+          <a href="https://github.com/garanj/drytoast/releases/latest" class="cta-secondary">Direct APK &amp; source on GitHub</a>
+          <span class="cta-sep" aria-hidden="true">&middot;</span>
+          <a href="obtainium://add/https://github.com/garanj/drytoast" class="cta-secondary">Add to Obtainium</a>
+        </span>
+      </div>
+
+      <h2>1. Where Dry Toast and Foqos match</h2>
+      <ul>
+        <li><strong>Cheap, unbranded NFC stickers:</strong> Both apps work with ordinary NTAG213, NTAG215, or NTAG216 stickers and PVC cards ($5 to $10 for a pack of 20). On Android, Dry Toast registers a lightweight NDEF dispatch URI (<code>drytoast://tag</code>) alongside the tag's hardware UID, so tapping the tag works from anywhere in the OS without keeping an app open and without interfering with Google Wallet contactless payments.</li>
+        <li><strong>Physical distance as the lock:</strong> Both support the two rituals that make physical blockers stick: <strong>Tap-to-Toggle</strong> (walk to the hallway sticker to lock in, walk back to unlock) and <strong>Timed Breaks</strong> (tap a kitchen sticker for a 15-minute window that relocks automatically when time runs out, with an optional daily tap limit in Dry Toast).</li>
+        <li><strong>OS-native blocking instead of screen scraping:</strong> On iOS, Foqos delegates blocking to Apple's Screen Time API so it never reads your screen. On Android, most blockers ask for <code>AccessibilityService</code> (which watches every window title and often triggers banking-app security warnings). Dry Toast refuses <code>AccessibilityService</code> completely, using launcher gatekeeping in Standard Mode and Android's native <code>DevicePolicyManager.setPackagesSuspended</code> in optional <a href="/hardened">Hardened Mode</a>.</li>
+        <li><strong>No monetization traps:</strong> Neither project sells hardware, locks strict mode behind a paywall, or collects telemetry.</li>
+      </ul>
+
+      <h2>2. Key differences to expect on Android</h2>
+      <p>
+        Because iOS and Android draw very different boundaries around third-party apps, Dry Toast is not a pixel-for-pixel clone of Foqos. Knowing the differences upfront makes it easy to decide if it fits how you use your phone:
+      </p>
+
+      <div class="two-col-notes">
+        <div class="note-box">
+          <h3>What Dry Toast adds on Android</h3>
+          <ul>
+            <li><strong>A calm home screen:</strong> Strips away glossy app icons, red badges, and feeds in favor of plain text and instant fuzzy search.</li>
+            <li><strong>A middle tier ("Guarded"):</strong> Apps you still need occasionally can sit behind a 16-second Toaster Timer, Drag-to-Match puzzle, or Typed Intention instead of an all-or-nothing block.</li>
+            <li><strong>Composable AND / OR triggers:</strong> Combine NFC tags with schedules and saved places (for example, latching a Desk profile by NFC that auto-clears when you leave the office).</li>
+            <li><strong>Zero internet permission:</strong> Dry Toast does not declare <code>INTERNET</code> in its Android manifest, so the OS itself guarantees nothing leaves your phone.</li>
+          </ul>
+        </div>
+        <div class="note-box">
+          <h3>Where Foqos differs today</h3>
+          <ul>
+            <li><strong>Stock home screen:</strong> Foqos runs as a standalone utility on iOS, leaving your existing wallpaper, widgets, and icon grid untouched; Dry Toast is your home screen launcher.</li>
+            <li><strong>QR profile triggers:</strong> Foqos lets you start or stop profiles by scanning a printed QR code as well as an NFC tag. Dry Toast currently uses NFC tags, schedules, and locations to trigger profiles (while using QR codes for second-device <a href="/console">Settings Lock</a> and Device Owner provisioning).</li>
+            <li><strong>One-step OS shield:</strong> Apple exposes Screen Time via a normal permission prompt; getting equivalent OS-level suspension on Android (<a href="/hardened">Hardened Mode</a>) is an optional one-time USB step on a computer.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h2>3. Setting up a Foqos-style workflow in Dry Toast</h2>
+      <p>
+        You can recreate the classic Foqos setup on Android in about five minutes:
+      </p>
+      <ol>
+        <li>Install <a href="https://play.google.com/store/apps/details?id=com.garan.drytoast">Dry Toast from Google Play</a> (or download the signed APK from <a href="https://github.com/garanj/drytoast/releases/latest">GitHub Releases</a>) and set it as your default home app.</li>
+        <li>Pick your 3 to 5 everyday utilities as pinned <strong>Quick Actions</strong> (such as Maps, Wallet, Camera, and Messages). Your default Phone dialer is permanently allowed automatically.</li>
+        <li>Open Dry Toast <strong>Settings &rarr; Profiles</strong> and pick one of two patterns:
+          <ul>
+            <li><strong>Tap-in Focus Profile:</strong> Leave apps normal in Base Rules, create a <em>Focus</em> profile that sets social, video, and news apps to <strong>Block</strong> (or <strong>Guard</strong>), and attach an <strong>NFC Trigger</strong> in <strong>Toggle on tap</strong> mode.</li>
+            <li><strong>Default-Calm + Timed Break Sticker:</strong> Set your time-sink apps to <strong>Block</strong> in Base Rules, create a top-priority <em>15-Min Break</em> profile that sets them to <strong>Allow</strong>, and attach an <strong>NFC Trigger</strong> in <strong>Timed session</strong> mode (for example, 15 minutes, max 2 taps per day).</li>
+          </ul>
+        </li>
+        <li>Hold any writable NTAG213, NTAG215, or NTAG216 sticker to the back of your phone to bind it, then stick it somewhere you have to stand up to reach.</li>
+        <li>Optional: once your rules feel right, enable <a href="/console">Settings Lock</a> (or Reboot-to-Apply) so you cannot casually undo them, and turn on <a href="/hardened">Hardened Mode</a> if you want Android itself to suspend blocked apps across notifications, Recent Apps, and deep links.</li>
+      </ol>
+      <p>
+        For tag buying tips (including ferrite-backed stickers for metal fridges or laptop lids), see the <a href="/guides/diy-nfc-app-blocker">DIY NFC App Blocker guide</a>. For concrete multi-trigger diagrams, see <a href="/guides/starter-setups">Four Starter Setups</a>.
+      </p>
+
+      <h2>4. Frequently asked questions</h2>
+
+      <h3>Is Foqos available on Android?</h3>
+      <p>
+        No. Foqos is built specifically for iOS using Swift and Apple's <code>FamilyControls</code> and Screen Time APIs, which do not exist on Android. There is no official Android version from the Foqos project.
+      </p>
+
+      <h3>Why doesn't Dry Toast just keep my stock Android launcher and block apps over the top?</h3>
+      <p>
+        On Android, a standalone app that tries to block launches over top of another launcher almost always has to enable an <code>AccessibilityService</code> to watch every window change and draw a blocking overlay. That permission can see inside banking apps and password managers, triggers security warnings in financial apps, and gets killed unpredictably by OEM battery savers. Being the launcher lets Dry Toast block impulse launches cleanly with zero screen-reading permissions, while optional <a href="/hardened">Hardened Mode</a> adds true OS-level suspension via Android's <code>DevicePolicyManager</code>. Read more in <a href="/guides/block-apps-without-accessibility">blocking apps without AccessibilityService</a>.
+      </p>
+
+      <h3>Can an iPhone running Foqos and an Android phone running Dry Toast share NFC stickers at home?</h3>
+      <p>
+        Both apps use the exact same pack of generic NTAG213, NTAG215, or NTAG216 stickers. Because each app writes its own small NDEF record when registering a tag, the cleanest setup in a mixed iPhone and Android household is to place two $0.50 stickers side by side at your check-in spot (or on opposite ends of a PVC card): one bound to Foqos, and one bound to Dry Toast.
+      </p>
+
+      <hr>
+
+      <p>
+        <strong>Related guides:</strong> Follow the step-by-step <a href="/guides/diy-nfc-app-blocker">DIY $0.50 NFC sticker setup guide</a>, read <a href="/guides/block-apps-without-accessibility">how Dry Toast blocks apps without AccessibilityService</a>, explore <a href="/guides/starter-setups">Four Starter Setups</a>, or weigh up <a href="/guides/dumbphone-pros-and-cons">dumbphone pros and cons versus hardening Android</a>.
+      </p>
+    </article>
+  </main>
+
+  <footer>
+    <span>Dry Toast</span>
+    <div>
+      <a href="/privacy-policy">Privacy Policy</a>
+      <a href="https://github.com/garanj/drytoast/issues" data-feedback>Feedback</a>
+      <a href="https://github.com/garanj/drytoast">GitHub</a>
+    </div>
+  </footer>
+  <script src="/feedback.js" defer></script>
+</body>
+</html>

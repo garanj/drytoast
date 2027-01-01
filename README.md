@@ -44,6 +44,7 @@ Dry Toast (`com.garan.drytoast`) is a free, open-source, text-only Android launc
 ## Guides
 
 - [DIY NFC App Blocker: Using a $0.50 Sticker on Android](https://drytoast.app/guides/diy-nfc-app-blocker)
+- [Foqos for Android: How Dry Toast Compares](https://drytoast.app/guides/foqos-for-android)
 - [How to Block Distracting Android Apps Without AccessibilityService](https://drytoast.app/guides/block-apps-without-accessibility)
 - [Dumbphone Pros and Cons vs. Hardening Android](https://drytoast.app/guides/dumbphone-pros-and-cons)
 - [Four Starter Setups for Dry Toast](https://drytoast.app/guides/starter-setups)
