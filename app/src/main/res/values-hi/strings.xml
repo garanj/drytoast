@@ -769,4 +769,5 @@
     <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">%1$s (%2$s) पर चालू होता है। पंजीकृत टैग स्कैन करने तक चालू रहता है।</string>
     <string name="trigger_nfc_auto_lock_end_time">बंद होने का समय</string>
     <string name="trigger_nfc_scheduled_same_time_error">चालू और बंद होने का समय समान नहीं हो सकता — केवल टैग के लिए ऑटो-ऑफ़ बंद करें</string>
+    <string name="action_verify_with_console_code">कंसोल कोड से सत्यापित करें</string>
 </resources>

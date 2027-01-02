@@ -18,14 +18,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -70,10 +68,6 @@ import com.garan.drytoast.core.model.ScannedTag
 import com.garan.drytoast.schedule.AndroidProfileCapabilityChecker
 import com.garan.drytoast.ui.settings.DryToastIcons
 import com.garan.drytoast.ui.util.ImeUtils.findActivity
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 /**
  * Summary displayed in the Keyhole Scanner header when Settings is locked by an active tag latch.
@@ -99,6 +93,8 @@ object BarcodeScannerTestTags {
     const val CAMERA_DISABLED_CARD = "barcode_scanner_camera_disabled_card"
     const val CAMERA_UNAVAILABLE_CARD = "barcode_scanner_camera_unavailable_card"
     const val NO_CAMERA_CARD = "barcode_scanner_no_camera_card"
+    const val NFC_KEYHOLE_CARD = "barcode_scanner_nfc_keyhole_card"
+    const val CONSOLE_FALLBACK_BUTTON = "barcode_scanner_console_fallback_button"
 }
 
 @Composable
@@ -135,6 +131,7 @@ fun BarcodeScannerScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     keyholeLockSummary: KeyholeLockSummary? = null,
+    onOpenConsoleCodeFallback: (() -> Unit)? = null,
     statusMessage: String? = null,
     isStatusError: Boolean = false,
     isScanningPaused: Boolean = false,
@@ -148,6 +145,20 @@ fun BarcodeScannerScreen(
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val isNfcOnlyKeyhole = purpose == BarcodeScanPurpose.KEYHOLE_LOCKED_SETTINGS &&
+        keyholeLockSummary != null &&
+        !keyholeLockSummary.hasBarcodeTags
+    val showConsoleFallbackOnCards = onOpenConsoleCodeFallback != null &&
+        (purpose == BarcodeScanPurpose.KEYHOLE_LOCKED_SETTINGS || purpose == BarcodeScanPurpose.RUNTIME)
+
+    fun openAppPermissionSettings() {
+        val appDetails = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(appDetails) }
+    }
+
     fun resolveCurrentPermissionGranted(): Boolean = hasCameraPermissionOverride
         ?: (
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -173,12 +184,19 @@ fun BarcodeScannerScreen(
     }
 
     var permissionDeniedOnce by rememberSaveable { mutableStateOf(false) }
+    var hadRationaleBeforeRequest by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         runtimePermissionGranted = granted
         if (!granted) {
             permissionDeniedOnce = true
+            val activity = context.findActivity()
+            val hasRationaleAfter = activity != null &&
+                ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
+            if (!hadRationaleBeforeRequest && !hasRationaleAfter) {
+                openAppPermissionSettings()
+            }
         }
     }
 
@@ -223,7 +241,12 @@ fun BarcodeScannerScreen(
             .semantics { testTagsAsResourceId = true }
             .testTag(BarcodeScannerTestTags.SCREEN),
     ) {
-        if (hasCameraHardware && runtimePermissionGranted && !dpmCameraDisabled && enableLiveCameraBind) {
+        if (!isNfcOnlyKeyhole &&
+            hasCameraHardware &&
+            runtimePermissionGranted &&
+            !dpmCameraDisabled &&
+            enableLiveCameraBind
+        ) {
             BarcodeScannerCameraPreview(
                 requiredConsecutiveMatches = requiredMatches,
                 isScanningPaused = isScanningPaused,
@@ -273,7 +296,8 @@ fun BarcodeScannerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    if (hasCameraHardware &&
+                    if (!isNfcOnlyKeyhole &&
+                        hasCameraHardware &&
                         runtimePermissionGranted &&
                         effectiveUnavailableReason == null &&
                         torchAvailable
@@ -337,7 +361,10 @@ fun BarcodeScannerScreen(
                 }
             }
 
-            if (purpose == BarcodeScanPurpose.KEYHOLE_LOCKED_SETTINGS && keyholeLockSummary != null) {
+            if (purpose == BarcodeScanPurpose.KEYHOLE_LOCKED_SETTINGS &&
+                keyholeLockSummary != null &&
+                !isNfcOnlyKeyhole
+            ) {
                 Spacer(modifier = Modifier.height(12.dp))
                 KeyholeScannerBanner(summary = keyholeLockSummary)
             }
@@ -345,6 +372,13 @@ fun BarcodeScannerScreen(
             Spacer(modifier = Modifier.weight(1f))
 
             when {
+                isNfcOnlyKeyhole -> {
+                    NfcOnlyKeyholeCard(
+                        summary = keyholeLockSummary,
+                        onOpenConsoleCodeFallback = onOpenConsoleCodeFallback,
+                    )
+                }
+
                 !hasCameraHardware -> {
                     ScannerNoticeCard(
                         title = null,
@@ -352,6 +386,7 @@ fun BarcodeScannerScreen(
                         actionLabel = null,
                         onAction = null,
                         testTag = BarcodeScannerTestTags.NO_CAMERA_CARD,
+                        onOpenConsoleCodeFallback = onOpenConsoleCodeFallback.takeIf { showConsoleFallbackOnCards },
                     )
                 }
 
@@ -362,23 +397,21 @@ fun BarcodeScannerScreen(
                         actionLabel = stringResource(R.string.barcode_scanner_permission_action),
                         onAction = {
                             val activity = context.findActivity()
-                            val canShowSecondPrompt = activity != null &&
+                            val canShowRationale = activity != null &&
                                 ActivityCompat.shouldShowRequestPermissionRationale(
                                     activity,
                                     Manifest.permission.CAMERA,
                                 )
-                            if (permissionDeniedOnce && !canShowSecondPrompt) {
-                                val appDetails = Intent(
-                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.fromParts("package", context.packageName, null),
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                runCatching { context.startActivity(appDetails) }
+                            if (permissionDeniedOnce && !canShowRationale) {
+                                openAppPermissionSettings()
                             } else {
+                                hadRationaleBeforeRequest = canShowRationale
                                 permissionLauncher.launch(Manifest.permission.CAMERA)
                             }
                         },
                         testTag = BarcodeScannerTestTags.PERMISSION_CARD,
                         actionButtonTag = BarcodeScannerTestTags.PERMISSION_GRANT_BUTTON,
+                        onOpenConsoleCodeFallback = onOpenConsoleCodeFallback.takeIf { showConsoleFallbackOnCards },
                     )
                 }
 
@@ -389,6 +422,7 @@ fun BarcodeScannerScreen(
                         actionLabel = null,
                         onAction = null,
                         testTag = BarcodeScannerTestTags.CAMERA_DISABLED_CARD,
+                        onOpenConsoleCodeFallback = onOpenConsoleCodeFallback.takeIf { showConsoleFallbackOnCards },
                     )
                 }
 
@@ -399,6 +433,7 @@ fun BarcodeScannerScreen(
                         actionLabel = null,
                         onAction = null,
                         testTag = BarcodeScannerTestTags.CAMERA_UNAVAILABLE_CARD,
+                        onOpenConsoleCodeFallback = onOpenConsoleCodeFallback.takeIf { showConsoleFallbackOnCards },
                     )
                 }
 
@@ -452,7 +487,15 @@ fun BarcodeScannerScreen(
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
-            if (hasCameraHardware && runtimePermissionGranted && effectiveUnavailableReason == null) {
+            if (!isNfcOnlyKeyhole &&
+                hasCameraHardware &&
+                runtimePermissionGranted &&
+                effectiveUnavailableReason == null
+            ) {
+                if (purpose == BarcodeScanPurpose.KEYHOLE_LOCKED_SETTINGS && onOpenConsoleCodeFallback != null) {
+                    ConsoleCodeFallbackButton(onClick = onOpenConsoleCodeFallback)
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
                 Surface(
                     shape = RoundedCornerShape(4.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f),
@@ -465,119 +508,6 @@ fun BarcodeScannerScreen(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun KeyholeScannerBanner(summary: KeyholeLockSummary) {
-    val targetDesc = summary.tagDisplaySummary ?: "tag"
-    val instruction = when {
-        summary.hasBarcodeTags && summary.hasNfcTags ->
-            stringResource(R.string.barcode_scanner_keyhole_instruction_both_format, targetDesc)
-        summary.hasBarcodeTags ->
-            stringResource(R.string.barcode_scanner_keyhole_instruction_barcode_format, targetDesc)
-        else ->
-            stringResource(R.string.barcode_scanner_keyhole_instruction_nfc_format)
-    }
-    val autoUnlockLine = remember(summary.expiresAtEpochMillis) {
-        summary.expiresAtEpochMillis?.let { epochMillis ->
-            runCatching {
-                DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-                    .format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
-            }.getOrNull()
-        }
-    }
-
-    Surface(
-        shape = RoundedCornerShape(4.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier
-            .widthIn(max = 440.dp)
-            .fillMaxWidth()
-            .testTag(BarcodeScannerTestTags.KEYHOLE_BANNER),
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = stringResource(
-                    R.string.barcode_scanner_keyhole_locked_by_format,
-                    summary.profileName.uppercase(),
-                ),
-                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp),
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = if (autoUnlockLine != null) {
-                    "$instruction · " + stringResource(
-                        R.string.barcode_scanner_keyhole_auto_unlock_format,
-                        autoUnlockLine,
-                    )
-                } else {
-                    instruction
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ScannerNoticeCard(
-    title: String?,
-    body: String,
-    actionLabel: String?,
-    onAction: (() -> Unit)?,
-    testTag: String,
-    actionButtonTag: String? = null,
-) {
-    Surface(
-        shape = RoundedCornerShape(4.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier
-            .widthIn(max = 380.dp)
-            .fillMaxWidth()
-            .testTag(testTag),
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (title != null) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            Text(
-                text = body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            if (actionLabel != null && onAction != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Button(
-                    onClick = onAction,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .then(
-                            if (actionButtonTag != null) Modifier.testTag(actionButtonTag) else Modifier,
-                        ),
-                ) {
-                    Text(text = actionLabel)
                 }
             }
         }

@@ -26,7 +26,8 @@ class ZxingLumaAnalyzerTest {
         assertThat(options.tryRotate).isTrue()
         assertThat(options.tryInvert).isTrue()
         assertThat(options.tryDownscale).isTrue()
-        assertThat(options.maxNumberOfSymbols).isEqualTo(1)
+        assertThat(options.maxNumberOfSymbols).isEqualTo(ZxingLumaAnalyzer.MAX_SYMBOLS_PER_FRAME)
+        assertThat(options.textMode).isEqualTo(BarcodeReader.TextMode.PLAIN)
     }
 
     @Test

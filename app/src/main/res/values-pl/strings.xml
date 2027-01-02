@@ -762,4 +762,5 @@
     <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Włącza się o %1$s (%2$s). Pozostaje włączony do zeskanowania zarejestrowanego tagu.</string>
     <string name="trigger_nfc_auto_lock_end_time">Wyłącza się o</string>
     <string name="trigger_nfc_scheduled_same_time_error">Godzina włączenia i wyłączenia nie mogą być takie same — wyłącz auto-wyłączenie dla trybu tylko z tagiem</string>
+    <string name="action_verify_with_console_code">Zweryfikuj kodem konsoli</string>
 </resources>

@@ -102,15 +102,26 @@ internal fun DryToastNavHost(
     val currentConfiguration = LocalConfiguration.current
     val composeContext = LocalContext.current
     val hasCameraHardware = hostActions.hasCameraHardware()
-    LaunchedEffect(currentConfiguration, hasCameraHardware) {
-        searchViewModel.updateActions(buildLauncherActions(composeContext, hasCameraHardware))
-    }
-
     val hostViewModelStoreOwner = checkNotNull(LocalViewModelStoreOwner.current) {
         "DryToastNavHost requires a LocalViewModelStoreOwner"
     }
     val navScopeHolder = remember(hostViewModelStoreOwner) {
         ViewModelProvider(hostViewModelStoreOwner)[NavScopeViewModelStoreHolder::class.java]
+    }
+
+    fun peekSettingsGraphViewModel(): SettingsViewModel? {
+        if (settingsViewModel != null) return settingsViewModel
+        val factory = settingsViewModelFactory ?: return null
+        val existingStore = navScopeHolder.peek(SETTINGS_GRAPH_VIEW_MODEL_SCOPE_KEY) ?: return null
+        return ViewModelProvider(existingStore, factory)[SettingsViewModel::class.java]
+    }
+
+    LaunchedEffect(currentConfiguration, hasCameraHardware) {
+        val localeTags = currentConfiguration.locales.toLanguageTags()
+        searchViewModel.updateActions(buildLauncherActions(composeContext, hasCameraHardware))
+        searchViewModel.onLocaleChanged(localeTags)
+        peekSettingsGraphViewModel()?.onLocaleChanged(localeTags)
+        hostActions.onConfigurationSynced()
     }
 
     @Composable
@@ -173,7 +184,7 @@ internal fun DryToastNavHost(
         if (resetTrigger > 0) {
             searchViewModel.setSettingsSessionGraceActive(false)
             searchViewModel.setShowRoleRequiredWarning(false)
-            settingsViewModel?.setShowRoleRequiredWarning(false)
+            peekSettingsGraphViewModel()?.setShowRoleRequiredWarning(false)
             while (backStack.size > 1) {
                 backStack.removeLastOrNull()
             }
@@ -190,7 +201,7 @@ internal fun DryToastNavHost(
         when (target) {
             DEEP_LINK_DISABLE_HARDENED -> {
                 searchViewModel.refreshHardenedModeStatus()
-                settingsViewModel?.refreshHardenedModeStatus()
+                peekSettingsGraphViewModel()?.refreshHardenedModeStatus()
                 while (backStack.size > 1) {
                     backStack.removeLastOrNull()
                 }
@@ -222,8 +233,8 @@ internal fun DryToastNavHost(
 
     val topRoute = backStack.lastOrNull()
     LaunchedEffect(topRoute) {
-        if (topRoute == DryToastRoute.Home) {
-            settingsViewModel?.releaseLoadedApps()
+        if (topRoute == DryToastRoute.Home || topRoute is DryToastRoute.BarcodeScanner) {
+            peekSettingsGraphViewModel()?.releaseLoadedApps()
         }
     }
 
@@ -356,7 +367,7 @@ internal fun DryToastNavHost(
                         onCompleteOnboarding = {
                             onResetOnboardingInitialPage()
                             searchViewModel.completeOnboarding()
-                            settingsViewModel?.completeOnboarding()
+                            peekSettingsGraphViewModel()?.completeOnboarding()
                         },
                         showRoleRequiredWarning = searchUiState.showRoleRequiredWarning,
                         hapticEngine = hapticEngine,
@@ -394,18 +405,21 @@ internal fun DryToastNavHost(
                         },
                         onOpenSettings = {
                             if (searchUiState.isSettingsLocked) {
-                                if (searchUiState.keyholeLockSummary != null && hasCameraHardware) {
+                                if (searchUiState.keyholeLockSummary != null) {
                                     val keyholeRoute =
                                         DryToastRoute.BarcodeScanner(BarcodeScanPurpose.KEYHOLE_LOCKED_SETTINGS)
-                                    if (backStack.lastOrNull() != keyholeRoute) {
-                                        backStack.add(keyholeRoute)
-                                    }
+                                    if (backStack.lastOrNull() != keyholeRoute) backStack.add(keyholeRoute)
                                 } else {
                                     hostActions.onShowSettingsLockedToast()
                                 }
                             } else if (backStack.lastOrNull() != DryToastRoute.Settings) {
                                 searchViewModel.setSettingsSessionGraceActive(true)
                                 backStack.add(DryToastRoute.Settings)
+                            }
+                        },
+                        onOpenSettingsLock = {
+                            if (backStack.lastOrNull() != DryToastRoute.SettingsLock) {
+                                backStack.add(DryToastRoute.SettingsLock)
                             }
                         },
                         onActivateHomeSetupPrompt = { promptKind ->

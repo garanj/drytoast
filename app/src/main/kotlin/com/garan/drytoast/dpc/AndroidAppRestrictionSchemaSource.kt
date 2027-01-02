@@ -39,9 +39,16 @@ class AndroidAppRestrictionSchemaSource(
     private val manifestRestrictionsProvider: (String) -> List<RestrictionEntry> = { pkg ->
         defaultManifestRestrictions(context.applicationContext ?: context, pkg)
     },
+    private val localeTagsProvider: () -> String = {
+        (context.applicationContext ?: context).resources.configuration.locales.toLanguageTags()
+    },
 ) : AppRestrictionSchemaSource {
 
-    private data class CachedSchema(val versionCode: Long, val definitions: List<AppRestrictionDefinition>)
+    private data class CachedSchema(
+        val versionCode: Long,
+        val localeTags: String,
+        val definitions: List<AppRestrictionDefinition>,
+    )
 
     private val schemaCache = ConcurrentHashMap<String, CachedSchema>()
 
@@ -100,13 +107,18 @@ class AndroidAppRestrictionSchemaSource(
             schemaCache.remove(packageName)
             return emptyList()
         }
+        val currentLocaleTags = localeTagsProvider()
         val cached = schemaCache[packageName]
-        if (cached != null && cached.versionCode == versionCode) {
+        if (cached != null && cached.versionCode == versionCode && cached.localeTags == currentLocaleTags) {
             return cached.definitions
         }
         val rawEntries = runCatching { manifestRestrictionsProvider(packageName) }.getOrDefault(emptyList())
         val parsed = rawEntries.mapNotNull(::toDefinition)
-        schemaCache[packageName] = CachedSchema(versionCode = versionCode, definitions = parsed)
+        schemaCache[packageName] = CachedSchema(
+            versionCode = versionCode,
+            localeTags = currentLocaleTags,
+            definitions = parsed,
+        )
         return parsed
     }
 

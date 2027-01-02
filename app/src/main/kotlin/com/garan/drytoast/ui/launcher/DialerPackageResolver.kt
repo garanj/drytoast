@@ -24,6 +24,11 @@ object DialerPackageResolver {
             ?.takeIf { it.isNotBlank() }
         if (telecomDialer != null) return telecomDialer
 
+        val systemDialer = runCatching { telecomManager?.systemDialerPackage }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+        if (systemDialer != null) return systemDialer
+
         val dialIntent = Intent(Intent.ACTION_DIAL)
 
         val resolvedDialer = runCatching {

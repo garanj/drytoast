@@ -1,6 +1,10 @@
 package com.garan.drytoast.barcode
 
+import android.content.Context
+import android.hardware.display.DisplayManager
 import android.util.Size
+import android.view.Display
+import android.view.Surface
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
@@ -14,6 +18,7 @@ import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
+import androidx.camera.viewfinder.compose.MutableCoordinateTransformer
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -69,6 +74,13 @@ internal fun dispatchDecodedBarcodeOnMain(
     }
 }
 
+internal fun resolveCurrentDisplayRotation(context: Context): Int {
+    val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+    return runCatching { dm?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation }
+        .getOrNull()
+        ?: Surface.ROTATION_0
+}
+
 internal fun mapCameraStateErrorToUnavailableReason(errorCode: Int?): ScannerCameraUnavailableReason? =
     when (errorCode) {
         null -> null
@@ -111,8 +123,10 @@ internal fun BarcodeScannerCameraPreview(
     var surfaceRequest by remember { mutableStateOf<SurfaceRequest?>(null) }
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
     var boundProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    var boundPreview by remember { mutableStateOf<Preview?>(null) }
     var boundAnalysis by remember { mutableStateOf<ImageAnalysis?>(null) }
     var boundAnalyzer by remember { mutableStateOf<ZxingLumaAnalyzer?>(null) }
+    val coordinateTransformer = remember { MutableCoordinateTransformer() }
     val isDisposed = remember { AtomicBoolean(false) }
     val isPausedRef = remember { AtomicBoolean(isScanningPaused) }
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
@@ -162,8 +176,10 @@ internal fun BarcodeScannerCameraPreview(
             )
             .build()
 
+        val initialRotation = resolveCurrentDisplayRotation(context)
         val preview = Preview.Builder()
             .setResolutionSelector(resolutionSelector)
+            .setTargetRotation(initialRotation)
             .build()
             .apply {
                 setSurfaceProvider { request ->
@@ -187,6 +203,7 @@ internal fun BarcodeScannerCameraPreview(
 
         val imageAnalysis = ImageAnalysis.Builder()
             .setResolutionSelector(resolutionSelector)
+            .setTargetRotation(initialRotation)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
             .build()
@@ -197,6 +214,7 @@ internal fun BarcodeScannerCameraPreview(
             }
         val previousAnalysis = boundAnalysis
         runCatching { previousAnalysis?.clearAnalyzer() }
+        boundPreview = preview
         boundAnalyzer = analyzer
         boundAnalysis = imageAnalysis
 
@@ -220,6 +238,29 @@ internal fun BarcodeScannerCameraPreview(
         }
         if (bindResult.isFailure) {
             currentOnCameraUnavailable(ScannerCameraUnavailableReason.IN_USE_OR_UNAVAILABLE)
+        }
+    }
+
+    DisposableEffect(context, boundPreview, boundAnalysis) {
+        val preview = boundPreview
+        val analysis = boundAnalysis
+        val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+        if (dm == null || (preview == null && analysis == null)) {
+            return@DisposableEffect onDispose {}
+        }
+        val listener = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) = Unit
+            override fun onDisplayRemoved(displayId: Int) = Unit
+            override fun onDisplayChanged(displayId: Int) {
+                if (displayId != Display.DEFAULT_DISPLAY || isDisposed.get()) return
+                val nextRotation = resolveCurrentDisplayRotation(context)
+                runCatching { preview?.targetRotation = nextRotation }
+                runCatching { analysis?.targetRotation = nextRotation }
+            }
+        }
+        runCatching { dm.registerDisplayListener(listener, null) }
+        onDispose {
+            runCatching { dm.unregisterDisplayListener(listener) }
         }
     }
 
@@ -251,6 +292,7 @@ internal fun BarcodeScannerCameraPreview(
             runCatching { boundProvider?.unbindAll() }
             surfaceRequest = null
             boundCamera = null
+            boundPreview = null
             boundAnalysis = null
             boundAnalyzer = null
             currentOnTorchAvailable(false)
@@ -261,13 +303,24 @@ internal fun BarcodeScannerCameraPreview(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .pointerInput(boundCamera) {
+            .pointerInput(boundCamera, surfaceRequest) {
                 detectTapGestures { offset ->
                     val camera = boundCamera ?: return@detectTapGestures
-                    val width = size.width.toFloat().coerceAtLeast(1f)
-                    val height = size.height.toFloat().coerceAtLeast(1f)
-                    val point = SurfaceOrientedMeteringPointFactory(width, height)
-                        .createPoint(offset.x, offset.y)
+                    val activeReq = surfaceRequest
+                    val point = if (activeReq != null &&
+                        activeReq.resolution.width > 0 &&
+                        activeReq.resolution.height > 0
+                    ) {
+                        val surfaceCoords = with(coordinateTransformer) { offset.transform() }
+                        SurfaceOrientedMeteringPointFactory(
+                            activeReq.resolution.width.toFloat(),
+                            activeReq.resolution.height.toFloat(),
+                        ).createPoint(surfaceCoords.x, surfaceCoords.y)
+                    } else {
+                        val width = size.width.toFloat().coerceAtLeast(1f)
+                        val height = size.height.toFloat().coerceAtLeast(1f)
+                        SurfaceOrientedMeteringPointFactory(width, height).createPoint(offset.x, offset.y)
+                    }
                     val action = FocusMeteringAction.Builder(
                         point,
                         FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE,
@@ -280,6 +333,7 @@ internal fun BarcodeScannerCameraPreview(
         if (activeRequest != null) {
             CameraXViewfinder(
                 surfaceRequest = activeRequest,
+                coordinateTransformer = coordinateTransformer,
                 modifier = Modifier.fillMaxSize(),
             )
         }

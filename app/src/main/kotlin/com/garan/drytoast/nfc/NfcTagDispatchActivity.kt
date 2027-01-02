@@ -2,6 +2,7 @@ package com.garan.drytoast.nfc
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.os.Bundle
@@ -37,9 +38,11 @@ class NfcTagDispatchActivity : Activity() {
         val container = DryToastAppContainer.from(this)
         val readerSource = container.nfcReaderSource
         val tag: Tag? = IntentCompat.getParcelableExtra(intent, NfcAdapter.EXTRA_TAG, Tag::class.java)
+        val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         val rawUid: String? = when {
             tag?.id != null && tag.id.isNotEmpty() -> NfcTagEntry.formatUidBytes(tag.id)
-            else -> intent.getStringExtra(EXTRA_TEST_TAG_UID)
+            isDebuggable -> intent.getStringExtra(EXTRA_TEST_TAG_UID)
+            else -> null
         }
         if (!rawUid.isNullOrBlank()) {
             if (readerSource.hasActiveRegistrationListener || readerSource.hasActiveScanCollectors) {

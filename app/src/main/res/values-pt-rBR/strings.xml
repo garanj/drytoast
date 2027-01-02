@@ -762,4 +762,5 @@
     <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Ativa às %1$s (%2$s). Permanece ativo até escanear uma tag registrada.</string>
     <string name="trigger_nfc_auto_lock_end_time">Desativa às</string>
     <string name="trigger_nfc_scheduled_same_time_error">Os horários de início e fim não podem ser iguais — desative o desligamento automático para exigir a tag</string>
+    <string name="action_verify_with_console_code">Verificar com código do console</string>
 </resources>

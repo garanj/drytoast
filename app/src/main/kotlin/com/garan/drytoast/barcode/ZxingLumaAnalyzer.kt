@@ -131,16 +131,11 @@ class ZxingLumaAnalyzer(
 
     private fun decodeWithNativeReader(image: ImageProxy): DecodedBarcodeFrame? = try {
         val results = nativeReader.read(image)
-        results.firstNotNullOfOrNull { result ->
-            if (result.error != null) return@firstNotNullOfOrNull null
-            val text = result.text
-            val symbology = result.format.toDryToastSymbology()
-            if (!text.isNullOrEmpty() && symbology != null) {
-                DecodedBarcodeFrame(rawPayload = text, symbology = symbology)
-            } else {
-                null
-            }
-        }
+        selectClosestValidFrame(
+            results = results,
+            frameWidth = image.width,
+            frameHeight = image.height,
+        )
     } catch (_: Exception) {
         null
     }
@@ -148,6 +143,7 @@ class ZxingLumaAnalyzer(
     companion object {
         const val DEFAULT_WIDTH = 1280
         const val DEFAULT_HEIGHT = 720
+        const val MAX_SYMBOLS_PER_FRAME = 4
         const val DEFAULT_REPEAT_EMISSION_COOLDOWN_MILLIS = 1_500L
         const val BLANK_FRAMES_TO_CLEAR_REPEAT_COOLDOWN = 2
         const val DEFAULT_MAX_MISSES_TO_KEEP_CANDIDATE = 2
@@ -165,8 +161,43 @@ class ZxingLumaAnalyzer(
             tryRotate = true,
             tryInvert = true,
             tryDownscale = true,
-            maxNumberOfSymbols = 1,
+            maxNumberOfSymbols = MAX_SYMBOLS_PER_FRAME,
+            textMode = BarcodeReader.TextMode.PLAIN,
         )
+
+        /**
+         * Selects the valid decoded symbol whose 4-corner bounding quad centroid lies closest to
+         * the frame center `(frameWidth / 2, frameHeight / 2)` so peripheral marketing QR codes on
+         * retail packaging never starve the centered barcode inside the user's aiming reticle.
+         */
+        internal fun selectClosestValidFrame(
+            results: List<BarcodeReader.Result>,
+            frameWidth: Int,
+            frameHeight: Int,
+        ): DecodedBarcodeFrame? {
+            if (results.isEmpty()) return null
+            val centerX = frameWidth * 0.5
+            val centerY = frameHeight * 0.5
+            var bestFrame: DecodedBarcodeFrame? = null
+            var bestDistSq = Double.POSITIVE_INFINITY
+            for (result in results) {
+                if (result.error != null) continue
+                val text = result.text
+                val symbology = result.format.toDryToastSymbology()
+                if (text.isNullOrEmpty() || symbology == null) continue
+                val pos = result.position
+                val cx = (pos.topLeft.x + pos.topRight.x + pos.bottomRight.x + pos.bottomLeft.x) * 0.25
+                val cy = (pos.topLeft.y + pos.topRight.y + pos.bottomRight.y + pos.bottomLeft.y) * 0.25
+                val dx = cx - centerX
+                val dy = cy - centerY
+                val distSq = dx * dx + dy * dy
+                if (bestFrame == null || distSq < bestDistSq) {
+                    bestDistSq = distSq
+                    bestFrame = DecodedBarcodeFrame(rawPayload = text, symbology = symbology)
+                }
+            }
+            return bestFrame
+        }
 
         internal fun BarcodeReader.Format.toDryToastSymbology(): BarcodeSymbology? = when (this) {
             BarcodeReader.Format.QR_CODE,

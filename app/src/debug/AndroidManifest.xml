@@ -8,11 +8,11 @@
         tools:ignore="MockLocation,ProtectedPermissions" />
 
     <application>
-        <!-- Debug-only ADB config import receiver (completely absent from release builds) -->
+        <!-- Debug-only ADB config import receiver (protected by DUMP, completely absent from release builds) -->
         <receiver
             android:name=".debug.DebugConfigImportReceiver"
             android:exported="true"
-            tools:ignore="ExportedReceiver">
+            android:permission="android.permission.DUMP">
             <intent-filter>
                 <action android:name="com.garan.drytoast.debug.IMPORT_CONFIG" />
             </intent-filter>

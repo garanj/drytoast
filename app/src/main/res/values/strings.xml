@@ -776,4 +776,5 @@
     <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Turns ON at %1$s (%2$s). Stays ON until you scan or tap a registered tag.</string>
     <string name="trigger_nfc_auto_lock_end_time">Turns off at</string>
     <string name="trigger_nfc_scheduled_same_time_error">Start and auto-off times cannot match — turn off Auto-off to stay on until a tag is scanned</string>
+    <string name="action_verify_with_console_code">Verify with Console Code</string>
 </resources>

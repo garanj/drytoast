@@ -762,4 +762,5 @@
     <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Slås PÅ kl. %1$s (%2$s). Förblir PÅ tills du skannar en registrerad tagg.</string>
     <string name="trigger_nfc_auto_lock_end_time">Slås av kl.</string>
     <string name="trigger_nfc_scheduled_same_time_error">Start- och sluttid kan inte vara samma — stäng av automatisk avstängning för endast tagg</string>
+    <string name="action_verify_with_console_code">Verifiera med konsolkod</string>
 </resources>

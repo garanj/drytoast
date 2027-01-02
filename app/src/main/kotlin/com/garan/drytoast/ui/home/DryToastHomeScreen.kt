@@ -75,6 +75,7 @@ import com.garan.drytoast.ui.friction.CaretTracingSurface
 import com.garan.drytoast.ui.friction.DragSortSurface
 import com.garan.drytoast.ui.friction.TypedIntentionSurface
 import com.garan.drytoast.ui.launcher.AppLauncher
+import com.garan.drytoast.ui.launcher.ExternalIntentGatekeeper
 import com.garan.drytoast.ui.search.DryToastSearchInputBar
 import com.garan.drytoast.ui.search.DryToastSearchListPane
 import com.garan.drytoast.ui.search.QuickActionUiItem
@@ -112,6 +113,7 @@ fun DryToastHomeScreen(
     antiMetricsRepository: AntiMetricsRepository? = null,
     statusText: String? = null,
     onOpenSettings: () -> Unit = {},
+    onOpenSettingsLock: () -> Unit = {},
     onResolveCapabilityIssue: (ProfileCapability) -> Unit = {},
     onApplyPureBlackWallpaper: () -> Unit = {},
     onSendFeedback: () -> Unit = {},
@@ -337,6 +339,10 @@ fun DryToastHomeScreen(
                             resetSearchAndHideIme()
                             onOpenBarcodeScanner(BarcodeScanPurpose.RUNTIME)
                         }
+                        "console_unlock" -> {
+                            resetSearchAndHideIme()
+                            onOpenSettingsLock()
+                        }
                         "wallpaper" -> {
                             resetSearchAndHideIme()
                             showConfirmBlackWallpaperDialog = true
@@ -383,9 +389,11 @@ fun DryToastHomeScreen(
             }
             if (targetComponent != null) {
                 hapticEngine.resistanceDetent()
-                val opened = appLauncher.openAppInfo(targetComponent)
-                if (opened) {
-                    resetSearchAndHideIme()
+                if (viewModel.canOpenAppInfo(targetComponent)) {
+                    val opened = appLauncher.openAppInfo(targetComponent)
+                    if (opened) {
+                        resetSearchAndHideIme()
+                    }
                 }
             }
         }
@@ -612,7 +620,19 @@ fun DryToastHomeScreen(
             if (showHelpSheet) {
                 HomeHelpBottomSheet(
                     onDismiss = { showHelpSheet = false },
-                    onOpenDocumentation = onOpenDocumentation,
+                    onOpenDocumentation = onOpenDocumentation ?: { docsUrl ->
+                        val intent = android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse(docsUrl),
+                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        ExternalIntentGatekeeper.launchIfAllowed(
+                            context = context,
+                            intent = intent,
+                            isPackageBlocked = viewModel::isExternalPackageBlocked,
+                            onBlocked = hapticEngine::resistanceDetent,
+                        )
+                        Unit
+                    },
                     onOpenSettings = {
                         showHelpSheet = false
                         diagnosticTapTracker.reset()

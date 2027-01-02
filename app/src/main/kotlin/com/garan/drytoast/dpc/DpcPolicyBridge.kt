@@ -32,6 +32,7 @@ interface DpcPolicyBridge {
     fun setUserControlDisabledPackages(admin: ComponentName, packages: List<String>)
     fun addUserRestriction(admin: ComponentName, key: String)
     fun clearUserRestriction(admin: ComponentName, key: String)
+    fun setAutoTimeEnabled(admin: ComponentName, enabled: Boolean) {}
     fun addPersistentPreferredActivity(admin: ComponentName, filter: IntentFilter, activity: ComponentName)
     fun clearPackagePersistentPreferredActivities(admin: ComponentName, packageName: String)
     fun setBackupServiceEnabled(admin: ComponentName, enabled: Boolean)
@@ -140,24 +141,30 @@ internal class AndroidDpcPolicyBridge(context: Context) : DpcPolicyBridge {
             }
         }
 
-        // 4. Privileged /system Settings handlers (catches OEM-renamed Settings packages while rejecting user spoofs)
-        runCatching {
-            val pm = appContext.packageManager
-            val settingsIntent = Intent(Settings.ACTION_SETTINGS)
-            val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.queryIntentActivities(
-                    settingsIntent,
-                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_SYSTEM_ONLY.toLong()),
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                pm.queryIntentActivities(settingsIntent, PackageManager.MATCH_SYSTEM_ONLY)
-            }
-            val systemMask = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
-            for (info in resolved) {
-                val appInfo = info.activityInfo?.applicationInfo ?: continue
-                if ((appInfo.flags and systemMask) != 0 && appInfo.packageName.isNotBlank()) {
-                    add(appInfo.packageName)
+        // 4. Privileged /system Settings, Emergency Assistance, and Permission Controller handlers
+        val privilegedSystemIntents = listOf(
+            Intent(Settings.ACTION_SETTINGS),
+            Intent("android.telephony.action.EMERGENCY_ASSISTANCE"),
+            Intent("android.intent.action.MANAGE_APP_PERMISSIONS"),
+        )
+        for (sysIntent in privilegedSystemIntents) {
+            runCatching {
+                val pm = appContext.packageManager
+                val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.queryIntentActivities(
+                        sysIntent,
+                        PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_SYSTEM_ONLY.toLong()),
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.queryIntentActivities(sysIntent, PackageManager.MATCH_SYSTEM_ONLY)
+                }
+                val systemMask = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
+                for (info in resolved) {
+                    val appInfo = info.activityInfo?.applicationInfo ?: continue
+                    if ((appInfo.flags and systemMask) != 0 && appInfo.packageName.isNotBlank()) {
+                        add(appInfo.packageName)
+                    }
                 }
             }
         }
@@ -198,6 +205,17 @@ internal class AndroidDpcPolicyBridge(context: Context) : DpcPolicyBridge {
 
     override fun clearUserRestriction(admin: ComponentName, key: String) {
         runCatching { dpm?.clearUserRestriction(admin, key) }
+    }
+
+    override fun setAutoTimeEnabled(admin: ComponentName, enabled: Boolean) {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                dpm?.setAutoTimeEnabled(admin, enabled)
+            } else {
+                @Suppress("DEPRECATION")
+                dpm?.setAutoTimeRequired(admin, enabled)
+            }
+        }
     }
 
     override fun addPersistentPreferredActivity(admin: ComponentName, filter: IntentFilter, activity: ComponentName) {
