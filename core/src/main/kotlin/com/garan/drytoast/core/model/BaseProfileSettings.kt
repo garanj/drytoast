@@ -39,9 +39,7 @@ data class BaseProfileSettings(
             return AppAccessState.Direct
         }
         val assignment = appAssignments[component]
-            ?: appAssignments.entries.firstOrNull {
-                it.key.packageName == component.packageName && it.key.userSerial == component.userSerial
-            }?.value
+            ?: appAssignments.resolveSiblingPackageAssignment(component)
             ?: AppAssignment.Standard
 
         return when (assignment) {
@@ -75,4 +73,22 @@ data class BaseProfileSettings(
     companion object {
         const val MAX_QUICK_ACTIONS = 7
     }
+}
+
+/**
+ * Deterministically resolves an unassigned sibling activity/alias of `(component.packageName, component.userSerial)`
+ * using strict precedence (`Blocked > Guarded > Standard`) rather than map iteration order.
+ */
+internal fun Map<ComponentKey, AppAssignment>.resolveSiblingPackageAssignment(component: ComponentKey): AppAssignment? {
+    var best: AppAssignment? = null
+    for ((key, value) in this) {
+        if (key.packageName == component.packageName && key.userSerial == component.userSerial) {
+            when (value) {
+                is AppAssignment.Blocked -> return value
+                is AppAssignment.Guarded -> if (best !is AppAssignment.Guarded) best = value
+                is AppAssignment.Standard -> if (best == null) best = value
+            }
+        }
+    }
+    return best
 }

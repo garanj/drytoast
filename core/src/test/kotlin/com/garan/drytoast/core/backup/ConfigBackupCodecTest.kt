@@ -967,7 +967,7 @@ class ConfigBackupCodecTest {
                         com.garan.drytoast.core.model.DayOfWeek.FRIDAY,
                     ),
                     autoLockTime = com.garan.drytoast.core.model.TimeOfDay(21, 45),
-                    autoLockSafetyMinutes = null,
+                    autoLockEndTime = null,
                     lockSettingsWhileActive = true,
                 ),
             ),
@@ -979,7 +979,7 @@ class ConfigBackupCodecTest {
                 com.garan.drytoast.core.model.NfcTrigger(
                     tags = listOf(com.garan.drytoast.core.model.NfcTagEntry("04:B1:22:99", "Desk")),
                     mode = com.garan.drytoast.core.model.NfcTriggerMode.AUTO_LOCK,
-                    autoLockSafetyMinutes = 480,
+                    autoLockEndTime = com.garan.drytoast.core.model.TimeOfDay(17, 0),
                     lockSettingsWhileActive = false,
                 ),
             ),
@@ -1000,12 +1000,19 @@ class ConfigBackupCodecTest {
         assertThat(decoded.sourceVersion).isEqualTo(3)
         assertThat(decoded.snapshot).isEqualTo(snap)
 
-        // Out-of-bounds autoLockSafetyMinutes (0m < 1m min) must be rejected with INVALID_CONFIG_VALUES
-        val tamperedPlain = fastCodec.encode(
-            snap,
-        ).replace("\"autoLockSafetyMinutes\": 480", "\"autoLockSafetyMinutes\": 0")
+        // Legacy backup with out-of-bounds autoLockSafetyMinutes (0m < 1m min) or zero-duration autoLockEndTime is rejected
+        val rawPlain = fastCodec.encode(snap)
+        val tamperedLegacyPlain = rawPlain
+            .replace("\"autoLockEndHour\": 17,", "")
+            .replace("\"autoLockEndMinute\": 0,", "")
+            .replace("\"autoLockSafetyMinutes\": 480", "\"autoLockSafetyMinutes\": 0")
         assertError(
-            fastCodec.decode(tamperedPlain),
+            fastCodec.decode(tamperedLegacyPlain),
+            ConfigImportError.INVALID_CONFIG_VALUES,
+        )
+        val tamperedEqualEndPlain = rawPlain.replace("\"autoLockEndHour\": 17", "\"autoLockEndHour\": 9")
+        assertError(
+            fastCodec.decode(tamperedEqualEndPlain),
             ConfigImportError.INVALID_CONFIG_VALUES,
         )
     }

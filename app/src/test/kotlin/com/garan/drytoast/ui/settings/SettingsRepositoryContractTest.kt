@@ -1198,7 +1198,7 @@ abstract class SettingsRepositoryContractTest {
                         tags = listOf(com.garan.drytoast.core.model.NfcTagEntry("04:A2:3F:8B", "Fridge")),
                         mode = com.garan.drytoast.core.model.NfcTriggerMode.AUTO_LOCK,
                         autoLockTime = com.garan.drytoast.core.model.TimeOfDay(22, 0),
-                        autoLockSafetyMinutes = 480,
+                        autoLockEndTime = com.garan.drytoast.core.model.TimeOfDay(6, 0),
                         lockSettingsWhileActive = true,
                     ),
                 ),

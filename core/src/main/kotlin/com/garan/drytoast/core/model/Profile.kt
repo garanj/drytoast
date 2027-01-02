@@ -32,9 +32,21 @@ data class Profile(
             return AppAccessState.Direct
         }
         return appRules[component]
-            ?: appRules.entries.firstOrNull {
-                it.key.packageName == component.packageName && it.key.userSerial == component.userSerial
-            }?.value
+            ?: appRules.resolveSiblingPackageAccess(component)
             ?: defaultAccess
     }
+}
+
+private fun Map<ComponentKey, AppAccessState>.resolveSiblingPackageAccess(component: ComponentKey): AppAccessState? {
+    var best: AppAccessState? = null
+    for ((key, value) in this) {
+        if (key.packageName == component.packageName && key.userSerial == component.userSerial) {
+            when (value) {
+                is AppAccessState.Blocked -> return value
+                is AppAccessState.Guarded -> if (best !is AppAccessState.Guarded) best = value
+                is AppAccessState.Direct -> if (best == null) best = value
+            }
+        }
+    }
+    return best
 }

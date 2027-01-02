@@ -111,8 +111,8 @@ object AppRestrictionDenylist {
         dynamicProtectedPackages: Set<String> = emptySet(),
     ): Boolean {
         if (!isValidPackageName(packageName)) return false
-        if (packageName == selfPackageName) return false
-        if (dialerPackageName.isNotBlank() && packageName == dialerPackageName) return false
+        if (packageName.equals(selfPackageName, ignoreCase = true)) return false
+        if (dialerPackageName.isNotBlank() && packageName.equals(dialerPackageName, ignoreCase = true)) return false
         if (packageName in DENYLISTED_PACKAGES) return false
         if (packageName in dynamicProtectedPackages) return false
         return true

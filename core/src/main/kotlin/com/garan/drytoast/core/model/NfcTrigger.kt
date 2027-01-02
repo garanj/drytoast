@@ -18,7 +18,7 @@ enum class NfcTriggerMode {
 
     /**
      * Automatically latches the trigger ON at [NfcTrigger.autoLockTime] on [NfcTrigger.autoLockDays];
-     * stays latched until a bound tag is tapped (or optional [NfcTrigger.autoLockSafetyMinutes] expires).
+     * stays latched until a bound tag is tapped (or optional [NfcTrigger.autoLockEndTime] arrives).
      */
     AUTO_LOCK,
 }
@@ -113,8 +113,9 @@ sealed interface NfcTagRegistrationResult {
  *   session count toward this cap.
  * @property autoLockDays Days of the week on which [NfcTriggerMode.AUTO_LOCK] automatically latches ON.
  * @property autoLockTime Local wall-clock time at which [NfcTriggerMode.AUTO_LOCK] automatically latches ON.
- * @property autoLockSafetyMinutes Optional safety auto-unlock timeout in minutes for [NfcTriggerMode.AUTO_LOCK]
- *   (`null` = tag-only unlock with no time expiry).
+ * @property autoLockEndTime Optional local wall-clock time at which [NfcTriggerMode.AUTO_LOCK] automatically
+ *   turns OFF (`null` = tag-only unlock with no time expiry; when `autoLockEndTime < autoLockTime`, the window
+ *   spans overnight into the following morning).
  * @property lockSettingsWhileActive Whether Dry Toast configuration edits are frozen while this trigger
  *   is actively latched and enforcing an enabled profile (until a bound tag is tapped, Break-Glass is
  *   activated, or Website TOTP unlock is completed).
@@ -127,7 +128,7 @@ data class NfcTrigger(
     val maxDailyUses: Int? = null,
     val autoLockDays: Set<DayOfWeek> = DEFAULT_AUTO_LOCK_DAYS,
     val autoLockTime: TimeOfDay = DEFAULT_AUTO_LOCK_TIME,
-    val autoLockSafetyMinutes: Int? = DEFAULT_AUTO_LOCK_SAFETY_MINUTES,
+    val autoLockEndTime: TimeOfDay? = defaultAutoLockEndTime(autoLockTime),
     val lockSettingsWhileActive: Boolean = (mode == NfcTriggerMode.AUTO_LOCK),
 ) {
     init {
@@ -137,14 +138,17 @@ data class NfcTrigger(
         require(maxDailyUses == null || maxDailyUses in MIN_DAILY_USES..MAX_DAILY_USES) {
             "maxDailyUses must be null or between $MIN_DAILY_USES and $MAX_DAILY_USES, was $maxDailyUses"
         }
-        require(
-            autoLockSafetyMinutes == null ||
-                autoLockSafetyMinutes in MIN_AUTO_LOCK_SAFETY_MINUTES..MAX_AUTO_LOCK_SAFETY_MINUTES,
-        ) {
-            "autoLockSafetyMinutes must be null or between $MIN_AUTO_LOCK_SAFETY_MINUTES and " +
-                "$MAX_AUTO_LOCK_SAFETY_MINUTES, was $autoLockSafetyMinutes"
+        require(autoLockEndTime == null || autoLockEndTime != autoLockTime) {
+            "autoLockEndTime must be null or differ from autoLockTime (${autoLockTime.formatted()})"
         }
     }
+
+    /**
+     * Nominal non-DST minute span between [autoLockTime] and [autoLockEndTime] (`1..1439`), or `null`
+     * when tag-only (`autoLockEndTime == null`). Used for legacy v1–v3 wire compatibility fields.
+     */
+    val autoLockNominalMinutes: Int?
+        get() = autoLockEndTime?.let { computeAutoLockWindowMinutes(autoLockTime, it).takeIf { m -> m > 0 } }
 
     val hasNfcTags: Boolean
         get() = tags.isNotEmpty()
@@ -243,9 +247,27 @@ data class NfcTrigger(
 
         val DEFAULT_AUTO_LOCK_DAYS: Set<DayOfWeek> = DayOfWeek.entries.toSet()
         val DEFAULT_AUTO_LOCK_TIME: TimeOfDay = TimeOfDay(9, 0)
+        val DEFAULT_AUTO_LOCK_END_TIME: TimeOfDay = TimeOfDay(17, 0)
 
         val DURATION_PRESETS_MINUTES = listOf(15, 30, 60, 120, 240)
-        val AUTO_LOCK_SAFETY_PRESETS_MINUTES = listOf(480, 720, 960)
+
+        fun defaultAutoLockEndTime(startTime: TimeOfDay = DEFAULT_AUTO_LOCK_TIME): TimeOfDay =
+            checkNotNull(endTimeFromLegacySafetyMinutes(startTime, DEFAULT_AUTO_LOCK_SAFETY_MINUTES))
+
+        fun computeAutoLockWindowMinutes(startTime: TimeOfDay, endTime: TimeOfDay): Int =
+            (endTime.totalMinutes - startTime.totalMinutes).mod(24 * 60)
+
+        /**
+         * Losslessly migrates legacy relative `autoLockSafetyMinutes` (`1..1440`) into a wall-clock
+         * [TimeOfDay], clamping legacy `1440` (24h) to `1439` (`startTime - 1m`) so start and end
+         * never collide.
+         */
+        fun endTimeFromLegacySafetyMinutes(startTime: TimeOfDay, safetyMinutes: Int?): TimeOfDay? {
+            if (safetyMinutes == null) return null
+            val clamped = safetyMinutes.coerceIn(MIN_AUTO_LOCK_SAFETY_MINUTES, MAX_AUTO_LOCK_SAFETY_MINUTES - 1)
+            val total = (startTime.totalMinutes + clamped).mod(24 * 60)
+            return TimeOfDay(total / 60, total % 60)
+        }
 
         fun formatDuration(minutes: Int): String = when {
             minutes < 60 -> "${minutes}m"
@@ -319,9 +341,13 @@ data class NfcLatchState(
         val effectiveExpiresAt = when (nfc.mode) {
             NfcTriggerMode.TOGGLE_ON_TAP -> null
             NfcTriggerMode.TIMED_SESSION -> latchedAtEpochMillis + nfc.durationMinutes * 60_000L
-            NfcTriggerMode.AUTO_LOCK -> nfc.autoLockSafetyMinutes?.let { safetyMinutes ->
-                val anchor = cycleAnchorEpochMillis ?: latchedAtEpochMillis
-                anchor + safetyMinutes * 60_000L
+            NfcTriggerMode.AUTO_LOCK -> if (nfc.autoLockEndTime == null) {
+                null
+            } else {
+                expiresAtEpochMillis ?: nfc.autoLockNominalMinutes?.let { windowMinutes ->
+                    val anchor = cycleAnchorEpochMillis ?: latchedAtEpochMillis
+                    anchor + windowMinutes * 60_000L
+                }
             }
         }
         if (effectiveExpiresAt != null && nowEpochMillis >= effectiveExpiresAt) return null

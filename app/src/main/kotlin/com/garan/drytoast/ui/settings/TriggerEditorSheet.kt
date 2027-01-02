@@ -167,10 +167,10 @@ fun TriggerEditorSheet(
     val seedNfc = (initialTrigger as? ProfileTrigger.Nfc)?.nfc
     val hasSavedScheduledNfc = seedNfc?.mode == NfcTriggerMode.AUTO_LOCK
     val initialAutoLockStart = if (hasSavedScheduledNfc) seedNfc.autoLockTime else NfcTrigger.DEFAULT_AUTO_LOCK_TIME
-    val initialAutoLockSafety = if (hasSavedScheduledNfc) {
-        seedNfc.autoLockSafetyMinutes
+    val initialAutoLockEnd = if (hasSavedScheduledNfc) {
+        seedNfc.autoLockEndTime
     } else {
-        NfcTrigger.DEFAULT_AUTO_LOCK_SAFETY_MINUTES
+        NfcTrigger.defaultAutoLockEndTime(initialAutoLockStart)
     }
     var nfcMode by rememberSaveable { mutableStateOf(seedNfc?.mode ?: NfcTriggerMode.TOGGLE_ON_TAP) }
     var nfcDurationMinutes by rememberSaveable {
@@ -184,11 +184,11 @@ fun TriggerEditorSheet(
         mutableStateOf(initialAutoLockStart)
     }
     var nfcAutoLockHasEndTime by rememberSaveable {
-        mutableStateOf(initialAutoLockSafety != null)
+        mutableStateOf(initialAutoLockEnd != null)
     }
     var nfcAutoLockEndTime by rememberSaveable(stateSaver = TimeOfDaySaver) {
         mutableStateOf(
-            initialAutoLockSafety?.let { computeFallbackEndTime(initialAutoLockStart, it) } ?: TimeOfDay(17, 0),
+            initialAutoLockEnd ?: NfcTrigger.defaultAutoLockEndTime(initialAutoLockStart),
         )
     }
     var nfcLockSettingsWhileActive by rememberSaveable {
@@ -467,13 +467,8 @@ fun TriggerEditorSheet(
                         (perDayWindows[day] ?: uniformWindow).let { it.startTime == it.endTime }
                 }
             }
-            val scheduledSafetyMinutes = if (!nfcAutoLockHasEndTime) {
-                null
-            } else {
-                computeMinutesUntilEndTime(nfcAutoLockTime, nfcAutoLockEndTime)
-            }
             val hasZeroDurationScheduled =
-                nfcMode == NfcTriggerMode.AUTO_LOCK && nfcAutoLockHasEndTime && scheduledSafetyMinutes == 0
+                nfcMode == NfcTriggerMode.AUTO_LOCK && nfcAutoLockHasEndTime && nfcAutoLockTime == nfcAutoLockEndTime
             val canSubmit = when (selectedKind) {
                 EditorTriggerKind.SCHEDULE -> selectedDays.isNotEmpty() && !hasZeroDurationSchedule
                 EditorTriggerKind.GEO -> parsedFix != null
@@ -538,10 +533,10 @@ fun TriggerEditorSheet(
                                 ) {
                                     return@Button
                                 }
-                                val resolvedSafetyMinutes = if (nfcMode == NfcTriggerMode.AUTO_LOCK) {
-                                    scheduledSafetyMinutes
+                                val resolvedAutoLockEndTime = if (nfcMode == NfcTriggerMode.AUTO_LOCK) {
+                                    if (nfcAutoLockHasEndTime) nfcAutoLockEndTime else null
                                 } else {
-                                    NfcTrigger.DEFAULT_AUTO_LOCK_SAFETY_MINUTES
+                                    NfcTrigger.defaultAutoLockEndTime(nfcAutoLockTime)
                                 }
                                 val newNfc = NfcTrigger(
                                     tags = nfcTags.map { it.copy(label = it.label.trim()) },
@@ -555,7 +550,7 @@ fun TriggerEditorSheet(
                                     },
                                     autoLockDays = nfcAutoLockDays,
                                     autoLockTime = nfcAutoLockTime,
-                                    autoLockSafetyMinutes = resolvedSafetyMinutes,
+                                    autoLockEndTime = resolvedAutoLockEndTime,
                                     lockSettingsWhileActive = nfcLockSettingsWhileActive,
                                 )
                                 onSaveTrigger(resolvedName, ProfileTrigger.Nfc(newNfc))

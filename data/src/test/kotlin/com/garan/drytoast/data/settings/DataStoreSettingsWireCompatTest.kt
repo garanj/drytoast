@@ -677,9 +677,9 @@ class DataStoreSettingsWireCompatTest {
             val upgraded = (repository.getSettings().savedTriggers.single().trigger as ProfileTrigger.Nfc).nfc
             assertThat(upgraded.mode).isEqualTo(com.garan.drytoast.core.model.NfcTriggerMode.TOGGLE_ON_TAP)
             assertThat(upgraded.lockSettingsWhileActive).isFalse()
-            assertThat(upgraded.autoLockSafetyMinutes).isEqualTo(480)
+            assertThat(upgraded.autoLockEndTime).isEqualTo(com.garan.drytoast.core.model.TimeOfDay(17, 0))
 
-            // 2. Full AUTO_LOCK trigger (both Tag-only and 8h safety), extended latch metadata, and handled cycles
+            // 2. Full AUTO_LOCK trigger (both Tag-only and wall-clock end time), extended latch metadata, and handled cycles
             val tagOnlyAuto = SavedTrigger(
                 id = "auto-tag-only",
                 name = "Fridge",
@@ -692,7 +692,7 @@ class DataStoreSettingsWireCompatTest {
                             com.garan.drytoast.core.model.DayOfWeek.FRIDAY,
                         ),
                         autoLockTime = com.garan.drytoast.core.model.TimeOfDay(21, 30),
-                        autoLockSafetyMinutes = null,
+                        autoLockEndTime = null,
                         lockSettingsWhileActive = true,
                     ),
                 ),
@@ -728,7 +728,7 @@ class DataStoreSettingsWireCompatTest {
                 com.garan.drytoast.core.model.DayOfWeek.FRIDAY,
             ).inOrder()
             assertThat(loadedNfc.autoLockTime).isEqualTo(com.garan.drytoast.core.model.TimeOfDay(21, 30))
-            assertThat(loadedNfc.autoLockSafetyMinutes).isNull()
+            assertThat(loadedNfc.autoLockEndTime).isNull()
             assertThat(loadedNfc.lockSettingsWhileActive).isTrue()
 
             val loadedLatch = persisted.nfcLatches.getValue("auto-tag-only")

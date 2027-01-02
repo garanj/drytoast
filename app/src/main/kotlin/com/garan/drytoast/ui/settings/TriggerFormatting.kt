@@ -116,10 +116,9 @@ internal fun formatNfcSummary(nfc: NfcTrigger, resources: Resources? = null): St
         }
         NfcTriggerMode.AUTO_LOCK -> {
             val timeText = nfc.autoLockTime.formatted()
-            val safetyMinutes = nfc.autoLockSafetyMinutes
-            if (safetyMinutes != null) {
-                val endTime = computeFallbackEndTime(nfc.autoLockTime, safetyMinutes)
-                val endText = if (endTime < nfc.autoLockTime || safetyMinutes >= 24 * 60) {
+            val endTime = nfc.autoLockEndTime
+            if (endTime != null) {
+                val endText = if (endTime < nfc.autoLockTime) {
                     "${endTime.formatted()} (+1d)"
                 } else {
                     endTime.formatted()

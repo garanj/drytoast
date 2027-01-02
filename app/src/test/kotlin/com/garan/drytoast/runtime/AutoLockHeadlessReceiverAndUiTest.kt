@@ -118,7 +118,7 @@ class AutoLockHeadlessReceiverAndUiTest {
                     tags = listOf(NfcTagEntry("04:A2:3F:8B", "Fridge")),
                     mode = NfcTriggerMode.AUTO_LOCK,
                     autoLockTime = TimeOfDay(22, 0),
-                    autoLockSafetyMinutes = 480, // 8h -> 06:00 tomorrow
+                    autoLockEndTime = TimeOfDay(6, 0), // 06:00 tomorrow
                     lockSettingsWhileActive = true,
                 ),
             ),
@@ -224,7 +224,7 @@ class AutoLockHeadlessReceiverAndUiTest {
         val nfc = (savedTrigger as? ProfileTrigger.Nfc)?.nfc
         assertThat(nfc).isNotNull()
         assertThat(nfc!!.mode).isEqualTo(NfcTriggerMode.AUTO_LOCK)
-        assertThat(nfc.autoLockSafetyMinutes).isNull()
+        assertThat(nfc.autoLockEndTime).isNull()
         assertThat(nfc.lockSettingsWhileActive).isTrue()
         assertThat(nfc.tags.map { it.normalizedUid }).containsExactly("04:A2:3F:8B")
     }

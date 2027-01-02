@@ -318,11 +318,21 @@ internal fun resolveKeyholeLockSummary(
     nowMillis: Long,
 ): KeyholeLockSummary? {
     if (settings.isSettingsLocked) return null
-    if (!settings.hasActiveLatchSettingsLock(nowMillis)) return null
+    if (!settings.isEffectivelySettingsLocked(nowMillis)) return null
+    val graceIds = if (settings.isSettingsSessionGraceActive) settings.settingsSessionGraceTriggerIds else emptySet()
     val triggersById = settings.savedTriggersById
-    for (profile in snapshot.workingSet.activeProfiles) {
-        for (triggerId in profile.referencedTriggerIds) {
-            val latch = snapshot.activeNfcLatches[triggerId] ?: continue
+    val candidateProfiles = (
+        snapshot.workingSet.activeProfiles + settings.customProfiles.filter { it.enabled }
+        ).distinctBy { it.id }
+    for (profile in candidateProfiles) {
+        val candidateTriggerIds = if (profile.activationRules.isEmpty() && profile.trigger != null) {
+            profile.referencedTriggerIds + "trigger-${profile.id}"
+        } else {
+            profile.referencedTriggerIds
+        }
+        for (triggerId in candidateTriggerIds) {
+            if (triggerId in graceIds) continue
+            val latch = snapshot.activeNfcLatches[triggerId] ?: settings.nfcLatches[triggerId] ?: continue
             if (latch.settingsLockCleared || !latch.isEnforcingProfile) continue
             val saved = triggersById[triggerId] ?: continue
             val nfc = (saved.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue

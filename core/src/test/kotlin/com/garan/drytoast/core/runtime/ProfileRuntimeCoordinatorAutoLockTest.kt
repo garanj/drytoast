@@ -54,7 +54,7 @@ class ProfileRuntimeCoordinatorAutoLockTest {
                     tags = listOf(fridgeTag),
                     mode = NfcTriggerMode.AUTO_LOCK,
                     autoLockTime = TimeOfDay(22, 0),
-                    autoLockSafetyMinutes = 720, // 12h -> 10:00 next morning
+                    autoLockEndTime = TimeOfDay(10, 0), // 10:00 next morning
                 ),
             ),
         )

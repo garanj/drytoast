@@ -39,6 +39,7 @@ class ScheduleAlarmReceiver internal constructor(private val containerOverride: 
             try {
                 withTimeoutOrNull(DryToastAppContainer.RECEIVER_GO_ASYNC_TIMEOUT_MS) {
                     if (action == Intent.ACTION_BOOT_COMPLETED) {
+                        container.reconcileDpcFromSettings(syncAlarms = false)
                         val promoted = container.settingsRepository.promotePendingSettingsOnBoot()
                         if (promoted) {
                             ScheduleTransitionNotifier.notifyTransition()

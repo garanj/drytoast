@@ -8,6 +8,7 @@ import com.garan.drytoast.core.model.NfcTrigger
 import com.garan.drytoast.core.model.NfcTriggerMode
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
+import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.port.LocalDayTime
 import java.time.Duration
 import java.time.Instant
@@ -21,10 +22,15 @@ import java.time.ZoneId
  *
  * @property cycleKey Canonical local slot identifier (`"YYYY-MM-DDTHH:mm"`).
  * @property cycleAnchorEpochMillis Wall-clock epoch milliseconds corresponding to the scheduled
- *   boundary instant (used to anchor [NfcTrigger.autoLockSafetyMinutes] deterministically even on
- *   late boot catch-up or early manual-tap rollover).
+ *   start boundary instant.
+ * @property cycleEndEpochMillis Optional wall-clock epoch milliseconds corresponding to
+ *   [NfcTrigger.autoLockEndTime] in the active [ZoneId] (`null` when tag-only).
  */
-data class ActiveAutoLockCycle(val cycleKey: String, val cycleAnchorEpochMillis: Long)
+data class ActiveAutoLockCycle(
+    val cycleKey: String,
+    val cycleAnchorEpochMillis: Long,
+    val cycleEndEpochMillis: Long? = null,
+)
 
 /**
  * Outcome of evaluating [NfcTriggerMode.AUTO_LOCK] catch-up and rollover across all saved triggers.
@@ -36,7 +42,7 @@ data class AutoLockReconcileResult(
 
 /**
  * Pure-Kotlin evaluator for [NfcTriggerMode.AUTO_LOCK] scheduled latching, missed-cycle boot
- * catch-up, early manual-tap rollover, DST gap/overlap alignment, and clock-jump pruning.
+ * catch-up, manual-tap wall-clock alignment, DST gap/overlap resolution, and clock-jump pruning.
  */
 object AutoLockCycleEvaluator {
 
@@ -74,12 +80,13 @@ object AutoLockCycleEvaluator {
     }
 
     /**
-     * Finds the most recent scheduled [NfcTriggerMode.AUTO_LOCK] cycle whose boundary `<= now`
-     * is still within its active catch-up window (`autoLockSafetyMinutes` when set, or
-     * [NfcTrigger.DEFAULT_TAG_ONLY_CATCH_UP_MINUTES] when `Tag only`).
+     * Finds the most recent scheduled [NfcTriggerMode.AUTO_LOCK] cycle whose start boundary `<= now`
+     * is currently inside `[autoLockTime, autoLockEndTime)` in [zoneId] (or within
+     * [NfcTrigger.DEFAULT_TAG_ONLY_CATCH_UP_MINUTES] when `autoLockEndTime == null`).
      *
      * Maps DST spring-forward non-existent local times (e.g. `02:30` -> `03:00` `transition.instant`)
-     * identically to [ScheduleHorizonCalculator] so gap-night alarms never miss latching.
+     * identically to [ScheduleHorizonCalculator] and resolves [NfcTrigger.autoLockEndTime] against
+     * local wall-clock transitions so 23h/25h DST nights expire at the exact configured local time.
      */
     fun findActiveCycle(
         nfc: NfcTrigger,
@@ -97,23 +104,78 @@ object AutoLockCycleEvaluator {
             nowEpochMillis = nowEpochMillis,
             zoneId = zoneId,
         )
-        val targetLocalTime = LocalTime.of(nfc.autoLockTime.hour, nfc.autoLockTime.minute)
-        val catchUpMillis =
-            (nfc.autoLockSafetyMinutes ?: NfcTrigger.DEFAULT_TAG_ONLY_CATCH_UP_MINUTES) * 60_000L
+        val startLocalTime = LocalTime.of(nfc.autoLockTime.hour, nfc.autoLockTime.minute)
+        val endTime = nfc.autoLockEndTime
 
         for (dayOffset in 0L..2L) {
             val candidateDate = nowDate.minusDays(dayOffset)
             val candidateDay = candidateDate.dayOfWeek.toDryToastDayOfWeek()
             if (candidateDay !in nfc.autoLockDays) continue
 
-            val boundaryLdt = LocalDateTime.of(candidateDate, targetLocalTime)
-            val boundaryInstant = resolveBoundaryInstant(boundaryLdt, zoneId)
-            val elapsedMillis = Duration.between(boundaryInstant, nowInstant).toMillis()
-            if (elapsedMillis in 0L until catchUpMillis) {
-                return ActiveAutoLockCycle(
-                    cycleKey = "${candidateDate}T${nfc.autoLockTime.formatted()}",
-                    cycleAnchorEpochMillis = nowEpochMillis - elapsedMillis,
-                )
+            val startInstant = resolveBoundaryInstant(LocalDateTime.of(candidateDate, startLocalTime), zoneId)
+            val elapsedMillis = Duration.between(startInstant, nowInstant).toMillis()
+            if (elapsedMillis < 0L) continue
+
+            if (endTime != null) {
+                val endDate = if (endTime <= nfc.autoLockTime) candidateDate.plusDays(1) else candidateDate
+                val endLocalTime = LocalTime.of(endTime.hour, endTime.minute)
+                val endInstant = resolveBoundaryInstant(LocalDateTime.of(endDate, endLocalTime), zoneId)
+                val remainingMillis = Duration.between(nowInstant, endInstant).toMillis()
+                if (remainingMillis > 0L) {
+                    return ActiveAutoLockCycle(
+                        cycleKey = "${candidateDate}T${nfc.autoLockTime.formatted()}",
+                        cycleAnchorEpochMillis = nowEpochMillis - elapsedMillis,
+                        cycleEndEpochMillis = nowEpochMillis + remainingMillis,
+                    )
+                }
+            } else {
+                val tagOnlyCatchUpMillis = NfcTrigger.DEFAULT_TAG_ONLY_CATCH_UP_MINUTES * 60_000L
+                if (elapsedMillis < tagOnlyCatchUpMillis) {
+                    return ActiveAutoLockCycle(
+                        cycleKey = "${candidateDate}T${nfc.autoLockTime.formatted()}",
+                        cycleAnchorEpochMillis = nowEpochMillis - elapsedMillis,
+                        cycleEndEpochMillis = null,
+                    )
+                }
+            }
+        }
+        return null
+    }
+
+    /**
+     * Computes the wall-clock `expiresAtEpochMillis` when a user manually scans a bound tag to latch
+     * an [NfcTriggerMode.AUTO_LOCK] trigger ON at [now] / [nowEpochMillis]:
+     * - Inside an active scheduled cycle (`findActiveCycle != null`): expires at that cycle's
+     *   wall-clock [NfcTrigger.autoLockEndTime] (so a `13:00` lunch-break re-scan on a `09:00–17:00`
+     *   schedule expires at `17:00`, never `21:00`).
+     * - Outside an active cycle (e.g. early bedtime tap at `21:30` before `22:00–06:30`): expires at
+     *   the next upcoming wall-clock occurrence of [NfcTrigger.autoLockEndTime] after [now] in [zoneId].
+     * - Returns `null` when `autoLockEndTime == null` (tag-only unlock).
+     */
+    fun resolveManualTapExpiresAtEpochMillis(
+        nfc: NfcTrigger,
+        now: LocalDayTime,
+        nowEpochMillis: Long,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+    ): Long? {
+        val endTime = nfc.autoLockEndTime ?: return null
+        findActiveCycle(nfc, now, nowEpochMillis, zoneId)?.let { active ->
+            return active.cycleEndEpochMillis
+        }
+        val nowDate = resolveReferenceDate(now)
+        val nowInstant = resolveNowInstant(
+            nowDate = nowDate,
+            timeOfDay = now.timeOfDay,
+            nowEpochMillis = nowEpochMillis,
+            zoneId = zoneId,
+        )
+        val endLocalTime = LocalTime.of(endTime.hour, endTime.minute)
+        for (dayOffset in 0L..2L) {
+            val candidateEndDate = nowDate.plusDays(dayOffset)
+            val endInstant = resolveBoundaryInstant(LocalDateTime.of(candidateEndDate, endLocalTime), zoneId)
+            val remainingMillis = Duration.between(nowInstant, endInstant).toMillis()
+            if (remainingMillis > 0L) {
+                return nowEpochMillis + remainingMillis
             }
         }
         return null
@@ -122,12 +184,12 @@ object AutoLockCycleEvaluator {
     /**
      * Evaluates all enabled [CustomProfile] `AUTO_LOCK` triggers at [now] / [nowEpochMillis]:
      * - Prunes future-dated cycle keys after clock/timezone rollbacks.
-     * - Skips auto-latching when `!hasTagHardware` (e.g. phone backup imported onto an NFC-less
-     *   device), while STILL auto-latching when hardware exists even if NFC was toggled off in software.
+     * - Skips auto-latching when matching tag/camera hardware is physically absent.
      * - Respects companion ambient (`Schedule`/`Geo`) `AND` conditions without marking the cycle
      *   closed when away, allowing catch-up on arriving home within the active cycle window.
-     * - Keeps early manual latches (`21:30` tap) latched across the `22:00` boundary (idempotent ON)
-     *   and extends safety expiry to `22:00 + autoLockSafetyMinutes`.
+     * - Keeps early manual latches (`21:30` tap) and mid-cycle re-latches (`13:00` lunch re-tap)
+     *   aligned to the active cycle's wall-clock [NfcTrigger.autoLockEndTime] (and updates
+     *   `expiresAtEpochMillis` immediately on `ACTION_TIMEZONE_CHANGED` or DST transitions).
      */
     fun reconcileAutoLockLatches(
         savedTriggers: List<SavedTrigger>,
@@ -168,20 +230,12 @@ object AutoLockCycleEvaluator {
             )
         }
 
-        val ambientActiveIds = LinkedHashSet<String>()
-        for (saved in savedTriggers) {
-            if (saved.trigger !is ProfileTrigger.Nfc) {
-                val active = saved.trigger.isActive(
-                    currentDay = now.dayOfWeek,
-                    currentTime = now.timeOfDay,
-                    currentLocation = currentLocation,
-                    wasPreviouslyActive = saved.id in previouslyActiveTriggerIds,
-                )
-                if (active) {
-                    ambientActiveIds.add(saved.id)
-                }
-            }
-        }
+        val ambientActiveIds = evaluateAmbientActiveTriggerIds(
+            savedTriggers = savedTriggers,
+            now = now,
+            currentLocation = currentLocation,
+            previouslyActiveTriggerIds = previouslyActiveTriggerIds,
+        )
 
         for (saved in savedTriggers) {
             val nfc = (saved.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
@@ -190,17 +244,7 @@ object AutoLockCycleEvaluator {
                 (nfc.hasNfcTags && hasTagHardware) || (nfc.hasBarcodeTags && hasCameraHardware)
             if (!triggerHasMatchingHardware) continue
 
-            val hasSatisfiedEnabledProfileRule = customProfiles.any { profile ->
-                profile.enabled &&
-                    (
-                        profile.activationRules.any { rule ->
-                            saved.id in rule.triggerIds &&
-                                rule.triggerIds.all { it == saved.id || it in ambientActiveIds }
-                        } ||
-                            (profile.activationRules.isEmpty() && saved.id == "trigger-${profile.id}")
-                        )
-            }
-            if (!hasSatisfiedEnabledProfileRule) continue
+            if (!hasSatisfiedEnabledProfileRule(saved.id, customProfiles, ambientActiveIds)) continue
 
             val activeCycle = findActiveCycle(
                 nfc = nfc,
@@ -211,20 +255,16 @@ object AutoLockCycleEvaluator {
 
             val existing = nextLatches[saved.id]?.reconcileWith(nfc, nowEpochMillis)
             if (existing != null) {
-                if (existing.autoLockCycleKey != activeCycle.cycleKey ||
-                    prunedCycles[saved.id] != activeCycle.cycleKey
+                val isNewScheduledCycle = existing.autoLockCycleKey != activeCycle.cycleKey
+                val desiredExpiresAt = activeCycle.cycleEndEpochMillis
+                if (isNewScheduledCycle ||
+                    prunedCycles[saved.id] != activeCycle.cycleKey ||
+                    existing.cycleAnchorEpochMillis != activeCycle.cycleAnchorEpochMillis ||
+                    existing.expiresAtEpochMillis != desiredExpiresAt
                 ) {
-                    val isNewScheduledCycle = existing.autoLockCycleKey != activeCycle.cycleKey
-                    val currentAnchor = existing.cycleAnchorEpochMillis ?: existing.latchedAtEpochMillis
-                    val mergedAnchor = if (existing.latchedByTagUid == null && isNewScheduledCycle) {
-                        activeCycle.cycleAnchorEpochMillis
-                    } else {
-                        maxOf(currentAnchor, activeCycle.cycleAnchorEpochMillis)
-                    }
-                    val mergedExpiresAt = nfc.autoLockSafetyMinutes?.let { mergedAnchor + it * 60_000L }
                     nextLatches[saved.id] = existing.copy(
-                        cycleAnchorEpochMillis = mergedAnchor,
-                        expiresAtEpochMillis = mergedExpiresAt,
+                        cycleAnchorEpochMillis = activeCycle.cycleAnchorEpochMillis,
+                        expiresAtEpochMillis = desiredExpiresAt,
                         autoLockCycleKey = activeCycle.cycleKey,
                         settingsLockCleared = if (isNewScheduledCycle) false else existing.settingsLockCleared,
                         isEnforcingProfile = true,
@@ -232,13 +272,10 @@ object AutoLockCycleEvaluator {
                     prunedCycles[saved.id] = activeCycle.cycleKey
                 }
             } else if (prunedCycles[saved.id] != activeCycle.cycleKey) {
-                val expiresAt = nfc.autoLockSafetyMinutes?.let {
-                    activeCycle.cycleAnchorEpochMillis + it * 60_000L
-                }
                 nextLatches[saved.id] = NfcLatchState(
                     triggerId = saved.id,
                     latchedAtEpochMillis = nowEpochMillis,
-                    expiresAtEpochMillis = expiresAt,
+                    expiresAtEpochMillis = activeCycle.cycleEndEpochMillis,
                     latchedByTagUid = null,
                     cycleAnchorEpochMillis = activeCycle.cycleAnchorEpochMillis,
                     autoLockCycleKey = activeCycle.cycleKey,
@@ -255,9 +292,85 @@ object AutoLockCycleEvaluator {
         )
     }
 
+    /**
+     * Returns `true` when at least one enabled [CustomProfile] `AUTO_LOCK` trigger configured with
+     * [NfcTrigger.lockSettingsWhileActive] has an active, unhandled scheduled cycle at [now] /
+     * [nowEpochMillis] (used to guard cold-boot `stagedShadow` promotion when a phone was powered
+     * off across an `AUTO_LOCK` start boundary).
+     */
+    fun hasUnhandledActiveAutoLockWithSettingsLock(
+        savedTriggers: List<SavedTrigger>,
+        customProfiles: List<CustomProfile>,
+        currentLatches: Map<String, NfcLatchState>,
+        handledCycles: Map<String, String>,
+        now: LocalDayTime,
+        nowEpochMillis: Long,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+    ): Boolean {
+        if (savedTriggers.isEmpty() || customProfiles.isEmpty()) return false
+        val prunedCycles = pruneFutureHandledCycles(handledCycles, now)
+        val ambientActiveIds = evaluateAmbientActiveTriggerIds(
+            savedTriggers = savedTriggers,
+            now = now,
+            currentLocation = null,
+            previouslyActiveTriggerIds = emptySet(),
+        )
+        for (saved in savedTriggers) {
+            val nfc = (saved.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
+            if (nfc.mode != NfcTriggerMode.AUTO_LOCK || !nfc.hasAnyTags || !nfc.lockSettingsWhileActive) continue
+            if (!hasSatisfiedEnabledProfileRule(saved.id, customProfiles, ambientActiveIds)) continue
+            val activeCycle = findActiveCycle(nfc, now, nowEpochMillis, zoneId) ?: continue
+            val existingLatch = currentLatches[saved.id]?.reconcileWith(nfc, nowEpochMillis)
+            if (existingLatch != null) {
+                if (!existingLatch.settingsLockCleared) return true
+            } else if (prunedCycles[saved.id] != activeCycle.cycleKey) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun evaluateAmbientActiveTriggerIds(
+        savedTriggers: List<SavedTrigger>,
+        now: LocalDayTime,
+        currentLocation: LocationFix?,
+        previouslyActiveTriggerIds: Set<String>,
+    ): Set<String> {
+        val ambientActiveIds = LinkedHashSet<String>()
+        for (saved in savedTriggers) {
+            if (saved.trigger !is ProfileTrigger.Nfc) {
+                val active = saved.trigger.isActive(
+                    currentDay = now.dayOfWeek,
+                    currentTime = now.timeOfDay,
+                    currentLocation = currentLocation,
+                    wasPreviouslyActive = saved.id in previouslyActiveTriggerIds,
+                )
+                if (active) {
+                    ambientActiveIds.add(saved.id)
+                }
+            }
+        }
+        return ambientActiveIds
+    }
+
+    private fun hasSatisfiedEnabledProfileRule(
+        triggerId: String,
+        customProfiles: List<CustomProfile>,
+        ambientActiveIds: Set<String>,
+    ): Boolean = customProfiles.any { profile ->
+        profile.enabled &&
+            (
+                profile.activationRules.any { rule ->
+                    triggerId in rule.triggerIds &&
+                        rule.triggerIds.all { it == triggerId || it in ambientActiveIds }
+                } ||
+                    (profile.activationRules.isEmpty() && triggerId == "trigger-${profile.id}")
+                )
+    }
+
     private fun resolveNowInstant(
         nowDate: LocalDate,
-        timeOfDay: com.garan.drytoast.core.model.TimeOfDay,
+        timeOfDay: TimeOfDay,
         nowEpochMillis: Long,
         zoneId: ZoneId,
     ): Instant {

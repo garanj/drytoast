@@ -77,9 +77,9 @@ object SettingsStateReducer {
         if (recordedBoot != null &&
             currentBootCount != null &&
             currentBootCount > recordedBoot &&
-            !raw.hasActiveLatchSettingsLock(nowEpochMillis)
+            !raw.hasActiveOrUnhandledAutoLockSettingsLock(now, nowEpochMillis)
         ) {
-            return applyLiveSnapshotToSettings(raw, syncedShadow, now)
+            return applyLiveSnapshotToSettings(raw, syncedShadow, now, nowEpochMillis)
         }
         return if (raw.hasSameConfigurationAs(syncedShadow)) {
             raw.copy(stagedShadow = null)
@@ -321,7 +321,17 @@ object SettingsStateReducer {
         } else {
             current.savedTriggers + trigger
         }
-        current.copy(savedTriggers = updated)
+        val syncedProfiles = current.customProfiles.map { profile ->
+            if (profile.trigger != null && trimmedId == "trigger-${profile.id.trim()}") {
+                profile.copy(trigger = trigger.trigger)
+            } else {
+                profile
+            }
+        }
+        current.copy(
+            savedTriggers = updated,
+            customProfiles = syncedProfiles,
+        )
     }
 
     fun deleteTrigger(
@@ -478,7 +488,7 @@ object SettingsStateReducer {
             val cleaned = if (state.stagedAtBootCount != null) state.copy(stagedAtBootCount = null) else state
             return cleaned to false
         }
-        if (state.settings.hasActiveLatchSettingsLock(nowEpochMillis)) {
+        if (state.settings.hasActiveOrUnhandledAutoLockSettingsLock(now, nowEpochMillis)) {
             return state to false
         }
         val normalizedShadow = SettingsNormalizer.normalizeStagedSnapshot(
@@ -486,7 +496,7 @@ object SettingsStateReducer {
             runtimeGeneralSource = state.settings.general,
         )
         return PersistedSettingsState(
-            settings = applyLiveSnapshotToSettings(state.settings, normalizedShadow, now),
+            settings = applyLiveSnapshotToSettings(state.settings, normalizedShadow, now, nowEpochMillis),
             stagedAtBootCount = null,
         ) to true
     }
@@ -540,6 +550,7 @@ object SettingsStateReducer {
         autoLockHandledCycles: Map<String, String>? = null,
         now: LocalDayTime? = null,
         nowEpochMillis: Long = 0L,
+        currentBootCount: Int? = null,
     ): PersistedSettingsState {
         val rawNormalizedLatches = SettingsNormalizer.normalizeNfcLatches(latches)
         val normalizedLatches = if (rawNormalizedLatches.isEmpty() || state.settings.nfcLatches.isEmpty()) {
@@ -578,19 +589,21 @@ object SettingsStateReducer {
         } else {
             state.settings.nfcAutoLockHandledCycles
         }
-        if (state.settings.nfcLatches == normalizedLatches &&
+        val nextState = if (state.settings.nfcLatches == normalizedLatches &&
             state.settings.nfcDailyUsage == normalizedUsage &&
             state.settings.nfcAutoLockHandledCycles == normalizedCycles
         ) {
-            return state
+            state
+        } else {
+            state.copy(
+                settings = state.settings.copy(
+                    nfcLatches = normalizedLatches,
+                    nfcDailyUsage = normalizedUsage,
+                    nfcAutoLockHandledCycles = normalizedCycles,
+                ),
+            )
         }
-        return state.copy(
-            settings = state.settings.copy(
-                nfcLatches = normalizedLatches,
-                nfcDailyUsage = normalizedUsage,
-                nfcAutoLockHandledCycles = normalizedCycles,
-            ),
-        )
+        return promoteIfBootCountAdvanced(nextState, currentBootCount, now, nowEpochMillis)
     }
 
     private fun mergeAutoLockHandledCyclesAtomically(
@@ -656,10 +669,20 @@ object SettingsStateReducer {
         return merged
     }
 
-    fun updateBreakGlassUntil(state: PersistedSettingsState, untilEpochMillis: Long?): PersistedSettingsState {
+    fun updateBreakGlassUntil(
+        state: PersistedSettingsState,
+        untilEpochMillis: Long?,
+        currentBootCount: Int? = null,
+        now: LocalDayTime? = null,
+        nowEpochMillis: Long = 0L,
+    ): PersistedSettingsState {
         val normalized = untilEpochMillis?.takeIf { it > 0L }
-        if (state.settings.breakGlassUntilEpochMillis == normalized) return state
-        return state.copy(settings = state.settings.copy(breakGlassUntilEpochMillis = normalized))
+        val nextState = if (state.settings.breakGlassUntilEpochMillis == normalized) {
+            state
+        } else {
+            state.copy(settings = state.settings.copy(breakGlassUntilEpochMillis = normalized))
+        }
+        return promoteIfBootCountAdvanced(nextState, currentBootCount, now, nowEpochMillis)
     }
 
     fun importConfiguration(
@@ -692,7 +715,7 @@ object SettingsStateReducer {
         nowEpochMillis: Long = 0L,
     ): PersistedSettingsState {
         val shadow = state.settings.stagedShadow ?: return state
-        if (state.settings.hasActiveLatchSettingsLock(nowEpochMillis)) return state
+        if (state.settings.hasActiveOrUnhandledAutoLockSettingsLock(now, nowEpochMillis)) return state
         val recordedBoot = state.stagedAtBootCount
         if (recordedBoot != null && currentBootCount != null && currentBootCount > recordedBoot) {
             val normalizedShadow = SettingsNormalizer.normalizeStagedSnapshot(
@@ -700,7 +723,7 @@ object SettingsStateReducer {
                 runtimeGeneralSource = state.settings.general,
             )
             return PersistedSettingsState(
-                settings = applyLiveSnapshotToSettings(state.settings, normalizedShadow, now),
+                settings = applyLiveSnapshotToSettings(state.settings, normalizedShadow, now, nowEpochMillis),
                 stagedAtBootCount = null,
             )
         }
@@ -730,7 +753,7 @@ object SettingsStateReducer {
         if (!current.general.requireRebootForSettingsChange) {
             val updatedSnapshot = transform(current.toStagedSnapshot())
             return PersistedSettingsState(
-                settings = applyLiveSnapshotToSettings(current, updatedSnapshot, now),
+                settings = applyLiveSnapshotToSettings(current, updatedSnapshot, now, nowEpochMillis),
                 stagedAtBootCount = null,
             )
         }
@@ -773,6 +796,7 @@ object SettingsStateReducer {
         current: DryToastSettings,
         updated: StagedSettingsSnapshot,
         now: LocalDayTime? = null,
+        nowEpochMillis: Long = 0L,
     ): DryToastSettings {
         val normalizedGeneral = SettingsNormalizer.normalizeGeneral(updated.general)
             .withRuntimeFlagsFrom(current.general)
@@ -780,6 +804,7 @@ object SettingsStateReducer {
             triggers = updated.savedTriggers,
             profiles = updated.customProfiles,
             reservedBreakGlassTagUid = normalizedGeneral.normalizedBreakGlassTagUid(),
+            reservedBreakGlassBarcodeTag = normalizedGeneral.normalizedBreakGlassBarcodeTag(),
         )
         val (rawReconciledLatches, prunedUsage) = SettingsNormalizer.reconcileLatchesAndUsageForTriggers(
             nfcLatches = current.nfcLatches,
@@ -807,6 +832,15 @@ object SettingsStateReducer {
             retainedTriggers = migratedTriggers,
             now = now,
         )
+        val nextGraceIds = SettingsAutoLockSupport.computeSettingsSessionGraceTriggerIds(
+            isSessionGraceActive = current.isSettingsSessionGraceActive,
+            isBreakGlassCurrentlyActive = nowEpochMillis > 0L && current.isBreakGlassActive(nowEpochMillis),
+            existingGraceIds = current.settingsSessionGraceTriggerIds,
+            previousSnapshot = previousSnapshot,
+            nextSnapshot = nextSnapshot,
+            currentLatches = reconciledLatches,
+            retainedTriggers = migratedTriggers,
+        )
         return current.copy(
             general = nextSnapshot.general,
             baseProfile = nextSnapshot.baseProfile,
@@ -816,6 +850,7 @@ object SettingsStateReducer {
             nfcLatches = reconciledLatches,
             nfcDailyUsage = prunedUsage,
             nfcAutoLockHandledCycles = reconciledCycles,
+            settingsSessionGraceTriggerIds = nextGraceIds,
             stagedShadow = null,
         )
     }

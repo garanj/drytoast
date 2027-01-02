@@ -235,7 +235,7 @@ class ScheduledTagMidWindowIntegrationTest {
             ).isEqualTo(AppAccessState.Blocked)
 
             // 4. Open-Settings session grace keeps the user on ProfilesScreen (NOT ejected!) and allows
-            //    shortening the interval to 09:00 -> 11:02 (`autoLockSafetyMinutes = 122`) + blocking Video Stream!
+            //    shortening the interval to 09:00 -> 11:02 (`autoLockEndTime = 11:02`) + blocking Video Stream!
             assertThat(
                 composeRule.onAllNodesWithTag(ProfilesTestTags.TAB_PROFILES).fetchSemanticsNodes(),
             ).isNotEmpty()
@@ -251,7 +251,7 @@ class ScheduledTagMidWindowIntegrationTest {
                             tags = listOf(deskTag),
                             mode = NfcTriggerMode.AUTO_LOCK,
                             autoLockTime = TimeOfDay(9, 0),
-                            autoLockSafetyMinutes = 122, // 09:00 -> 11:02
+                            autoLockEndTime = TimeOfDay(11, 2), // 09:00 -> 11:02
                             lockSettingsWhileActive = true,
                         ),
                     ),

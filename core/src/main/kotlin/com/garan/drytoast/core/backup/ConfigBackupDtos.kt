@@ -33,6 +33,7 @@ import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.model.TimeWindow
 import com.garan.drytoast.core.model.TriggerRule
 import com.garan.drytoast.core.restrictions.RestrictionsJson
+import com.garan.drytoast.core.settings.SettingsNormalizer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -152,6 +153,8 @@ internal data class ProfileTriggerDto(
     val autoLockDays: List<String>? = null,
     val autoLockHour: Int? = null,
     val autoLockMinute: Int? = null,
+    val autoLockEndHour: Int? = null,
+    val autoLockEndMinute: Int? = null,
     val autoLockSafetyMinutes: Int? = null,
     val autoLockTagOnly: Boolean? = null,
     val lockSettingsWhileActive: Boolean? = null,
@@ -322,8 +325,10 @@ private fun ProfileTrigger.toDto(): ProfileTriggerDto = when (this) {
         autoLockDays = nfc.autoLockDays.map { it.name },
         autoLockHour = nfc.autoLockTime.hour,
         autoLockMinute = nfc.autoLockTime.minute,
-        autoLockSafetyMinutes = nfc.autoLockSafetyMinutes,
-        autoLockTagOnly = (nfc.autoLockSafetyMinutes == null),
+        autoLockEndHour = nfc.autoLockEndTime?.hour,
+        autoLockEndMinute = nfc.autoLockEndTime?.minute,
+        autoLockSafetyMinutes = nfc.autoLockNominalMinutes,
+        autoLockTagOnly = (nfc.autoLockEndTime == null),
         lockSettingsWhileActive = nfc.lockSettingsWhileActive,
     )
 }
@@ -352,6 +357,7 @@ internal fun ConfigPayloadDto.toDomain(): StagedSettingsSnapshot {
             trigger = dto.trigger.toDomain("savedTrigger '$trimmedId'"),
         )
     }
+    val triggersById = domainTriggers.associateBy { it.id }
 
     val seenProfileIds = hashSetOf<String>()
     val domainProfiles = customProfiles.map { dto ->
@@ -373,6 +379,14 @@ internal fun ConfigPayloadDto.toDomain(): StagedSettingsSnapshot {
                     )
                 }
                 cleaned
+            }
+            val nfcCountInRule = cleanedTriggerIds.distinct().count { tid ->
+                triggersById[tid]?.trigger is ProfileTrigger.Nfc
+            }
+            if (nfcCountInRule > 1) {
+                throw ConfigValidationException(
+                    "Profile '$trimmedId' activationRules[$ruleIdx] cannot combine multiple Tag triggers with AND.",
+                )
             }
             TriggerRule(cleanedTriggerIds)
         }
@@ -433,6 +447,31 @@ internal fun ConfigPayloadDto.toDomain(): StagedSettingsSnapshot {
                 throw ConfigValidationException(
                     "general.breakGlassTagUid '$reservedBreakGlassUid' collides with NFC tag in " +
                         "profile '${profile.id}'.",
+                )
+            }
+        }
+    }
+    val reservedBreakGlassBarcode = domainGeneral.normalizedBreakGlassBarcodeTag()
+    if (reservedBreakGlassBarcode != null) {
+        for (saved in domainTriggers) {
+            val nfc = (saved.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
+            if (nfc.barcodeTags.any {
+                    SettingsNormalizer.barcodeCollidesWithBreakGlass(it, reservedBreakGlassBarcode)
+                }
+            ) {
+                throw ConfigValidationException(
+                    "general.breakGlassBarcodeTag collides with barcode tag in savedTrigger '${saved.id}'.",
+                )
+            }
+        }
+        for (profile in domainProfiles) {
+            val nfc = (profile.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
+            if (nfc.barcodeTags.any {
+                    SettingsNormalizer.barcodeCollidesWithBreakGlass(it, reservedBreakGlassBarcode)
+                }
+            ) {
+                throw ConfigValidationException(
+                    "general.breakGlassBarcodeTag collides with barcode tag in profile '${profile.id}'.",
                 )
             }
         }
@@ -621,10 +660,33 @@ private fun ProfileTriggerDto.toDomain(context: String): ProfileTrigger = when (
         } else {
             NfcTrigger.DEFAULT_AUTO_LOCK_TIME
         }
-        val parsedSafetyMinutes = when {
+        val parsedAutoLockEndTime: TimeOfDay? = when {
             autoLockTagOnly == true -> null
-            autoLockSafetyMinutes != null -> autoLockSafetyMinutes
-            else -> NfcTrigger.DEFAULT_AUTO_LOCK_SAFETY_MINUTES
+            autoLockEndHour != null || autoLockEndMinute != null -> {
+                val endTime = TimeOfDay(
+                    hour = autoLockEndHour ?: NfcTrigger.defaultAutoLockEndTime(parsedAutoLockTime).hour,
+                    minute = autoLockEndMinute ?: 0,
+                )
+                if (endTime == parsedAutoLockTime) {
+                    throw ConfigValidationException(
+                        "$context: autoLockEndTime must not equal autoLockTime (${parsedAutoLockTime.formatted()}).",
+                    )
+                }
+                endTime
+            }
+            autoLockSafetyMinutes != null -> {
+                if (autoLockSafetyMinutes !in
+                    NfcTrigger.MIN_AUTO_LOCK_SAFETY_MINUTES..NfcTrigger.MAX_AUTO_LOCK_SAFETY_MINUTES
+                ) {
+                    throw ConfigValidationException(
+                        "$context: autoLockSafetyMinutes must be in " +
+                            "${NfcTrigger.MIN_AUTO_LOCK_SAFETY_MINUTES}..${NfcTrigger.MAX_AUTO_LOCK_SAFETY_MINUTES}, " +
+                            "was $autoLockSafetyMinutes.",
+                    )
+                }
+                NfcTrigger.endTimeFromLegacySafetyMinutes(parsedAutoLockTime, autoLockSafetyMinutes)
+            }
+            else -> NfcTrigger.defaultAutoLockEndTime(parsedAutoLockTime)
         }
         val parsedLockSettings = lockSettingsWhileActive ?: (mode == NfcTriggerMode.AUTO_LOCK)
         ProfileTrigger.Nfc(
@@ -636,7 +698,7 @@ private fun ProfileTriggerDto.toDomain(context: String): ProfileTrigger = when (
                 maxDailyUses = maxDailyUses,
                 autoLockDays = parsedAutoLockDays,
                 autoLockTime = parsedAutoLockTime,
-                autoLockSafetyMinutes = parsedSafetyMinutes,
+                autoLockEndTime = parsedAutoLockEndTime,
                 lockSettingsWhileActive = parsedLockSettings,
             ),
         )

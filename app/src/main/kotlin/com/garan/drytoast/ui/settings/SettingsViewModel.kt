@@ -34,6 +34,7 @@ import com.garan.drytoast.core.port.NoOpAppAccessController
 import com.garan.drytoast.core.port.NoOpAppRestrictionSchemaSource
 import com.garan.drytoast.core.port.PackageIndexSource
 import com.garan.drytoast.core.port.SettingsRepository
+import com.garan.drytoast.core.settings.SettingsNormalizer
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
@@ -754,7 +755,9 @@ class SettingsViewModel(
      * [passphrase] is non-empty, plaintext otherwise).
      */
     suspend fun exportConfigurationJson(passphrase: String?): String = withContext(ioDispatcher) {
-        val snapshot = settingsRepository.getSettings().editableSnapshot
+        val snapshot = SettingsNormalizer.sanitizeSnapshotForExport(
+            settingsRepository.getSettings().editableSnapshot,
+        )
         configBackupCodec.encode(snapshot, passphrase?.takeIf { it.isNotEmpty() })
     }
 

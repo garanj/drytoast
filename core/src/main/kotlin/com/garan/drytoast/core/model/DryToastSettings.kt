@@ -1,5 +1,8 @@
 package com.garan.drytoast.core.model
 
+import com.garan.drytoast.core.cascading.AutoLockCycleEvaluator
+import com.garan.drytoast.core.port.LocalDayTime
+
 /**
  * Snapshot of staged user configuration changes awaiting a device reboot when
  * [GeneralSettings.requireRebootForSettingsChange] is active on the live settings.
@@ -36,6 +39,7 @@ data class DryToastSettings(
     val breakGlassUntilEpochMillis: Long? = null,
     val ratingPromptState: RatingPromptState = RatingPromptState(),
     val isSettingsSessionGraceActive: Boolean = false,
+    val settingsSessionGraceTriggerIds: Set<String> = emptySet(),
 ) {
     /**
      * Returns `true` when an NFC Break-Glass override session is currently active at [nowEpochMillis].
@@ -63,11 +67,12 @@ data class DryToastSettings(
      * configured with [NfcTrigger.lockSettingsWhileActive] (unless Break-Glass is active or
      * [NfcLatchState.settingsLockCleared] was set via Website TOTP / ADB unlock).
      */
-    fun hasActiveLatchSettingsLock(nowEpochMillis: Long = 0L): Boolean {
+    fun hasActiveLatchSettingsLock(nowEpochMillis: Long = 0L, ignoredTriggerIds: Set<String> = emptySet()): Boolean {
         if (nfcLatches.isEmpty()) return false
         if (nowEpochMillis > 0L && isBreakGlassActive(nowEpochMillis)) return false
         val evalNow = if (nowEpochMillis > 0L) nowEpochMillis else Long.MIN_VALUE
         return nfcLatches.any { (triggerId, latch) ->
+            if (triggerId in ignoredTriggerIds) return@any false
             if (latch.settingsLockCleared || !latch.isEnforcingProfile) return@any false
             val nfc = (savedTriggersById[triggerId]?.trigger as? ProfileTrigger.Nfc)?.nfc ?: return@any false
             if (!nfc.lockSettingsWhileActive) return@any false
@@ -84,12 +89,35 @@ data class DryToastSettings(
     }
 
     /**
-     * Unified Settings Lock check combining permanent [isSettingsLocked] and derived
-     * [hasActiveLatchSettingsLock] (deferred while [isSettingsSessionGraceActive] holds during an
-     * already-open unlocked Settings visit until the user exits Settings or locks the screen).
+     * Returns `true` when either an active latch already holds Settings locked or an unhandled
+     * active [NfcTriggerMode.AUTO_LOCK] (`lockSettingsWhileActive = true`) window is currently in
+     * progress at [now] / [nowEpochMillis] (preventing cold-boot `stagedShadow` promotion when the
+     * device was powered off across an `AUTO_LOCK` start boundary).
      */
-    fun isEffectivelySettingsLocked(nowEpochMillis: Long = 0L): Boolean =
-        isSettingsLocked || (!isSettingsSessionGraceActive && hasActiveLatchSettingsLock(nowEpochMillis))
+    fun hasActiveOrUnhandledAutoLockSettingsLock(now: LocalDayTime? = null, nowEpochMillis: Long = 0L): Boolean {
+        if (hasActiveLatchSettingsLock(nowEpochMillis)) return true
+        if (now == null) return false
+        if (nowEpochMillis > 0L && isBreakGlassActive(nowEpochMillis)) return false
+        return AutoLockCycleEvaluator.hasUnhandledActiveAutoLockWithSettingsLock(
+            savedTriggers = savedTriggers,
+            customProfiles = customProfiles,
+            currentLatches = nfcLatches,
+            handledCycles = nfcAutoLockHandledCycles,
+            now = now,
+            nowEpochMillis = nowEpochMillis,
+        )
+    }
+
+    /**
+     * Unified Settings Lock check combining permanent [isSettingsLocked] and derived
+     * [hasActiveLatchSettingsLock] (deferring only [settingsSessionGraceTriggerIds] newly armed
+     * during an already-open unlocked Settings visit while [isSettingsSessionGraceActive] holds).
+     */
+    fun isEffectivelySettingsLocked(nowEpochMillis: Long = 0L): Boolean {
+        if (isSettingsLocked) return true
+        val graceIds = if (isSettingsSessionGraceActive) settingsSessionGraceTriggerIds else emptySet()
+        return hasActiveLatchSettingsLock(nowEpochMillis, ignoredTriggerIds = graceIds)
+    }
 
     /**
      * Extracts the active live configuration as a [StagedSettingsSnapshot].

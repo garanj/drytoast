@@ -171,7 +171,7 @@ class SettingsAutoLockAndActiveLatchLockTest {
                     tags = listOf(fridgeTag),
                     mode = NfcTriggerMode.AUTO_LOCK,
                     autoLockTime = TimeOfDay(9, 0),
-                    autoLockSafetyMinutes = 122, // 09:00 -> 11:02
+                    autoLockEndTime = TimeOfDay(11, 2), // 09:00 -> 11:02
                     lockSettingsWhileActive = true,
                 ),
             ),
@@ -229,7 +229,7 @@ class SettingsAutoLockAndActiveLatchLockTest {
             tags = listOf(fridgeTag),
             mode = NfcTriggerMode.AUTO_LOCK,
             autoLockTime = TimeOfDay(9, 0),
-            autoLockSafetyMinutes = 480, // 09:00 -> 17:00
+            autoLockEndTime = TimeOfDay(17, 0), // 09:00 -> 17:00
             lockSettingsWhileActive = false,
         )
         val trigger = SavedTrigger(id = "tag-work", name = "Desk Tag", trigger = ProfileTrigger.Nfc(baseNfc))
@@ -265,7 +265,7 @@ class SettingsAutoLockAndActiveLatchLockTest {
         //    so the newly saved interval activates immediately at 11:00!
         val shortenedWindow = renamedWithBackup.copy(
             trigger = ProfileTrigger.Nfc(
-                baseNfc.copy(tags = listOf(fridgeTag, backupTag), autoLockSafetyMinutes = 122),
+                baseNfc.copy(tags = listOf(fridgeTag, backupTag), autoLockEndTime = TimeOfDay(11, 2)),
             ),
         )
         state =
@@ -310,7 +310,7 @@ class SettingsAutoLockAndActiveLatchLockTest {
             tags = listOf(fridgeTag),
             mode = NfcTriggerMode.AUTO_LOCK,
             autoLockTime = TimeOfDay(9, 0),
-            autoLockSafetyMinutes = 480,
+            autoLockEndTime = TimeOfDay(17, 0),
             lockSettingsWhileActive = false,
         )
         val autoTrigger = SavedTrigger(id = "auto-t", name = "Auto", trigger = ProfileTrigger.Nfc(nfc0900))
@@ -340,7 +340,7 @@ class SettingsAutoLockAndActiveLatchLockTest {
             currentBootCount = 1,
         )
 
-        val nfc1300 = nfc0900.copy(autoLockTime = TimeOfDay(13, 0), autoLockSafetyMinutes = 240)
+        val nfc1300 = nfc0900.copy(autoLockTime = TimeOfDay(13, 0), autoLockEndTime = TimeOfDay(17, 0))
         state = SettingsStateReducer.saveTrigger(
             state,
             1,
@@ -371,7 +371,7 @@ class SettingsAutoLockAndActiveLatchLockTest {
                     tags = listOf(fridgeTag),
                     mode = NfcTriggerMode.AUTO_LOCK,
                     autoLockTime = TimeOfDay(9, 0),
-                    autoLockSafetyMinutes = 480,
+                    autoLockEndTime = TimeOfDay(17, 0),
                     lockSettingsWhileActive = true,
                 ),
             ),
@@ -396,6 +396,7 @@ class SettingsAutoLockAndActiveLatchLockTest {
                 savedTriggers = listOf(trigger),
                 nfcLatches = mapOf("nfc-work" to activeLatch),
                 isSettingsSessionGraceActive = true,
+                settingsSessionGraceTriggerIds = setOf("nfc-work"),
             ),
             currentBootCount = 1,
         )
@@ -444,7 +445,7 @@ class SettingsAutoLockAndActiveLatchLockTest {
                     tags = listOf(fridgeTag),
                     mode = NfcTriggerMode.AUTO_LOCK,
                     autoLockTime = TimeOfDay(21, 0),
-                    autoLockSafetyMinutes = 480,
+                    autoLockEndTime = TimeOfDay(5, 0),
                 ),
             ),
         )
@@ -465,7 +466,7 @@ class SettingsAutoLockAndActiveLatchLockTest {
                     tags = listOf(backupTag),
                     mode = NfcTriggerMode.AUTO_LOCK,
                     autoLockTime = TimeOfDay(22, 0),
-                    autoLockSafetyMinutes = 480,
+                    autoLockEndTime = TimeOfDay(6, 0),
                 ),
             ),
         )
@@ -532,7 +533,7 @@ class SettingsAutoLockAndActiveLatchLockTest {
                     tags = listOf(NfcTagEntry("04:A2:3F:8B", "Fridge")),
                     mode = NfcTriggerMode.AUTO_LOCK,
                     autoLockTime = TimeOfDay(22, 0),
-                    autoLockSafetyMinutes = 480,
+                    autoLockEndTime = TimeOfDay(6, 0),
                     lockSettingsWhileActive = true,
                 ),
             ),
@@ -607,7 +608,7 @@ class SettingsAutoLockAndActiveLatchLockTest {
                     tags = listOf(NfcTagEntry("04:A2:3F:8B", "Fridge")),
                     mode = NfcTriggerMode.AUTO_LOCK,
                     autoLockTime = TimeOfDay(22, 0),
-                    autoLockSafetyMinutes = 480,
+                    autoLockEndTime = TimeOfDay(6, 0),
                     lockSettingsWhileActive = true,
                 ),
             ),

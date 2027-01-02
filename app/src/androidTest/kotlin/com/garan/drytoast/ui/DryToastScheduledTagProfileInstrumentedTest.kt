@@ -179,7 +179,7 @@ class DryToastScheduledTagProfileInstrumentedTest {
                     tags = listOf(NfcTagEntry("04:A2:3F:8B", "Desk")),
                     mode = NfcTriggerMode.AUTO_LOCK,
                     autoLockTime = TimeOfDay(9, 0),
-                    autoLockSafetyMinutes = 122, // 09:00 -> 11:02
+                    autoLockEndTime = TimeOfDay(11, 2), // 09:00 -> 11:02
                     lockSettingsWhileActive = true,
                 ),
             ),
@@ -306,7 +306,7 @@ class DryToastScheduledTagProfileInstrumentedTest {
                     barcodeTags = listOf(registeredBarcode),
                     mode = NfcTriggerMode.AUTO_LOCK,
                     autoLockTime = TimeOfDay(9, 0),
-                    autoLockSafetyMinutes = 480, // 09:00 -> 17:00
+                    autoLockEndTime = TimeOfDay(17, 0), // 09:00 -> 17:00
                     lockSettingsWhileActive = true,
                 ),
             ),
