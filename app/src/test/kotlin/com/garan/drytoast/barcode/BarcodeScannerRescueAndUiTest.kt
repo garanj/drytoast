@@ -258,7 +258,7 @@ class BarcodeScannerRescueAndUiTest {
                     NfcTrigger(
                         barcodeTags = listOf(cereal),
                         mode = NfcTriggerMode.AUTO_LOCK,
-                        autoLockSafetyMinutes = 480,
+                        autoLockEndTime = TimeOfDay(17, 0),
                         lockSettingsWhileActive = true,
                     ),
                 ),
@@ -861,7 +861,7 @@ class BarcodeScannerRescueAndUiTest {
                                     barcodeTags = listOf(cereal),
                                     mode = NfcTriggerMode.AUTO_LOCK,
                                     autoLockTime = TimeOfDay(22, 0),
-                                    autoLockSafetyMinutes = 720,
+                                    autoLockEndTime = TimeOfDay(10, 0),
                                 ),
                             ),
                             isNewTrigger = false,

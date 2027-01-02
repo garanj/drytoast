@@ -19,7 +19,9 @@ import com.garan.drytoast.core.model.RegisteredTag
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.ScannedTag
 import com.garan.drytoast.core.model.TimeOfDay
+import com.garan.drytoast.core.model.resolveSiblingPackageAssignment
 import com.garan.drytoast.core.port.LocalDayTime
+import java.time.ZoneId
 import kotlin.random.Random
 
 /**
@@ -76,7 +78,18 @@ data class ResolvedWorkingSet(
     val activeNfcLatches: Map<String, NfcLatchState> = emptyMap(),
 ) {
     val blockedComponents: Set<ComponentKey>
-        get() = effectiveProfile.appRules.filterValues { it is AppAccessState.Blocked }.keys
+        get() {
+            val nonBlockedPackageUsers = effectiveProfile.appRules.entries
+                .asSequence()
+                .filter { it.value !is AppAccessState.Blocked }
+                .mapTo(HashSet()) { it.key.packageName to it.key.userSerial }
+            return effectiveProfile.appRules.entries
+                .asSequence()
+                .filter { (key, state) ->
+                    state is AppAccessState.Blocked && (key.packageName to key.userSerial) !in nonBlockedPackageUsers
+                }
+                .mapTo(LinkedHashSet()) { it.key }
+        }
 
     val guardedComponents: Set<ComponentKey>
         get() = effectiveProfile.appRules.filterValues { it is AppAccessState.Guarded }.keys
@@ -130,9 +143,15 @@ class CascadingResolutionEngine {
             when (val spec = saved.trigger) {
                 is ProfileTrigger.Schedule, is ProfileTrigger.Geo -> {
                     val wasActive = saved.id in previouslyActiveTriggerIds ||
-                        customProfiles.any { profile ->
-                            profile.id in previouslyActiveProfileIds && saved.id in profile.referencedTriggerIds
-                        }
+                        (
+                            previouslyActiveTriggerIds.isEmpty() &&
+                                customProfiles.any { profile ->
+                                    profile.id in previouslyActiveProfileIds &&
+                                        profile.activationRules.size == 1 &&
+                                        profile.activationRules[0].triggerIds.size == 1 &&
+                                        profile.activationRules[0].triggerIds[0] == saved.id
+                                }
+                            )
                     if (saved.isActive(
                             currentDay = currentDay,
                             currentTime = currentTime,
@@ -214,8 +233,7 @@ class CascadingResolutionEngine {
                 } else {
                     reconciled.copy(isEnforcingProfile = true)
                 }
-            } else if (nfcSpec.mode == NfcTriggerMode.AUTO_LOCK &&
-                customProfiles.any { profile ->
+            } else if (customProfiles.any { profile ->
                     profile.enabled &&
                         (
                             triggerId in profile.referencedTriggerIds ||
@@ -223,18 +241,20 @@ class CascadingResolutionEngine {
                             )
                 }
             ) {
-                val keepEnforcingWhileLocationUnknown = reconciled.isEnforcingProfile &&
-                    currentLocation == null &&
+                val blockedOnlyByUnknownGeo = currentLocation == null &&
                     hasRuleBlockedOnlyByUnknownGeo(
                         triggerId = triggerId,
                         customProfiles = customProfiles,
                         activeTriggerIds = activeTriggerIds,
                         triggersById = triggersById,
                     )
-                result[triggerId] = if (reconciled.isEnforcingProfile == keepEnforcingWhileLocationUnknown) {
-                    reconciled
-                } else {
-                    reconciled.copy(isEnforcingProfile = keepEnforcingWhileLocationUnknown)
+                if (nfcSpec.mode == NfcTriggerMode.AUTO_LOCK || blockedOnlyByUnknownGeo) {
+                    val keepEnforcing = reconciled.isEnforcingProfile && blockedOnlyByUnknownGeo
+                    result[triggerId] = if (reconciled.isEnforcingProfile == keepEnforcing) {
+                        reconciled
+                    } else {
+                        reconciled.copy(isEnforcingProfile = keepEnforcing)
+                    }
                 }
             }
         }
@@ -316,6 +336,7 @@ class CascadingResolutionEngine {
         nowEpochMillis: Long = 0L,
         currentDailyUsage: Map<String, NfcDailyUsage> = emptyMap(),
         currentLocalDate: String = LocalDayTime.DEFAULT_LOCAL_DATE,
+        zoneId: ZoneId = ZoneId.systemDefault(),
     ): NfcTapResult {
         val matchedTagKeysByTriggerId = LinkedHashMap<String, String>()
         val matchingNfcTriggers = savedTriggers.filter { saved ->
@@ -404,15 +425,33 @@ class CascadingResolutionEngine {
             )
         }
 
+        val nowDayTime = LocalDayTime(currentDay, currentTime, currentLocalDate)
         val newLatches = LinkedHashMap(validCurrentLatches)
         val newDailyUsage = LinkedHashMap(currentDailyUsage)
         val newlyLatchedIds = LinkedHashSet<String>()
         for (saved in latchableTriggers) {
             val nfc = (saved.trigger as ProfileTrigger.Nfc).nfc
+            val activeAutoCycle = if (nfc.mode == NfcTriggerMode.AUTO_LOCK) {
+                AutoLockCycleEvaluator.findActiveCycle(
+                    nfc = nfc,
+                    now = nowDayTime,
+                    nowEpochMillis = nowEpochMillis,
+                    zoneId = zoneId,
+                )
+            } else {
+                null
+            }
             val expiresAt = when (nfc.mode) {
                 NfcTriggerMode.TOGGLE_ON_TAP -> null
                 NfcTriggerMode.TIMED_SESSION -> nowEpochMillis + nfc.durationMinutes * 60_000L
-                NfcTriggerMode.AUTO_LOCK -> nfc.autoLockSafetyMinutes?.let { nowEpochMillis + it * 60_000L }
+                NfcTriggerMode.AUTO_LOCK ->
+                    activeAutoCycle?.cycleEndEpochMillis
+                        ?: AutoLockCycleEvaluator.resolveManualTapExpiresAtEpochMillis(
+                            nfc = nfc,
+                            now = nowDayTime,
+                            nowEpochMillis = nowEpochMillis,
+                            zoneId = zoneId,
+                        )
             }
             val latchedKey = when (scannedTag) {
                 is ScannedTag.Nfc -> NfcTagEntry.normalizeUid(scannedTag.rawUid)
@@ -423,6 +462,8 @@ class CascadingResolutionEngine {
                 latchedAtEpochMillis = nowEpochMillis,
                 expiresAtEpochMillis = expiresAt,
                 latchedByTagUid = latchedKey,
+                cycleAnchorEpochMillis = activeAutoCycle?.cycleAnchorEpochMillis,
+                autoLockCycleKey = activeAutoCycle?.cycleKey,
             )
             if (nfc.mode == NfcTriggerMode.TIMED_SESSION) {
                 newDailyUsage[saved.id] = nfc.markTapUsed(currentDailyUsage[saved.id], currentLocalDate)
@@ -626,7 +667,7 @@ class CascadingResolutionEngine {
                 component = comp,
                 baseProfile = baseProfile,
                 activeProfiles = activeProfiles,
-                isDefaultDialer = (comp.packageName == defaultDialerPackage),
+                isDefaultDialer = comp.packageName.equals(defaultDialerPackage, ignoreCase = true),
                 random = random,
             )
         }
@@ -684,9 +725,7 @@ class CascadingResolutionEngine {
 
         for (profile in activeProfiles) {
             val assignment = profile.appAssignments[component]
-                ?: profile.appAssignments.entries.firstOrNull {
-                    it.key.packageName == component.packageName && it.key.userSerial == component.userSerial
-                }?.value
+                ?: profile.appAssignments.resolveSiblingPackageAssignment(component)
 
             if (assignment != null) {
                 return when (assignment) {

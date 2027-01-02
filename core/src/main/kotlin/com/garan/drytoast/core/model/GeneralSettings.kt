@@ -90,10 +90,12 @@ data class GeneralSettings(
      */
     fun normalizedConfig(): GeneralSettings = copy(
         onboardingCompletedAtEpochMillis = onboardingCompletedAtEpochMillis?.takeIf { it > 0L },
+        guardedSessionGraceMinutes = guardedSessionGraceMinutes.coerceIn(0, MAX_GUARDED_SESSION_GRACE_MINUTES),
         hardenedOwnerName = effectiveHardenedOwnerName(),
         hardenedLockScreenInfo = hardenedLockScreenInfo.trim(),
         breakGlassTagUid = normalizedBreakGlassTagUid(),
         breakGlassBarcodeTag = normalizedBreakGlassBarcodeTag(),
+        breakGlassDurationMinutes = breakGlassDurationMinutes.coerceIn(1, MAX_BREAK_GLASS_DURATION_MINUTES),
     )
 
     /**
@@ -162,8 +164,10 @@ data class GeneralSettings(
 
     companion object {
         const val DEFAULT_GUARDED_SESSION_GRACE_MINUTES = 5
+        const val MAX_GUARDED_SESSION_GRACE_MINUTES = 60
         const val DEFAULT_HARDENED_OWNER_NAME = "Dry Toast"
         const val DEFAULT_BREAK_GLASS_DURATION_MINUTES = 30
+        const val MAX_BREAK_GLASS_DURATION_MINUTES = 240
         val GUARDED_SESSION_GRACE_OPTIONS_MINUTES = listOf(0, 1, 5, 15, 30)
         val BREAK_GLASS_DURATION_OPTIONS_MINUTES = listOf(15, 30, 60)
     }

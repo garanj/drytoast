@@ -78,8 +78,11 @@ internal object TagCodec {
         triggerObj.put("autoLockDays", autoLockDaysArray)
         triggerObj.put("autoLockHour", nfc.autoLockTime.hour)
         triggerObj.put("autoLockMinute", nfc.autoLockTime.minute)
-        if (nfc.autoLockSafetyMinutes != null) {
-            triggerObj.put("autoLockSafetyMinutes", nfc.autoLockSafetyMinutes)
+        val endTime = nfc.autoLockEndTime
+        if (endTime != null) {
+            triggerObj.put("autoLockEndHour", endTime.hour)
+            triggerObj.put("autoLockEndMinute", endTime.minute)
+            triggerObj.put("autoLockSafetyMinutes", nfc.autoLockNominalMinutes)
             triggerObj.put("autoLockTagOnly", false)
         } else {
             triggerObj.put("autoLockTagOnly", true)
@@ -153,16 +156,26 @@ internal object TagCodec {
             triggerObj.optInt("autoLockHour", NfcTrigger.DEFAULT_AUTO_LOCK_TIME.hour).coerceIn(0, 23),
             triggerObj.optInt("autoLockMinute", NfcTrigger.DEFAULT_AUTO_LOCK_TIME.minute).coerceIn(0, 59),
         )
-        val autoLockSafetyMinutes = when {
+        val autoLockEndTime = when {
             triggerObj.optBoolean("autoLockTagOnly", false) -> null
-            triggerObj.has("autoLockSafetyMinutes") && !triggerObj.isNull("autoLockSafetyMinutes") -> {
-                triggerObj.optInt("autoLockSafetyMinutes", NfcTrigger.DEFAULT_AUTO_LOCK_SAFETY_MINUTES)
-                    .coerceIn(
-                        NfcTrigger.MIN_AUTO_LOCK_SAFETY_MINUTES,
-                        NfcTrigger.MAX_AUTO_LOCK_SAFETY_MINUTES,
-                    )
+            triggerObj.has("autoLockEndHour") && !triggerObj.isNull("autoLockEndHour") -> {
+                val candidate = TimeOfDay(
+                    triggerObj.optInt("autoLockEndHour", 17).coerceIn(0, 23),
+                    triggerObj.optInt("autoLockEndMinute", 0).coerceIn(0, 59),
+                )
+                if (candidate == autoLockTime) NfcTrigger.defaultAutoLockEndTime(autoLockTime) else candidate
             }
-            else -> NfcTrigger.DEFAULT_AUTO_LOCK_SAFETY_MINUTES
+            triggerObj.has("autoLockSafetyMinutes") && !triggerObj.isNull("autoLockSafetyMinutes") -> {
+                val legacyMinutes = triggerObj.optInt(
+                    "autoLockSafetyMinutes",
+                    NfcTrigger.DEFAULT_AUTO_LOCK_SAFETY_MINUTES,
+                ).coerceIn(
+                    NfcTrigger.MIN_AUTO_LOCK_SAFETY_MINUTES,
+                    NfcTrigger.MAX_AUTO_LOCK_SAFETY_MINUTES,
+                )
+                NfcTrigger.endTimeFromLegacySafetyMinutes(autoLockTime, legacyMinutes)
+            }
+            else -> NfcTrigger.defaultAutoLockEndTime(autoLockTime)
         }
         val lockSettingsWhileActive = if (triggerObj.has("lockSettingsWhileActive")) {
             triggerObj.optBoolean("lockSettingsWhileActive", mode == NfcTriggerMode.AUTO_LOCK)
@@ -178,7 +191,7 @@ internal object TagCodec {
                 maxDailyUses = maxDailyUses,
                 autoLockDays = autoLockDays,
                 autoLockTime = autoLockTime,
-                autoLockSafetyMinutes = autoLockSafetyMinutes,
+                autoLockEndTime = autoLockEndTime,
                 lockSettingsWhileActive = lockSettingsWhileActive,
             ),
         )

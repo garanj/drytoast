@@ -143,8 +143,13 @@ class ScheduleHorizonCalculator {
                     is ProfileTrigger.Nfc -> {
                         val nfc = trigger.nfc
                         if (nfc.mode == NfcTriggerMode.AUTO_LOCK && nfc.hasAnyTags) {
+                            val endTime = nfc.autoLockEndTime
                             for (day in nfc.autoLockDays) {
                                 block(day, nfc.autoLockTime)
+                                if (endTime != null) {
+                                    val endDay = if (endTime <= nfc.autoLockTime) day.nextDay() else day
+                                    block(endDay, endTime)
+                                }
                             }
                         }
                     }

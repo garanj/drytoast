@@ -340,6 +340,7 @@ class ProfileRuntimeCoordinator(
                     nowEpochMillis = nowMillis,
                     currentDailyUsage = currentNfcDailyUsage,
                     currentLocalDate = now.localDate,
+                    zoneId = zoneIdProvider(),
                 )
                 val latchesChanged = tapResult.updatedLatches != currentNfcLatches
                 val usageChanged = tapResult.updatedDailyUsage != currentNfcDailyUsage

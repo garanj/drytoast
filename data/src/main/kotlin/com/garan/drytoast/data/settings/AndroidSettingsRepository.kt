@@ -83,14 +83,20 @@ class AndroidSettingsRepository(
         nowEpochMillisProvider = nowEpochMillisProvider,
     )
 
+    private data class SessionGraceState(val active: Boolean = false, val triggerIds: Set<String> = emptySet())
+
     private val mapper = DataStoreSettingsMapper()
-    private val settingsSessionGraceFlow = MutableStateFlow(false)
+    private val settingsSessionGraceFlow = MutableStateFlow(SessionGraceState())
 
     override val isSettingsSessionGraceActive: Boolean
-        get() = settingsSessionGraceFlow.value
+        get() = settingsSessionGraceFlow.value.active
 
     override fun setSettingsSessionGraceActive(active: Boolean) {
-        settingsSessionGraceFlow.value = active
+        if (!active) {
+            settingsSessionGraceFlow.value = SessionGraceState()
+        } else if (!settingsSessionGraceFlow.value.active) {
+            settingsSessionGraceFlow.value = SessionGraceState(active = true)
+        }
     }
 
     private fun writeStartupThemeMode(themeMode: ThemeMode) {
@@ -110,15 +116,18 @@ class AndroidSettingsRepository(
             }
         },
         settingsSessionGraceFlow,
-    ) { prefs, graceActive ->
+    ) { prefs, graceState ->
         val resolved = SettingsStateReducer.resolveForRead(
             state = mapper.readPersistedState(prefs),
             currentBootCount = bootCountProvider(),
             now = clockSource.now(),
             nowEpochMillis = nowEpochMillisProvider(),
         )
-        if (graceActive && !resolved.isSettingsLocked) {
-            resolved.copy(isSettingsSessionGraceActive = true)
+        if (graceState.active && !resolved.isSettingsLocked) {
+            resolved.copy(
+                isSettingsSessionGraceActive = true,
+                settingsSessionGraceTriggerIds = graceState.triggerIds,
+            )
         } else {
             resolved
         }
@@ -360,7 +369,7 @@ class AndroidSettingsRepository(
 
     override suspend fun setSettingsLocked(locked: Boolean) {
         if (locked) {
-            settingsSessionGraceFlow.value = false
+            settingsSessionGraceFlow.value = SessionGraceState()
         }
         withContext(ioDispatcher) {
             editState { previous ->
@@ -420,6 +429,7 @@ class AndroidSettingsRepository(
                     autoLockHandledCycles = autoLockHandledCycles,
                     now = clockSource.now(),
                     nowEpochMillis = nowEpochMillisProvider(),
+                    currentBootCount = bootCountProvider(),
                 )
             }
         }
@@ -428,7 +438,13 @@ class AndroidSettingsRepository(
     override suspend fun updateBreakGlassUntil(untilEpochMillis: Long?) {
         withContext(ioDispatcher) {
             editState { previous ->
-                SettingsStateReducer.updateBreakGlassUntil(previous, untilEpochMillis)
+                SettingsStateReducer.updateBreakGlassUntil(
+                    state = previous,
+                    untilEpochMillis = untilEpochMillis,
+                    currentBootCount = bootCountProvider(),
+                    now = clockSource.now(),
+                    nowEpochMillis = nowEpochMillisProvider(),
+                )
             }
         }
     }
@@ -460,12 +476,28 @@ class AndroidSettingsRepository(
     ) {
         dataStore.edit { prefs: MutablePreferences ->
             val rawPrevious = mapper.readPersistedState(prefs)
-            val previous = if (settingsSessionGraceFlow.value && !rawPrevious.settings.isSettingsLocked) {
-                rawPrevious.copy(settings = rawPrevious.settings.copy(isSettingsSessionGraceActive = true))
+            val graceSnapshot = settingsSessionGraceFlow.value
+            val previous = if (graceSnapshot.active && !rawPrevious.settings.isSettingsLocked) {
+                rawPrevious.copy(
+                    settings = rawPrevious.settings.copy(
+                        isSettingsSessionGraceActive = true,
+                        settingsSessionGraceTriggerIds = graceSnapshot.triggerIds,
+                    ),
+                )
             } else {
                 rawPrevious
             }
             val next = reduce(previous)
+            if (next.settings.isSettingsLocked) {
+                settingsSessionGraceFlow.value = SessionGraceState()
+            } else if (settingsSessionGraceFlow.value.active &&
+                next.settings.settingsSessionGraceTriggerIds != graceSnapshot.triggerIds
+            ) {
+                settingsSessionGraceFlow.value = SessionGraceState(
+                    active = true,
+                    triggerIds = next.settings.settingsSessionGraceTriggerIds,
+                )
+            }
             val nowMillis = nowEpochMillisProvider()
             mapper.writePersistedStateDiff(
                 prefs = prefs,

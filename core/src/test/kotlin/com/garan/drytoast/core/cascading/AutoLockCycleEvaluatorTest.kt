@@ -30,7 +30,7 @@ class AutoLockCycleEvaluatorTest {
             mode = NfcTriggerMode.AUTO_LOCK,
             autoLockDays = setOf(DayOfWeek.SUNDAY),
             autoLockTime = TimeOfDay(2, 30),
-            autoLockSafetyMinutes = 480,
+            autoLockEndTime = TimeOfDay(10, 30),
         )
 
         // 2026-03-08 01:59 EST is 1 minute before clocks jump to 03:00 EDT -> not active yet
@@ -43,7 +43,7 @@ class AutoLockCycleEvaluatorTest {
             ),
         ).isNull()
 
-        // 2026-03-08 03:00 EDT is the exact DST gap instant for 02:30 -> latches with 0ms elapsed
+        // 2026-03-08 03:00 EDT is the exact DST gap instant for 02:30 -> latches and ends at 10:30 EDT (450m later)
         val gapCycle = AutoLockCycleEvaluator.findActiveCycle(
             nfc = nfc,
             now = LocalDayTime(DayOfWeek.SUNDAY, TimeOfDay(3, 0), "2026-03-08"),
@@ -54,6 +54,7 @@ class AutoLockCycleEvaluatorTest {
             ActiveAutoLockCycle(
                 cycleKey = "2026-03-08T02:30",
                 cycleAnchorEpochMillis = 2_000_000L,
+                cycleEndEpochMillis = 2_000_000L + 450 * 60_000L,
             ),
         )
     }
@@ -153,7 +154,7 @@ class AutoLockCycleEvaluatorTest {
                     tags = listOf(fridgeTag),
                     mode = NfcTriggerMode.AUTO_LOCK,
                     autoLockTime = TimeOfDay(22, 0),
-                    autoLockSafetyMinutes = 720, // 12h
+                    autoLockEndTime = TimeOfDay(10, 0), // 12h overnight -> 10:00
                 ),
             ),
         )
@@ -207,7 +208,7 @@ class AutoLockCycleEvaluatorTest {
                     mode = NfcTriggerMode.AUTO_LOCK,
                     autoLockDays = setOf(DayOfWeek.FRIDAY),
                     autoLockTime = TimeOfDay(22, 0),
-                    autoLockSafetyMinutes = null, // Tag-only (12h catch-up cap)
+                    autoLockEndTime = null, // Tag-only (12h catch-up cap)
                 ),
             ),
         )
@@ -270,7 +271,7 @@ class AutoLockCycleEvaluatorTest {
                     tags = listOf(fridgeTag),
                     mode = NfcTriggerMode.AUTO_LOCK,
                     autoLockTime = TimeOfDay(22, 0),
-                    autoLockSafetyMinutes = null, // Tag-only
+                    autoLockEndTime = null, // Tag-only
                     lockSettingsWhileActive = true,
                 ),
             ),
@@ -320,7 +321,7 @@ class AutoLockCycleEvaluatorTest {
                     tags = listOf(fridgeTag),
                     mode = NfcTriggerMode.AUTO_LOCK,
                     autoLockTime = TimeOfDay(22, 0),
-                    autoLockSafetyMinutes = 480, // 8h -> expires Tue 06:00
+                    autoLockEndTime = TimeOfDay(6, 0), // expires Tue 06:00
                 ),
             ),
         )
@@ -377,9 +378,9 @@ class AutoLockCycleEvaluatorTest {
             mode = NfcTriggerMode.AUTO_LOCK,
             autoLockDays = setOf(DayOfWeek.SUNDAY),
             autoLockTime = TimeOfDay(0, 30),
-            autoLockSafetyMinutes = 90,
+            autoLockEndTime = TimeOfDay(2, 0),
         )
-        // 2026-11-01 00:30 EDT (-04:00) + 60m = first 01:30 EDT (-04:00) -> still within 90m safety window!
+        // 2026-11-01 00:30 EDT (-04:00) + 60m = first 01:30 EDT (-04:00) -> still active until 02:00 EST (+90m)!
         val boundary0030Edt = java.time.ZonedDateTime.of(2026, 11, 1, 0, 30, 0, 0, nyZone).toInstant().toEpochMilli()
         val first0130Edt = boundary0030Edt + 60 * 60_000L
 
@@ -393,6 +394,7 @@ class AutoLockCycleEvaluatorTest {
             ActiveAutoLockCycle(
                 cycleKey = "2026-11-01T00:30",
                 cycleAnchorEpochMillis = boundary0030Edt,
+                cycleEndEpochMillis = first0130Edt + 90 * 60_000L,
             ),
         )
     }

@@ -77,67 +77,84 @@ object SettingsNormalizer {
         appRestrictions = RestrictionByteBudget.fitBaseRestrictions(baseProfile.appRestrictions),
     )
 
-    fun normalizeProfileTrigger(trigger: ProfileTrigger, reservedBreakGlassTagUid: String? = null): ProfileTrigger =
-        when (trigger) {
-            is ProfileTrigger.Schedule -> trigger
-            is ProfileTrigger.Geo -> ProfileTrigger.Geo(
-                GeoTrigger(
-                    latitude = trigger.geo.latitude.coerceIn(-90.0, 90.0),
-                    longitude = trigger.geo.longitude.coerceIn(-180.0, 180.0),
-                    radiusMeters = trigger.geo.radiusMeters.coerceAtLeast(1),
-                    mode = trigger.geo.mode,
+    fun barcodeCollidesWithBreakGlass(
+        candidate: RegisteredTag.Barcode,
+        reservedBreakGlass: RegisteredTag.Barcode?,
+    ): Boolean {
+        val bg = reservedBreakGlass ?: return false
+        return candidate.id.trim() == bg.id.trim() ||
+            (
+                candidate.saltBase64.trim() == bg.saltBase64.trim() &&
+                    candidate.verifierHashBase64.trim() == bg.verifierHashBase64.trim()
+                )
+    }
+
+    fun normalizeProfileTrigger(
+        trigger: ProfileTrigger,
+        reservedBreakGlassTagUid: String? = null,
+        reservedBreakGlassBarcodeTag: RegisteredTag.Barcode? = null,
+    ): ProfileTrigger = when (trigger) {
+        is ProfileTrigger.Schedule -> trigger
+        is ProfileTrigger.Geo -> ProfileTrigger.Geo(
+            GeoTrigger(
+                latitude = trigger.geo.latitude.coerceIn(-90.0, 90.0),
+                longitude = trigger.geo.longitude.coerceIn(-180.0, 180.0),
+                radiusMeters = trigger.geo.radiusMeters.coerceAtLeast(1),
+                mode = trigger.geo.mode,
+            ),
+        )
+        is ProfileTrigger.Nfc -> {
+            val normalizedReserved = reservedBreakGlassTagUid
+                ?.let(NfcTagEntry::normalizeUid)
+                ?.ifBlank { null }
+            val seenNfcUids = HashSet<String>()
+            val normalizedTags = trigger.nfc.tags.mapNotNull { tag ->
+                val normalizedUid = NfcTagEntry.normalizeUid(tag.uid)
+                if (normalizedUid.isNotBlank() &&
+                    normalizedUid != normalizedReserved &&
+                    seenNfcUids.add(normalizedUid)
+                ) {
+                    NfcTagEntry(uid = normalizedUid, label = tag.label)
+                } else {
+                    null
+                }
+            }
+            val seenBarcodeIds = HashSet<String>()
+            val normalizedBarcodeTags = trigger.nfc.barcodeTags.mapNotNull { tag ->
+                val trimmedId = tag.id.trim()
+                if (trimmedId.isNotEmpty() &&
+                    !barcodeCollidesWithBreakGlass(tag, reservedBreakGlassBarcodeTag) &&
+                    seenBarcodeIds.add(trimmedId) &&
+                    BarcodeTagHasher.isValidBase64Verifier(tag)
+                ) {
+                    tag.copy(id = trimmedId, label = tag.label.trim())
+                } else {
+                    null
+                }
+            }
+            val canonicalAutoLockDays = DayOfWeek.entries.filterTo(linkedSetOf()) {
+                it in trigger.nfc.autoLockDays
+            }
+            ProfileTrigger.Nfc(
+                NfcTrigger(
+                    tags = normalizedTags,
+                    barcodeTags = normalizedBarcodeTags,
+                    mode = trigger.nfc.mode,
+                    durationMinutes = trigger.nfc.durationMinutes.coerceIn(
+                        NfcTrigger.MIN_DURATION_MINUTES,
+                        NfcTrigger.MAX_DURATION_MINUTES,
+                    ),
+                    maxDailyUses = trigger.nfc.maxDailyUses
+                        ?.takeIf { it >= NfcTrigger.MIN_DAILY_USES }
+                        ?.coerceIn(NfcTrigger.MIN_DAILY_USES, NfcTrigger.MAX_DAILY_USES),
+                    autoLockDays = canonicalAutoLockDays,
+                    autoLockTime = trigger.nfc.autoLockTime,
+                    autoLockEndTime = trigger.nfc.autoLockEndTime?.takeIf { it != trigger.nfc.autoLockTime },
+                    lockSettingsWhileActive = trigger.nfc.lockSettingsWhileActive,
                 ),
             )
-            is ProfileTrigger.Nfc -> {
-                val normalizedReserved = reservedBreakGlassTagUid
-                    ?.let(NfcTagEntry::normalizeUid)
-                    ?.ifBlank { null }
-                val normalizedTags = trigger.nfc.tags.mapNotNull { tag ->
-                    val normalizedUid = NfcTagEntry.normalizeUid(tag.uid)
-                    if (normalizedUid.isNotBlank() && normalizedUid != normalizedReserved) {
-                        NfcTagEntry(uid = normalizedUid, label = tag.label)
-                    } else {
-                        null
-                    }
-                }
-                val seenBarcodeIds = HashSet<String>()
-                val normalizedBarcodeTags = trigger.nfc.barcodeTags.mapNotNull { tag ->
-                    val trimmedId = tag.id.trim()
-                    if (trimmedId.isNotEmpty() &&
-                        seenBarcodeIds.add(trimmedId) &&
-                        BarcodeTagHasher.isValidBase64Verifier(tag)
-                    ) {
-                        tag.copy(id = trimmedId, label = tag.label.trim())
-                    } else {
-                        null
-                    }
-                }
-                val canonicalAutoLockDays = DayOfWeek.entries.filterTo(linkedSetOf()) {
-                    it in trigger.nfc.autoLockDays
-                }
-                ProfileTrigger.Nfc(
-                    NfcTrigger(
-                        tags = normalizedTags,
-                        barcodeTags = normalizedBarcodeTags,
-                        mode = trigger.nfc.mode,
-                        durationMinutes = trigger.nfc.durationMinutes.coerceIn(
-                            NfcTrigger.MIN_DURATION_MINUTES,
-                            NfcTrigger.MAX_DURATION_MINUTES,
-                        ),
-                        maxDailyUses = trigger.nfc.maxDailyUses
-                            ?.takeIf { it >= NfcTrigger.MIN_DAILY_USES }
-                            ?.coerceIn(NfcTrigger.MIN_DAILY_USES, NfcTrigger.MAX_DAILY_USES),
-                        autoLockDays = canonicalAutoLockDays,
-                        autoLockTime = trigger.nfc.autoLockTime,
-                        autoLockSafetyMinutes = trigger.nfc.autoLockSafetyMinutes?.coerceIn(
-                            NfcTrigger.MIN_AUTO_LOCK_SAFETY_MINUTES,
-                            NfcTrigger.MAX_AUTO_LOCK_SAFETY_MINUTES,
-                        ),
-                        lockSettingsWhileActive = trigger.nfc.lockSettingsWhileActive,
-                    ),
-                )
-            }
         }
+    }
 
     /**
      * Trims trigger IDs and names, drops blank entries, normalizes trigger parameters, and
@@ -147,6 +164,7 @@ object SettingsNormalizer {
     fun normalizeTriggersOnly(
         triggers: List<SavedTrigger>,
         reservedBreakGlassTagUid: String? = null,
+        reservedBreakGlassBarcodeTag: RegisteredTag.Barcode? = null,
     ): List<SavedTrigger> {
         if (triggers.isEmpty()) return emptyList()
         val byId = LinkedHashMap<String, SavedTrigger>(triggers.size)
@@ -160,6 +178,7 @@ object SettingsNormalizer {
                 trigger = normalizeProfileTrigger(
                     trigger = saved.trigger,
                     reservedBreakGlassTagUid = reservedBreakGlassTagUid,
+                    reservedBreakGlassBarcodeTag = reservedBreakGlassBarcodeTag,
                 ),
             )
         }
@@ -173,6 +192,7 @@ object SettingsNormalizer {
     fun normalizeProfilesOnly(
         profiles: List<CustomProfile>,
         reservedBreakGlassTagUid: String? = null,
+        reservedBreakGlassBarcodeTag: RegisteredTag.Barcode? = null,
     ): List<CustomProfile> {
         if (profiles.isEmpty()) return emptyList()
         val byId = LinkedHashMap<String, CustomProfile>(profiles.size)
@@ -181,7 +201,7 @@ object SettingsNormalizer {
             val name = profile.name.trim()
             if (id.isEmpty() || name.isEmpty()) continue
             val cleanedRules = profile.activationRules.mapNotNull { rule ->
-                val ids = rule.triggerIds.map { it.trim() }.filter { it.isNotEmpty() }
+                val ids = rule.triggerIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
                 if (ids.isNotEmpty()) TriggerRule(ids) else null
             }
             byId[id] = profile.copy(
@@ -193,6 +213,7 @@ object SettingsNormalizer {
                     normalizeProfileTrigger(
                         trigger = it,
                         reservedBreakGlassTagUid = reservedBreakGlassTagUid,
+                        reservedBreakGlassBarcodeTag = reservedBreakGlassBarcodeTag,
                     )
                 },
             )
@@ -209,28 +230,32 @@ object SettingsNormalizer {
         triggers: List<SavedTrigger>,
         profiles: List<CustomProfile>,
         reservedBreakGlassTagUid: String? = null,
+        reservedBreakGlassBarcodeTag: RegisteredTag.Barcode? = null,
     ): Pair<List<SavedTrigger>, List<CustomProfile>> {
         val triggersList = normalizeTriggersOnly(
             triggers = triggers,
             reservedBreakGlassTagUid = reservedBreakGlassTagUid,
+            reservedBreakGlassBarcodeTag = reservedBreakGlassBarcodeTag,
         ).toMutableList()
         val existingTriggerIds = triggersList.mapTo(HashSet()) { it.id }
         val sortedProfiles = normalizeProfilesOnly(
             profiles = profiles,
             reservedBreakGlassTagUid = reservedBreakGlassTagUid,
+            reservedBreakGlassBarcodeTag = reservedBreakGlassBarcodeTag,
         )
+        val triggersById = triggersList.associateByTo(HashMap()) { it.id }
         val migratedProfiles = sortedProfiles.map { profile ->
             val inlineTrigger = profile.trigger
-            if (profile.activationRules.isEmpty() && inlineTrigger != null) {
+            val withMigratedRules = if (profile.activationRules.isEmpty() && inlineTrigger != null) {
                 val migratedTriggerId = "trigger-${profile.id}"
                 if (existingTriggerIds.add(migratedTriggerId)) {
-                    triggersList.add(
-                        SavedTrigger(
-                            id = migratedTriggerId,
-                            name = profile.name,
-                            trigger = inlineTrigger,
-                        ),
+                    val saved = SavedTrigger(
+                        id = migratedTriggerId,
+                        name = profile.name,
+                        trigger = inlineTrigger,
                     )
+                    triggersList.add(saved)
+                    triggersById[migratedTriggerId] = saved
                 }
                 profile.copy(
                     activationRules = listOf(TriggerRule(listOf(migratedTriggerId))),
@@ -238,8 +263,55 @@ object SettingsNormalizer {
             } else {
                 profile
             }
+            val singleNfcRules = withMigratedRules.activationRules.mapNotNull { rule ->
+                var hasSeenNfc = false
+                val filteredIds = rule.triggerIds.filter { tid ->
+                    val isNfc = triggersById[tid]?.trigger is ProfileTrigger.Nfc
+                    if (!isNfc) {
+                        true
+                    } else if (!hasSeenNfc) {
+                        hasSeenNfc = true
+                        true
+                    } else {
+                        false
+                    }
+                }
+                if (filteredIds.isNotEmpty()) TriggerRule(filteredIds) else null
+            }
+            if (singleNfcRules == withMigratedRules.activationRules) {
+                withMigratedRules
+            } else {
+                withMigratedRules.copy(activationRules = singleNfcRules)
+            }
         }
         return triggersList to migratedProfiles
+    }
+
+    /**
+     * Produces an export-safe [StagedSettingsSnapshot] guaranteed free of dangling trigger IDs so
+     * user-exported backups always re-import cleanly via `ConfigBackupCodec.decode`.
+     */
+    fun sanitizeSnapshotForExport(snapshot: StagedSettingsSnapshot): StagedSettingsSnapshot {
+        val normalized = normalizeStagedSnapshot(snapshot, runtimeGeneralSource = snapshot.general)
+        val knownTriggerIds = normalized.savedTriggers.mapTo(HashSet()) { it.id }
+        val cleanedProfiles = normalized.customProfiles.map { profile ->
+            if (profile.activationRules.isEmpty()) {
+                profile
+            } else {
+                val validRules = profile.activationRules.mapNotNull { rule ->
+                    val validIds = rule.triggerIds.filter { it in knownTriggerIds }
+                    if (validIds.isNotEmpty()) TriggerRule(validIds) else null
+                }
+                if (validRules.isEmpty()) {
+                    profile.copy(enabled = false, trigger = null, activationRules = emptyList())
+                } else if (validRules != profile.activationRules) {
+                    profile.copy(activationRules = validRules)
+                } else {
+                    profile
+                }
+            }
+        }
+        return normalized.copy(customProfiles = cleanedProfiles)
     }
 
     /**
@@ -283,6 +355,7 @@ object SettingsNormalizer {
             triggers = snapshot.savedTriggers,
             profiles = snapshot.customProfiles,
             reservedBreakGlassTagUid = normalizedGen.normalizedBreakGlassTagUid(),
+            reservedBreakGlassBarcodeTag = normalizedGen.normalizedBreakGlassBarcodeTag(),
         )
         return StagedSettingsSnapshot(
             general = normalizedGen,
@@ -345,6 +418,7 @@ object SettingsNormalizer {
             triggers = raw.savedTriggers,
             profiles = raw.customProfiles,
             reservedBreakGlassTagUid = normalizedGen.normalizedBreakGlassTagUid(),
+            reservedBreakGlassBarcodeTag = normalizedGen.normalizedBreakGlassBarcodeTag(),
         )
         val normalizedShadow = raw.stagedShadow?.let { shadow ->
             normalizeStagedSnapshot(

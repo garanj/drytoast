@@ -26,7 +26,7 @@ internal object SettingsAutoLockSupport {
      * - Preserves an existing `handled` cycle marker across non-schedule edits (e.g. renaming a
      *   trigger or adding a backup tag after the user already unlocked today's cycle via tag scan).
      * - Clears any stale `handled` cycle marker when a trigger's schedule parameters (`mode`,
-     *   `hasAnyTags` empty->non-empty, `autoLockDays`, `autoLockTime`, or `autoLockSafetyMinutes`)
+     *   `hasAnyTags` empty->non-empty, `autoLockDays`, `autoLockTime`, or `autoLockEndTime`)
      *   change, or when a referencing [CustomProfile] transitions to enabled while unlatched, so
      *   saving or enabling a `Scheduled` tag window covering `now` activates immediately.
      */
@@ -140,7 +140,59 @@ internal object SettingsAutoLockSupport {
         !prevNfc.hasAnyTags ||
         prevNfc.autoLockDays != nextNfc.autoLockDays ||
         prevNfc.autoLockTime != nextNfc.autoLockTime ||
-        prevNfc.autoLockSafetyMinutes != nextNfc.autoLockSafetyMinutes
+        prevNfc.autoLockEndTime != nextNfc.autoLockEndTime
+
+    /**
+     * Computes the narrow set of [SavedTrigger] IDs that were newly armed with
+     * [NfcTrigger.lockSettingsWhileActive] during the user's current open Settings visit
+     * ([isSessionGraceActive]), so pre-existing scheduled triggers rolling over at their start
+     * boundary or Break-Glass expiries still lock Settings immediately.
+     */
+    fun computeSettingsSessionGraceTriggerIds(
+        isSessionGraceActive: Boolean,
+        isBreakGlassCurrentlyActive: Boolean,
+        existingGraceIds: Set<String>,
+        previousSnapshot: StagedSettingsSnapshot,
+        nextSnapshot: StagedSettingsSnapshot,
+        currentLatches: Map<String, NfcLatchState>,
+        retainedTriggers: Collection<SavedTrigger>,
+    ): Set<String> {
+        if (!isSessionGraceActive || isBreakGlassCurrentlyActive) return emptySet()
+        val retainedLockingAutoLockById = HashMap<String, NfcTrigger>()
+        for (saved in retainedTriggers) {
+            val nfc = (saved.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
+            if (nfc.mode == NfcTriggerMode.AUTO_LOCK && nfc.hasAnyTags && nfc.lockSettingsWhileActive) {
+                retainedLockingAutoLockById[saved.id] = nfc
+            }
+        }
+        if (retainedLockingAutoLockById.isEmpty()) return emptySet()
+
+        val graceIds = LinkedHashSet<String>()
+        for (existingId in existingGraceIds) {
+            if (existingId in retainedLockingAutoLockById) {
+                graceIds.add(existingId)
+            }
+        }
+
+        val prevTriggersById = previousSnapshot.savedTriggers.associateBy { it.id }
+        val prevEnabledTriggerIds = enabledReferencedTriggerIds(previousSnapshot.customProfiles)
+        val nextEnabledTriggerIds = enabledReferencedTriggerIds(nextSnapshot.customProfiles)
+
+        for (saved in nextSnapshot.savedTriggers) {
+            val nextNfc = retainedLockingAutoLockById[saved.id] ?: continue
+            val prevNfc = (prevTriggersById[saved.id]?.trigger as? ProfileTrigger.Nfc)?.nfc
+            val scheduleChanged = hasScheduleWindowChanged(prevNfc, nextNfc)
+            val lockSettingsNewlyEnabled = prevNfc?.lockSettingsWhileActive != true
+            val newlyEnabledWhileUnlatched =
+                saved.id in nextEnabledTriggerIds &&
+                    saved.id !in prevEnabledTriggerIds &&
+                    saved.id !in currentLatches
+            if (scheduleChanged || lockSettingsNewlyEnabled || newlyEnabledWhileUnlatched) {
+                graceIds.add(saved.id)
+            }
+        }
+        return graceIds
+    }
 
     /**
      * Releases both permanent [DryToastSettings.isSettingsLocked] and any active
@@ -148,12 +200,16 @@ internal object SettingsAutoLockSupport {
      */
     fun applySetSettingsLocked(settings: DryToastSettings, locked: Boolean): DryToastSettings {
         if (locked) {
-            return if (settings.isSettingsLocked && !settings.isSettingsSessionGraceActive) {
+            return if (settings.isSettingsLocked &&
+                !settings.isSettingsSessionGraceActive &&
+                settings.settingsSessionGraceTriggerIds.isEmpty()
+            ) {
                 settings
             } else {
                 settings.copy(
                     isSettingsLocked = true,
                     isSettingsSessionGraceActive = false,
+                    settingsSessionGraceTriggerIds = emptySet(),
                 )
             }
         }

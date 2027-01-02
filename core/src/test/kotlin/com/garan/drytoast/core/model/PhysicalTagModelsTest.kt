@@ -40,8 +40,16 @@ class PhysicalTagModelsTest {
         ).isFalse()
 
         // Verify unencrypted JSON backup never contains raw barcode digits
+        val breakGlassEan = "5000168009995"
+        val breakGlassTag = BarcodeTagHasher.createRegisteredBarcode(
+            rawPayload = breakGlassEan,
+            symbology = BarcodeSymbology.EAN_13,
+            label = "Safe Emergency",
+            id = "tag-bg-1",
+            iterations = BarcodeTagHasher.DEFAULT_ITERATIONS,
+        )
         val snapshot = StagedSettingsSnapshot(
-            general = GeneralSettings(breakGlassBarcodeTag = barcodeTag),
+            general = GeneralSettings(breakGlassBarcodeTag = breakGlassTag),
             savedTriggers = listOf(
                 SavedTrigger(
                     id = "t-cereal",
@@ -53,9 +61,10 @@ class PhysicalTagModelsTest {
         val codec = ConfigBackupCodec(pbkdf2Iterations = 1_000)
         val exportedJson = codec.encode(snapshot)
         assertThat(exportedJson).doesNotContain(cerealEan)
+        assertThat(exportedJson).doesNotContain(breakGlassEan)
 
         val decoded = (codec.decode(exportedJson) as ConfigImportResult.Success).snapshot
-        assertThat(decoded.general.breakGlassBarcodeTag).isEqualTo(barcodeTag)
+        assertThat(decoded.general.breakGlassBarcodeTag).isEqualTo(breakGlassTag)
         val decodedTrigger = (decoded.savedTriggers.single().trigger as ProfileTrigger.Nfc).nfc
         assertThat(decodedTrigger.barcodeTags).containsExactly(barcodeTag)
     }
