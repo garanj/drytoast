@@ -10,7 +10,6 @@ import com.garan.drytoast.schedule.ScheduleTransitionNotifier
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -34,7 +33,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class SettingsLockReceiver internal constructor(
     private val settingsRepositoryOverride: SettingsRepository?,
     private val appAccessControllerOverride: AppAccessController?,
-    private val ioDispatcher: CoroutineDispatcher,
+    private val ioDispatcher: CoroutineDispatcher?,
 ) : BroadcastReceiver() {
 
     internal constructor(
@@ -49,7 +48,7 @@ class SettingsLockReceiver internal constructor(
     constructor() : this(
         settingsRepositoryOverride = null,
         appAccessControllerOverride = null,
-        ioDispatcher = Dispatchers.IO,
+        ioDispatcher = null,
     )
 
     override fun onReceive(context: Context, intent: Intent?) {
@@ -58,7 +57,22 @@ class SettingsLockReceiver internal constructor(
 
         val pendingResult = goAsync()
         val appContext = context.applicationContext ?: context
-        CoroutineScope(SupervisorJob() + ioDispatcher).launch {
+        val customDispatcher = ioDispatcher
+        val container = if (
+            customDispatcher == null ||
+            settingsRepositoryOverride == null ||
+            appAccessControllerOverride == null
+        ) {
+            DryToastAppContainer.from(appContext)
+        } else {
+            null
+        }
+        val targetScope = if (customDispatcher != null) {
+            CoroutineScope(SupervisorJob() + customDispatcher)
+        } else {
+            checkNotNull(container).backgroundScope
+        }
+        val job = targetScope.launch {
             try {
                 withTimeoutOrNull(DryToastAppContainer.RECEIVER_GO_ASYNC_TIMEOUT_MS) {
                     when (action) {
@@ -67,22 +81,22 @@ class SettingsLockReceiver internal constructor(
                         -> {
                             val targetLockState = (action == ACTION_LOCK_SETTINGS)
                             val repository = settingsRepositoryOverride
-                                ?: DryToastAppContainer.from(appContext).settingsRepository
+                                ?: checkNotNull(container).settingsRepository
                             repository.setSettingsLocked(targetLockState)
                             ScheduleTransitionNotifier.notifyTransition()
                         }
                         ACTION_DISABLE_HARDENED_MODE -> {
                             val controller = appAccessControllerOverride
-                                ?: DryToastAppContainer.from(appContext).appAccessController
+                                ?: checkNotNull(container).appAccessController
                             controller.deactivateHardenedMode()
                             ScheduleTransitionNotifier.notifyTransition()
                         }
                         ACTION_SYNC_HARDENED_MODE -> {
-                            val container = DryToastAppContainer.from(appContext)
-                            val controller = appAccessControllerOverride ?: container.appAccessController
+                            val activeContainer = container ?: DryToastAppContainer.from(appContext)
+                            val controller = appAccessControllerOverride ?: activeContainer.appAccessController
                             controller.enforceHardenedSelfProtection()
                             if (appAccessControllerOverride == null) {
-                                container.reconcileDpcFromSettings(syncAlarms = true)
+                                activeContainer.reconcileDpcFromSettings(syncAlarms = true)
                             }
                             ScheduleTransitionNotifier.notifyTransition()
                         }
@@ -95,6 +109,9 @@ class SettingsLockReceiver internal constructor(
             } finally {
                 runCatching { pendingResult?.finish() }
             }
+        }
+        if (customDispatcher == null && container != null) {
+            container.lastBackgroundReconcileJobForTesting = job
         }
     }
 

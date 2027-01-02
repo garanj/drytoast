@@ -121,6 +121,7 @@ object HardenedModeTestTags {
     const val CHALLENGE_SECTION = "challenge_verification_section"
     const val CONFIRM_SETTINGS_LOCK_BUTTON = "settings_lock_confirm_button"
     const val CANCEL_SETTINGS_LOCK_BUTTON = "settings_lock_cancel_button"
+    const val OPEN_DISABLE_HARDENED_FROM_LOCK_BUTTON = "settings_lock_open_disable_hardened_button"
     const val CHALLENGE_CODE_VALUE = "challenge_code_value"
     const val RESPONSE_CODE_DISPLAY = "challenge_response_display"
     const val CHALLENGE_ERROR_TEXT = "challenge_error_text"

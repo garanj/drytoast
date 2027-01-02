@@ -14,8 +14,12 @@
 }
 -keep class com.garan.drytoast.DryToastRoute** { *; }
 
-# DPC & System Broadcast Entry Points
+# DPC, NFC & System Broadcast Entry Points
 -keep class com.garan.drytoast.dpc.DryToastDeviceAdminReceiver { *; }
 -keep class com.garan.drytoast.dpc.DryToastProvisioningActivity { *; }
+-keep class com.garan.drytoast.nfc.NfcTagDispatchActivity { *; }
 -keep class com.garan.drytoast.settings.SettingsLockReceiver { *; }
 -keep class com.garan.drytoast.schedule.ScheduleAlarmReceiver { *; }
+
+# Native JNI Barcode Decoder (zxing-cpp)
+-keep class zxingcpp.** { *; }

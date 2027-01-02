@@ -2,7 +2,6 @@ package com.garan.drytoast
 
 import android.Manifest
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
@@ -16,7 +15,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -41,7 +39,6 @@ import com.garan.drytoast.ui.navigation.NavScopeViewModelStoreHolder
 import com.garan.drytoast.ui.navigation.SETTINGS_GRAPH_VIEW_MODEL_SCOPE_KEY
 import com.garan.drytoast.ui.navigation.createSettingsViewModelFactory
 import com.garan.drytoast.ui.search.SearchViewModel
-import com.garan.drytoast.ui.settings.FeedbackEmailIntentFactory
 import com.garan.drytoast.ui.settings.HardenedModeDeepLink
 import com.garan.drytoast.ui.settings.SettingsViewModel
 import com.garan.drytoast.ui.theme.DryToastTheme
@@ -236,7 +233,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        val returningFromSystemSettings = pendingSystemSettingsReturn
         pendingSystemSettingsReturn = false
+        if (returningFromSystemSettings) {
+            ScheduleTransitionNotifier.notifyTransition()
+        }
         appContainer.nfcReaderSource.onActivityResumed(this)
         appContainer.appAccessController.isDeviceOwner()
         activeSettingsViewModelOrNull?.refreshHardenedModeStatus()
@@ -393,16 +394,15 @@ class MainActivity : ComponentActivity() {
         Intent(Settings.ACTION_NFC_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
 
-    private fun openExternalMapApp(center: LocationFix?) {
-        val uriString = if (center != null) {
-            "geo:${center.latitude},${center.longitude}?q=${center.latitude},${center.longitude}"
-        } else {
-            "geo:0,0"
-        }
-        launchExternalPreservingGrace(
-            Intent(Intent.ACTION_VIEW, Uri.parse(uriString)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-    }
+    private fun isExternalHandlerBlocked(pkg: String): Boolean =
+        ::searchViewModel.isInitialized && searchViewModel.isExternalPackageBlocked(pkg)
+
+    private fun openExternalMapApp(center: LocationFix?) = openGatedExternalMapApp(
+        container = appContainer,
+        center = center,
+        isPackageBlocked = ::isExternalHandlerBlocked,
+        launchPreservingGrace = ::launchExternalPreservingGrace,
+    )
 
     private fun showSettingsLockedToast() {
         Toast.makeText(this, getString(R.string.toast_settings_locked), Toast.LENGTH_SHORT).show()
@@ -410,52 +410,29 @@ class MainActivity : ComponentActivity() {
 
     private suspend fun applyPureBlackWallpaperAsync(): Boolean {
         val applied = appContainer.wallpaperController.applyPureBlackWallpaper()
-        if (applied) {
-            appContainer.hapticEngine.targetSnap()
-        }
+        if (applied) appContainer.hapticEngine.targetSnap()
         return applied
     }
 
     private fun applyPureBlackWallpaper() {
         lifecycleScope.launch {
             if (applyPureBlackWallpaperAsync()) {
-                val msg = getString(R.string.toast_black_wallpaper_applied)
-                Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this@MainActivity,
+                    getString(R.string.toast_black_wallpaper_applied),
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
         }
     }
 
-    private fun launchFeedbackEmail() {
-        appContainer.hapticEngine.rotaryDetent()
-        val intent = FeedbackEmailIntentFactory.createFeedbackEmailIntent(this)
-        val launched = runCatching { startActivity(intent) }.isSuccess
-        if (!launched) {
-            Toast.makeText(this, getString(R.string.toast_no_email_app), Toast.LENGTH_SHORT).show()
-        }
-    }
+    private fun launchFeedbackEmail() = launchGatedFeedbackEmail(appContainer, ::isExternalHandlerBlocked)
 
-    private fun confirmDisableHardenedMode(onCompletePopBackStack: () -> Unit) {
-        lifecycleScope.launch {
-            appContainer.appAccessController.deactivateHardenedMode()
-            appContainer.appAccessController.isDeviceOwner()
-            activeSettingsViewModelOrNull?.refreshHardenedModeStatus()
-            ScheduleTransitionNotifier.notifyTransition()
-            appContainer.hapticEngine.targetSnap()
-            val msg = getString(R.string.toast_hardened_mode_disabled)
-            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
-            onCompletePopBackStack()
-        }
-    }
+    private fun confirmDisableHardenedMode(onCompletePopBackStack: () -> Unit) =
+        confirmDisableHardenedModeAction(appContainer, onCompletePopBackStack)
 
-    private fun confirmSetSettingsLocked(locked: Boolean, onCompletePopBackStack: () -> Unit) {
-        lifecycleScope.launch {
-            appContainer.settingsRepository.setSettingsLocked(locked)
-            appContainer.hapticEngine.targetSnap()
-            val toastRes = if (locked) R.string.toast_settings_lock_enabled else R.string.toast_settings_lock_disabled
-            Toast.makeText(this@MainActivity, getString(toastRes), Toast.LENGTH_SHORT).show()
-            onCompletePopBackStack()
-        }
-    }
+    private fun confirmSetSettingsLocked(locked: Boolean, onCompletePopBackStack: () -> Unit) =
+        confirmSetSettingsLockedAction(appContainer, locked, onCompletePopBackStack)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val initialUseDark = resolveUseDarkTheme(
@@ -478,29 +455,11 @@ class MainActivity : ComponentActivity() {
         val appCtx = applicationContext
 
         val hasCamera = container.hasAnyCameraHardware()
-        BarcodeScanShortcutManager.syncDynamicShortcut(appCtx, hasCamera)
+        container.syncDynamicScanShortcutAsync(this, hasCamera)
 
         searchViewModel = ViewModelProvider(
             this,
-            object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T = SearchViewModel(
-                    packageIndexSource = container.packageIndexSource,
-                    hapticEngine = container.hapticEngine,
-                    dialerPackageResolver = container.dialerPackageResolver,
-                    actions = buildLauncherActions(appCtx, hasCamera),
-                    settingsRepository = container.settingsRepository,
-                    clockSource = container.activeClockSource,
-                    scheduleAlarmScheduler = container.scheduleAlarmScheduler,
-                    capabilityChecker = container.capabilityChecker,
-                    locationSource = container.locationSource,
-                    nfcReaderSource = container.nfcReaderSource,
-                    appAccessController = container.appAccessController,
-                    nowEpochMillisProvider = container.activeNowEpochMillisProvider,
-                    runtimeCoordinator = container.profileRuntimeCoordinator,
-                    starterProfileLabelsProvider = container::resolveStarterProfileLabels,
-                ) as T
-            },
+            createSearchViewModelFactory(container, appCtx, hasCamera),
         )[SearchViewModel::class.java]
         val localeTags = resources.configuration.locales.toLanguageTags()
         searchViewModel.updateActions(buildLauncherActions(this, hasCamera))
@@ -578,6 +537,9 @@ class MainActivity : ComponentActivity() {
                         onConfirmSetSettingsLocked = ::confirmSetSettingsLocked,
                         hasNfcHardware = container::hasAnyNfcHardware,
                         hasCameraHardware = container::hasAnyCameraHardware,
+                        onConfigurationSynced = {
+                            container.syncDynamicScanShortcutAsync(this@MainActivity, container.hasAnyCameraHardware())
+                        },
                     )
                 }
 

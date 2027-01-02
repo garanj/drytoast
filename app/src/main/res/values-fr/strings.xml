@@ -762,4 +762,5 @@
     <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">S’active à %1$s (%2$s). Reste actif jusqu’au scan d’un badge enregistré.</string>
     <string name="trigger_nfc_auto_lock_end_time">Se désactive à</string>
     <string name="trigger_nfc_scheduled_same_time_error">Les heures de début et de fin doivent différer — coupez l’arrêt auto pour exiger un badge</string>
+    <string name="action_verify_with_console_code">Vérifier avec le code console</string>
 </resources>

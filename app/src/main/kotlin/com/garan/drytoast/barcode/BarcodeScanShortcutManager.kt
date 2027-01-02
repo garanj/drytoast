@@ -17,20 +17,26 @@ object BarcodeScanShortcutManager {
     const val ACTION_SCAN_TAG = "com.garan.drytoast.action.SCAN_TAG"
     private const val EXTRA_CONSUMED = "com.garan.drytoast.extra.SCAN_TAG_CONSUMED"
 
-    fun syncDynamicShortcut(context: Context, hasCameraHardware: Boolean) {
+    fun syncDynamicShortcut(
+        context: Context,
+        hasCameraHardware: Boolean,
+        shortLabelOverride: String? = null,
+        longLabelOverride: String? = null,
+    ) {
         val appContext = context.applicationContext ?: context
+        val shortLabel = shortLabelOverride ?: context.getString(R.string.action_scan_tag)
+        val longLabel = longLabelOverride ?: context.getString(R.string.cd_scan_tag)
         runCatching {
             if (!hasCameraHardware) {
                 ShortcutManagerCompat.removeDynamicShortcuts(appContext, listOf(SHORTCUT_ID_SCAN_TAG))
                 return
             }
-            val label = appContext.getString(R.string.action_scan_tag)
             val shortcutIntent = Intent(appContext, MainActivity::class.java).apply {
                 action = ACTION_SCAN_TAG
             }
             val shortcut = ShortcutInfoCompat.Builder(appContext, SHORTCUT_ID_SCAN_TAG)
-                .setShortLabel(label)
-                .setLongLabel(appContext.getString(R.string.cd_scan_tag))
+                .setShortLabel(shortLabel)
+                .setLongLabel(longLabel)
                 .setIcon(IconCompat.createWithResource(appContext, R.drawable.ic_dry_toast_caret))
                 .setIntent(shortcutIntent)
                 .build()

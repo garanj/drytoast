@@ -14,6 +14,7 @@ import android.os.PowerManager
 import android.os.UserHandle
 import android.os.UserManager
 import androidx.core.content.ContextCompat
+import com.garan.drytoast.barcode.BarcodeScanShortcutManager
 import com.garan.drytoast.core.cascading.CascadingResolutionEngine
 import com.garan.drytoast.core.model.ComponentKey
 import com.garan.drytoast.core.model.ThemeMode
@@ -47,6 +48,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -539,13 +541,26 @@ class DryToastAppContainer(context: Context) {
      * Hardened Mode DPC package suspension even when zero `Activity` or `ViewModel` is alive.
      * Passes `refreshLocationOnGeo = false` to guarantee zero re-entrant location refresh loops.
      */
+    fun syncDynamicScanShortcutAsync(activityOrAppContext: Context, hasCameraHardware: Boolean): Job {
+        val shortLabel = activityOrAppContext.getString(R.string.action_scan_tag)
+        val longLabel = activityOrAppContext.getString(R.string.cd_scan_tag)
+        return backgroundScope.launch {
+            BarcodeScanShortcutManager.syncDynamicShortcut(
+                context = appContext,
+                hasCameraHardware = hasCameraHardware,
+                shortLabelOverride = shortLabel,
+                longLabelOverride = longLabel,
+            )
+        }
+    }
+
     fun startLocationLifecycleMonitor() {
         synchronized(locationObserverLock) {
             if (locationObserverJob?.isActive == true) return
             var lastHandledFix = locationSource.currentLocation.value
             locationObserverJob = backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                locationSource.currentLocation.collect { fix ->
-                    if (fix == lastHandledFix) return@collect
+                locationSource.currentLocation.collectLatest { fix ->
+                    if (fix == lastHandledFix) return@collectLatest
                     lastHandledFix = fix
                     val job = backgroundScope.launch {
                         withTimeoutOrNull(RECEIVER_GO_ASYNC_TIMEOUT_MS) {

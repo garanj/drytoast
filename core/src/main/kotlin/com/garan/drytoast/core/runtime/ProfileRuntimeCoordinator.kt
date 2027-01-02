@@ -51,6 +51,7 @@ data class ProfileRuntimeSnapshot(
     val activeNfcLatches: Map<String, NfcLatchState>,
     val breakGlassActive: Boolean,
     val breakGlassRemainingMinutes: Int,
+    val generation: Long = 0L,
 )
 
 data class TagScanRuntimeResult(
@@ -92,6 +93,7 @@ class ProfileRuntimeCoordinator(
 ) {
     private val mutex = Mutex()
     private var hadScheduledScreenOffGuardedLeaseAlarm: Boolean = false
+    private var nextSnapshotGeneration: Long = 1L
 
     @Volatile
     private var lastAcceptedScanDigest: String? = null
@@ -588,6 +590,7 @@ class ProfileRuntimeCoordinator(
             activeNfcLatches = currentNfcLatches,
             breakGlassActive = breakGlassActive,
             breakGlassRemainingMinutes = breakGlassRemainingMinutes,
+            generation = nextSnapshotGeneration++,
         ).also { _latestSnapshot.value = it }
     }
 

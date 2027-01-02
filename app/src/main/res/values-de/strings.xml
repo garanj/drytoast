@@ -762,4 +762,5 @@
     <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Schaltet um %1$s (%2$s) EIN. Bleibt EIN, bis ein registrierter Tag gescannt wird.</string>
     <string name="trigger_nfc_auto_lock_end_time">Schaltet aus um</string>
     <string name="trigger_nfc_scheduled_same_time_error">Ein- und Ausschaltzeit dürfen nicht gleich sein — deaktiviere Auto-Aus für reinen Tag-Betrieb</string>
+    <string name="action_verify_with_console_code">Mit Konsolen-Code bestätigen</string>
 </resources>

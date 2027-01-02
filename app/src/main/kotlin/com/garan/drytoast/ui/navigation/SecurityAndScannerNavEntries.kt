@@ -73,6 +73,7 @@ internal class MainActivityHostActions(
     val cameraDisabledByPrivacyOverrideForTesting: () -> Boolean? = { null },
     val torchAvailableOverrideForTesting: () -> Boolean? = { null },
     val enableLiveCameraBind: () -> Boolean = { true },
+    val onConfigurationSynced: () -> Unit = {},
 )
 
 internal fun EntryProviderScope<NavKey>.registerSecurityAndScannerEntries(
@@ -173,11 +174,25 @@ internal fun EntryProviderScope<NavKey>.registerSecurityAndScannerEntries(
 
     entry<DryToastRoute.SettingsLock> {
         val searchUiState = searchUiStateProvider()
+        val isHardenedModeActive by searchViewModel.isHardenedModeActiveFlow.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) {
+            searchViewModel.refreshHardenedModeStatus()
+        }
         SettingsLockScreen(
             isSettingsLocked = searchUiState.isSettingsLocked,
+            isHardenedModeActive = isHardenedModeActive,
             nowEpochMillisProvider = nowEpochMillisProvider,
             onConfirmSetSettingsLocked = { locked ->
                 hostActions.onConfirmSetSettingsLocked(locked, onBack)
+            },
+            onOpenDisableHardenedMode = {
+                searchViewModel.refreshHardenedModeStatus()
+                while (backStack.size > 1) {
+                    backStack.removeLastOrNull()
+                }
+                if (backStack.lastOrNull() != DryToastRoute.DisableHardenedMode) {
+                    backStack.add(DryToastRoute.DisableHardenedMode)
+                }
             },
             onCancel = onBack,
         )
@@ -231,6 +246,20 @@ internal fun EntryProviderScope<NavKey>.registerSecurityAndScannerEntries(
             purpose = purpose,
             hasCameraHardware = hostActions.hasCameraHardware(),
             keyholeLockSummary = searchUiState.keyholeLockSummary,
+            onOpenConsoleCodeFallback = if (
+                purpose == BarcodeScanPurpose.KEYHOLE_LOCKED_SETTINGS ||
+                purpose == BarcodeScanPurpose.RUNTIME
+            ) {
+                {
+                    isScanCompleted = true
+                    while (backStack.size > 1) {
+                        backStack.removeLastOrNull()
+                    }
+                    backStack.add(DryToastRoute.SettingsLock)
+                }
+            } else {
+                null
+            },
             statusMessage = rejectionText ?: runtimeNoticeText,
             isStatusError = rejectionReason != null || runtimeNoticeRes != null,
             isScanningPaused = isScanCompleted,

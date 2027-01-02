@@ -5,14 +5,16 @@ import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -97,61 +99,61 @@ fun DisableHardenedModeScreen(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopCenter,
         ) {
-            LazyColumn(
+            Column(
                 modifier = Modifier
                     .widthIn(max = CHALLENGE_MONOLITH_MAX_WIDTH)
                     .fillMaxSize()
                     .consumeWindowInsets(innerPadding)
-                    .padding(horizontal = 24.dp),
-                contentPadding = innerPadding,
+                    .verticalScroll(rememberScrollState())
+                    .padding(innerPadding)
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                item(key = "headline") {
-                    Text(
-                        text = stringResource(R.string.disable_hardened_mode_headline),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.disable_hardened_mode_headline),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
 
                 if (isHardenedModeActive) {
-                    item(key = "challenge_verification") {
-                        ChallengeVerificationSection(
-                            domain = VerificationDomain.HARDENED_DISABLE,
-                            confirmButtonText = stringResource(R.string.action_disable_hardened_mode),
-                            confirmButtonTestTag = HardenedModeTestTags.CONFIRM_DISABLE_BUTTON,
-                            cancelButtonTestTag = HardenedModeTestTags.CANCEL_DISABLE_BUTTON,
-                            onVerified = onConfirmDisable,
-                            onCancel = onCancel,
-                            initialChallenge = initialChallenge,
-                            nowEpochMillisProvider = nowEpochMillisProvider,
-                            isMultiWindowOverride = isMultiWindowOverride,
-                        )
-                    }
-                } else {
-                    item(key = "inactive_body") {
-                        Text(
-                            text = stringResource(R.string.disable_hardened_mode_inactive_body),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    ChallengeVerificationSection(
+                        domain = VerificationDomain.HARDENED_DISABLE,
+                        confirmButtonText = stringResource(R.string.action_disable_hardened_mode),
+                        confirmButtonTestTag = HardenedModeTestTags.CONFIRM_DISABLE_BUTTON,
+                        cancelButtonTestTag = HardenedModeTestTags.CANCEL_DISABLE_BUTTON,
+                        onVerified = onConfirmDisable,
+                        onCancel = onCancel,
+                        initialChallenge = initialChallenge,
+                        nowEpochMillisProvider = nowEpochMillisProvider,
+                        isMultiWindowOverride = isMultiWindowOverride,
+                    )
 
-                    item(key = "cancel_only") {
-                        OutlinedButton(
-                            onClick = onCancel,
-                            shape = RoundedCornerShape(2.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag(HardenedModeTestTags.CANCEL_DISABLE_BUTTON),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.action_cancel),
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                        }
+                    Text(
+                        text = stringResource(R.string.disable_hardened_mode_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.disable_hardened_mode_inactive_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    OutlinedButton(
+                        onClick = onCancel,
+                        shape = RoundedCornerShape(2.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag(HardenedModeTestTags.CANCEL_DISABLE_BUTTON),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_cancel),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
                     }
                 }
             }
@@ -172,6 +174,8 @@ fun SettingsLockScreen(
     onConfirmSetSettingsLocked: (Boolean) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    isHardenedModeActive: Boolean = false,
+    onOpenDisableHardenedMode: (() -> Unit)? = null,
     initialChallenge: String? = null,
     nowEpochMillisProvider: () -> Long = System::currentTimeMillis,
     isMultiWindowOverride: Boolean? = null,
@@ -185,6 +189,11 @@ fun SettingsLockScreen(
         R.string.settings_lock_headline_locked
     } else {
         R.string.settings_lock_headline_unlocked
+    }
+    val bodyRes = if (isSettingsLocked) {
+        R.string.settings_lock_body_locked
+    } else {
+        R.string.settings_lock_body_unlocked
     }
     val confirmActionRes = if (isSettingsLocked) {
         R.string.action_unlock_settings
@@ -224,36 +233,56 @@ fun SettingsLockScreen(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopCenter,
         ) {
-            LazyColumn(
+            Column(
                 modifier = Modifier
                     .widthIn(max = CHALLENGE_MONOLITH_MAX_WIDTH)
                     .fillMaxSize()
                     .consumeWindowInsets(innerPadding)
-                    .padding(horizontal = 24.dp),
-                contentPadding = innerPadding,
+                    .verticalScroll(rememberScrollState())
+                    .padding(innerPadding)
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                item(key = "headline") {
-                    Text(
-                        text = stringResource(headlineRes),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
+                Text(
+                    text = stringResource(headlineRes),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
 
-                item(key = "challenge_verification") {
-                    ChallengeVerificationSection(
-                        domain = VerificationDomain.SETTINGS_LOCK,
-                        confirmButtonText = stringResource(confirmActionRes),
-                        confirmButtonTestTag = HardenedModeTestTags.CONFIRM_SETTINGS_LOCK_BUTTON,
-                        cancelButtonTestTag = HardenedModeTestTags.CANCEL_SETTINGS_LOCK_BUTTON,
-                        onVerified = { onConfirmSetSettingsLocked(!isSettingsLocked) },
-                        onCancel = onCancel,
-                        initialChallenge = initialChallenge,
-                        nowEpochMillisProvider = nowEpochMillisProvider,
-                        isMultiWindowOverride = isMultiWindowOverride,
-                    )
+                ChallengeVerificationSection(
+                    domain = VerificationDomain.SETTINGS_LOCK,
+                    confirmButtonText = stringResource(confirmActionRes),
+                    confirmButtonTestTag = HardenedModeTestTags.CONFIRM_SETTINGS_LOCK_BUTTON,
+                    cancelButtonTestTag = HardenedModeTestTags.CANCEL_SETTINGS_LOCK_BUTTON,
+                    onVerified = { onConfirmSetSettingsLocked(!isSettingsLocked) },
+                    onCancel = onCancel,
+                    initialChallenge = initialChallenge,
+                    nowEpochMillisProvider = nowEpochMillisProvider,
+                    isMultiWindowOverride = isMultiWindowOverride,
+                )
+
+                Text(
+                    text = stringResource(bodyRes),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                if (isHardenedModeActive && onOpenDisableHardenedMode != null) {
+                    OutlinedButton(
+                        onClick = onOpenDisableHardenedMode,
+                        shape = RoundedCornerShape(2.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag(HardenedModeTestTags.OPEN_DISABLE_HARDENED_FROM_LOCK_BUTTON),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.disable_hardened_mode_title),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
             }
         }

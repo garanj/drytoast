@@ -3,6 +3,7 @@ package com.garan.drytoast.ui.settings
 import android.app.Activity
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -203,11 +204,14 @@ internal fun ChallengeVerificationSection(
                     }
                     else -> false
                 }
-            }
-            .focusRequester(keypadFocusRequester)
-            .focusable(),
+            },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        Box(
+            modifier = Modifier
+                .focusRequester(keypadFocusRequester)
+                .focusable(),
+        )
         if (isMultiWindow) {
             Text(
                 text = stringResource(R.string.challenge_multi_window_blocked),

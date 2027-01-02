@@ -38,6 +38,8 @@ class AndroidWallpaperController(context: Context, private val ioDispatcher: Cor
             true
         } catch (_: Exception) {
             false
+        } finally {
+            bitmap.recycle()
         }
     }
 }

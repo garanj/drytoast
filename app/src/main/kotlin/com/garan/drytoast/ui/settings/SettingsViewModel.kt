@@ -394,7 +394,7 @@ class SettingsViewModel(
     fun updateBreakGlassBarcodeTag(barcodeTag: com.garan.drytoast.core.model.RegisteredTag.Barcode?) {
         if (_uiState.value.isSettingsLocked) return
         viewModelScope.launch(ioDispatcher) {
-            if (settingsRepository.getSettings().isEffectivelySettingsLocked(System.currentTimeMillis())) {
+            if (settingsRepository.getSettings().isEffectivelySettingsLocked(nowEpochMillisProvider())) {
                 return@launch
             }
             settingsRepository.transformGeneralSettings {
@@ -451,7 +451,7 @@ class SettingsViewModel(
         ) {
             return
         }
-        val nowMillis = System.currentTimeMillis()
+        val nowMillis = nowEpochMillisProvider()
         onboardingCompletedOverride = true
         _uiState.update { current ->
             current.copy(
@@ -892,7 +892,7 @@ class SettingsViewModel(
     suspend fun importConfigurationJson(rawJson: String, passphrase: String? = null): ConfigImportOutcome =
         withContext(ioDispatcher) {
             val current = settingsRepository.getSettings()
-            if (current.isEffectivelySettingsLocked(System.currentTimeMillis())) {
+            if (current.isEffectivelySettingsLocked(nowEpochMillisProvider())) {
                 return@withContext ConfigImportOutcome.SettingsLocked
             }
             when (val decoded = configBackupCodec.decode(rawJson, passphrase)) {

@@ -55,6 +55,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -492,6 +493,8 @@ class SearchViewModel(
     private var lastObservedLocaleTags: String? = null
 
     private var lastDecisiveCandidateKey: String? = null
+    private val snapshotApplyLock = Any()
+    private var lastAppliedSnapshotGeneration: Long = 0L
 
     private val coordinator: ProfileRuntimeCoordinator = runtimeCoordinator
         ?: ProfileRuntimeCoordinator(
@@ -537,7 +540,7 @@ class SearchViewModel(
             }
             if (locationSource != null) {
                 viewModelScope.launch(ioDispatcher) {
-                    locationSource.currentLocation.collect {
+                    locationSource.currentLocation.collectLatest {
                         coordinator.reconcile(
                             loadedCandidateComponents = loadedCandidateComponents(),
                         )?.let(::applySnapshotToUi)
@@ -566,6 +569,41 @@ class SearchViewModel(
         val isDefaultDialer = component.packageName.equals(dialerPkg, ignoreCase = true)
         return coordinator.resolveAppAccess(component, isDefaultDialer)
             ?: gatekeeper.resolveAccess(component, activeProfile, dialerPkg)
+    }
+
+    /**
+     * Gates long-press App Info (`Settings.ACTION_APPLICATION_DETAILS_SETTINGS`) so `Blocked` or
+     * `Guarded` apps (and `Blocked` Android System Settings itself) cannot open App Info without
+     * Direct access.
+     */
+    fun canOpenAppInfo(component: ComponentKey): Boolean {
+        val dialerPkg = refreshDialerPackage()
+        if (resolveLiveAccess(component, dialerPkg) !is AppAccessState.Direct) return false
+        val systemSettingsComponent = ComponentKey(
+            packageName = SYSTEM_SETTINGS_PACKAGE,
+            activityName = SYSTEM_SETTINGS_ACTIVITY,
+            userSerial = component.userSerial,
+        )
+        return resolveLiveAccess(systemSettingsComponent, dialerPkg) !is AppAccessState.Blocked
+    }
+
+    /**
+     * Returns `true` when [packageName] is currently `Blocked` under the active working set (and
+     * has no non-`Blocked` sibling activity), preventing Standard-mode external `ACTION_VIEW` /
+     * `ACTION_SENDTO` intents from side-launching a blocked browser, email, or maps app.
+     */
+    fun isExternalPackageBlocked(packageName: String): Boolean {
+        if (packageName.isBlank()) return false
+        val dialerPkg = refreshDialerPackage()
+        if (packageName.equals(dialerPkg, ignoreCase = true)) return false
+        val snapshotRules = coordinator.latestSnapshot.value?.workingSet?.effectiveProfile?.appRules
+            ?: activeProfile.appRules
+        val hasExplicitNonBlockedActivity = snapshotRules.any { (key, access) ->
+            key.packageName == packageName && key.userSerial == 0L && access !is AppAccessState.Blocked
+        }
+        if (hasExplicitNonBlockedActivity) return false
+        return resolveLiveAccess(ComponentKey(packageName, PACKAGE_PROBE_ACTIVITY, 0L), dialerPkg) is
+            AppAccessState.Blocked
     }
 
     private fun rejectBlockedCheckpoint(component: ComponentKey) {
@@ -889,43 +927,56 @@ class SearchViewModel(
     }
 
     private fun applySnapshotToUi(snapshot: ProfileRuntimeSnapshot) {
-        cachedDialerPackage = snapshot.defaultDialerPackage
-        activeProfile = snapshot.workingSet.effectiveProfile
-
-        val now = clockSource.now()
-        val nowMillis = nowEpochMillisProvider()
-        val quickItems = buildQuickActionUiItems(snapshot, cascadingEngine, now, nowMillis, random)
-        val capabilityIssues = resolveCapabilityIssues(capabilityChecker, snapshot)
-        val snapshotCandidates = candidates
-        val overrideVal = onboardingCompletedOverride
-        if (overrideVal != null && snapshot.settings.general.hasCompletedOnboarding == overrideVal) {
-            onboardingCompletedOverride = null
-        }
-        val resolvedGeneral = onboardingCompletedOverride?.let {
-            snapshot.settings.general.copy(hasCompletedOnboarding = it)
-        } ?: snapshot.settings.general
-        val snapshotShortcuts = activeShortcutCandidates(resolvedGeneral)
-
         var dismissedBlockedFriction = false
-        _uiState.update { current ->
-            val (nextState, dismissed) = reduceSnapshotToSearchUiState(
-                current = current,
-                snapshot = snapshot,
-                quickItems = quickItems,
-                capabilityIssues = capabilityIssues,
-                searchEngine = searchEngine,
-                snapshotCandidates = snapshotCandidates,
-                currentActions = currentActions,
-                snapshotShortcuts = snapshotShortcuts,
-                cascadingEngine = cascadingEngine,
-                now = now,
-                nowMillis = nowMillis,
-                random = random,
-                resolvedGeneral = resolvedGeneral,
-                isHardenedModeActive = appAccessController.isDeviceOwnerFlow.value,
-            )
-            dismissedBlockedFriction = dismissed
-            nextState
+        synchronized(snapshotApplyLock) {
+            val newest = coordinator.latestSnapshot.value
+            val effectiveSnapshot = if (newest != null && newest.generation > snapshot.generation) {
+                newest
+            } else {
+                snapshot
+            }
+            if (effectiveSnapshot.generation < lastAppliedSnapshotGeneration) {
+                return
+            }
+            lastAppliedSnapshotGeneration = effectiveSnapshot.generation
+
+            cachedDialerPackage = effectiveSnapshot.defaultDialerPackage
+            activeProfile = effectiveSnapshot.workingSet.effectiveProfile
+
+            val now = clockSource.now()
+            val nowMillis = nowEpochMillisProvider()
+            val quickItems = buildQuickActionUiItems(effectiveSnapshot, cascadingEngine, now, nowMillis, random)
+            val capabilityIssues = resolveCapabilityIssues(capabilityChecker, effectiveSnapshot)
+            val snapshotCandidates = candidates
+            val overrideVal = onboardingCompletedOverride
+            if (overrideVal != null && effectiveSnapshot.settings.general.hasCompletedOnboarding == overrideVal) {
+                onboardingCompletedOverride = null
+            }
+            val resolvedGeneral = onboardingCompletedOverride?.let {
+                effectiveSnapshot.settings.general.copy(hasCompletedOnboarding = it)
+            } ?: effectiveSnapshot.settings.general
+            val snapshotShortcuts = activeShortcutCandidates(resolvedGeneral)
+
+            _uiState.update { current ->
+                val (nextState, dismissed) = reduceSnapshotToSearchUiState(
+                    current = current,
+                    snapshot = effectiveSnapshot,
+                    quickItems = quickItems,
+                    capabilityIssues = capabilityIssues,
+                    searchEngine = searchEngine,
+                    snapshotCandidates = snapshotCandidates,
+                    currentActions = currentActions,
+                    snapshotShortcuts = snapshotShortcuts,
+                    cascadingEngine = cascadingEngine,
+                    now = now,
+                    nowMillis = nowMillis,
+                    random = random,
+                    resolvedGeneral = resolvedGeneral,
+                    isHardenedModeActive = appAccessController.isDeviceOwnerFlow.value,
+                )
+                dismissedBlockedFriction = dismissed
+                nextState
+            }
         }
         if (dismissedBlockedFriction) {
             hapticEngine.resistanceDetent()
@@ -1022,5 +1073,8 @@ class SearchViewModel(
 
     companion object {
         const val DEFAULT_PRECHECKED_QUICK_ACTIONS_COUNT = 4
+        private const val SYSTEM_SETTINGS_PACKAGE = "com.android.settings"
+        private const val SYSTEM_SETTINGS_ACTIVITY = "com.android.settings.Settings"
+        private const val PACKAGE_PROBE_ACTIVITY = "__package_probe__"
     }
 }

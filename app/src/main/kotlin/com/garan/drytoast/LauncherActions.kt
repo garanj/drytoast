@@ -23,6 +23,13 @@ internal fun buildLauncherActions(context: Context, hasCameraHardware: Boolean =
         }
         add(
             ActionCandidate(
+                id = "console_unlock",
+                label = context.getString(R.string.action_verify_with_console_code),
+                shortcutKeyword = "unlock",
+            ),
+        )
+        add(
+            ActionCandidate(
                 id = "wallpaper",
                 label = context.getString(R.string.action_set_black_wallpaper_command),
                 shortcutKeyword = "wallpaper",

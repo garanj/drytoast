@@ -215,6 +215,7 @@ class AndroidAppAccessController(
     private fun applySelfProtectionLocked(ownerName: String = HARDENED_ORGANIZATION_NAME) {
         bridge.setUninstallBlocked(adminComponent, selfPackageName, true)
         bridge.setUserControlDisabledPackages(adminComponent, listOf(selfPackageName))
+        bridge.setAutoTimeEnabled(adminComponent, true)
         for (restriction in HARDENED_USER_RESTRICTIONS) {
             bridge.addUserRestriction(adminComponent, restriction)
         }
@@ -759,6 +760,10 @@ class AndroidAppAccessController(
             "com.android.settings",
             "com.android.phone",
             "com.android.server.telecom",
+            "com.android.emergency",
+            "com.google.android.emergency",
+            "com.android.permissioncontroller",
+            "com.google.android.permissioncontroller",
         )
     }
 }
