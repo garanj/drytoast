@@ -4,21 +4,7 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import com.garan.drytoast.core.model.BarcodeSymbology
 import com.garan.drytoast.core.model.ScannedTag
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.DecodeHintType
-import com.google.zxing.PlanarYUVLuminanceSource
-import com.google.zxing.Reader
-import com.google.zxing.ReaderException
-import com.google.zxing.Result
-import com.google.zxing.common.HybridBinarizer
-import com.google.zxing.oned.Code128Reader
-import com.google.zxing.oned.EAN13Reader
-import com.google.zxing.oned.EAN8Reader
-import com.google.zxing.oned.UPCEReader
-import com.google.zxing.qrcode.QRCodeReader
-import java.nio.ByteBuffer
-import java.util.EnumMap
+import zxingcpp.BarcodeReader
 import kotlin.math.abs
 
 /**
@@ -27,22 +13,23 @@ import kotlin.math.abs
 data class DecodedBarcodeFrame(val rawPayload: String, val symbology: BarcodeSymbology)
 
 /**
- * Zero-GMS, allocation-reusing dual-orientation (`0°` + `90°`) CameraX YUV luma analyzer backed
- * directly by pure-Java ZXing readers (`[QRCodeReader, EAN13Reader, EAN8Reader, UPCEReader, Code128Reader]`).
+ * Zero-GMS CameraX YUV luma analyzer backed natively by `zxing-cpp` ([BarcodeReader]).
  *
- * - Compacts `yPlane` row-by-row using `rowStride` so padded ISP buffers (e.g. `rowStride = 768`
- *   for `640×480`) and unpadded final rows (`rowStride * (height - 1) + width`) never shear or
- *   throw [java.nio.BufferUnderflowException].
- * - Transposes into a second preallocated `height × width` scratch buffer when `0°` misses so
- *   vertical 1D household barcodes decode reliably in portrait and landscape without per-frame
- *   `ByteArray` allocations.
- * - Avoids `MultiFormatReader` so R8 strips unused symbologies and unchecksummed `ITF`/`CODABAR`/`CODE_39`
- *   never hallucinate false reads off stripes or blinds.
+ * - Reads directly from CameraX's `YUV_420_888` Y-plane `ByteBuffer` via JNI with native stride
+ *   handling, multi-orientation (`tryRotate`), inversion (`tryInvert`), downscaling
+ *   (`tryDownscale`), and `tryHarder` enabled — eliminating per-frame JVM byte copies and
+ *   manual 90° transpose scratch buffers.
+ * - Restricts symbologies strictly to `[QR_CODE, EAN_13, EAN_8, UPC_A, UPC_E, CODE_128]` so
+ *   unchecksummed `ITF`/`CODABAR`/`CODE_39` never hallucinate false reads off stripes or blinds.
+ * - Lazily instantiates [BarcodeReader] so `libzxingcpp_android.so` is never loaded until the
+ *   first live scanner frame arrives (zero impact on Home screen cold start).
  */
 class ZxingLumaAnalyzer(
     private val requiredConsecutiveMatches: Int = 1,
     private val repeatEmissionCooldownMillis: Long = 0L,
+    private val maxConsecutiveMissesToKeepCandidate: Int = DEFAULT_MAX_MISSES_TO_KEEP_CANDIDATE,
     private val monotonicMillisProvider: () -> Long = { System.nanoTime() / 1_000_000L },
+    private val frameDecoder: ((ImageProxy) -> DecodedBarcodeFrame?)? = null,
     private val onBarcodeDecoded: (ScannedTag.Barcode) -> Unit = {},
 ) : ImageAnalysis.Analyzer {
 
@@ -53,24 +40,17 @@ class ZxingLumaAnalyzer(
         require(repeatEmissionCooldownMillis >= 0L) {
             "repeatEmissionCooldownMillis must be >= 0, was $repeatEmissionCooldownMillis"
         }
+        require(maxConsecutiveMissesToKeepCandidate >= 0) {
+            "maxConsecutiveMissesToKeepCandidate must be >= 0, was $maxConsecutiveMissesToKeepCandidate"
+        }
     }
 
     @Volatile
     var isPaused: Boolean = false
 
-    private val qrReader = QRCodeReader()
-    private val oneDReaders: Array<Reader> = arrayOf(
-        EAN13Reader(),
-        EAN8Reader(),
-        UPCEReader(),
-        Code128Reader(),
-    )
-    private val decodeHints: Map<DecodeHintType, Any> = EnumMap<DecodeHintType, Any>(DecodeHintType::class.java).apply {
-        put(DecodeHintType.TRY_HARDER, java.lang.Boolean.TRUE)
+    private val nativeReader: BarcodeReader by lazy {
+        BarcodeReader(defaultReaderOptions())
     }
-
-    private var luma0Scratch = ByteArray(DEFAULT_WIDTH * DEFAULT_HEIGHT)
-    private var luma90Scratch = ByteArray(DEFAULT_WIDTH * DEFAULT_HEIGHT)
 
     private var candidatePayload: String? = null
     private var candidateSymbology: BarcodeSymbology? = null
@@ -80,49 +60,28 @@ class ZxingLumaAnalyzer(
     private var lastEmittedMonoMillis: Long = 0L
     private var consecutiveBlankFrames: Int = 0
 
-    internal var scratchAllocationCountForTesting: Int = 0
-        private set
-
     override fun analyze(image: ImageProxy) {
         try {
-            val planes = image.planes
-            if (planes.isEmpty()) return
-            val yPlane = planes[0]
-            processLumaFrame(
-                yBuffer = yPlane.buffer,
-                width = image.width,
-                height = image.height,
-                rowStride = yPlane.rowStride,
-                pixelStride = yPlane.pixelStride,
-            )
+            if (isPaused) return
+            val decoded = frameDecoder?.invoke(image) ?: decodeWithNativeReader(image)
+            processDecodedFrame(decoded)
         } finally {
             image.close()
         }
     }
 
     /**
-     * Processes a single YUV Y-plane frame, applying [requiredConsecutiveMatches] confirmation
-     * gating and invoking [onBarcodeDecoded] when confirmed. Returns the confirmed [ScannedTag.Barcode]
-     * if emitted on this frame, or `null` otherwise.
+     * Applies [requiredConsecutiveMatches] confirmation gating (tolerating up to
+     * [maxConsecutiveMissesToKeepCandidate] dropped frames) and [repeatEmissionCooldownMillis]
+     * suppression to a decoded frame, invoking [onBarcodeDecoded] when confirmed.
      */
-    fun processLumaFrame(
-        yBuffer: ByteBuffer,
-        width: Int,
-        height: Int,
-        rowStride: Int,
-        pixelStride: Int = 1,
-    ): ScannedTag.Barcode? {
+    fun processDecodedFrame(decoded: DecodedBarcodeFrame?): ScannedTag.Barcode? {
         if (isPaused) return null
-        val decoded = decodeLumaFrame(
-            yBuffer = yBuffer,
-            width = width,
-            height = height,
-            rowStride = rowStride,
-            pixelStride = pixelStride,
-        )
         if (decoded == null) {
-            resetConfirmationState()
             consecutiveBlankFrames++
+            if (consecutiveBlankFrames > maxConsecutiveMissesToKeepCandidate) {
+                resetConfirmationState()
+            }
             if (consecutiveBlankFrames >= BLANK_FRAMES_TO_CLEAR_REPEAT_COOLDOWN) {
                 lastEmittedPayload = null
                 lastEmittedSymbology = null
@@ -164,152 +123,61 @@ class ZxingLumaAnalyzer(
         return null
     }
 
-    /**
-     * Pure-JVM dual-orientation (`0°` + `90°`) luma decoder operating on reused scratch buffers.
-     */
-    fun decodeLumaFrame(
-        yBuffer: ByteBuffer,
-        width: Int,
-        height: Int,
-        rowStride: Int,
-        pixelStride: Int = 1,
-    ): DecodedBarcodeFrame? {
-        if (width <= 0 || height <= 0 || rowStride < width || pixelStride <= 0) return null
-        val framePixelCount = width * height
-        ensureScratchCapacity(framePixelCount)
-
-        if (!compactLumaPlane(yBuffer, width, height, rowStride, pixelStride, luma0Scratch)) {
-            return null
-        }
-
-        // 1. 0° pass: QR (orientation-invariant) + horizontal 1D barcodes
-        val bitmap0 = BinaryBitmap(
-            HybridBinarizer(
-                PlanarYUVLuminanceSource(luma0Scratch, width, height, 0, 0, width, height, false),
-            ),
-        )
-        decodeWithReader(qrReader, bitmap0)?.let { return it }
-        for (reader in oneDReaders) {
-            decodeWithReader(reader, bitmap0)?.let { return it }
-        }
-
-        // 2. 90° clockwise pass: vertical 1D household barcodes held in portrait
-        transpose90Clockwise(
-            src = luma0Scratch,
-            width = width,
-            height = height,
-            dst = luma90Scratch,
-        )
-        val bitmap90 = BinaryBitmap(
-            HybridBinarizer(
-                PlanarYUVLuminanceSource(luma90Scratch, height, width, 0, 0, height, width, false),
-            ),
-        )
-        for (reader in oneDReaders) {
-            decodeWithReader(reader, bitmap90)?.let { return it }
-        }
-
-        return null
-    }
-
     fun resetConfirmationState() {
         candidatePayload = null
         candidateSymbology = null
         consecutiveMatches = 0
     }
 
-    private fun ensureScratchCapacity(requiredSize: Int) {
-        if (luma0Scratch.size < requiredSize) {
-            luma0Scratch = ByteArray(requiredSize)
-            scratchAllocationCountForTesting++
-        }
-        if (luma90Scratch.size < requiredSize) {
-            luma90Scratch = ByteArray(requiredSize)
-            scratchAllocationCountForTesting++
-        }
-    }
-
-    private fun compactLumaPlane(
-        yBuffer: ByteBuffer,
-        width: Int,
-        height: Int,
-        rowStride: Int,
-        pixelStride: Int,
-        dst: ByteArray,
-    ): Boolean {
-        val dup = yBuffer.duplicate()
-        val requiredLastByteExclusive = if (pixelStride == 1) {
-            rowStride * (height - 1) + width
-        } else {
-            rowStride * (height - 1) + (width - 1) * pixelStride + 1
-        }
-        if (dup.remaining() < requiredLastByteExclusive) return false
-
-        val basePos = dup.position()
-        if (pixelStride == 1 && rowStride == width) {
-            dup.get(dst, 0, width * height)
-            return true
-        }
-        if (pixelStride == 1) {
-            var dstOffset = 0
-            for (row in 0 until height) {
-                dup.position(basePos + row * rowStride)
-                dup.get(dst, dstOffset, width)
-                dstOffset += width
-            }
-            return true
-        }
-        var dstIdx = 0
-        for (row in 0 until height) {
-            val rowBase = basePos + row * rowStride
-            for (col in 0 until width) {
-                dst[dstIdx++] = dup.get(rowBase + col * pixelStride)
+    private fun decodeWithNativeReader(image: ImageProxy): DecodedBarcodeFrame? = try {
+        val results = nativeReader.read(image)
+        results.firstNotNullOfOrNull { result ->
+            if (result.error != null) return@firstNotNullOfOrNull null
+            val text = result.text
+            val symbology = result.format.toDryToastSymbology()
+            if (!text.isNullOrEmpty() && symbology != null) {
+                DecodedBarcodeFrame(rawPayload = text, symbology = symbology)
+            } else {
+                null
             }
         }
-        return true
-    }
-
-    private fun transpose90Clockwise(src: ByteArray, width: Int, height: Int, dst: ByteArray) {
-        var srcOffset = 0
-        for (y in 0 until height) {
-            val dstCol = height - 1 - y
-            for (x in 0 until width) {
-                dst[x * height + dstCol] = src[srcOffset + x]
-            }
-            srcOffset += width
-        }
-    }
-
-    private fun decodeWithReader(reader: Reader, bitmap: BinaryBitmap): DecodedBarcodeFrame? = try {
-        val result: Result = reader.decode(bitmap, decodeHints)
-        val text = result.text
-        val symbology = result.barcodeFormat.toDryToastSymbology()
-        if (!text.isNullOrEmpty() && symbology != null) {
-            DecodedBarcodeFrame(rawPayload = text, symbology = symbology)
-        } else {
-            null
-        }
-    } catch (_: ReaderException) {
-        null
     } catch (_: Exception) {
         null
-    } finally {
-        reader.reset()
     }
 
     companion object {
-        const val DEFAULT_WIDTH = 640
-        const val DEFAULT_HEIGHT = 480
+        const val DEFAULT_WIDTH = 1280
+        const val DEFAULT_HEIGHT = 720
         const val DEFAULT_REPEAT_EMISSION_COOLDOWN_MILLIS = 1_500L
         const val BLANK_FRAMES_TO_CLEAR_REPEAT_COOLDOWN = 2
+        const val DEFAULT_MAX_MISSES_TO_KEEP_CANDIDATE = 2
 
-        private fun BarcodeFormat.toDryToastSymbology(): BarcodeSymbology? = when (this) {
-            BarcodeFormat.QR_CODE -> BarcodeSymbology.QR_CODE
-            BarcodeFormat.EAN_13 -> BarcodeSymbology.EAN_13
-            BarcodeFormat.UPC_A -> BarcodeSymbology.UPC_A
-            BarcodeFormat.EAN_8 -> BarcodeSymbology.EAN_8
-            BarcodeFormat.UPC_E -> BarcodeSymbology.UPC_E
-            BarcodeFormat.CODE_128 -> BarcodeSymbology.CODE_128
+        internal fun defaultReaderOptions(): BarcodeReader.Options = BarcodeReader.Options(
+            formats = setOf(
+                BarcodeReader.Format.QR_CODE,
+                BarcodeReader.Format.EAN_13,
+                BarcodeReader.Format.EAN_8,
+                BarcodeReader.Format.UPC_A,
+                BarcodeReader.Format.UPC_E,
+                BarcodeReader.Format.CODE_128,
+            ),
+            tryHarder = true,
+            tryRotate = true,
+            tryInvert = true,
+            tryDownscale = true,
+            maxNumberOfSymbols = 1,
+        )
+
+        internal fun BarcodeReader.Format.toDryToastSymbology(): BarcodeSymbology? = when (this) {
+            BarcodeReader.Format.QR_CODE,
+            BarcodeReader.Format.QR_CODE_MODEL_1,
+            BarcodeReader.Format.QR_CODE_MODEL_2,
+            -> BarcodeSymbology.QR_CODE
+            BarcodeReader.Format.EAN_13 -> BarcodeSymbology.EAN_13
+            BarcodeReader.Format.UPC_A -> BarcodeSymbology.UPC_A
+            BarcodeReader.Format.EAN_8 -> BarcodeSymbology.EAN_8
+            BarcodeReader.Format.UPC_E -> BarcodeSymbology.UPC_E
+            BarcodeReader.Format.CODE_128 -> BarcodeSymbology.CODE_128
             else -> null
         }
     }

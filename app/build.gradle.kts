@@ -200,7 +200,7 @@ dependencies {
     implementation(libs.androidx.camera.compose) {
         exclude(group = "androidx.appcompat")
     }
-    implementation(libs.zxing.core)
+    implementation(libs.zxing.cpp)
     baselineProfile(project(":benchmark"))
 
     // Jetpack Compose BOM
