@@ -116,6 +116,10 @@ class SearchViewModel(
         appAccessController.isDeviceOwner()
     }
 
+    fun setSettingsSessionGraceActive(active: Boolean) {
+        settingsRepository?.setSettingsSessionGraceActive(active)
+    }
+
     @Volatile
     private var onboardingCompletedOverride: Boolean? = null
 

@@ -109,6 +109,7 @@ class DryToastAppContainer(context: Context) {
             context = appContext,
             onScreenOffListener = {
                 lastObservedScreenInteractive = false
+                settingsRepository.setSettingsSessionGraceActive(false)
                 lastBackgroundReconcileJobForTesting = backgroundScope.launch {
                     appAccessController.expireImmediateGuardedLeases()
                     reconcileDpcFromSettings(syncAlarms = true)

@@ -25,6 +25,19 @@ import kotlinx.coroutines.flow.Flow
 interface SettingsRepository {
 
     /**
+     * In-memory runtime flag indicating that the user is currently inside an already-open unlocked
+     * Settings UI session, deferring derived active-latch Settings Lock enforcement until they leave
+     * Settings, background the host activity, or turn the screen off. Never persisted to disk.
+     */
+    val isSettingsSessionGraceActive: Boolean
+        get() = false
+
+    /**
+     * Updates [isSettingsSessionGraceActive] in memory.
+     */
+    fun setSettingsSessionGraceActive(active: Boolean) {}
+
+    /**
      * Emits the latest [DryToastSettings] whenever any preference or assignment updates.
      */
     fun observeSettings(): Flow<DryToastSettings>

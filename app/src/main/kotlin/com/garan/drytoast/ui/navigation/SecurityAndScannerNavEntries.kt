@@ -215,6 +215,7 @@ internal fun EntryProviderScope<NavKey>.registerSecurityAndScannerEntries(
                 if (backStack.lastOrNull() == route) {
                     backStack.removeLastOrNull()
                     if (backStack.lastOrNull() != DryToastRoute.Settings) {
+                        searchViewModel.setSettingsSessionGraceActive(true)
                         backStack.add(DryToastRoute.Settings)
                     }
                 }
@@ -403,6 +404,7 @@ internal fun EntryProviderScope<NavKey>.registerSecurityAndScannerEntries(
                                             ) {
                                                 backStack.removeLastOrNull()
                                                 if (backStack.lastOrNull() != DryToastRoute.Settings) {
+                                                    searchViewModel.setSettingsSessionGraceActive(true)
                                                     backStack.add(DryToastRoute.Settings)
                                                 }
                                             } else {

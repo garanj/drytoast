@@ -214,10 +214,14 @@ object AutoLockCycleEvaluator {
                 if (existing.autoLockCycleKey != activeCycle.cycleKey ||
                     prunedCycles[saved.id] != activeCycle.cycleKey
                 ) {
-                    val currentAnchor = existing.cycleAnchorEpochMillis ?: existing.latchedAtEpochMillis
-                    val mergedAnchor = maxOf(currentAnchor, activeCycle.cycleAnchorEpochMillis)
-                    val mergedExpiresAt = nfc.autoLockSafetyMinutes?.let { mergedAnchor + it * 60_000L }
                     val isNewScheduledCycle = existing.autoLockCycleKey != activeCycle.cycleKey
+                    val currentAnchor = existing.cycleAnchorEpochMillis ?: existing.latchedAtEpochMillis
+                    val mergedAnchor = if (existing.latchedByTagUid == null && isNewScheduledCycle) {
+                        activeCycle.cycleAnchorEpochMillis
+                    } else {
+                        maxOf(currentAnchor, activeCycle.cycleAnchorEpochMillis)
+                    }
+                    val mergedExpiresAt = nfc.autoLockSafetyMinutes?.let { mergedAnchor + it * 60_000L }
                     nextLatches[saved.id] = existing.copy(
                         cycleAnchorEpochMillis = mergedAnchor,
                         expiresAtEpochMillis = mergedExpiresAt,

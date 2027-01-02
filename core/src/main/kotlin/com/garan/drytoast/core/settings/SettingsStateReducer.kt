@@ -79,7 +79,7 @@ object SettingsStateReducer {
             currentBootCount > recordedBoot &&
             !raw.hasActiveLatchSettingsLock(nowEpochMillis)
         ) {
-            return applyLiveSnapshotToSettings(raw, syncedShadow, now, nowEpochMillis)
+            return applyLiveSnapshotToSettings(raw, syncedShadow, now)
         }
         return if (raw.hasSameConfigurationAs(syncedShadow)) {
             raw.copy(stagedShadow = null)
@@ -486,7 +486,7 @@ object SettingsStateReducer {
             runtimeGeneralSource = state.settings.general,
         )
         return PersistedSettingsState(
-            settings = applyLiveSnapshotToSettings(state.settings, normalizedShadow, now, nowEpochMillis),
+            settings = applyLiveSnapshotToSettings(state.settings, normalizedShadow, now),
             stagedAtBootCount = null,
         ) to true
     }
@@ -700,7 +700,7 @@ object SettingsStateReducer {
                 runtimeGeneralSource = state.settings.general,
             )
             return PersistedSettingsState(
-                settings = applyLiveSnapshotToSettings(state.settings, normalizedShadow, now, nowEpochMillis),
+                settings = applyLiveSnapshotToSettings(state.settings, normalizedShadow, now),
                 stagedAtBootCount = null,
             )
         }
@@ -730,7 +730,7 @@ object SettingsStateReducer {
         if (!current.general.requireRebootForSettingsChange) {
             val updatedSnapshot = transform(current.toStagedSnapshot())
             return PersistedSettingsState(
-                settings = applyLiveSnapshotToSettings(current, updatedSnapshot, now, nowEpochMillis),
+                settings = applyLiveSnapshotToSettings(current, updatedSnapshot, now),
                 stagedAtBootCount = null,
             )
         }
@@ -754,18 +754,15 @@ object SettingsStateReducer {
             } else {
                 promotedState.stagedAtBootCount ?: currentBootCount
             }
-            val preArmedCycles = SettingsAutoLockSupport.preArmEditedAutoLockCycles(
-                previousSnapshot = previousEditable,
-                nextSnapshot = updatedShadow,
+            val retainedCycles = SettingsAutoLockSupport.retainStagedAutoLockCycles(
                 existingHandledCycles = current.nfcAutoLockHandledCycles,
                 retainedTriggers = current.savedTriggers + updatedShadow.savedTriggers,
                 now = now,
-                nowEpochMillis = nowEpochMillis,
             )
             PersistedSettingsState(
                 settings = current.copy(
                     stagedShadow = updatedShadow,
-                    nfcAutoLockHandledCycles = preArmedCycles,
+                    nfcAutoLockHandledCycles = retainedCycles,
                 ),
                 stagedAtBootCount = nextBootCount,
             )
@@ -776,7 +773,6 @@ object SettingsStateReducer {
         current: DryToastSettings,
         updated: StagedSettingsSnapshot,
         now: LocalDayTime? = null,
-        nowEpochMillis: Long = 0L,
     ): DryToastSettings {
         val normalizedGeneral = SettingsNormalizer.normalizeGeneral(updated.general)
             .withRuntimeFlagsFrom(current.general)
@@ -785,11 +781,12 @@ object SettingsStateReducer {
             profiles = updated.customProfiles,
             reservedBreakGlassTagUid = normalizedGeneral.normalizedBreakGlassTagUid(),
         )
-        val (reconciledLatches, prunedUsage) = SettingsNormalizer.reconcileLatchesAndUsageForTriggers(
+        val (rawReconciledLatches, prunedUsage) = SettingsNormalizer.reconcileLatchesAndUsageForTriggers(
             nfcLatches = current.nfcLatches,
             nfcDailyUsage = current.nfcDailyUsage,
             savedTriggers = migratedTriggers,
         )
+        val previousSnapshot = current.toStagedSnapshot()
         val nextSnapshot = StagedSettingsSnapshot(
             general = normalizedGeneral,
             baseProfile = SettingsNormalizer.normalizeBaseProfile(updated.baseProfile),
@@ -797,13 +794,18 @@ object SettingsStateReducer {
             savedTriggers = migratedTriggers,
             savedUrlLists = SettingsNormalizer.normalizeUrlLists(updated.savedUrlLists),
         )
-        val preArmedCycles = SettingsAutoLockSupport.preArmEditedAutoLockCycles(
-            previousSnapshot = current.toStagedSnapshot(),
+        val reconciledLatches = SettingsAutoLockSupport.pruneSupersededAutoLockLatches(
+            previousSnapshot = previousSnapshot,
+            nextSnapshot = nextSnapshot,
+            reconciledLatches = rawReconciledLatches,
+        )
+        val reconciledCycles = SettingsAutoLockSupport.reconcileEditedAutoLockCycles(
+            previousSnapshot = previousSnapshot,
             nextSnapshot = nextSnapshot,
             existingHandledCycles = current.nfcAutoLockHandledCycles,
+            currentLatches = reconciledLatches,
             retainedTriggers = migratedTriggers,
             now = now,
-            nowEpochMillis = nowEpochMillis,
         )
         return current.copy(
             general = nextSnapshot.general,
@@ -813,7 +815,7 @@ object SettingsStateReducer {
             savedUrlLists = nextSnapshot.savedUrlLists,
             nfcLatches = reconciledLatches,
             nfcDailyUsage = prunedUsage,
-            nfcAutoLockHandledCycles = preArmedCycles,
+            nfcAutoLockHandledCycles = reconciledCycles,
             stagedShadow = null,
         )
     }

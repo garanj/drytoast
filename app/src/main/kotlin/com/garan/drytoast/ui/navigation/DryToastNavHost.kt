@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -162,8 +163,15 @@ internal fun DryToastNavHost(
         }
     }
 
+    DisposableEffect(searchViewModel) {
+        onDispose {
+            searchViewModel.setSettingsSessionGraceActive(false)
+        }
+    }
+
     LaunchedEffect(resetTrigger) {
         if (resetTrigger > 0) {
+            searchViewModel.setSettingsSessionGraceActive(false)
             searchViewModel.setShowRoleRequiredWarning(false)
             settingsViewModel?.setShowRoleRequiredWarning(false)
             while (backStack.size > 1) {
@@ -274,13 +282,16 @@ internal fun DryToastNavHost(
             mutableStateOf<List<RegisteredTag.Barcode>>(emptyList())
         }
         val inSettingsHierarchy = backStack.any { it.isSettingsGraphRoute() }
-        LaunchedEffect(inSettingsHierarchy) {
+        LaunchedEffect(inSettingsHierarchy, searchUiState.isSettingsLoaded) {
             if (!inSettingsHierarchy) {
+                searchViewModel.setSettingsSessionGraceActive(false)
                 baseConfigureAppsFilter = AppListFilter.ALL
                 baseConfigureAppsExpandedAppId = null
                 pendingBarcodeReg = null
                 draftSeedBarcodeTagIds = emptyList()
                 draftBarcodeTags = emptyList()
+            } else if (searchUiState.isSettingsLoaded && !searchUiState.isSettingsLocked) {
+                searchViewModel.setSettingsSessionGraceActive(true)
             }
         }
         val isExpandedSettings = rememberSyncedExpandedSettingsState(
@@ -393,6 +404,7 @@ internal fun DryToastNavHost(
                                     hostActions.onShowSettingsLockedToast()
                                 }
                             } else if (backStack.lastOrNull() != DryToastRoute.Settings) {
+                                searchViewModel.setSettingsSessionGraceActive(true)
                                 backStack.add(DryToastRoute.Settings)
                             }
                         },
@@ -400,6 +412,7 @@ internal fun DryToastNavHost(
                             if (searchUiState.isSettingsLocked) {
                                 hostActions.onShowSettingsLockedToast()
                             } else {
+                                searchViewModel.setSettingsSessionGraceActive(true)
                                 if (!backStack.contains(DryToastRoute.Settings)) {
                                     backStack.add(DryToastRoute.Settings)
                                 }
@@ -426,6 +439,7 @@ internal fun DryToastNavHost(
                                         if (searchUiState.isSettingsLocked) {
                                             hostActions.onShowSettingsLockedToast()
                                         } else if (backStack.lastOrNull() != DryToastRoute.Profiles) {
+                                            searchViewModel.setSettingsSessionGraceActive(true)
                                             backStack.add(DryToastRoute.Profiles)
                                         }
                                     }

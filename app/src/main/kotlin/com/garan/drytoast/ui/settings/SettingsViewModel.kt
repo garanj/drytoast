@@ -57,6 +57,7 @@ class SettingsViewModel(
     private val configBackupCodec: ConfigBackupCodec = ConfigBackupCodec(),
     private val onConfigurationImported: suspend () -> Unit = {},
     private val appRestrictionSchemaSource: AppRestrictionSchemaSource = NoOpAppRestrictionSchemaSource,
+    private val nowEpochMillisProvider: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
     private sealed interface PendingExportRequest {
@@ -111,7 +112,7 @@ class SettingsViewModel(
                         isSettingsLoaded = true,
                         hasPendingRebootChanges = settings.hasPendingRebootChanges,
                         isRequireRebootActiveOnLive = settings.general.requireRebootForSettingsChange,
-                        isSettingsLocked = settings.isEffectivelySettingsLocked(System.currentTimeMillis()),
+                        isSettingsLocked = settings.isEffectivelySettingsLocked(nowEpochMillisProvider()),
                         breakGlassUntilEpochMillis = settings.breakGlassUntilEpochMillis,
                     )
                 }

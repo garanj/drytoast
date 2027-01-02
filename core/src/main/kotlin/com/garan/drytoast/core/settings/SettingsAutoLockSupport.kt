@@ -3,6 +3,7 @@ package com.garan.drytoast.core.settings
 import com.garan.drytoast.core.cascading.AutoLockCycleEvaluator
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.DryToastSettings
+import com.garan.drytoast.core.model.NfcLatchState
 import com.garan.drytoast.core.model.NfcTrigger
 import com.garan.drytoast.core.model.NfcTriggerMode
 import com.garan.drytoast.core.model.ProfileTrigger
@@ -10,39 +11,37 @@ import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.StagedSettingsSnapshot
 import com.garan.drytoast.core.port.LocalDayTime
 import com.garan.drytoast.core.port.SystemClockSource
-import java.time.ZoneId
 
 /**
- * Pure-Kotlin helper managing [NfcTriggerMode.AUTO_LOCK] pre-arming across configuration edits,
- * Reboot-to-Apply (`stagedShadow`) staging/promotion, and Settings Lock release.
+ * Pure-Kotlin helper managing [NfcTriggerMode.AUTO_LOCK] (`Scheduled` tag mode) cycle-marker and
+ * auto-latch reconciliation across configuration edits, Reboot-to-Apply (`stagedShadow`) promotion,
+ * and Settings Lock release.
  */
 internal object SettingsAutoLockSupport {
 
     /**
-     * Marks any already-passed [NfcTriggerMode.AUTO_LOCK] cycle slot as pre-armed (`handled`) when:
-     * 1. A trigger is newly created in [NfcTriggerMode.AUTO_LOCK] or switched into `AUTO_LOCK`,
-     * 2. An existing `AUTO_LOCK` trigger's `autoLockDays`, `autoLockTime`, or empty->non-empty
-     *    `tags` change, or
-     * 3. A [CustomProfile] referencing that `AUTO_LOCK` trigger transitions from disabled/unlinked
-     *    to enabled+linked.
-     *
-     * Prevents mid-setup self-lockout when a user creates or enables a `22:00` `Auto-lock` profile
-     * at `22:30` before assigning apps in `Configure Apps`, while manual physical tag taps still
-     * latch immediately.
+     * Reconciles persisted `nfcAutoLockHandledCycles` when live configuration changes:
+     * - Prunes future-dated cycle markers and markers for triggers no longer in `AUTO_LOCK` mode
+     *   with registered tags.
+     * - Preserves an existing `handled` cycle marker across non-schedule edits (e.g. renaming a
+     *   trigger or adding a backup tag after the user already unlocked today's cycle via tag scan).
+     * - Clears any stale `handled` cycle marker when a trigger's schedule parameters (`mode`,
+     *   `hasAnyTags` empty->non-empty, `autoLockDays`, `autoLockTime`, or `autoLockSafetyMinutes`)
+     *   change, or when a referencing [CustomProfile] transitions to enabled while unlatched, so
+     *   saving or enabling a `Scheduled` tag window covering `now` activates immediately.
      */
-    fun preArmEditedAutoLockCycles(
+    fun reconcileEditedAutoLockCycles(
         previousSnapshot: StagedSettingsSnapshot,
         nextSnapshot: StagedSettingsSnapshot,
         existingHandledCycles: Map<String, String>,
+        currentLatches: Map<String, NfcLatchState>,
         retainedTriggers: Collection<SavedTrigger>,
         now: LocalDayTime? = null,
-        nowEpochMillis: Long = 0L,
-        zoneId: ZoneId = ZoneId.systemDefault(),
     ): Map<String, String> {
         val retainedAutoLockTriggersById = LinkedHashMap<String, NfcTrigger>()
         for (saved in retainedTriggers) {
             val nfc = (saved.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
-            if (nfc.mode == NfcTriggerMode.AUTO_LOCK) {
+            if (nfc.mode == NfcTriggerMode.AUTO_LOCK && nfc.hasAnyTags) {
                 retainedAutoLockTriggersById[saved.id] = nfc
             }
         }
@@ -53,38 +52,95 @@ internal object SettingsAutoLockSupport {
                 result[id] = cycleKey
             }
         }
-        if (retainedAutoLockTriggersById.isEmpty()) return result
+        if (result.isEmpty()) return result
 
         val prevTriggersById = previousSnapshot.savedTriggers.associateBy { it.id }
         val prevEnabledTriggerIds = enabledReferencedTriggerIds(previousSnapshot.customProfiles)
         val nextEnabledTriggerIds = enabledReferencedTriggerIds(nextSnapshot.customProfiles)
 
         for (saved in nextSnapshot.savedTriggers) {
-            val nextNfc = (saved.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
-            if (nextNfc.mode != NfcTriggerMode.AUTO_LOCK || !nextNfc.hasAnyTags) continue
+            val nextNfc = (saved.trigger as? ProfileTrigger.Nfc)?.nfc
+            if (nextNfc == null || nextNfc.mode != NfcTriggerMode.AUTO_LOCK || !nextNfc.hasAnyTags) {
+                result.remove(saved.id)
+                continue
+            }
 
             val prevNfc = (prevTriggersById[saved.id]?.trigger as? ProfileTrigger.Nfc)?.nfc
-            val triggerScheduleArmedOrChanged = prevNfc == null ||
-                prevNfc.mode != NfcTriggerMode.AUTO_LOCK ||
-                !prevNfc.hasAnyTags ||
-                prevNfc.autoLockDays != nextNfc.autoLockDays ||
-                prevNfc.autoLockTime != nextNfc.autoLockTime
-            val newlyEnabledOnProfile = saved.id in nextEnabledTriggerIds && saved.id !in prevEnabledTriggerIds
+            val scheduleWindowChanged = hasScheduleWindowChanged(prevNfc, nextNfc)
+            val newlyEnabledWhileUnlatched =
+                saved.id in nextEnabledTriggerIds &&
+                    saved.id !in prevEnabledTriggerIds &&
+                    saved.id !in currentLatches
 
-            if (triggerScheduleArmedOrChanged || newlyEnabledOnProfile) {
-                val activeCycle = AutoLockCycleEvaluator.findActiveCycle(
-                    nfc = nextNfc,
-                    now = effectiveNow,
-                    nowEpochMillis = nowEpochMillis,
-                    zoneId = zoneId,
-                )
-                if (activeCycle != null) {
-                    result[saved.id] = activeCycle.cycleKey
-                }
+            if (scheduleWindowChanged || newlyEnabledWhileUnlatched) {
+                result.remove(saved.id)
             }
         }
         return result
     }
+
+    /**
+     * Prunes future-dated cycle markers and markers for triggers absent from [retainedTriggers]
+     * while staging edits into `stagedShadow` without disturbing live handled cycles before reboot.
+     */
+    fun retainStagedAutoLockCycles(
+        existingHandledCycles: Map<String, String>,
+        retainedTriggers: Collection<SavedTrigger>,
+        now: LocalDayTime? = null,
+    ): Map<String, String> {
+        if (existingHandledCycles.isEmpty()) return emptyMap()
+        val retainedIds = HashSet<String>()
+        for (saved in retainedTriggers) {
+            val nfc = (saved.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
+            if (nfc.mode == NfcTriggerMode.AUTO_LOCK && nfc.hasAnyTags) {
+                retainedIds.add(saved.id)
+            }
+        }
+        if (retainedIds.isEmpty()) return emptyMap()
+        val effectiveNow = now ?: SystemClockSource.now()
+        val result = LinkedHashMap<String, String>()
+        for ((id, cycleKey) in AutoLockCycleEvaluator.pruneFutureHandledCycles(existingHandledCycles, effectiveNow)) {
+            if (id in retainedIds) {
+                result[id] = cycleKey
+            }
+        }
+        return result
+    }
+
+    /**
+     * Drops auto-initiated latches (`latchedByTagUid == null`) whose `Scheduled` (`AUTO_LOCK`)
+     * window parameters changed so [AutoLockCycleEvaluator.reconcileAutoLockLatches] re-evaluates
+     * the updated window cleanly (activating with the new anchor/end time if `now` is inside the
+     * updated window, or deactivating immediately if the window moved into the future), while
+     * preserving manual physical tag latches (`latchedByTagUid != null`).
+     */
+    fun pruneSupersededAutoLockLatches(
+        previousSnapshot: StagedSettingsSnapshot,
+        nextSnapshot: StagedSettingsSnapshot,
+        reconciledLatches: Map<String, NfcLatchState>,
+    ): Map<String, NfcLatchState> {
+        if (reconciledLatches.isEmpty()) return reconciledLatches
+        val prevTriggersById = previousSnapshot.savedTriggers.associateBy { it.id }
+        var updated: LinkedHashMap<String, NfcLatchState>? = null
+        for (saved in nextSnapshot.savedTriggers) {
+            val existingLatch = reconciledLatches[saved.id] ?: continue
+            if (existingLatch.latchedByTagUid != null) continue
+            val nextNfc = (saved.trigger as? ProfileTrigger.Nfc)?.nfc ?: continue
+            val prevNfc = (prevTriggersById[saved.id]?.trigger as? ProfileTrigger.Nfc)?.nfc
+            if (nextNfc.mode == NfcTriggerMode.AUTO_LOCK && hasScheduleWindowChanged(prevNfc, nextNfc)) {
+                val map = updated ?: LinkedHashMap(reconciledLatches).also { updated = it }
+                map.remove(saved.id)
+            }
+        }
+        return updated ?: reconciledLatches
+    }
+
+    private fun hasScheduleWindowChanged(prevNfc: NfcTrigger?, nextNfc: NfcTrigger): Boolean = prevNfc == null ||
+        prevNfc.mode != NfcTriggerMode.AUTO_LOCK ||
+        !prevNfc.hasAnyTags ||
+        prevNfc.autoLockDays != nextNfc.autoLockDays ||
+        prevNfc.autoLockTime != nextNfc.autoLockTime ||
+        prevNfc.autoLockSafetyMinutes != nextNfc.autoLockSafetyMinutes
 
     /**
      * Releases both permanent [DryToastSettings.isSettingsLocked] and any active
@@ -92,7 +148,14 @@ internal object SettingsAutoLockSupport {
      */
     fun applySetSettingsLocked(settings: DryToastSettings, locked: Boolean): DryToastSettings {
         if (locked) {
-            return if (settings.isSettingsLocked) settings else settings.copy(isSettingsLocked = true)
+            return if (settings.isSettingsLocked && !settings.isSettingsSessionGraceActive) {
+                settings
+            } else {
+                settings.copy(
+                    isSettingsLocked = true,
+                    isSettingsSessionGraceActive = false,
+                )
+            }
         }
         val clearedLatches = if (settings.nfcLatches.any { !it.value.settingsLockCleared }) {
             settings.nfcLatches.mapValues { (_, latch) ->
