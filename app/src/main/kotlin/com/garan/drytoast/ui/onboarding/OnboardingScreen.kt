@@ -335,67 +335,109 @@ private fun OnboardingBottomBar(
                 color = MaterialTheme.colorScheme.outlineVariant,
                 thickness = 1.dp,
             )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = if (compact) 10.dp else 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (currentPage > 0) {
-                    OutlinedButton(
-                        onClick = onPreviousPage,
-                        shape = RoundedCornerShape(2.dp),
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 48.dp)
-                            .testTag(OnboardingTestTags.BACK_BUTTON),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.onboarding_back),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                } else {
-                    Spacer(modifier = Modifier.width(1.dp))
-                }
-
-                if (currentPage < totalPages - 1) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (showSkip) {
-                            TextButton(
-                                onClick = onSkipPage,
-                                shape = RoundedCornerShape(2.dp),
-                                modifier = Modifier
-                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                    .testTag(OnboardingTestTags.SKIP_BUTTON),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.onboarding_skip),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
+            val stackFinalFooter = currentPage == totalPages - 1 &&
+                androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.25f
+            if (stackFinalFooter) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = if (compact) 10.dp else 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (isDefaultLauncher) {
                         OnboardingPrimaryButton(
-                            text = stringResource(R.string.onboarding_next),
-                            testTag = OnboardingTestTags.NEXT_BUTTON,
-                            onClick = onNextPage,
+                            text = stringResource(R.string.onboarding_enter_drytoast),
+                            testTag = OnboardingTestTags.FINISH_BUTTON,
+                            onClick = onCompleteOnboarding,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        OnboardingPrimaryButton(
+                            text = stringResource(R.string.onboarding_set_default_launcher),
+                            testTag = OnboardingTestTags.SET_DEFAULT_LAUNCHER_BUTTON,
+                            onClick = onRequestDefaultLauncher,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                } else if (isDefaultLauncher) {
-                    OnboardingPrimaryButton(
-                        text = stringResource(R.string.onboarding_enter_drytoast),
-                        testTag = OnboardingTestTags.FINISH_BUTTON,
-                        onClick = onCompleteOnboarding,
-                    )
-                } else {
-                    OnboardingPrimaryButton(
-                        text = stringResource(R.string.onboarding_set_default_launcher),
-                        testTag = OnboardingTestTags.SET_DEFAULT_LAUNCHER_BUTTON,
-                        onClick = onRequestDefaultLauncher,
-                    )
+                    if (currentPage > 0) {
+                        OutlinedButton(
+                            onClick = onPreviousPage,
+                            shape = RoundedCornerShape(2.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag(OnboardingTestTags.BACK_BUTTON),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.onboarding_back),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = if (compact) 10.dp else 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (currentPage > 0) {
+                        OutlinedButton(
+                            onClick = onPreviousPage,
+                            shape = RoundedCornerShape(2.dp),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag(OnboardingTestTags.BACK_BUTTON),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.onboarding_back),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                    } else {
+                        Spacer(modifier = Modifier.width(1.dp))
+                    }
+
+                    if (currentPage < totalPages - 1) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (showSkip) {
+                                TextButton(
+                                    onClick = onSkipPage,
+                                    shape = RoundedCornerShape(2.dp),
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .testTag(OnboardingTestTags.SKIP_BUTTON),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.onboarding_skip),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            OnboardingPrimaryButton(
+                                text = stringResource(R.string.onboarding_next),
+                                testTag = OnboardingTestTags.NEXT_BUTTON,
+                                onClick = onNextPage,
+                            )
+                        }
+                    } else if (isDefaultLauncher) {
+                        OnboardingPrimaryButton(
+                            text = stringResource(R.string.onboarding_enter_drytoast),
+                            testTag = OnboardingTestTags.FINISH_BUTTON,
+                            onClick = onCompleteOnboarding,
+                        )
+                    } else {
+                        OnboardingPrimaryButton(
+                            text = stringResource(R.string.onboarding_set_default_launcher),
+                            testTag = OnboardingTestTags.SET_DEFAULT_LAUNCHER_BUTTON,
+                            onClick = onRequestDefaultLauncher,
+                        )
+                    }
                 }
             }
         }

@@ -2,11 +2,15 @@ package com.garan.drytoast.ui.settings
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -51,7 +56,7 @@ import com.garan.drytoast.core.model.NfcTriggerMode
 import com.garan.drytoast.core.model.RegisteredTag
 import com.garan.drytoast.core.model.TimeOfDay
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun GeoEditorFields(
     geoMode: GeoTriggerMode,
@@ -106,9 +111,13 @@ internal fun GeoEditorFields(
 
     Spacer(modifier = Modifier.height(8.dp))
 
-    Row(
+    val resources = LocalContext.current.resources
+    val isLargeFont = LocalDensity.current.fontScale >= 1.25f
+
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         GeoTrigger.PRESET_RADII.forEach { presetMeters ->
             val isSelected = geoRadiusMeters == presetMeters
@@ -117,12 +126,16 @@ internal fun GeoEditorFields(
                 onClick = { onGeoRadiusChange(presetMeters) },
                 label = {
                     Text(
-                        text = GeoTrigger.formatRadius(presetMeters),
+                        text = formatRadiusLocalized(presetMeters, resources),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     )
                 },
-                modifier = Modifier.weight(1f),
+                modifier = if (isLargeFont) {
+                    Modifier.heightIn(min = 48.dp)
+                } else {
+                    Modifier.weight(1f).heightIn(min = 48.dp)
+                },
                 shape = RoundedCornerShape(4.dp),
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = MaterialTheme.colorScheme.surface,
@@ -151,51 +164,58 @@ internal fun GeoEditorFields(
 
     Spacer(modifier = Modifier.height(8.dp))
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    @Composable
+    fun LocationActionButton(
+        icon: androidx.compose.ui.graphics.vector.ImageVector,
+        labelRes: Int,
+        onClick: () -> Unit,
+        buttonModifier: Modifier,
     ) {
         OutlinedButton(
-            onClick = onUseCurrentLocationClick,
-            modifier = Modifier
-                .weight(1.2f)
-                .height(48.dp),
+            onClick = onClick,
+            modifier = buttonModifier.heightIn(min = 48.dp),
             shape = RoundedCornerShape(4.dp),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
         ) {
-            Icon(
-                imageVector = DryToastIcons.MyLocation,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-            )
+            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = stringResource(R.string.trigger_geo_use_current_location),
+                text = stringResource(labelRes),
                 style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
+                maxLines = if (isLargeFont) 2 else 1,
             )
         }
+    }
 
-        OutlinedButton(
-            onClick = onOpenMapAppClick,
-            modifier = Modifier
-                .weight(0.8f)
-                .height(48.dp),
-            shape = RoundedCornerShape(4.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-        ) {
-            Icon(
-                imageVector = DryToastIcons.OpenInNew,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
+    if (isLargeFont) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LocationActionButton(
+                icon = DryToastIcons.MyLocation,
+                labelRes = R.string.trigger_geo_use_current_location,
+                onClick = onUseCurrentLocationClick,
+                buttonModifier = Modifier.fillMaxWidth(),
             )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = stringResource(R.string.trigger_geo_open_map),
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
+            LocationActionButton(
+                icon = DryToastIcons.OpenInNew,
+                labelRes = R.string.trigger_geo_open_map,
+                onClick = onOpenMapAppClick,
+                buttonModifier = Modifier.fillMaxWidth(),
+            )
+        }
+    } else {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LocationActionButton(
+                icon = DryToastIcons.MyLocation,
+                labelRes = R.string.trigger_geo_use_current_location,
+                onClick = onUseCurrentLocationClick,
+                buttonModifier = Modifier.weight(1.2f),
+            )
+            LocationActionButton(
+                icon = DryToastIcons.OpenInNew,
+                labelRes = R.string.trigger_geo_open_map,
+                onClick = onOpenMapAppClick,
+                buttonModifier = Modifier.weight(0.8f),
             )
         }
     }
@@ -218,7 +238,7 @@ internal fun GeoEditorFields(
                 val dist = parseResult.location.distanceMetersTo(currentLocation)
                 stringResource(
                     R.string.trigger_geo_coordinates_valid_distance_format,
-                    GeoTrigger.formatDistance(dist),
+                    formatDistanceLocalized(dist, resources),
                 )
             } else {
                 stringResource(
@@ -248,7 +268,7 @@ internal fun GeoEditorFields(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun NfcEditorFields(
     nfcMode: NfcTriggerMode,
@@ -369,9 +389,10 @@ internal fun NfcEditorFields(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             NfcTrigger.DURATION_PRESETS_MINUTES.forEach { presetMinutes ->
                 val isSelected = nfcDurationMinutes == presetMinutes
@@ -380,13 +401,13 @@ internal fun NfcEditorFields(
                     onClick = { onNfcDurationMinutesChange(presetMinutes) },
                     label = {
                         Text(
-                            text = NfcTrigger.formatDuration(presetMinutes),
+                            text = formatDurationLocalized(presetMinutes, context.resources),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         )
                     },
                     modifier = Modifier
-                        .weight(1f)
+                        .heightIn(min = 48.dp)
                         .testTag(ProfilesTestTags.triggerEditorNfcDuration(presetMinutes)),
                     shape = RoundedCornerShape(4.dp),
                     colors = FilterChipDefaults.filterChipColors(
@@ -505,6 +526,7 @@ internal fun NfcEditorFields(
             onAutoLockHasEndTimeChange = onNfcAutoLockHasEndTimeChange,
             autoLockEndTime = nfcAutoLockEndTime,
             onEditAutoLockEndTimeClick = onEditNfcAutoLockEndTimeClick,
+            lockSettingsWhileActive = nfcLockSettingsWhileActive,
         )
     }
 

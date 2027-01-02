@@ -1,6 +1,7 @@
 package com.garan.drytoast.ui.settings
 
 import android.content.res.Resources
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.garan.drytoast.R
 import com.garan.drytoast.core.model.CustomProfile
 import com.garan.drytoast.core.model.DayOfWeek
@@ -16,6 +17,45 @@ import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.port.LocationTelemetry
 import java.time.format.TextStyle
 import java.util.Locale
+
+internal fun ProfileTrigger.Nfc.leadingIcon(hasNfcHardware: Boolean = true): ImageVector =
+    if ((nfc.tags.isEmpty() && nfc.barcodeTags.isNotEmpty()) || (!hasNfcHardware && nfc.tags.isEmpty())) {
+        com.garan.drytoast.barcode.BarcodeScannerIcons.BarcodeScan
+    } else {
+        DryToastIcons.Nfc
+    }
+
+internal fun formatDurationLocalized(minutes: Int, resources: Resources? = null): String {
+    if (resources == null) return NfcTrigger.formatDuration(minutes)
+    return if (minutes >= 60 && minutes % 60 == 0) {
+        resources.getString(R.string.unit_hours_short_format, minutes / 60)
+    } else {
+        resources.getString(R.string.unit_minutes_short_format, minutes)
+    }
+}
+
+internal fun formatRadiusLocalized(meters: Int, resources: Resources? = null): String {
+    if (resources == null) return GeoTrigger.formatRadius(meters)
+    val locale = resources.activeLocale()
+    return if (meters >= 1000 && meters % 1000 == 0) {
+        String.format(locale, resources.getString(R.string.unit_kilometers_short_format), meters / 1000.0)
+    } else if (meters >= 1000) {
+        String.format(locale, resources.getString(R.string.unit_kilometers_short_format), meters / 1000.0)
+    } else {
+        resources.getString(R.string.unit_meters_short_format, meters)
+    }
+}
+
+internal fun formatDistanceLocalized(meters: Double, resources: Resources? = null): String {
+    if (resources == null) return GeoTrigger.formatDistance(meters)
+    val locale = resources.activeLocale()
+    val roundedMeters = kotlin.math.round(meters).toInt().coerceAtLeast(0)
+    return if (roundedMeters >= 1000) {
+        String.format(locale, resources.getString(R.string.unit_kilometers_short_format), meters / 1000.0)
+    } else {
+        resources.getString(R.string.unit_meters_short_format, roundedMeters)
+    }
+}
 
 internal fun DayOfWeek.displayName(locale: Locale = Locale.ENGLISH): String {
     if (locale.language == "en") {
@@ -104,7 +144,7 @@ internal fun formatNfcSummary(nfc: NfcTrigger, resources: Resources? = null): St
         NfcTriggerMode.TOGGLE_ON_TAP ->
             resources?.getString(R.string.trigger_nfc_mode_toggle) ?: "Toggle on tap"
         NfcTriggerMode.TIMED_SESSION -> {
-            val durationText = NfcTrigger.formatDuration(nfc.durationMinutes)
+            val durationText = formatDurationLocalized(nfc.durationMinutes, resources)
             val limit = nfc.effectiveMaxDailyUses
             if (limit != null) {
                 resources?.getString(R.string.trigger_summary_nfc_timed_limit_format, durationText, limit)
@@ -115,19 +155,32 @@ internal fun formatNfcSummary(nfc: NfcTrigger, resources: Resources? = null): St
             }
         }
         NfcTriggerMode.AUTO_LOCK -> {
-            val timeText = nfc.autoLockTime.formatted()
-            val endTime = nfc.autoLockEndTime
-            if (endTime != null) {
-                val endText = if (endTime < nfc.autoLockTime) {
-                    "${endTime.formatted()} (+1d)"
-                } else {
-                    endTime.formatted()
-                }
-                resources?.getString(R.string.trigger_summary_nfc_auto_lock_safety_format, timeText, endText)
-                    ?: "Scheduled $timeText – $endText"
+            if (nfc.autoLockDays.isEmpty()) {
+                formatSelectedDaysSummary(nfc.autoLockDays, resources)
             } else {
-                resources?.getString(R.string.trigger_summary_nfc_auto_lock_tag_only_format, timeText)
-                    ?: "Scheduled $timeText (tag off)"
+                val timeText = nfc.autoLockTime.formatted()
+                val endTime = nfc.autoLockEndTime
+                val baseScheduled = if (endTime != null) {
+                    val endText = if (endTime < nfc.autoLockTime) {
+                        resources?.getString(
+                            R.string.trigger_overnight_next_day_suffix_format,
+                            endTime.formatted(),
+                        ) ?: "${endTime.formatted()} (+1d)"
+                    } else {
+                        endTime.formatted()
+                    }
+                    resources?.getString(R.string.trigger_summary_nfc_auto_lock_safety_format, timeText, endText)
+                        ?: "Scheduled $timeText – $endText"
+                } else {
+                    resources?.getString(R.string.trigger_summary_nfc_auto_lock_tag_only_format, timeText)
+                        ?: "Scheduled $timeText (tag off)"
+                }
+                if (nfc.autoLockDays.size < DayOfWeek.entries.size) {
+                    val daysSummary = formatSelectedDaysSummary(nfc.autoLockDays, resources)
+                    "$baseScheduled ($daysSummary)"
+                } else {
+                    baseScheduled
+                }
             }
         }
     }
@@ -172,7 +225,7 @@ internal fun formatGeoSummary(geo: GeoTrigger, currentLocation: LocationFix?, re
         GeoTriggerMode.INSIDE -> resources?.getString(R.string.trigger_summary_geo_inside) ?: "Inside"
         GeoTriggerMode.OUTSIDE -> resources?.getString(R.string.trigger_summary_geo_outside) ?: "Outside"
     }
-    val radiusLabel = GeoTrigger.formatRadius(geo.radiusMeters)
+    val radiusLabel = formatRadiusLocalized(geo.radiusMeters, resources)
     val prefix = "$modeLabel $radiusLabel"
 
     if (currentLocation == null) {
@@ -180,7 +233,7 @@ internal fun formatGeoSummary(geo: GeoTrigger, currentLocation: LocationFix?, re
     }
 
     val distanceMeters = geo.distanceMetersFrom(currentLocation)
-    val distanceLabel = GeoTrigger.formatDistance(distanceMeters)
+    val distanceLabel = formatDistanceLocalized(distanceMeters, resources)
     return if (distanceMeters <= geo.radiusMeters) {
         resources?.getString(R.string.trigger_summary_geo_currently_inside_format, prefix, distanceLabel)
             ?: "$prefix · Currently inside ($distanceLabel away)"
@@ -269,7 +322,11 @@ internal fun formatScheduleSummary(schedule: ScheduleTrigger, resources: Resourc
                     val nextShort = day.nextDay().shortName(locale)
                     "$dayShort ${start.formatted()} – $nextShort ${end.formatted()}"
                 } else {
-                    "$daysText · ${start.formatted()} – ${end.formatted()} (+1d)"
+                    val endWithNextDay = resources?.getString(
+                        R.string.trigger_overnight_next_day_suffix_format,
+                        end.formatted(),
+                    ) ?: "${end.formatted()} (+1d)"
+                    "$daysText · ${start.formatted()} – $endWithNextDay"
                 }
             }
             else -> "$daysText · ${start.formatted()} – ${end.formatted()}"

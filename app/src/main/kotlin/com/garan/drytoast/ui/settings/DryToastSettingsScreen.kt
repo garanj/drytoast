@@ -290,14 +290,21 @@ fun DryToastSettingsScreen(
 
                 item(key = "nav_profiles") {
                     val profileCount = uiState.customProfiles.size
-                    val activeCount = uiState.customProfiles.count { it.enabled }
+                    val enabledCount = uiState.customProfiles.count { it.enabled }
                     val summary = when {
-                        profileCount == 0 -> "No custom profiles configured"
-                        activeCount == 1 -> "1 profile active"
-                        else -> "$profileCount profiles ($activeCount active)"
+                        profileCount == 0 -> stringResource(R.string.setting_custom_profiles_empty)
+                        profileCount == 1 && enabledCount == 1 ->
+                            stringResource(R.string.setting_custom_profiles_one_enabled)
+                        profileCount == 1 ->
+                            stringResource(R.string.setting_custom_profiles_one_disabled)
+                        else -> stringResource(
+                            R.string.setting_custom_profiles_count_format,
+                            profileCount,
+                            enabledCount,
+                        )
                     }
                     SettingsMasterNavItem(
-                        headline = "Custom profiles",
+                        headline = stringResource(R.string.setting_custom_profiles),
                         summary = summary,
                         isMasterPane = isMasterPane,
                         isSelected = isMasterPane && selectedDetail == SettingsDetailSection.PROFILES,
@@ -309,7 +316,11 @@ fun DryToastSettingsScreen(
                 item(key = "nav_configure_apps") {
                     SettingsMasterNavItem(
                         headline = stringResource(R.string.action_configure_default_apps),
-                        summary = "$guardedCount guarded · $blockedCount blocked",
+                        summary = stringResource(
+                            R.string.setting_default_apps_summary_format,
+                            guardedCount,
+                            blockedCount,
+                        ),
                         isMasterPane = isMasterPane,
                         isSelected = isMasterPane && selectedDetail == SettingsDetailSection.CONFIGURE_APPS,
                         testTag = SettingsTestTags.NAV_CONFIGURE_APPS,

@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -42,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
 import com.garan.drytoast.core.model.CustomProfile
@@ -107,9 +109,10 @@ internal fun ColourControlDeck(
                     selected = selectedMode == mode,
                     onClick = { onSelectMode(mode) },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
+                    icon = {},
                     modifier = Modifier.testTag(AppearanceEditorTestTags.themeModeButton(mode)),
                 ) {
-                    Text(text = label, maxLines = 1)
+                    Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -273,9 +276,10 @@ internal fun TypeAndLayoutControlDeck(
                     selected = general.homeTextAlignment == alignment,
                     onClick = { onUpdateAlignment(alignment) },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = alignments.size),
+                    icon = {},
                     modifier = Modifier.testTag(AppearanceEditorTestTags.alignmentButton(alignment)),
                 ) {
-                    Text(text = homeAlignmentLabel(alignment), maxLines = 1)
+                    Text(text = homeAlignmentLabel(alignment), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -299,9 +303,10 @@ internal fun TypeAndLayoutControlDeck(
                     selected = general.homeVerticalAnchor == anchor,
                     onClick = { onUpdateVerticalAnchor(anchor) },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = anchors.size),
+                    icon = {},
                     modifier = Modifier.testTag(AppearanceEditorTestTags.anchorButton(anchor)),
                 ) {
-                    Text(text = label, maxLines = 1)
+                    Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -326,9 +331,10 @@ internal fun TypeAndLayoutControlDeck(
                     selected = general.homeTextScale == scale,
                     onClick = { onUpdateTextScale(scale) },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = scales.size),
+                    icon = {},
                     modifier = Modifier.testTag(AppearanceEditorTestTags.scaleButton(scale)),
                 ) {
-                    Text(text = label, maxLines = 1)
+                    Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -352,24 +358,24 @@ internal fun TypeAndLayoutControlDeck(
                     selected = general.homeTypeface == typeface,
                     onClick = { onUpdateTypeface(typeface) },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = typefaces.size),
+                    icon = {},
                     modifier = Modifier.testTag(AppearanceEditorTestTags.typefaceButton(typeface)),
                 ) {
                     Text(
                         text = homeTypefaceLabel(typeface),
                         fontFamily = family,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val weights = HomeTextWeight.entries
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
+        val weights = HomeTextWeight.entries
+
+        @Composable
+        fun WeightSegmentedRow(rowModifier: Modifier) {
+            SingleChoiceSegmentedButtonRow(modifier = rowModifier) {
                 weights.forEachIndexed { index, weight ->
                     val label = when (weight) {
                         HomeTextWeight.LIGHT -> stringResource(R.string.weight_light)
@@ -380,12 +386,17 @@ internal fun TypeAndLayoutControlDeck(
                         selected = general.homeTextWeight == weight,
                         onClick = { onUpdateTextWeight(weight) },
                         shape = SegmentedButtonDefaults.itemShape(index = index, count = weights.size),
+                        icon = {},
                         modifier = Modifier.testTag(AppearanceEditorTestTags.weightButton(weight)),
                     ) {
-                        Text(text = label, maxLines = 1)
+                        Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
+        }
+
+        @Composable
+        fun ItalicFilterChip() {
             FilterChip(
                 selected = general.homeTextItalic,
                 onClick = { onUpdateItalic(!general.homeTextItalic) },
@@ -399,6 +410,25 @@ internal fun TypeAndLayoutControlDeck(
                     .defaultMinSize(minHeight = 48.dp)
                     .testTag(AppearanceEditorTestTags.ITALIC_CHIP),
             )
+        }
+
+        if (LocalDensity.current.fontScale >= 1.15f) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                WeightSegmentedRow(Modifier.fillMaxWidth())
+                ItalicFilterChip()
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                WeightSegmentedRow(Modifier.weight(1f))
+                ItalicFilterChip()
+            }
         }
     }
 

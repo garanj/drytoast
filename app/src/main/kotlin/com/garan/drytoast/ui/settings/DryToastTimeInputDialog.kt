@@ -425,6 +425,7 @@ internal fun TriggerKindSelectorSection(
     Spacer(modifier = Modifier.height(8.dp))
 
     val kindSegmentedColors = triggerEditorSegmentedButtonColors()
+    val showKindIcons = androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.2f
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         SegmentedButton(
             selected = selectedKind == EditorTriggerKind.SCHEDULE,
@@ -436,14 +437,20 @@ internal fun TriggerKindSelectorSection(
             colors = kindSegmentedColors,
             modifier = Modifier.testTag(ProfilesTestTags.TRIGGER_EDITOR_TYPE_SCHEDULE),
             icon = {
-                Icon(
-                    imageVector = DryToastIcons.Schedule,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
+                if (showKindIcons) {
+                    Icon(
+                        imageVector = DryToastIcons.Schedule,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             },
         ) {
-            Text(stringResource(R.string.trigger_type_schedule))
+            Text(
+                text = stringResource(R.string.trigger_type_schedule),
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
         }
 
         SegmentedButton(
@@ -456,14 +463,20 @@ internal fun TriggerKindSelectorSection(
             colors = kindSegmentedColors,
             modifier = Modifier.testTag(ProfilesTestTags.TRIGGER_EDITOR_TYPE_GEO),
             icon = {
-                Icon(
-                    imageVector = DryToastIcons.LocationOn,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
+                if (showKindIcons) {
+                    Icon(
+                        imageVector = DryToastIcons.LocationOn,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             },
         ) {
-            Text(stringResource(R.string.trigger_type_geo))
+            Text(
+                text = stringResource(R.string.trigger_type_geo),
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
         }
 
         SegmentedButton(
@@ -479,14 +492,20 @@ internal fun TriggerKindSelectorSection(
             colors = kindSegmentedColors,
             modifier = Modifier.testTag(ProfilesTestTags.TRIGGER_EDITOR_TYPE_NFC),
             icon = {
-                Icon(
-                    imageVector = DryToastIcons.Nfc,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
+                if (showKindIcons) {
+                    Icon(
+                        imageVector = DryToastIcons.Nfc,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             },
         ) {
-            Text(stringResource(R.string.trigger_type_nfc))
+            Text(
+                text = stringResource(R.string.trigger_type_nfc),
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
         }
     }
 }

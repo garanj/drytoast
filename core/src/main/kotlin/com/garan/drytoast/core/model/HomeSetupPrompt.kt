@@ -36,7 +36,7 @@ object HomeSetupPromptResolver {
         if (completedAt <= 0L || nowEpochMillis - completedAt >= HOME_SETUP_PROMPT_WINDOW_MILLIS) {
             return null
         }
-        if (settings.isSettingsLocked || isHardenedModeActive) {
+        if (settings.isEffectivelySettingsLocked(nowEpochMillis) || isHardenedModeActive) {
             return null
         }
 

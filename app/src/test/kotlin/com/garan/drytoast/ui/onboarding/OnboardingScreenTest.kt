@@ -607,7 +607,7 @@ class OnboardingScreenTest {
 
                 // 1. Displays Profiles NEXT STEP callout because Quick Actions are pinned and no profiles exist
                 composeRule.onNodeWithTag(HOME_SETUP_PROMPT_ROOT_TEST_TAG).assertIsDisplayed()
-                composeRule.onNodeWithText("Set up a schedule, location, or NFC profile").assertIsDisplayed()
+                composeRule.onNodeWithText("Set up a schedule, location, or tag profile").assertIsDisplayed()
 
                 // 2. Tap callout -> deep-links to Profiles with Settings underneath on back stack
                 composeRule.onNodeWithTag(HOME_SETUP_PROMPT_ACTION_TEST_TAG).performClick()

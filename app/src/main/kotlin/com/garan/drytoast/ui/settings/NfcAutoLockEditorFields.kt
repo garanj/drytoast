@@ -154,6 +154,7 @@ internal fun NfcAutoLockEditorFields(
     onAutoLockHasEndTimeChange: (Boolean) -> Unit,
     autoLockEndTime: TimeOfDay,
     onEditAutoLockEndTimeClick: () -> Unit,
+    lockSettingsWhileActive: Boolean = true,
 ) {
     val currentLocale = LocalLocale.current.platformLocale
 
@@ -297,10 +298,10 @@ internal fun NfcAutoLockEditorFields(
         supportingContent = {
             Text(
                 text = stringResource(
-                    if (autoLockHasEndTime) {
-                        R.string.trigger_nfc_safety_tag_only
-                    } else {
+                    if (!autoLockHasEndTime && lockSettingsWhileActive) {
                         R.string.trigger_nfc_safety_tag_only_warning
+                    } else {
+                        R.string.trigger_nfc_safety_tag_only
                     },
                 ),
             )

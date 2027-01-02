@@ -74,10 +74,10 @@ internal fun TriggerCard(
         ListItem(
             leadingContent = {
                 Icon(
-                    imageVector = when (savedTrigger.trigger) {
+                    imageVector = when (val t = savedTrigger.trigger) {
                         is ProfileTrigger.Schedule -> DryToastIcons.Schedule
                         is ProfileTrigger.Geo -> DryToastIcons.LocationOn
-                        is ProfileTrigger.Nfc -> DryToastIcons.Nfc
+                        is ProfileTrigger.Nfc -> t.leadingIcon()
                     },
                     contentDescription = when (savedTrigger.trigger) {
                         is ProfileTrigger.Schedule -> stringResource(R.string.cd_schedule_trigger)
@@ -242,8 +242,15 @@ internal fun ProfileCard(
                             )
                         }
                         if (hasNfc) {
+                            val nfcTriggers = resolvedTriggers.filterIsInstance<ProfileTrigger.Nfc>()
+                            val isBarcodeOnly = nfcTriggers.isNotEmpty() &&
+                                nfcTriggers.all { it.nfc.tags.isEmpty() && it.nfc.barcodeTags.isNotEmpty() }
                             Icon(
-                                imageVector = DryToastIcons.Nfc,
+                                imageVector = if (isBarcodeOnly) {
+                                    com.garan.drytoast.barcode.BarcodeScannerIcons.BarcodeScan
+                                } else {
+                                    DryToastIcons.Nfc
+                                },
                                 contentDescription = stringResource(R.string.cd_nfc_profile),
                                 modifier = Modifier.size(22.dp),
                                 tint = iconTint,
