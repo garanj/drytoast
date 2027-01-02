@@ -12,6 +12,7 @@ import com.garan.drytoast.core.model.NfcTriggerMode
 import com.garan.drytoast.core.model.ProfileTrigger
 import com.garan.drytoast.core.model.SavedTrigger
 import com.garan.drytoast.core.model.ScheduleTrigger
+import com.garan.drytoast.core.model.TimeOfDay
 import com.garan.drytoast.core.port.LocationTelemetry
 import java.time.format.TextStyle
 import java.util.Locale
@@ -204,16 +205,23 @@ internal fun formatLocationTelemetryFooter(telemetry: LocationTelemetry, resourc
     }
 }
 
-internal fun formatScheduleSummary(schedule: ScheduleTrigger, resources: Resources? = null): String {
-    val locale = resources.activeLocale()
-    val orderedDays = DayOfWeek.entries.filter { it in schedule.days }
+internal fun computeFallbackEndTime(startTime: TimeOfDay, safetyMinutes: Int): TimeOfDay {
+    val totalMinutes = ((startTime.hour * 60 + startTime.minute) + safetyMinutes).mod(24 * 60)
+    return TimeOfDay(totalMinutes / 60, totalMinutes % 60)
+}
+
+internal fun formatSelectedDaysSummary(
+    days: Set<DayOfWeek>,
+    resources: Resources? = null,
+    localeOverride: Locale? = null,
+): String {
+    val locale = localeOverride ?: resources.activeLocale()
+    val orderedDays = DayOfWeek.entries.filter { it in days }
     if (orderedDays.isEmpty()) {
         return resources?.getString(R.string.trigger_summary_schedule_inactive)
             ?: "Inactive (No days selected)"
     }
-
-    val allDayText = resources?.getString(R.string.trigger_schedule_all_day) ?: "All day"
-    val daysText = if (orderedDays.size == 7) {
+    return if (orderedDays.size == 7) {
         resources?.getString(R.string.trigger_summary_schedule_every_day) ?: "Every day"
     } else if (orderedDays.toSet() ==
         setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)
@@ -224,6 +232,18 @@ internal fun formatScheduleSummary(schedule: ScheduleTrigger, resources: Resourc
     } else {
         orderedDays.joinToString(", ") { it.shortName(locale) }
     }
+}
+
+internal fun formatScheduleSummary(schedule: ScheduleTrigger, resources: Resources? = null): String {
+    val locale = resources.activeLocale()
+    val orderedDays = DayOfWeek.entries.filter { it in schedule.days }
+    if (orderedDays.isEmpty()) {
+        return resources?.getString(R.string.trigger_summary_schedule_inactive)
+            ?: "Inactive (No days selected)"
+    }
+
+    val allDayText = resources?.getString(R.string.trigger_schedule_all_day) ?: "All day"
+    val daysText = formatSelectedDaysSummary(schedule.days, resources, locale)
 
     val distinctWindows = orderedDays.mapNotNull { schedule.dailyWindows[it] }.distinct()
     return if (schedule.sameScheduleEveryDay || distinctWindows.size <= 1) {

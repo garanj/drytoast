@@ -1,25 +1,22 @@
 # Current Task
 
-- **Issue:** #432 - fix(triggers,barcode): resolve adversarial audit edge cases across Auto-lock (#430) and QR/barcode tags (#431)
-- **Branch:** `fix/432-harden-autolock-and-barcode-edge-cases`
+- **Issue:** #434 - fix(ui): polish Tag trigger editor, Schedule -> Tag clarity, side-by-side tag cards, and centered Home dialer
+- **Branch:** `fix/434-polish-tag-trigger-ui-and-home-dialer`
 - **Status:** Ready for PR review
 
 ## Scope
-1. `:core`:
-   - `PhysicalTagModels.kt`: Persist bounded `kdfIterations` (`1_000..100_000`) on `RegisteredTag.Barcode` and verify using `registered.kdfIterations`; mask `<= 8`-char / `EAN_8` / `UPC_E` tails as `"••••"` (zero trailing digits leaked) and sanitize whitespace/control chars & surrogate pairs in suffixes.
-   - `BarcodeTagValidator.kt`: Permit `\t`, `\n`, `\r`, and GS1 `\u001D` while rejecting `Character.FORMAT` (`U+FEFF`, zero-width, bidi overrides), C0/C1 controls, and unpaired surrogates; NFKC-normalize and collapse whitespace before reserved-scheme/console/JSON checks.
-   - `AutoLockCycleEvaluator.kt`: Reset `settingsLockCleared = false` on rollover into a new `activeCycle.cycleKey`; clear `handledCycles[triggerId]` when an active `AUTO_LOCK` latch expires by wall-clock timeout (fixing clock-jump forward-and-back escape); use `Instant.ofEpochMilli(nowEpochMillis)` when aligned with `LocalDayTime` in `zoneId` and `offsetBefore` for DST fall-back overlap boundaries; align `hasCameraHardware: Boolean = true` default.
-   - `CascadingResolutionEngine.kt`: Preserve `isEnforcingProfile = true` on an already-enforcing `AUTO_LOCK` latch when `currentLocation == null` and only `Geo` companion conditions are unverified (unlocking only when `currentLocation != null` confirms outside geofence or non-Geo companion condition is false); align legacy `"trigger-<profileId>"` rule handling across `evaluateActiveTriggerIds` and `reconcileNfcLatches`.
-   - `SettingsStateReducer.kt`: Atomically merge `settingsLockCleared` and `nfcAutoLockHandledCycles` inside `updateNfcLatches` (preserving concurrent TOTP unlock and trigger-save pre-arm keys while allowing timeout-expired cycles to clear); defer `stagedShadow` boot promotion while `hasActiveLatchSettingsLock(nowEpochMillis)` is true.
-   - `ProfileRuntimeCoordinator.kt`: Add monotonic `sameTagCooldownMillis` bounce protection on state-mutating scans (`wasBreakGlass`, `LATCHED_ON`, `UNLATCHED_OFF`) and pass `clockSource.now()` to `updateNfcLatches`.
-   - `ConfigBackupDtos.kt`: Persist `kdfIterations` on `BarcodeTagDto`.
-2. `:data`:
-   - `TagCodec.kt`, `AndroidSettingsRepository.kt`: Persist `kdfIterations` on `RegisteredTag.Barcode` JSON; pass `clockSource.now()` into `SettingsStateReducer.updateNfcLatches`.
-3. `:app`:
-   - `ZxingLumaAnalyzer.kt`: Add monotonic `repeatEmissionCooldownMillis` (preventing 30fps repeated emissions while holding an unrecognized/rejected code in view, resetting after 2 blank frames), `@Volatile var isPaused: Boolean`, and catch `Exception` in `decodeWithReader`.
-   - `BarcodeScannerCameraPreview.kt`: Marshal `onBarcodeDecoded` onto `ContextCompat.getMainExecutor(context)` guarded by `isDisposed` and `isScanningPaused`; call `imageAnalysis.clearAnalyzer()` when `isScanningPaused` becomes true and before `unbindAll()` / `analysisExecutor.shutdown()` on dispose; surface camera-in-use / unavailable errors alongside disabled/policy states.
-   - `BarcodeScannerScreen.kt`: Re-check `CAMERA` permission on `Lifecycle.Event.ON_RESUME`; respect Android's second permission prompt via `ActivityCompat.shouldShowRequestPermissionRationale`; support `isScanningPaused` and camera-unavailable notice state; update privacy/policy wording.
-   - `SearchViewModel.kt`: Run `coordinator.processTagScan` inside `withContext(ioDispatcher)`.
-   - `SecurityAndScannerNavEntries.kt`, `DryToastNavHost.kt`, `DryToastRoute.kt`, `SettingsViewModel.kt`, `TriggerEditorSheet.kt`, `DryToastTimeInputDialog.kt`: Synchronous `AtomicBoolean` single-flight scan gate before `scope.launch`; lock-evict registration scanner purposes (`REGISTER_*`) when Settings locks and preserve back-stack drafts on `DEEP_LINK_SCAN_TAG`; pass all other saved triggers' `barcodeTags` + live draft `barcodeTags` into `REGISTER_PROFILE_TAG` validation (waiting for settings load); scope pending registered barcodes to `targetDraftSessionId` persisted in `SavedStateHandle`; persist `kdfIterations` in `BarcodeTagEntryListSaver`.
-   - `DpcPolicyBridge.kt`, `AndroidAppAccessController.kt`, `AndroidProfileCapabilityChecker.kt`, `DryToastApplication.kt`: Query `getPermissionGrantState` on cold start, update cache only when `setPermissionGrantState` succeeds, check `DevicePolicyManager.getCameraDisabled(null)` in capability/usability checks, and wire `sameTagCooldownMillis = 1_500L` with `SystemClock::elapsedRealtime`.
-4. Exhaustive regression & adversarial tests across `:core`, `:data`, and `:app` + independent adversarial subagent re-audit before opening PR.
+1. **Unified `Tag` naming across all 11 UI locales:**
+   - Update `profile_edit_action_nfc` (`"NFC"` -> `"Tag"`), `trigger_editor_edit_nfc_title` (`"Edit NFC Trigger"` -> `"Edit Tag Trigger"`), `trigger_default_name_nfc` (`"NFC Trigger"` -> `"Tag Trigger"`), `cd_nfc_profile`, `cd_nfc_trigger`, and mode descriptions (`"scan or tap a registered tag"`), adjusting `LocalizationParityGuardTest` (`profile_edit_action_nfc` max budget `10` matching sibling profile action buttons).
+2. **High-contrast SegmentedButton selection inside Trigger Editor:**
+   - Add `triggerEditorSegmentedButtonColors()` (`activeContainerColor = primary`, `activeContentColor = onPrimary`, `inactiveContainerColor = surface`, `inactiveContentColor = onSurfaceVariant`) and apply across `NfcActivationModeSelector`, `GeoEditorFields`, and `TriggerKindSelectorSection`.
+3. **Single-row 7-day Active Days selector (`M T W T F S S`):**
+   - Match `ScheduleEditorFields` equal-width 7-column `Row` (`day.narrowName(currentLocale)`, `Modifier.weight(1f)`) at standard font scales (`< 1.25f`) with wrapped `FlowRow` fallback at accessibility `fontScale >= 1.25f`.
+4. **Clear `Toggle` / `Timed` / `Schedule -> Tag` mode naming & live plain-English summary:**
+   - Rename modes to `Toggle` · `Timed` · `Schedule → Tag`.
+   - Show a live plain-English summary for `Schedule → Tag` displaying the selected days, start time, and computed fallback clock time (`computeFallbackEndTime`, e.g. `22:00` + `12h` -> `10:00`), and rename rows to `Turns on automatically at` and `FALLBACK AUTO-OFF (IF AWAY FROM TAG)`.
+5. **Equal peer side-by-side `ADD A TAG` cards + `REGISTERED TAGS` above:**
+   - Show bound NFC and QR/barcode tags first under `REGISTERED TAGS` when non-empty, followed by `ADD A TAG` rendering `[Hold NFC tag]` and `[Scan QR or barcode]` side by side (`50/50` equal-height bordered peer cards, stacking cleanly at `fontScale >= 1.25f` or single-hardware devices), with full-width error banner below when an invalid NFC card is tapped.
+6. **Centered Home Dialer icon when `showScanIcon = true`:**
+   - Keep `HomeDialerButton` anchored dead-center (`Alignment.Center`) in `HomeCanvasFooterBar` (`Scan` on `CenterEnd`, alongside `Help` when visible), falling back to `Arrangement.SpaceBetween` only on ultra-narrow split panes (`maxWidth < 240.dp`) when all 4 icons are shown simultaneously so `48.dp` touch targets remain disjoint.
+7. **Tests:**
+   - Add regression tests verifying centered `HomeDialerButton` when `showScanIcon = true` (both 2-icon `Dialer + Scan` and 4-icon portrait), `computeFallbackEndTime`, side-by-side peer tag cards, and 11-locale parity/overflow checks.

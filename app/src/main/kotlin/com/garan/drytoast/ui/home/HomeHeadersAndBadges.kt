@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -393,8 +394,8 @@ internal fun HomeCanvasFooterBar(
     onScanClick: () -> Unit = {},
     dialerAlignment: Alignment = Alignment.Center,
 ) {
+    val effectiveDialerAlignment = if (showSettingsIcon) Alignment.Center else dialerAlignment
     if (!showScanIcon) {
-        val effectiveDialerAlignment = if (showSettingsIcon) Alignment.Center else dialerAlignment
         Box(modifier = Modifier.fillMaxWidth()) {
             if (showSettingsIcon) {
                 HomeSettingsButton(
@@ -416,24 +417,56 @@ internal fun HomeCanvasFooterBar(
             }
         }
     } else {
-        val visibleCount = (if (showSettingsIcon) 1 else 0) +
-            (if (showDialerIcon) 1 else 0) +
-            1 +
-            (if (showHelpIcon) 1 else 0)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = if (visibleCount > 1) Arrangement.SpaceBetween else Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (showSettingsIcon) {
-                HomeSettingsButton(onClick = onSettingsClick)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val rightSlotWidth = if (showHelpIcon) 96.dp else 48.dp
+            val minWidthForAnchoredDialer = if (effectiveDialerAlignment == Alignment.Center) {
+                (rightSlotWidth + 24.dp) * 2
+            } else {
+                48.dp + rightSlotWidth
             }
-            if (showDialerIcon) {
-                HomeDialerButton(onClick = onDialerClick)
-            }
-            HomeScanButton(onClick = onScanClick)
-            if (showHelpIcon) {
-                HomeHelpButton(onClick = onHelpClick)
+            if (!showDialerIcon || maxWidth >= minWidthForAnchoredDialer) {
+                if (showSettingsIcon) {
+                    HomeSettingsButton(
+                        onClick = onSettingsClick,
+                        modifier = Modifier.align(Alignment.CenterStart),
+                    )
+                }
+                if (showDialerIcon) {
+                    HomeDialerButton(
+                        onClick = onDialerClick,
+                        modifier = Modifier.align(effectiveDialerAlignment),
+                    )
+                }
+                Row(
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HomeScanButton(onClick = onScanClick)
+                    if (showHelpIcon) {
+                        HomeHelpButton(onClick = onHelpClick)
+                    }
+                }
+            } else {
+                val visibleCount = (if (showSettingsIcon) 1 else 0) +
+                    (if (showDialerIcon) 1 else 0) +
+                    1 +
+                    (if (showHelpIcon) 1 else 0)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = if (visibleCount > 1) Arrangement.SpaceBetween else Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (showSettingsIcon) {
+                        HomeSettingsButton(onClick = onSettingsClick)
+                    }
+                    if (showDialerIcon) {
+                        HomeDialerButton(onClick = onDialerClick)
+                    }
+                    HomeScanButton(onClick = onScanClick)
+                    if (showHelpIcon) {
+                        HomeHelpButton(onClick = onHelpClick)
+                    }
+                }
             }
         }
     }

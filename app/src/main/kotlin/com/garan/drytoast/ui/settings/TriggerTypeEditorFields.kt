@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,10 +25,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -70,11 +74,13 @@ internal fun GeoEditorFields(
 
     Spacer(modifier = Modifier.height(8.dp))
 
+    val geoSegmentedColors = triggerEditorSegmentedButtonColors()
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         SegmentedButton(
             selected = geoMode == GeoTriggerMode.INSIDE,
             onClick = { onGeoModeChange(GeoTriggerMode.INSIDE) },
             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+            colors = geoSegmentedColors,
         ) {
             Text(stringResource(R.string.trigger_geo_mode_inside))
         }
@@ -83,6 +89,7 @@ internal fun GeoEditorFields(
             selected = geoMode == GeoTriggerMode.OUTSIDE,
             onClick = { onGeoModeChange(GeoTriggerMode.OUTSIDE) },
             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+            colors = geoSegmentedColors,
         ) {
             Text(stringResource(R.string.trigger_geo_mode_outside))
         }
@@ -286,19 +293,60 @@ internal fun NfcEditorFields(
         onNfcModeChange = onNfcModeChange,
     )
 
-    Spacer(modifier = Modifier.height(6.dp))
+    Spacer(modifier = Modifier.height(8.dp))
 
-    Text(
-        text = stringResource(
-            when (nfcMode) {
-                NfcTriggerMode.TOGGLE_ON_TAP -> R.string.trigger_nfc_mode_toggle_desc
-                NfcTriggerMode.TIMED_SESSION -> R.string.trigger_nfc_mode_timed_desc
-                NfcTriggerMode.AUTO_LOCK -> R.string.trigger_nfc_mode_auto_lock_desc
-            },
-        ),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    val context = LocalContext.current
+    val currentLocale = LocalLocale.current.platformLocale
+    val modeSummaryText = when (nfcMode) {
+        NfcTriggerMode.TOGGLE_ON_TAP -> stringResource(R.string.trigger_nfc_mode_toggle_desc)
+        NfcTriggerMode.TIMED_SESSION -> stringResource(R.string.trigger_nfc_mode_timed_desc)
+        NfcTriggerMode.AUTO_LOCK -> {
+            if (nfcAutoLockDays.isEmpty()) {
+                stringResource(R.string.trigger_nfc_mode_auto_lock_desc)
+            } else {
+                val daysLabel = formatSelectedDaysSummary(nfcAutoLockDays, context.resources, currentLocale)
+                val startClock = nfcAutoLockTime.formatted()
+                if (nfcAutoLockSafetyMinutes != null) {
+                    val safetyDur = NfcTrigger.formatDuration(nfcAutoLockSafetyMinutes)
+                    val endClock = computeFallbackEndTime(nfcAutoLockTime, nfcAutoLockSafetyMinutes).formatted()
+                    stringResource(
+                        R.string.trigger_nfc_mode_auto_lock_live_timed_format,
+                        startClock,
+                        daysLabel,
+                        safetyDur,
+                        endClock,
+                    )
+                } else {
+                    stringResource(
+                        R.string.trigger_nfc_mode_auto_lock_live_tag_only_format,
+                        startClock,
+                        daysLabel,
+                    )
+                }
+            }
+        }
+    }
+    if (nfcMode == NfcTriggerMode.AUTO_LOCK) {
+        Surface(
+            shape = RoundedCornerShape(4.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = modeSummaryText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(12.dp),
+            )
+        }
+    } else {
+        Text(
+            text = modeSummaryText,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 
     if (nfcMode == NfcTriggerMode.TIMED_SESSION) {
         Spacer(modifier = Modifier.height(16.dp))
@@ -454,17 +502,6 @@ internal fun NfcEditorFields(
         onCheckedChange = onNfcLockSettingsWhileActiveChange,
     )
 
-    Spacer(modifier = Modifier.height(16.dp))
-
-    Text(
-        text = stringResource(R.string.trigger_nfc_section_registered_tags),
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-
-    Spacer(modifier = Modifier.height(8.dp))
-
     val errorMessage = if (breakGlassCollisionUid != null) {
         stringResource(R.string.trigger_nfc_error_break_glass_format, breakGlassCollisionUid)
     } else {
@@ -484,112 +521,19 @@ internal fun NfcEditorFields(
             is NfcTagRegistrationResult.Success, null -> null
         }
     }
-    val isRegistrationError = errorMessage != null
 
-    if (allowNfcHardware || isRegistrationError) {
-        ListItem(
-            leadingContent = {
-                Icon(
-                    imageVector = DryToastIcons.Nfc,
-                    contentDescription = null,
-                    tint = if (isRegistrationError) {
-                        MaterialTheme.colorScheme.onErrorContainer
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
-                    modifier = Modifier.size(22.dp),
-                )
-            },
-            headlineContent = {
-                Text(
-                    text = stringResource(R.string.trigger_nfc_scan_headline),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isRegistrationError) {
-                        MaterialTheme.colorScheme.onErrorContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                )
-            },
-            supportingContent = {
-                Text(
-                    text = errorMessage ?: stringResource(
-                        if (nfcTags.isEmpty() && barcodeTags.isEmpty()) {
-                            R.string.trigger_nfc_scan_supporting_empty
-                        } else {
-                            R.string.trigger_nfc_scan_supporting_additional
-                        },
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (isRegistrationError) {
-                        MaterialTheme.colorScheme.onErrorContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            },
-            colors = ListItemDefaults.colors(
-                containerColor = if (isRegistrationError) {
-                    MaterialTheme.colorScheme.errorContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerLow
-                },
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(ProfilesTestTags.TRIGGER_EDITOR_NFC_REGISTRATION_STATUS),
-        )
-    }
-
-    BarcodeRegisteredTagsEditorSection(
+    TagRegistrationAndBoundListSection(
+        allowNfcHardware = allowNfcHardware,
         allowCameraHardware = allowCameraHardware,
+        nfcErrorMessage = errorMessage,
         onOpenBarcodeScanner = onOpenBarcodeScanner,
+        nfcTags = nfcTags,
+        onTagLabelChange = onTagLabelChange,
+        onRemoveTag = onRemoveTag,
         barcodeTags = barcodeTags,
         newlyAddedBarcodeTagId = newlyAddedBarcodeTagId,
         onClearAutoFocusBarcodeTagId = onClearAutoFocusBarcodeTagId,
         onBarcodeLabelChange = onBarcodeLabelChange,
         onRemoveBarcodeTag = onRemoveBarcodeTag,
     )
-
-    if (nfcTags.isNotEmpty()) {
-        Spacer(modifier = Modifier.height(12.dp))
-
-        nfcTags.forEachIndexed { index, tagEntry ->
-            if (index > 0) {
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedTextField(
-                    value = tagEntry.label,
-                    onValueChange = { onTagLabelChange(tagEntry.uid, it) },
-                    label = { Text(stringResource(R.string.trigger_nfc_tag_field_label_format, tagEntry.uid)) },
-                    placeholder = { Text(stringResource(R.string.trigger_nfc_tag_field_placeholder)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Done,
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag(ProfilesTestTags.triggerEditorNfcTagLabel(tagEntry.uid)),
-                )
-
-                IconButton(
-                    onClick = { onRemoveTag(tagEntry.uid) },
-                    modifier = Modifier.testTag(ProfilesTestTags.triggerEditorNfcTagRemove(tagEntry.uid)),
-                ) {
-                    Icon(
-                        imageVector = DryToastIcons.Delete,
-                        contentDescription = stringResource(R.string.cd_remove_nfc_tag_format, tagEntry.uid),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-    }
 }

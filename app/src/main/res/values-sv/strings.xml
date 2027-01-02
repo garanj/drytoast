@@ -378,7 +378,7 @@
     <string name="profile_app_summary_with_default_format">%1$s · %2$s</string>
     <string name="profile_edit_action_schedule">Schema</string>
     <string name="profile_edit_action_location">Plats</string>
-    <string name="profile_edit_action_nfc">NFC</string>
+    <string name="profile_edit_action_nfc">Tagg</string>
     <string name="profile_edit_action_triggers">Regler</string>
 
     <!-- Local JSON configuration export & import -->
@@ -429,10 +429,10 @@
     <string name="cd_delete_trigger">Ta bort utlösare</string>
     <string name="cd_schedule_profile">Schemaprofil</string>
     <string name="cd_geo_profile">Platsprofil</string>
-    <string name="cd_nfc_profile">NFC-profil</string>
+    <string name="cd_nfc_profile">Taggprofil</string>
     <string name="cd_schedule_trigger">Schemautlösare</string>
     <string name="cd_geo_trigger">Platsutlösare</string>
-    <string name="cd_nfc_trigger">NFC-utlösare</string>
+    <string name="cd_nfc_trigger">Taggutlösare</string>
     <string name="cd_move_profile_up">Flytta profil uppåt</string>
     <string name="cd_move_profile_down">Flytta profil nedåt</string>
     <string name="cd_move_quick_action_up">Flytta genväg uppåt</string>
@@ -466,7 +466,7 @@
     <string name="trigger_editor_new_title">Ny utlösare</string>
     <string name="trigger_editor_edit_title">Redigera utlösare</string>
     <string name="trigger_editor_edit_geo_title">Redigera platsutlösare</string>
-    <string name="trigger_editor_edit_nfc_title">Redigera NFC-utlösare</string>
+    <string name="trigger_editor_edit_nfc_title">Redigera taggutlösare</string>
     <string name="trigger_editor_name_label">Namn på utlösare</string>
     <string name="trigger_editor_placeholder_geo">t.ex. Kontor, Hemma</string>
     <string name="trigger_editor_placeholder_nfc">t.ex. Sängbord, Skrivbord</string>
@@ -476,7 +476,7 @@
     <string name="trigger_type_nfc">Tagg</string>
     <string name="trigger_default_name_schedule">Schemautlösare</string>
     <string name="trigger_default_name_geo">Geo-utlösare</string>
-    <string name="trigger_default_name_nfc">NFC-utlösare</string>
+    <string name="trigger_default_name_nfc">Taggutlösare</string>
     <string name="trigger_schedule_day_start_time_format">Starttid %1$s</string>
     <string name="trigger_schedule_day_end_time_format">Sluttid %1$s</string>
     <string name="trigger_schedule_section_active_days">AKTIVA DAGAR</string>
@@ -502,21 +502,21 @@
     <string name="trigger_geo_coordinates_valid_distance_format">Giltiga koordinater · %1$s från nuvarande plats</string>
     <string name="trigger_geo_coordinates_valid_format">Giltiga koordinater (%1$s)</string>
     <string name="trigger_nfc_section_mode">AKTIVERINGSLÄGE</string>
-    <string name="trigger_nfc_mode_toggle">Växla vid blip</string>
-    <string name="trigger_nfc_mode_timed">Tidsbegränsad</string>
-    <string name="trigger_nfc_mode_toggle_desc">Blippa en registrerad tagg för att slå på; blippa igen för att stänga av.</string>
-    <string name="trigger_nfc_mode_timed_desc">Blippa en tagg för vald tid, eller blippa igen för att avsluta i förtid.</string>
-    <string name="trigger_nfc_mode_auto_lock">Autolås</string>
-    <string name="trigger_nfc_mode_auto_lock_desc">Aktiveras automatiskt vid schemalagd tid; blippa en registrerad tagg för att stänga av till nästa låsning.</string>
-    <string name="trigger_nfc_auto_lock_time">Tid för autolås</string>
-    <string name="trigger_nfc_section_safety_unlock">SÄKERHETSUPPLÅSNING</string>
-    <string name="trigger_nfc_safety_tag_only">Endast tagg</string>
-    <string name="trigger_nfc_safety_timed_supporting_format">Låses upp automatiskt efter %1$s om du inte kan nå en registrerad tagg.</string>
-    <string name="trigger_nfc_safety_tag_only_warning">Förblir låst tills en registrerad tagg blippas. På resa utan tagg kan endast Break-Glass eller en andra enhet låsa upp Inställningar.</string>
+    <string name="trigger_nfc_mode_toggle">Växla</string>
+    <string name="trigger_nfc_mode_timed">Tidslås</string>
+    <string name="trigger_nfc_mode_toggle_desc">Skanna eller håll en registrerad tagg mot telefonen för att slå PÅ; skanna igen för att slå AV.</string>
+    <string name="trigger_nfc_mode_timed_desc">Skanna eller håll en registrerad tagg för vald tid, eller skanna tidigare för att slå AV.</string>
+    <string name="trigger_nfc_mode_auto_lock">Tid → Tagg</string>
+    <string name="trigger_nfc_mode_auto_lock_desc">Välj minst en aktiv dag nedan för att slå PÅ enligt schema och slå AV med en tagg.</string>
+    <string name="trigger_nfc_auto_lock_time">Slås på automatiskt kl.</string>
+    <string name="trigger_nfc_section_safety_unlock">RESERV-AVSTÄNGNING (UTAN TAGG)</string>
+    <string name="trigger_nfc_safety_tag_only">Aldrig (endast tagg)</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">Om du inte skannar en tagg stängs den av automatiskt efter %1$s (%2$s).</string>
+    <string name="trigger_nfc_safety_tag_only_warning">Förblir PÅ tills en registrerad tagg skannas. Utan tagg kan endast Nödöppning eller offlinekonsolen låsa upp Inställningar.</string>
     <string name="trigger_nfc_lock_settings_title">Lås Inställningar medan aktiv</string>
-    <string name="trigger_nfc_lock_settings_supporting">Förhindrar redigering eller avstängning av profiler i Inställningar tills en registrerad tagg blippas</string>
-    <string name="trigger_summary_nfc_auto_lock_safety_format">Autolås %1$s (%2$s gräns)</string>
-    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Autolås %1$s (endast tagg)</string>
+    <string name="trigger_nfc_lock_settings_supporting">Blockerar redigering av profiler medan den är aktiv tills en registrerad tagg skannas</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">På %1$s → Tagg av (%2$s auto-av)</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">På %1$s → Tagg av (endast tagg)</string>
     <string name="trigger_nfc_section_duration">SESSIONSLÄNGD</string>
     <string name="trigger_nfc_section_max_uses">MAX ANVÄNDNINGAR PER DAG</string>
     <string name="trigger_nfc_max_uses_unlimited">Obegränsat</string>
@@ -531,10 +531,10 @@
     <string name="trigger_nfc_error_read_only_format">Skrivskyddad tagg (%1$s) — taggen är låst.</string>
     <string name="trigger_nfc_error_insufficient_capacity_format">För litet minne (%1$d byte) — minst %2$d byte krävs.</string>
     <string name="trigger_nfc_error_write_interrupted_format">Skrivning avbröts (%1$s) — håll taggen stilla mot telefonen en stund.</string>
-    <string name="trigger_nfc_scan_headline">Håll en NFC-tagg mot telefonen</string>
-    <string name="trigger_nfc_scan_supporting_empty">Skanna minst en skrivbar NFC-tagg för att koppla den till utlösaren.</string>
-    <string name="trigger_nfc_scan_supporting_additional">Skanna fler skrivbara NFC-taggar för samma utlösare.</string>
-    <string name="trigger_nfc_tag_field_label_format">Tagg %1$s</string>
+    <string name="trigger_nfc_scan_headline">Håll NFC-tagg mot telefonen</string>
+    <string name="trigger_nfc_scan_supporting_empty">Håll en skrivbar NFC-tagg mot telefonens baksida</string>
+    <string name="trigger_nfc_scan_supporting_additional">Håll en till skrivbar NFC-tagg mot baksidan för att lägga till</string>
+    <string name="trigger_nfc_tag_field_label_format">NFC %1$s</string>
     <string name="trigger_nfc_tag_field_placeholder">Valfri etikett (t.ex. Skrivbord)</string>
     <string name="cd_remove_nfc_tag_format">Ta bort NFC-tagg %1$s</string>
     <string name="trigger_summary_none_assigned">Inga utlösare valda</string>
@@ -718,7 +718,7 @@
     <string name="setting_scan_button_auto">Auto</string>
     <string name="setting_scan_button_always">Alltid</string>
     <string name="setting_scan_button_hidden">Dold</string>
-    <string name="trigger_barcode_scan_action">Skanna QR eller streckkod</string>
+    <string name="trigger_barcode_scan_action">Skanna QR eller kod</string>
     <string name="trigger_barcode_tag_field_label_format">%1$s (%2$s)</string>
     <string name="trigger_barcode_tag_field_placeholder">t.ex. Flingpaket kyl, Tandkräm, Bok-ISBN</string>
     <string name="cd_remove_barcode_tag_format">Ta bort streckkodstagg %1$s</string>
@@ -756,4 +756,8 @@
     <string name="barcode_error_invalid_length">Koden måste vara mellan 4 och 512 skrivbara tecken.</string>
     <string name="barcode_error_break_glass_collision">Den här koden är redan registrerad för Break-Glass.</string>
     <string name="barcode_error_profile_collision">Den här koden är redan registrerad på en profilutlösare.</string>
+    <string name="trigger_tag_section_add_tag">LÄGG TILL TAGG</string>
+    <string name="trigger_barcode_scan_supporting">Tryck för att öppna kameran för QR- eller produktkod</string>
+    <string name="trigger_nfc_mode_auto_lock_live_timed_format">Slås PÅ automatiskt kl. %1$s (%2$s). Skanna en registrerad tagg för att slå AV, eller avslutas efter %3$s (%4$s).</string>
+    <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Slås PÅ automatiskt kl. %1$s (%2$s). Förblir PÅ tills du skannar en registrerad tagg.</string>
 </resources>

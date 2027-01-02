@@ -421,6 +421,7 @@ internal fun TriggerKindSelectorSection(
 
     Spacer(modifier = Modifier.height(8.dp))
 
+    val kindSegmentedColors = triggerEditorSegmentedButtonColors()
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         SegmentedButton(
             selected = selectedKind == EditorTriggerKind.SCHEDULE,
@@ -429,6 +430,7 @@ internal fun TriggerKindSelectorSection(
                 onSelectKind(EditorTriggerKind.SCHEDULE)
             },
             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
+            colors = kindSegmentedColors,
             modifier = Modifier.testTag(ProfilesTestTags.TRIGGER_EDITOR_TYPE_SCHEDULE),
             icon = {
                 Icon(
@@ -448,6 +450,7 @@ internal fun TriggerKindSelectorSection(
                 onSelectKind(EditorTriggerKind.GEO)
             },
             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
+            colors = kindSegmentedColors,
             modifier = Modifier.testTag(ProfilesTestTags.TRIGGER_EDITOR_TYPE_GEO),
             icon = {
                 Icon(
@@ -470,6 +473,7 @@ internal fun TriggerKindSelectorSection(
             },
             enabled = allowNfcTriggerType,
             shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
+            colors = kindSegmentedColors,
             modifier = Modifier.testTag(ProfilesTestTags.TRIGGER_EDITOR_TYPE_NFC),
             icon = {
                 Icon(

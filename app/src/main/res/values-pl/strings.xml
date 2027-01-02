@@ -378,7 +378,7 @@
     <string name="profile_app_summary_with_default_format">%1$s · %2$s</string>
     <string name="profile_edit_action_schedule">Czas</string>
     <string name="profile_edit_action_location">Miejsce</string>
-    <string name="profile_edit_action_nfc">NFC</string>
+    <string name="profile_edit_action_nfc">Tag</string>
     <string name="profile_edit_action_triggers">Warunki</string>
 
     <!-- Local JSON configuration export & import -->
@@ -429,10 +429,10 @@
     <string name="cd_delete_trigger">Usuń wyzwalacz</string>
     <string name="cd_schedule_profile">Profil harmonogramu</string>
     <string name="cd_geo_profile">Profil lokalizacji</string>
-    <string name="cd_nfc_profile">Profil NFC</string>
+    <string name="cd_nfc_profile">Profil tagu</string>
     <string name="cd_schedule_trigger">Wyzwalacz harmonogramu</string>
     <string name="cd_geo_trigger">Wyzwalacz lokalizacji</string>
-    <string name="cd_nfc_trigger">Wyzwalacz NFC</string>
+    <string name="cd_nfc_trigger">Wyzwalacz tagu</string>
     <string name="cd_move_profile_up">Przesuń profil wyżej</string>
     <string name="cd_move_profile_down">Przesuń profil niżej</string>
     <string name="cd_move_quick_action_up">Przesuń szybki skrót wyżej</string>
@@ -466,7 +466,7 @@
     <string name="trigger_editor_new_title">Nowy wyzwalacz</string>
     <string name="trigger_editor_edit_title">Edytuj wyzwalacz</string>
     <string name="trigger_editor_edit_geo_title">Edytuj lokalizację</string>
-    <string name="trigger_editor_edit_nfc_title">Edytuj wyzwalacz NFC</string>
+    <string name="trigger_editor_edit_nfc_title">Edytuj wyzwalacz tagu</string>
     <string name="trigger_editor_name_label">Nazwa wyzwalacza</string>
     <string name="trigger_editor_placeholder_geo">np. Biuro, Dom</string>
     <string name="trigger_editor_placeholder_nfc">np. Stolik nocny, Biurko</string>
@@ -476,7 +476,7 @@
     <string name="trigger_type_nfc">Tag</string>
     <string name="trigger_default_name_schedule">Wyzwalacz czasu</string>
     <string name="trigger_default_name_geo">Wyzwalacz geo</string>
-    <string name="trigger_default_name_nfc">Wyzwalacz NFC</string>
+    <string name="trigger_default_name_nfc">Wyzwalacz tagu</string>
     <string name="trigger_schedule_day_start_time_format">Początek (%1$s)</string>
     <string name="trigger_schedule_day_end_time_format">Koniec (%1$s)</string>
     <string name="trigger_schedule_section_active_days">AKTYWNE DNI</string>
@@ -502,21 +502,21 @@
     <string name="trigger_geo_coordinates_valid_distance_format">Poprawne współrzędne · %1$s od Ciebie</string>
     <string name="trigger_geo_coordinates_valid_format">Poprawne współrzędne (%1$s)</string>
     <string name="trigger_nfc_section_mode">TRYB AKTYWACJI</string>
-    <string name="trigger_nfc_mode_toggle">Przełączaj</string>
-    <string name="trigger_nfc_mode_timed">Sesja czasowa</string>
-    <string name="trigger_nfc_mode_toggle_desc">Zbliż zapisany tag, aby włączyć; zbliż ponownie, aby wyłączyć.</string>
-    <string name="trigger_nfc_mode_timed_desc">Zbliż tag, aby włączyć na wybrany czas, lub ponownie, aby zakończyć wcześniej.</string>
-    <string name="trigger_nfc_mode_auto_lock">Autoblokada</string>
-    <string name="trigger_nfc_mode_auto_lock_desc">Włącza się automatycznie o zaplanowanej porze; zbliż zarejestrowany tag, aby wyłączyć do kolejnej blokady.</string>
-    <string name="trigger_nfc_auto_lock_time">Godzina autoblokady</string>
-    <string name="trigger_nfc_section_safety_unlock">AWARYJNE ODBLOKOWANIE</string>
-    <string name="trigger_nfc_safety_tag_only">Tylko tag</string>
-    <string name="trigger_nfc_safety_timed_supporting_format">Odblokuje się automatycznie po %1$s, jeśli nie masz dostępu do zarejestrowanego tagu.</string>
-    <string name="trigger_nfc_safety_tag_only_warning">Pozostaje aktywna do zbliżenia zarejestrowanego tagu. W podróży bez tagu Ustawienia odblokujesz tylko przez Break-Glass lub drugie urządzenie.</string>
+    <string name="trigger_nfc_mode_toggle">Przełącz</string>
+    <string name="trigger_nfc_mode_timed">Czasowy</string>
+    <string name="trigger_nfc_mode_toggle_desc">Zeskanuj lub zbliż zarejestrowany tag, aby włączyć; zeskanuj ponownie, aby wyłączyć.</string>
+    <string name="trigger_nfc_mode_timed_desc">Zeskanuj lub zbliż zarejestrowany tag na wybrany czas albo wcześniej, aby wyłączyć.</string>
+    <string name="trigger_nfc_mode_auto_lock">Czas → Tag</string>
+    <string name="trigger_nfc_mode_auto_lock_desc">Wybierz poniżej co najmniej jeden dzień, aby włączać według harmonogramu i wyłączać tagiem.</string>
+    <string name="trigger_nfc_auto_lock_time">Włącza się automatycznie o</string>
+    <string name="trigger_nfc_section_safety_unlock">AWARYJNE WYŁĄCZENIE (BEZ TAGU)</string>
+    <string name="trigger_nfc_safety_tag_only">Nigdy (tylko tag)</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">Jeśli nie zeskanujesz tagu, wyłączy się automatycznie po %1$s (%2$s).</string>
+    <string name="trigger_nfc_safety_tag_only_warning">Pozostaje WŁĄCZONY do zeskanowania zarejestrowanego tagu. Z dala od tagu Ustawienia odblokuje tylko Tryb awaryjny lub konsola offline.</string>
     <string name="trigger_nfc_lock_settings_title">Blokuj Ustawienia gdy aktywne</string>
-    <string name="trigger_nfc_lock_settings_supporting">Uniemożliwia edycję lub wyłączenie profili w Ustawieniach do czasu zbliżenia zarejestrowanego tagu</string>
-    <string name="trigger_summary_nfc_auto_lock_safety_format">Autoblokada %1$s (%2$s limit)</string>
-    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Autoblokada %1$s (tylko tag)</string>
+    <string name="trigger_nfc_lock_settings_supporting">Blokuje edycję profili, gdy aktywne, dopóki nie zeskanujesz zarejestrowanego tagu</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">Wł. o %1$s → Tag wył. (%2$s auto-wył.)</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Wł. o %1$s → Tag wył. (tylko tag)</string>
     <string name="trigger_nfc_section_duration">CZAS SESJI</string>
     <string name="trigger_nfc_section_max_uses">MAKSYMALNA LICZBA UŻYĆ DZIENNIE</string>
     <string name="trigger_nfc_max_uses_unlimited">Bez limitu</string>
@@ -531,10 +531,10 @@
     <string name="trigger_nfc_error_read_only_format">Tag tylko do odczytu (%1$s) — zablokowany przed zapisem.</string>
     <string name="trigger_nfc_error_insufficient_capacity_format">Za mała pojemność (%1$d B) — wymagane co najmniej %2$d B.</string>
     <string name="trigger_nfc_error_write_interrupted_format">Zapis przerwany (%1$s) — przytrzymaj tag nieruchomo przy telefonie.</string>
-    <string name="trigger_nfc_scan_headline">Przytrzymaj tag NFC przy telefonie</string>
-    <string name="trigger_nfc_scan_supporting_empty">Zeskanuj co najmniej jeden zapisywalny tag NFC, aby przypisać go do wyzwalacza.</string>
-    <string name="trigger_nfc_scan_supporting_additional">Zeskanuj kolejne tagi NFC dla tego samego wyzwalacza.</string>
-    <string name="trigger_nfc_tag_field_label_format">Tag %1$s</string>
+    <string name="trigger_nfc_scan_headline">Zbliż tag NFC</string>
+    <string name="trigger_nfc_scan_supporting_empty">Przyłóż zapisywalny tag NFC do tyłu telefonu</string>
+    <string name="trigger_nfc_scan_supporting_additional">Przyłóż kolejny zapisywalny tag NFC, aby go dodać</string>
+    <string name="trigger_nfc_tag_field_label_format">NFC %1$s</string>
     <string name="trigger_nfc_tag_field_placeholder">Opcjonalna etykieta (np. Biurko)</string>
     <string name="cd_remove_nfc_tag_format">Usuń tag NFC %1$s</string>
     <string name="trigger_summary_none_assigned">Brak wyzwalaczy</string>
@@ -718,7 +718,7 @@
     <string name="setting_scan_button_auto">Auto</string>
     <string name="setting_scan_button_always">Zawsze</string>
     <string name="setting_scan_button_hidden">Ukryty</string>
-    <string name="trigger_barcode_scan_action">Skanuj QR lub kod kreskowy</string>
+    <string name="trigger_barcode_scan_action">Skanuj QR lub kod</string>
     <string name="trigger_barcode_tag_field_label_format">%1$s (%2$s)</string>
     <string name="trigger_barcode_tag_field_placeholder">np. Płatki na lodówce, Pasta do zębów, ISBN książki</string>
     <string name="cd_remove_barcode_tag_format">Usuń kod %1$s</string>
@@ -756,4 +756,8 @@
     <string name="barcode_error_invalid_length">Kod musi mieć od 4 do 512 drukowalnych znaków.</string>
     <string name="barcode_error_break_glass_collision">Ten kod jest już zarejestrowany dla Break-Glass.</string>
     <string name="barcode_error_profile_collision">Ten kod jest już przypisany do wyzwalacza profilu.</string>
+    <string name="trigger_tag_section_add_tag">DODAJ TAG</string>
+    <string name="trigger_barcode_scan_supporting">Dotknij, aby otworzyć aparat dla kodu QR lub produktu</string>
+    <string name="trigger_nfc_mode_auto_lock_live_timed_format">Włącza się automatycznie o %1$s (%2$s). Zeskanuj zarejestrowany tag, aby wyłączyć, lub zakończy się po %3$s (%4$s).</string>
+    <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Włącza się automatycznie o %1$s (%2$s). Pozostaje włączony do zeskanowania zarejestrowanego tagu.</string>
 </resources>

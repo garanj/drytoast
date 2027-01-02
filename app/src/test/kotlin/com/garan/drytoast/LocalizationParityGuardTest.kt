@@ -59,7 +59,7 @@ class LocalizationParityGuardTest {
         "badge_action" to 10,
         "profile_edit_action_schedule" to 12,
         "profile_edit_action_location" to 12,
-        "profile_edit_action_nfc" to 6,
+        "profile_edit_action_nfc" to 10,
         "profile_edit_action_triggers" to 14,
     )
 

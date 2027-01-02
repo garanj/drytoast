@@ -806,6 +806,99 @@ class BarcodeScannerRescueAndUiTest {
         composeRule.onNodeWithTag(BarcodeScannerTestTags.RETICLE).assertIsDisplayed()
     }
 
+    @Test
+    fun homeFooter_keepsDialerCenteredInPortraitWhenScanIconIsVisibleAndSettingsAndHelpAreHidden() {
+        composeRule.setContent {
+            DryToastTheme {
+                Box(modifier = Modifier.size(width = 411.dp, height = 891.dp)) {
+                    DryToastHomeCanvas(
+                        timeText = "23:25",
+                        dateText = "Friday 1 January",
+                        statusText = "",
+                        showSettingsIcon = false,
+                        showDialerIcon = true,
+                        showScanIcon = true,
+                        showHelpIcon = false,
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val rootCenter = with(composeRule.density) { (411.dp / 2f).toPx() }
+        val dialerBounds = composeRule.onNodeWithTag(HOME_DIALER_BUTTON_TEST_TAG)
+            .fetchSemanticsNode().touchBoundsInRoot
+        val scanBounds = composeRule.onNodeWithTag(HOME_SCAN_BUTTON_TEST_TAG)
+            .fetchSemanticsNode().touchBoundsInRoot
+
+        assertThat(kotlin.math.abs(dialerBounds.center.x - rootCenter)).isAtMost(2f)
+        assertThat(dialerBounds.right).isAtMost(scanBounds.left)
+    }
+
+    @Test
+    fun tagTriggerEditor_rendersEditTagTitle_singleRowDays_liveComputedEndClock_andEqualHeightSideBySidePeerCards() {
+        val cereal = BarcodeTagHasher.createRegisteredBarcode(
+            rawPayload = "5000168001801",
+            symbology = BarcodeSymbology.EAN_13,
+            label = "Cereal",
+            id = "bc-cereal",
+            iterations = 1_000,
+        )
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.garan.drytoast.ui.settings.LocalBarcodeTriggerEditorBridge provides
+                    com.garan.drytoast.ui.settings.BarcodeTriggerEditorBridge(
+                        allowNfcHardware = true,
+                        allowCameraHardware = true,
+                    ),
+            ) {
+                DryToastTheme {
+                    Box(modifier = Modifier.size(width = 411.dp, height = 891.dp)) {
+                        com.garan.drytoast.ui.settings.TriggerEditorSheet(
+                            initialName = "Tap In At Office",
+                            initialTrigger = ProfileTrigger.Nfc(
+                                NfcTrigger(
+                                    barcodeTags = listOf(cereal),
+                                    mode = NfcTriggerMode.AUTO_LOCK,
+                                    autoLockTime = TimeOfDay(22, 0),
+                                    autoLockSafetyMinutes = 720,
+                                ),
+                            ),
+                            isNewTrigger = false,
+                            onSaveTrigger = { _, _ -> },
+                            onDismiss = {},
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        // 1. Unified "Edit Tag Trigger" heading + live Schedule -> Tag plain-English summary with computed 10:00 clock
+        composeRule.onNodeWithText("Edit Tag Trigger").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Turns ON automatically at 22:00 (Every day). Scan or tap a registered tag to turn it OFF, or auto-ends after 12h (10:00).",
+        ).assertIsDisplayed()
+
+        // 2. Active Days Monday..Sunday sit on ONE single row (no wrapped Sunday!)
+        val monBounds = composeRule.onNodeWithTag(ProfilesTestTags.triggerEditorNfcAutoLockDay(DayOfWeek.MONDAY))
+            .fetchSemanticsNode().boundsInRoot
+        val sunBounds = composeRule.onNodeWithTag(ProfilesTestTags.triggerEditorNfcAutoLockDay(DayOfWeek.SUNDAY))
+            .fetchSemanticsNode().boundsInRoot
+        assertThat(kotlin.math.abs(monBounds.top - sunBounds.top)).isAtMost(1f)
+
+        // 3. NFC and QR/Barcode "ADD A TAG" cards sit side-by-side on the exact same horizontal level & height
+        composeRule.onNodeWithTag(ProfilesTestTags.TRIGGER_EDITOR_NFC_REGISTRATION_STATUS).performScrollTo()
+        composeRule.waitForIdle()
+        val nfcCardBounds = composeRule.onNodeWithTag(ProfilesTestTags.TRIGGER_EDITOR_NFC_REGISTRATION_STATUS)
+            .fetchSemanticsNode().boundsInRoot
+        val barcodeCardBounds = composeRule.onNodeWithTag(ProfilesTestTags.TRIGGER_EDITOR_SCAN_BARCODE_BUTTON)
+            .fetchSemanticsNode().boundsInRoot
+        assertThat(kotlin.math.abs(nfcCardBounds.top - barcodeCardBounds.top)).isAtMost(1f)
+        assertThat(kotlin.math.abs(nfcCardBounds.height - barcodeCardBounds.height)).isAtMost(1f)
+        assertThat(nfcCardBounds.right).isAtMost(barcodeCardBounds.left)
+    }
+
     private fun buildViewModels(
         fakeRepo: FakeSettingsRepository,
         testDispatcher: kotlinx.coroutines.CoroutineDispatcher,

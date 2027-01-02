@@ -389,7 +389,7 @@
     <string name="profile_app_summary_with_default_format">%1$s · %2$s</string>
     <string name="profile_edit_action_schedule">Schedule</string>
     <string name="profile_edit_action_location">Location</string>
-    <string name="profile_edit_action_nfc">NFC</string>
+    <string name="profile_edit_action_nfc">Tag</string>
     <string name="profile_edit_action_triggers">Triggers</string>
 
     <!-- Local JSON configuration export & import -->
@@ -440,10 +440,10 @@
     <string name="cd_delete_trigger">Delete Trigger</string>
     <string name="cd_schedule_profile">Schedule profile</string>
     <string name="cd_geo_profile">Geo profile</string>
-    <string name="cd_nfc_profile">NFC profile</string>
+    <string name="cd_nfc_profile">Tag profile</string>
     <string name="cd_schedule_trigger">Schedule trigger</string>
     <string name="cd_geo_trigger">Geo trigger</string>
-    <string name="cd_nfc_trigger">NFC trigger</string>
+    <string name="cd_nfc_trigger">Tag trigger</string>
     <string name="cd_move_profile_up">Move profile up</string>
     <string name="cd_move_profile_down">Move profile down</string>
     <string name="cd_move_quick_action_up">Move quick action up</string>
@@ -477,7 +477,7 @@
     <string name="trigger_editor_new_title">New Trigger</string>
     <string name="trigger_editor_edit_title">Edit Trigger</string>
     <string name="trigger_editor_edit_geo_title">Edit Location Trigger</string>
-    <string name="trigger_editor_edit_nfc_title">Edit NFC Trigger</string>
+    <string name="trigger_editor_edit_nfc_title">Edit Tag Trigger</string>
     <string name="trigger_editor_name_label">Trigger name</string>
     <string name="trigger_editor_placeholder_geo">e.g. Office, Home</string>
     <string name="trigger_editor_placeholder_nfc">e.g. Bedside Tag, Desk Tag</string>
@@ -487,7 +487,7 @@
     <string name="trigger_type_nfc">Tag</string>
     <string name="trigger_default_name_schedule">Schedule Trigger</string>
     <string name="trigger_default_name_geo">Geo Trigger</string>
-    <string name="trigger_default_name_nfc">NFC Trigger</string>
+    <string name="trigger_default_name_nfc">Tag Trigger</string>
     <string name="trigger_schedule_day_start_time_format">%1$s start time</string>
     <string name="trigger_schedule_day_end_time_format">%1$s end time</string>
     <string name="trigger_schedule_section_active_days">ACTIVE DAYS</string>
@@ -513,21 +513,21 @@
     <string name="trigger_geo_coordinates_valid_distance_format">Valid coordinates · %1$s from current location</string>
     <string name="trigger_geo_coordinates_valid_format">Valid coordinates (%1$s)</string>
     <string name="trigger_nfc_section_mode">ACTIVATION MODE</string>
-    <string name="trigger_nfc_mode_toggle">Toggle on tap</string>
-    <string name="trigger_nfc_mode_timed">Timed session</string>
-    <string name="trigger_nfc_mode_toggle_desc">Tap a registered tag to latch this trigger ON; tap again to turn OFF.</string>
-    <string name="trigger_nfc_mode_timed_desc">Tap a registered tag to activate for the selected duration, or tap again early to turn OFF.</string>
-    <string name="trigger_nfc_mode_auto_lock">Auto-lock</string>
-    <string name="trigger_nfc_mode_auto_lock_desc">Automatically latches ON at the scheduled time; tap a registered tag to turn OFF until the next scheduled lock.</string>
-    <string name="trigger_nfc_auto_lock_time">Auto-lock time</string>
-    <string name="trigger_nfc_section_safety_unlock">SAFETY AUTO-UNLOCK</string>
-    <string name="trigger_nfc_safety_tag_only">Tag only</string>
-    <string name="trigger_nfc_safety_timed_supporting_format">Automatically unlocks after %1$s if you cannot reach a registered tag.</string>
-    <string name="trigger_nfc_safety_tag_only_warning">Stays locked until a registered tag is tapped. If left behind while traveling, only Break-Glass or a second device can unlock Settings.</string>
+    <string name="trigger_nfc_mode_toggle">Toggle</string>
+    <string name="trigger_nfc_mode_timed">Timed</string>
+    <string name="trigger_nfc_mode_toggle_desc">Scan or tap a registered tag to turn this trigger ON; scan again to turn it OFF.</string>
+    <string name="trigger_nfc_mode_timed_desc">Scan or tap a registered tag to turn ON for the selected duration, or scan again early to turn OFF.</string>
+    <string name="trigger_nfc_mode_auto_lock">Schedule → Tag</string>
+    <string name="trigger_nfc_mode_auto_lock_desc">Select at least one active day below to turn ON automatically on schedule and turn OFF by scanning a tag.</string>
+    <string name="trigger_nfc_auto_lock_time">Turns on automatically at</string>
+    <string name="trigger_nfc_section_safety_unlock">FALLBACK AUTO-OFF (IF AWAY FROM TAG)</string>
+    <string name="trigger_nfc_safety_tag_only">Never (tag only)</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">If you don’t scan a tag, turns off automatically after %1$s (%2$s).</string>
+    <string name="trigger_nfc_safety_tag_only_warning">Stays ON until you scan or tap a registered tag. If away from your tag, only Break-Glass or the offline rescue console can unlock Settings.</string>
     <string name="trigger_nfc_lock_settings_title">Lock Settings while active</string>
-    <string name="trigger_nfc_lock_settings_supporting">Prevents editing or disabling profiles in Settings until a registered tag is tapped</string>
-    <string name="trigger_summary_nfc_auto_lock_safety_format">Auto-lock %1$s (%2$s safety)</string>
-    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Auto-lock %1$s (tag only)</string>
+    <string name="trigger_nfc_lock_settings_supporting">Blocks editing profiles or triggers while active until you scan or tap a registered tag</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">On at %1$s → Tag off (%2$s auto-off)</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">On at %1$s → Tag off (tag only)</string>
     <string name="trigger_nfc_section_duration">SESSION DURATION</string>
     <string name="trigger_nfc_section_max_uses">MAXIMUM USES PER DAY</string>
     <string name="trigger_nfc_max_uses_unlimited">Unlimited</string>
@@ -542,10 +542,10 @@
     <string name="trigger_nfc_error_read_only_format">Read-only tag (%1$s) — this tag is write-locked and cannot be configured for Dry Toast.</string>
     <string name="trigger_nfc_error_insufficient_capacity_format">Tag capacity too small (%1$d bytes) — Dry Toast requires at least %2$d bytes.</string>
     <string name="trigger_nfc_error_write_interrupted_format">Write interrupted (%1$s) — hold the tag steady against your phone for a moment to finish formatting.</string>
-    <string name="trigger_nfc_scan_headline">Hold an NFC tag against your phone</string>
-    <string name="trigger_nfc_scan_supporting_empty">Scan at least one writable NFC tag to format and bind it to this trigger.</string>
-    <string name="trigger_nfc_scan_supporting_additional">Scan additional writable NFC tags to format and bind them to this same trigger.</string>
-    <string name="trigger_nfc_tag_field_label_format">Tag %1$s</string>
+    <string name="trigger_nfc_scan_headline">Hold NFC tag</string>
+    <string name="trigger_nfc_scan_supporting_empty">Touch a writable tag to the back of your phone</string>
+    <string name="trigger_nfc_scan_supporting_additional">Touch another writable tag to add it</string>
+    <string name="trigger_nfc_tag_field_label_format">NFC %1$s</string>
     <string name="trigger_nfc_tag_field_placeholder">Optional label (e.g. Bedside)</string>
     <string name="cd_remove_nfc_tag_format">Remove NFC tag %1$s</string>
     <string name="trigger_summary_none_assigned">No triggers assigned</string>
@@ -732,7 +732,7 @@
     <string name="setting_scan_button_auto">Auto</string>
     <string name="setting_scan_button_always">Always</string>
     <string name="setting_scan_button_hidden">Hidden</string>
-    <string name="trigger_barcode_scan_action">Scan QR or Barcode</string>
+    <string name="trigger_barcode_scan_action">Scan QR or barcode</string>
     <string name="trigger_barcode_tag_field_label_format">%1$s (%2$s)</string>
     <string name="trigger_barcode_tag_field_placeholder">e.g. Fridge Cereal, Bathroom Toothpaste, Book ISBN</string>
     <string name="cd_remove_barcode_tag_format">Remove barcode tag %1$s</string>
@@ -770,4 +770,8 @@
     <string name="barcode_error_invalid_length">Code must be between 4 and 512 printable characters.</string>
     <string name="barcode_error_break_glass_collision">This code is already registered for Break-Glass. Use a separate code.</string>
     <string name="barcode_error_profile_collision">This code is already registered on a profile trigger.</string>
+    <string name="trigger_tag_section_add_tag">ADD A TAG</string>
+    <string name="trigger_barcode_scan_supporting">Tap to open camera for any QR or product code</string>
+    <string name="trigger_nfc_mode_auto_lock_live_timed_format">Turns ON automatically at %1$s (%2$s). Scan or tap a registered tag to turn it OFF, or auto-ends after %3$s (%4$s).</string>
+    <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Turns ON automatically at %1$s (%2$s). Stays ON until you scan or tap a registered tag.</string>
 </resources>
