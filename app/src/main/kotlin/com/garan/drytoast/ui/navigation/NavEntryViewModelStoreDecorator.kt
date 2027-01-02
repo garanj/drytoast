@@ -31,6 +31,7 @@ internal fun createSettingsViewModelFactory(container: DryToastAppContainer): Vi
             dialerPackageResolver = container.dialerPackageResolver,
             appAccessController = container.appAccessController,
             appRestrictionSchemaSource = container.appRestrictionSchemaSource,
+            nowEpochMillisProvider = container.activeNowEpochMillisProvider,
             onConfigurationImported = {
                 container.reconcileDpcFromSettings()
                 ScheduleTransitionNotifier.notifyTransition()

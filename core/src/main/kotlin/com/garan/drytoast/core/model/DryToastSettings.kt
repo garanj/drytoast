@@ -35,6 +35,7 @@ data class DryToastSettings(
     val dpcRestrictedPackages: Set<String> = emptySet(),
     val breakGlassUntilEpochMillis: Long? = null,
     val ratingPromptState: RatingPromptState = RatingPromptState(),
+    val isSettingsSessionGraceActive: Boolean = false,
 ) {
     /**
      * Returns `true` when an NFC Break-Glass override session is currently active at [nowEpochMillis].
@@ -84,10 +85,11 @@ data class DryToastSettings(
 
     /**
      * Unified Settings Lock check combining permanent [isSettingsLocked] and derived
-     * [hasActiveLatchSettingsLock].
+     * [hasActiveLatchSettingsLock] (deferred while [isSettingsSessionGraceActive] holds during an
+     * already-open unlocked Settings visit until the user exits Settings or locks the screen).
      */
     fun isEffectivelySettingsLocked(nowEpochMillis: Long = 0L): Boolean =
-        isSettingsLocked || hasActiveLatchSettingsLock(nowEpochMillis)
+        isSettingsLocked || (!isSettingsSessionGraceActive && hasActiveLatchSettingsLock(nowEpochMillis))
 
     /**
      * Extracts the active live configuration as a [StagedSettingsSnapshot].

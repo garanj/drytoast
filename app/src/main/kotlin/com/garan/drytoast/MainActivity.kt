@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity() {
     private val debugOnboardingInitialPage = mutableIntStateOf(0)
     private var initialIntentHandled: Boolean = false
     private var promotedToHomeTask: Boolean = false
+    private var pendingSystemSettingsReturn: Boolean = false
     private var rootHomeBackCallback: OnBackPressedCallback? = null
 
     private fun syncRootHomeBackCallback() {
@@ -194,6 +195,7 @@ class MainActivity : ComponentActivity() {
         }
         ImeUtils.dismissIme(this)
         if (!dispatchIncomingDeepLink(intent)) {
+            appContainer.settingsRepository.setSettingsSessionGraceActive(false)
             // Pressing Home while already on Dry Toast collapses transient search/friction/settings state and hides IME
             homeIntentResetCounter.intValue++
         }
@@ -234,6 +236,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        pendingSystemSettingsReturn = false
         appContainer.nfcReaderSource.onActivityResumed(this)
         appContainer.appAccessController.isDeviceOwner()
         activeSettingsViewModelOrNull?.refreshHardenedModeStatus()
@@ -258,6 +261,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (!isChangingConfigurations && !pendingSystemSettingsReturn) {
+            appContainer.settingsRepository.setSettingsSessionGraceActive(false)
+        }
         if (!isChangingConfigurations &&
             appContainer.launcherRoleController.isDefaultLauncher() &&
             isLaunchedAsStandardAppTask()
@@ -286,48 +292,35 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun notifyAndReconcileForTesting() {
+        ScheduleTransitionNotifier.notifyTransition()
+        if (::searchViewModel.isInitialized) {
+            kotlinx.coroutines.runBlocking { searchViewModel.reconcileForTesting() }
+        }
+    }
+
     @androidx.annotation.VisibleForTesting
     fun setClockAndTriggerAlarmForTesting(dayOfWeek: DayOfWeek, timeOfDay: TimeOfDay) {
         appContainer.clockOverrideForTesting = ClockSource { LocalDayTime(dayOfWeek, timeOfDay) }
-        ScheduleTransitionNotifier.notifyTransition()
-        if (::searchViewModel.isInitialized) {
-            kotlinx.coroutines.runBlocking {
-                searchViewModel.reconcileForTesting()
-            }
-        }
+        notifyAndReconcileForTesting()
     }
 
     @androidx.annotation.VisibleForTesting
     fun setExactAlarmPermissionForTesting(granted: Boolean?) {
         appContainer.exactAlarmOverrideForTesting = granted
-        ScheduleTransitionNotifier.notifyTransition()
-        if (::searchViewModel.isInitialized) {
-            kotlinx.coroutines.runBlocking {
-                searchViewModel.reconcileForTesting()
-            }
-        }
+        notifyAndReconcileForTesting()
     }
 
     @androidx.annotation.VisibleForTesting
     fun setNfcCapabilityForTesting(enabled: Boolean?) {
         appContainer.nfcCapabilityOverrideForTesting = enabled
-        ScheduleTransitionNotifier.notifyTransition()
-        if (::searchViewModel.isInitialized) {
-            kotlinx.coroutines.runBlocking {
-                searchViewModel.reconcileForTesting()
-            }
-        }
+        notifyAndReconcileForTesting()
     }
 
     @androidx.annotation.VisibleForTesting
     fun setNowEpochMillisForTesting(millis: Long?) {
         appContainer.nowEpochMillisOverrideForTesting = millis
-        ScheduleTransitionNotifier.notifyTransition()
-        if (::searchViewModel.isInitialized) {
-            kotlinx.coroutines.runBlocking {
-                searchViewModel.reconcileForTesting()
-            }
-        }
+        notifyAndReconcileForTesting()
     }
 
     @androidx.annotation.VisibleForTesting
@@ -380,22 +373,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun launchExternalPreservingGrace(intent: Intent): Boolean {
+        pendingSystemSettingsReturn = true
+        return runCatching { startActivity(intent) }.isSuccess.also { if (!it) pendingSystemSettingsReturn = false }
+    }
+
     private fun resolveBackgroundLocationCapability() {
         if (!locationSource.hasLocationHardware()) return
         if (!locationSource.hasLocationPermission()) {
             requestLocationOrRefresh()
         } else if (!locationSource.isLocationServicesEnabled()) {
-            val intent = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            runCatching { startActivity(intent) }
+            launchExternalPreservingGrace(
+                Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
         }
     }
 
-    private fun openNfcSettings(): Boolean {
-        val nfcIntent = Intent(Settings.ACTION_NFC_SETTINGS).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        return runCatching { startActivity(nfcIntent) }.isSuccess
-    }
+    private fun openNfcSettings(): Boolean = launchExternalPreservingGrace(
+        Intent(Settings.ACTION_NFC_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
 
     private fun openExternalMapApp(center: LocationFix?) {
         val uriString = if (center != null) {
@@ -403,10 +399,9 @@ class MainActivity : ComponentActivity() {
         } else {
             "geo:0,0"
         }
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uriString)).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        runCatching { startActivity(intent) }
+        launchExternalPreservingGrace(
+            Intent(Intent.ACTION_VIEW, Uri.parse(uriString)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
     }
 
     private fun showSettingsLockedToast() {
@@ -560,7 +555,10 @@ class MainActivity : ComponentActivity() {
                     MainActivityHostActions(
                         onRequestDefaultLauncher = ::requestDefaultLauncherRole,
                         canScheduleExactAlarms = container.scheduleAlarmScheduler::canScheduleExactAlarms,
-                        onRequestExactAlarmPermission = container.scheduleAlarmScheduler::requestExactAlarmPermission,
+                        onRequestExactAlarmPermission = {
+                            pendingSystemSettingsReturn = true
+                            container.scheduleAlarmScheduler.requestExactAlarmPermission()
+                        },
                         onResolveBackgroundLocationCapability = ::resolveBackgroundLocationCapability,
                         onOpenNfcSettings = ::openNfcSettings,
                         onRequestLocation = ::requestLocationOrRefresh,

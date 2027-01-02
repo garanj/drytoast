@@ -31,11 +31,12 @@ import com.garan.drytoast.core.settings.SettingsStateReducer
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
@@ -83,6 +84,14 @@ class AndroidSettingsRepository(
     )
 
     private val mapper = DataStoreSettingsMapper()
+    private val settingsSessionGraceFlow = MutableStateFlow(false)
+
+    override val isSettingsSessionGraceActive: Boolean
+        get() = settingsSessionGraceFlow.value
+
+    override fun setSettingsSessionGraceActive(active: Boolean) {
+        settingsSessionGraceFlow.value = active
+    }
 
     private fun writeStartupThemeMode(themeMode: ThemeMode) {
         startupThemePrefs?.edit()?.putString(STARTUP_THEME_MODE_KEY, themeMode.name)?.apply()
@@ -92,22 +101,28 @@ class AndroidSettingsRepository(
         startupThemePrefs?.edit()?.putBoolean(STARTUP_ONBOARDING_COMPLETED_KEY, completed)?.apply()
     }
 
-    override fun observeSettings(): Flow<DryToastSettings> = dataStore.data
-        .catch { exception ->
+    override fun observeSettings(): Flow<DryToastSettings> = combine(
+        dataStore.data.catch { exception ->
             if (exception is IOException) {
                 emit(emptyPreferences())
             } else {
                 throw exception
             }
+        },
+        settingsSessionGraceFlow,
+    ) { prefs, graceActive ->
+        val resolved = SettingsStateReducer.resolveForRead(
+            state = mapper.readPersistedState(prefs),
+            currentBootCount = bootCountProvider(),
+            now = clockSource.now(),
+            nowEpochMillis = nowEpochMillisProvider(),
+        )
+        if (graceActive && !resolved.isSettingsLocked) {
+            resolved.copy(isSettingsSessionGraceActive = true)
+        } else {
+            resolved
         }
-        .map { prefs ->
-            SettingsStateReducer.resolveForRead(
-                state = mapper.readPersistedState(prefs),
-                currentBootCount = bootCountProvider(),
-                now = clockSource.now(),
-                nowEpochMillis = nowEpochMillisProvider(),
-            )
-        }
+    }
         .distinctUntilChanged()
         .flowOn(ioDispatcher)
 
@@ -344,6 +359,9 @@ class AndroidSettingsRepository(
     }
 
     override suspend fun setSettingsLocked(locked: Boolean) {
+        if (locked) {
+            settingsSessionGraceFlow.value = false
+        }
         withContext(ioDispatcher) {
             editState { previous ->
                 SettingsStateReducer.setSettingsLocked(
@@ -441,7 +459,12 @@ class AndroidSettingsRepository(
         crossinline reduce: (PersistedSettingsState) -> PersistedSettingsState,
     ) {
         dataStore.edit { prefs: MutablePreferences ->
-            val previous = mapper.readPersistedState(prefs)
+            val rawPrevious = mapper.readPersistedState(prefs)
+            val previous = if (settingsSessionGraceFlow.value && !rawPrevious.settings.isSettingsLocked) {
+                rawPrevious.copy(settings = rawPrevious.settings.copy(isSettingsSessionGraceActive = true))
+            } else {
+                rawPrevious
+            }
             val next = reduce(previous)
             val nowMillis = nowEpochMillisProvider()
             mapper.writePersistedStateDiff(
