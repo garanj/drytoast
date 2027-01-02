@@ -5,13 +5,16 @@ import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.SurfaceRequest
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -23,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Observer
@@ -31,6 +35,7 @@ import com.garan.drytoast.core.model.ScannedTag
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -80,11 +85,11 @@ internal fun mapCameraStateErrorToUnavailableReason(errorCode: Int?): ScannerCam
     }
 
 /**
- * Low-footprint `640×480` CameraX preview + [ZxingLumaAnalyzer] binding that selects
- * `DEFAULT_BACK_CAMERA` falling back to `DEFAULT_FRONT_CAMERA`, marshals decoded callbacks onto the
- * Main thread, observes camera privacy/in-use error states, and clears the analyzer before unbinding
- * and shutting down the analysis executor on exit to prevent `RejectedExecutionException` races and
- * keep resting Home PSS `< 30 MB`.
+ * `1280×720` CameraX preview + [ZxingLumaAnalyzer] binding with center-reticle autofocus and
+ * tap-to-focus that selects `DEFAULT_BACK_CAMERA` falling back to `DEFAULT_FRONT_CAMERA`, marshals
+ * decoded callbacks onto the Main thread, observes camera privacy/in-use error states, and clears
+ * the analyzer before unbinding and shutting down the analysis executor on exit to prevent
+ * `RejectedExecutionException` races and keep resting Home PSS `< 30 MB`.
  */
 @Composable
 internal fun BarcodeScannerCameraPreview(
@@ -152,7 +157,7 @@ internal fun BarcodeScannerCameraPreview(
             .setResolutionStrategy(
                 ResolutionStrategy(
                     Size(ZxingLumaAnalyzer.DEFAULT_WIDTH, ZxingLumaAnalyzer.DEFAULT_HEIGHT),
-                    ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER,
+                    ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
                 ),
             )
             .build()
@@ -205,6 +210,13 @@ internal fun BarcodeScannerCameraPreview(
             val camera = provider.bindToLifecycle(lifecycleOwner, selector, preview, imageAnalysis)
             boundCamera = camera
             currentOnTorchAvailable(camera.cameraInfo.hasFlashUnit())
+            // Trigger initial center-reticle autofocus & exposure metering so close-up QR codes lock fast.
+            val centerPoint = SurfaceOrientedMeteringPointFactory(1f, 1f).createPoint(0.5f, 0.5f)
+            val focusAction = FocusMeteringAction.Builder(
+                centerPoint,
+                FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE,
+            ).setAutoCancelDuration(3L, TimeUnit.SECONDS).build()
+            runCatching { camera.cameraControl.startFocusAndMetering(focusAction) }
         }
         if (bindResult.isFailure) {
             currentOnCameraUnavailable(ScannerCameraUnavailableReason.IN_USE_OR_UNAVAILABLE)
@@ -246,7 +258,24 @@ internal fun BarcodeScannerCameraPreview(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(boundCamera) {
+                detectTapGestures { offset ->
+                    val camera = boundCamera ?: return@detectTapGestures
+                    val width = size.width.toFloat().coerceAtLeast(1f)
+                    val height = size.height.toFloat().coerceAtLeast(1f)
+                    val point = SurfaceOrientedMeteringPointFactory(width, height)
+                        .createPoint(offset.x, offset.y)
+                    val action = FocusMeteringAction.Builder(
+                        point,
+                        FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE,
+                    ).setAutoCancelDuration(3L, TimeUnit.SECONDS).build()
+                    runCatching { camera.cameraControl.startFocusAndMetering(action) }
+                }
+            },
+    ) {
         val activeRequest = surfaceRequest
         if (activeRequest != null) {
             CameraXViewfinder(
