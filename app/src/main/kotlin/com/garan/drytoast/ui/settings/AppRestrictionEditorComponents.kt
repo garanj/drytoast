@@ -454,6 +454,7 @@ internal fun RestrictionEditorSheet(
             } else {
                 listOf(RestrictionEditMode.INHERIT_OR_UNSET, RestrictionEditMode.SET)
             }
+            val segmentedColors = triggerEditorSegmentedButtonColors()
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 modes.forEachIndexed { index, mode ->
                     val label = when (mode) {
@@ -495,6 +496,8 @@ internal fun RestrictionEditorSheet(
                             }
                         },
                         shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
+                        colors = segmentedColors,
+                        icon = {},
                         modifier = Modifier.testTag(
                             RestrictionsTestTags.restrictionModeOption(definition.key, mode.name),
                         ),

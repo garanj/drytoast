@@ -426,13 +426,15 @@ fun ConfigureAppsScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = when (selectedFilter) {
-                                    AppListFilter.BLOCKED -> "NO BLOCKED APPS"
-                                    AppListFilter.GUARDED -> "NO GUARDED APPS"
-                                    AppListFilter.ALLOW -> "NO ALLOWED APPS"
-                                    AppListFilter.DEFAULT -> "NO DEFAULT APPS"
-                                    AppListFilter.ALL -> "NO APPS INSTALLED"
-                                },
+                                text = stringResource(
+                                    when (selectedFilter) {
+                                        AppListFilter.BLOCKED -> R.string.configure_apps_empty_blocked
+                                        AppListFilter.GUARDED -> R.string.configure_apps_empty_guarded
+                                        AppListFilter.ALLOW -> R.string.configure_apps_empty_allow
+                                        AppListFilter.DEFAULT -> R.string.configure_apps_empty_default
+                                        AppListFilter.ALL -> R.string.configure_apps_empty_installed
+                                    },
+                                ),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -527,14 +529,19 @@ private fun FilterCounterHeaderBar(
     defaultCount: Int? = null,
     modifier: Modifier = Modifier,
 ) {
+    val allLabel = stringResource(R.string.configure_apps_filter_all_format, allCount)
+    val defaultLabel = defaultCount?.let { stringResource(R.string.configure_apps_filter_default_format, it) }
+    val blockedLabel = stringResource(R.string.configure_apps_filter_blocked_format, blockedCount)
+    val guardedLabel = stringResource(R.string.configure_apps_filter_guarded_format, guardedCount)
+    val allowLabel = stringResource(R.string.configure_apps_filter_allow_format, allowCount)
     val chips = buildList {
-        add(AppListFilter.ALL to "ALL ($allCount)")
-        if (defaultCount != null) {
-            add(AppListFilter.DEFAULT to "DEFAULT ($defaultCount)")
+        add(AppListFilter.ALL to allLabel)
+        if (defaultLabel != null) {
+            add(AppListFilter.DEFAULT to defaultLabel)
         }
-        add(AppListFilter.BLOCKED to "BLOCKED ($blockedCount)")
-        add(AppListFilter.GUARDED to "GUARDED ($guardedCount)")
-        add(AppListFilter.ALLOW to "ALLOW ($allowCount)")
+        add(AppListFilter.BLOCKED to blockedLabel)
+        add(AppListFilter.GUARDED to guardedLabel)
+        add(AppListFilter.ALLOW to allowLabel)
     }
 
     LazyRow(

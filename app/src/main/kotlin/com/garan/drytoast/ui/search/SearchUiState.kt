@@ -59,6 +59,7 @@ data class SearchUiState(
     val isSettingsLoaded: Boolean = false,
     val isSettingsLocked: Boolean = false,
     val hasEnabledBarcodeProfile: Boolean = false,
+    val hasBreakGlassBarcodeTag: Boolean = false,
     val isLatchedByBarcodeTrigger: Boolean = false,
     val keyholeLockSummary: KeyholeLockSummary? = null,
     val showRoleRequiredWarning: Boolean = false,
@@ -76,7 +77,9 @@ data class SearchUiState(
     fun shouldShowHomeScanButton(hasCameraHardware: Boolean): Boolean {
         if (!hasCameraHardware) return false
         return when (generalSettings.barcodeScanButtonVisibility) {
-            BarcodeScanButtonVisibility.AUTO -> hasEnabledBarcodeProfile
+            BarcodeScanButtonVisibility.AUTO ->
+                hasEnabledBarcodeProfile ||
+                    (hasBreakGlassBarcodeTag && (activeProfiles.isNotEmpty() || isBreakGlassActive))
             BarcodeScanButtonVisibility.ALWAYS -> true
             BarcodeScanButtonVisibility.HIDDEN -> false
         }
@@ -239,6 +242,7 @@ internal fun reduceSnapshotToSearchUiState(
 
     val currentQuery = current.query
     val hasEnabledBarcodeProfile = resolveHasEnabledBarcodeProfile(effectiveSettings)
+    val hasBreakGlassBarcodeTag = effectiveSettings.general.normalizedBreakGlassBarcodeTag() != null
     val isLatchedByBarcodeTrigger = resolveIsLatchedByBarcodeTrigger(effectiveSettings, snapshot)
     val keyholeLockSummary = resolveKeyholeLockSummary(effectiveSettings, snapshot, nowMillis)
     val nextState = if (currentQuery.isNotBlank()) {
@@ -259,6 +263,7 @@ internal fun reduceSnapshotToSearchUiState(
             isSettingsLoaded = true,
             isSettingsLocked = effectiveSettings.isEffectivelySettingsLocked(nowMillis),
             hasEnabledBarcodeProfile = hasEnabledBarcodeProfile,
+            hasBreakGlassBarcodeTag = hasBreakGlassBarcodeTag,
             isLatchedByBarcodeTrigger = isLatchedByBarcodeTrigger,
             keyholeLockSummary = keyholeLockSummary,
             activeFriction = nextFriction,
@@ -278,6 +283,7 @@ internal fun reduceSnapshotToSearchUiState(
             isSettingsLoaded = true,
             isSettingsLocked = effectiveSettings.isEffectivelySettingsLocked(nowMillis),
             hasEnabledBarcodeProfile = hasEnabledBarcodeProfile,
+            hasBreakGlassBarcodeTag = hasBreakGlassBarcodeTag,
             isLatchedByBarcodeTrigger = isLatchedByBarcodeTrigger,
             keyholeLockSummary = keyholeLockSummary,
             activeFriction = nextFriction,

@@ -3,6 +3,10 @@ package com.garan.drytoast.ui.settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,11 +24,13 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -60,6 +66,7 @@ internal fun buildDraftScheduleTrigger(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ScheduleEditorFields(
     selectedDays: Set<DayOfWeek>,
@@ -85,46 +92,99 @@ internal fun ScheduleEditorFields(
 
     Spacer(modifier = Modifier.height(8.dp))
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        DayOfWeek.entries.forEach { day ->
-            val label = day.narrowName(currentLocale)
-            val isSelected = day in selectedDays
-            FilterChip(
-                selected = isSelected,
-                onClick = {
-                    hapticEngine.rotaryDetent()
-                    onSelectedDaysChange(
-                        if (isSelected) selectedDays - day else selectedDays + day,
-                    )
-                },
-                label = {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    )
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .testTag(ProfilesTestTags.triggerEditorScheduleDay(day)),
-                shape = RoundedCornerShape(4.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
+    if (LocalDensity.current.fontScale >= 1.25f) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            DayOfWeek.entries.forEach { day ->
+                val isSelected = day in selectedDays
+                FilterChip(
                     selected = isSelected,
-                    borderColor = MaterialTheme.colorScheme.outlineVariant,
-                    selectedBorderColor = MaterialTheme.colorScheme.primary,
-                ),
-            )
+                    onClick = {
+                        hapticEngine.rotaryDetent()
+                        onSelectedDaysChange(
+                            if (isSelected) selectedDays - day else selectedDays + day,
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = day.shortName(currentLocale),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag(ProfilesTestTags.triggerEditorScheduleDay(day)),
+                    shape = RoundedCornerShape(4.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isSelected,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant,
+                        selectedBorderColor = MaterialTheme.colorScheme.primary,
+                    ),
+                )
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            DayOfWeek.entries.forEach { day ->
+                val isSelected = day in selectedDays
+                Surface(
+                    shape = RoundedCornerShape(4.dp),
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag(ProfilesTestTags.triggerEditorScheduleDay(day))
+                        .toggleable(
+                            value = isSelected,
+                            role = Role.Checkbox,
+                            onValueChange = {
+                                hapticEngine.rotaryDetent()
+                                onSelectedDaysChange(
+                                    if (isSelected) selectedDays - day else selectedDays + day,
+                                )
+                            },
+                        ),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = day.narrowName(currentLocale),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -281,135 +341,135 @@ internal fun ScheduleEditorFields(
                 val nextDayShort = day.nextDay().shortName(currentLocale)
                 val dayShort = day.shortName(currentLocale)
 
-                ListItem(
-                    headlineContent = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             text = day.displayName(currentLocale),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(end = 8.dp),
                         )
-                    },
-                    supportingContent = when {
-                        hasZeroDuration -> {
-                            {
-                                Text(
-                                    text = stringResource(R.string.trigger_schedule_zero_duration_error),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.testTag(
-                                        ProfilesTestTags.TRIGGER_EDITOR_SCHEDULE_ZERO_DURATION_ERROR,
-                                    ),
+                        FilterChip(
+                            selected = isDayAllDay,
+                            onClick = {
+                                hapticEngine.rotaryDetent()
+                                onPerDayAllDayDaysChange(
+                                    if (isDayAllDay) perDayAllDayDays - day else perDayAllDayDays + day,
                                 )
-                            }
-                        }
-                        !isDayAllDay && dayWindow.isOvernight -> {
-                            {
-                                val spanText = stringResource(
-                                    R.string.trigger_schedule_per_day_overnight_format,
-                                    dayWindow.startTime.formatted(),
-                                    dayShort,
-                                    dayWindow.endTime.formatted(),
-                                    nextDayShort,
-                                )
+                            },
+                            label = {
                                 Text(
-                                    text = spanText,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    text = stringResource(R.string.trigger_schedule_all_day),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isDayAllDay) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag(ProfilesTestTags.triggerEditorScheduleDayAllDay(day)),
+                            shape = RoundedCornerShape(4.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = isDayAllDay,
+                                borderColor = MaterialTheme.colorScheme.outlineVariant,
+                                selectedBorderColor = MaterialTheme.colorScheme.primary,
+                            ),
+                        )
+                    }
+
+                    if (!isDayAllDay) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = { onSelectTimeEdit(TimeEditTarget.DayStart(day)) },
+                                shape = RoundedCornerShape(4.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag(ProfilesTestTags.triggerEditorScheduleDayStart(day)),
+                            ) {
+                                Text(
+                                    text = dayWindow.startTime.formatted(),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                             }
-                        }
-                        else -> null
-                    },
-                    trailingContent = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            FilterChip(
-                                selected = isDayAllDay,
-                                onClick = {
-                                    hapticEngine.rotaryDetent()
-                                    onPerDayAllDayDaysChange(
-                                        if (isDayAllDay) perDayAllDayDays - day else perDayAllDayDays + day,
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(R.string.trigger_schedule_all_day),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (isDayAllDay) FontWeight.Bold else FontWeight.Medium,
-                                    )
-                                },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag(ProfilesTestTags.triggerEditorScheduleDayAllDay(day)),
-                                shape = RoundedCornerShape(4.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = MaterialTheme.colorScheme.surface,
-                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = isDayAllDay,
-                                    borderColor = MaterialTheme.colorScheme.outlineVariant,
-                                    selectedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
+
+                            Text(
+                                text = "–",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
 
-                            if (!isDayAllDay) {
-                                OutlinedButton(
-                                    onClick = { onSelectTimeEdit(TimeEditTarget.DayStart(day)) },
-                                    shape = RoundedCornerShape(4.dp),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag(ProfilesTestTags.triggerEditorScheduleDayStart(day)),
-                                ) {
-                                    Text(
-                                        text = dayWindow.startTime.formatted(),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-
+                            OutlinedButton(
+                                onClick = { onSelectTimeEdit(TimeEditTarget.DayEnd(day)) },
+                                shape = RoundedCornerShape(4.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag(ProfilesTestTags.triggerEditorScheduleDayEnd(day)),
+                            ) {
                                 Text(
-                                    text = "–",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    text = dayWindow.endTime.formatted(),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (hasZeroDuration) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    },
                                 )
-
-                                OutlinedButton(
-                                    onClick = { onSelectTimeEdit(TimeEditTarget.DayEnd(day)) },
-                                    shape = RoundedCornerShape(4.dp),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag(ProfilesTestTags.triggerEditorScheduleDayEnd(day)),
-                                ) {
-                                    Text(
-                                        text = dayWindow.endTime.formatted(),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (hasZeroDuration) {
-                                            MaterialTheme.colorScheme.error
-                                        } else {
-                                            MaterialTheme.colorScheme.primary
-                                        },
-                                    )
-                                }
                             }
                         }
-                    },
-                    colors = ListItemDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                    }
+
+                    if (hasZeroDuration) {
+                        Text(
+                            text = stringResource(R.string.trigger_schedule_zero_duration_error),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.testTag(
+                                ProfilesTestTags.TRIGGER_EDITOR_SCHEDULE_ZERO_DURATION_ERROR,
+                            ),
+                        )
+                    } else if (!isDayAllDay && dayWindow.isOvernight) {
+                        Text(
+                            text = stringResource(
+                                R.string.trigger_schedule_per_day_overnight_format,
+                                dayWindow.startTime.formatted(),
+                                dayShort,
+                                dayWindow.endTime.formatted(),
+                                nextDayShort,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
 
                 if (index < orderedSelectedDays.lastIndex) {
                     HorizontalDivider(

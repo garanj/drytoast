@@ -314,7 +314,7 @@ fun QuickActionRow(
             color = textColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = if (isCentered) Modifier else Modifier.weight(1f),
+            modifier = if (isCentered) Modifier.weight(1f, fill = false) else Modifier.weight(1f),
         )
 
         if (!isEndAligned && !trailingText.isNullOrBlank()) {

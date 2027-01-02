@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -154,9 +155,9 @@ internal fun ProfileRuleCard(
                 ListItem(
                     leadingContent = {
                         Icon(
-                            imageVector = when (saved?.trigger) {
+                            imageVector = when (val t = saved?.trigger) {
                                 is ProfileTrigger.Geo -> DryToastIcons.LocationOn
-                                is ProfileTrigger.Nfc -> DryToastIcons.Nfc
+                                is ProfileTrigger.Nfc -> t.leadingIcon()
                                 is ProfileTrigger.Schedule, null -> DryToastIcons.Schedule
                             },
                             contentDescription = null,
@@ -279,10 +280,10 @@ internal fun ExistingTriggerPickerSheet(
                 ListItem(
                     leadingContent = {
                         Icon(
-                            imageVector = when (existing.trigger) {
+                            imageVector = when (val t = existing.trigger) {
                                 is ProfileTrigger.Schedule -> DryToastIcons.Schedule
                                 is ProfileTrigger.Geo -> DryToastIcons.LocationOn
-                                is ProfileTrigger.Nfc -> DryToastIcons.Nfc
+                                is ProfileTrigger.Nfc -> t.leadingIcon()
                             },
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
@@ -318,7 +319,7 @@ internal fun ExistingTriggerPickerSheet(
                 onClick = onCreateNew,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag(ProfilesTestTags.TRIGGER_PICKER_CREATE_NEW),
                 shape = RoundedCornerShape(4.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),

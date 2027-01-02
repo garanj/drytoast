@@ -36,7 +36,7 @@ import java.time.format.FormatStyle
 
 @Composable
 internal fun KeyholeScannerBanner(summary: KeyholeLockSummary) {
-    val targetDesc = summary.tagDisplaySummary ?: "tag"
+    val targetDesc = summary.tagDisplaySummary ?: stringResource(R.string.barcode_scanner_keyhole_fallback_tag)
     val instruction = when {
         summary.hasBarcodeTags && summary.hasNfcTags ->
             stringResource(R.string.barcode_scanner_keyhole_instruction_both_format, targetDesc)

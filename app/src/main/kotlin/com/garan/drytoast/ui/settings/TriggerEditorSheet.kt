@@ -194,6 +194,15 @@ fun TriggerEditorSheet(
     var nfcLockSettingsWhileActive by rememberSaveable {
         mutableStateOf(seedNfc?.lockSettingsWhileActive ?: false)
     }
+    var hasExplicitLockSettingsChoice by rememberSaveable {
+        mutableStateOf(
+            when (seedNfc?.mode) {
+                NfcTriggerMode.AUTO_LOCK -> !seedNfc.lockSettingsWhileActive
+                NfcTriggerMode.TOGGLE_ON_TAP, NfcTriggerMode.TIMED_SESSION -> seedNfc.lockSettingsWhileActive
+                null -> false
+            },
+        )
+    }
     var nfcTags by rememberSaveable(stateSaver = NfcTagEntryListSaver) {
         mutableStateOf(seedNfc?.tags ?: emptyList())
     }
@@ -376,7 +385,9 @@ fun TriggerEditorSheet(
                             if (nfcMode != nextMode) {
                                 hapticEngine.rotaryDetent()
                                 nfcMode = nextMode
-                                nfcLockSettingsWhileActive = (nextMode == NfcTriggerMode.AUTO_LOCK)
+                                if (!hasExplicitLockSettingsChoice) {
+                                    nfcLockSettingsWhileActive = (nextMode == NfcTriggerMode.AUTO_LOCK)
+                                }
                             }
                         },
                         nfcDurationMinutes = nfcDurationMinutes,
@@ -412,6 +423,7 @@ fun TriggerEditorSheet(
                         nfcLockSettingsWhileActive = nfcLockSettingsWhileActive,
                         onNfcLockSettingsWhileActiveChange = {
                             hapticEngine.rotaryDetent()
+                            hasExplicitLockSettingsChoice = true
                             nfcLockSettingsWhileActive = it
                         },
                         nfcTags = nfcTags,

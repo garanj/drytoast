@@ -378,42 +378,81 @@ internal fun ChallengeVerificationSection(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            OutlinedButton(
-                onClick = onCancel,
-                shape = RoundedCornerShape(2.dp),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                modifier = Modifier
-                    .weight(if (isMultiWindow) 1f else 0.35f)
-                    .heightIn(min = 48.dp)
-                    .testTag(cancelButtonTestTag),
+        if (!isMultiWindow && androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.25f) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.action_cancel),
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                )
-            }
-
-            if (!isMultiWindow) {
                 Button(
                     onClick = submitVerification,
                     enabled = enteredCode.length == ChallengeResponseVerifier.RESPONSE_CODE_LENGTH,
                     shape = RoundedCornerShape(2.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
-                        .weight(0.65f)
+                        .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .testTag(confirmButtonTestTag),
                 ) {
                     Text(
                         text = confirmButtonText,
                         style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
                     )
+                }
+                OutlinedButton(
+                    onClick = onCancel,
+                    shape = RoundedCornerShape(2.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag(cancelButtonTestTag),
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_cancel),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onCancel,
+                    shape = RoundedCornerShape(2.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .weight(if (isMultiWindow) 1f else 0.35f)
+                        .heightIn(min = 48.dp)
+                        .testTag(cancelButtonTestTag),
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_cancel),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
+
+                if (!isMultiWindow) {
+                    Button(
+                        onClick = submitVerification,
+                        enabled = enteredCode.length == ChallengeResponseVerifier.RESPONSE_CODE_LENGTH,
+                        shape = RoundedCornerShape(2.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .weight(0.65f)
+                            .heightIn(min = 48.dp)
+                            .testTag(confirmButtonTestTag),
+                    ) {
+                        Text(
+                            text = confirmButtonText,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

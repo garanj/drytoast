@@ -383,8 +383,13 @@ private fun AppearanceLiveHomePreview(quickActions: List<InstalledApp>, modifier
                     color = inkColor,
                     maxLines = 1,
                 )
+                val sampleLocale = androidx.compose.ui.platform.LocalLocale.current.platformLocale
+                val sampleDateText = remember(sampleLocale) {
+                    com.garan.drytoast.ui.home.buildHomeDateFormatter(sampleLocale)
+                        .format(java.time.LocalDate.of(2026, 12, 27))
+                }
                 Text(
-                    text = "SUN 27 DEC",
+                    text = sampleDateText,
                     style = dateStyle,
                     color = mutedColor,
                     maxLines = 1,

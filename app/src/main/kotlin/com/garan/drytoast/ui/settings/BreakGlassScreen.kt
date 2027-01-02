@@ -521,11 +521,13 @@ fun BreakGlassScreen(
                             enabled = !isSettingsLocked,
                             shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
                             colors = durationColors,
+                            icon = {},
                             modifier = Modifier.testTag(BreakGlassTestTags.DURATION_OPTION_PREFIX + minutes),
                         ) {
                             Text(
                                 text = stringResource(R.string.break_glass_duration_option_format, minutes),
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
                             )
                         }
                     }

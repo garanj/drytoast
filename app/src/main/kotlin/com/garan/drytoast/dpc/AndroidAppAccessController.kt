@@ -39,7 +39,7 @@ import java.util.concurrent.ConcurrentHashMap
  *    profiles are reliably unsuspended even across process restarts or device reboots.
  */
 class AndroidAppAccessController(
-    context: Context,
+    private val context: Context,
     private val settingsRepository: SettingsRepository,
     private val bridge: DpcPolicyBridge = AndroidDpcPolicyBridge(context.applicationContext ?: context),
     private val adminComponent: ComponentName = DryToastDeviceAdminReceiver.getComponentName(context),
@@ -229,7 +229,12 @@ class AndroidAppAccessController(
         bridge.setBackupServiceEnabled(adminComponent, true)
         bridge.setOrganizationName(adminComponent, ownerName)
         lastOwnerName = ownerName
-        bridge.setShortSupportMessage(adminComponent, HARDENED_SHORT_SUPPORT_MESSAGE)
+        val supportMessage = try {
+            context.getString(com.garan.drytoast.R.string.hardened_short_support_message)
+        } catch (_: Throwable) {
+            HARDENED_SHORT_SUPPORT_MESSAGE
+        }
+        bridge.setShortSupportMessage(adminComponent, supportMessage)
         isSelfProtectionApplied = true
     }
 

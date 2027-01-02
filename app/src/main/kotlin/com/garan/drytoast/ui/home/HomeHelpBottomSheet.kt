@@ -58,6 +58,7 @@ internal fun HomeHelpBottomSheet(
     onDismiss: () -> Unit,
     onOpenDocumentation: ((String) -> Unit)? = null,
     onOpenSettings: () -> Unit = {},
+    showSettingsAction: Boolean = true,
 ) {
     val context = LocalContext.current
     val docsUrl = stringResource(R.string.docs_website_url)
@@ -157,11 +158,13 @@ internal fun HomeHelpBottomSheet(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(text = stringResource(R.string.home_help_open_docs))
                 }
-                Button(
-                    onClick = onOpenSettings,
-                    modifier = Modifier.testTag(HOME_HELP_SETTINGS_BUTTON_TEST_TAG),
-                ) {
-                    Text(text = stringResource(R.string.settings_title))
+                if (showSettingsAction) {
+                    Button(
+                        onClick = onOpenSettings,
+                        modifier = Modifier.testTag(HOME_HELP_SETTINGS_BUTTON_TEST_TAG),
+                    ) {
+                        Text(text = stringResource(R.string.settings_title))
+                    }
                 }
             }
         }

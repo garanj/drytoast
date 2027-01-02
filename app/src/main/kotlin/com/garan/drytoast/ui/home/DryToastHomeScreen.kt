@@ -1,36 +1,13 @@
 package com.garan.drytoast.ui.home
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -43,17 +20,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -61,27 +34,20 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.garan.drytoast.BarcodeScanPurpose
 import com.garan.drytoast.R
-import com.garan.drytoast.core.model.AntiMetricsFormatter
 import com.garan.drytoast.core.model.FrictionPolicy
 import com.garan.drytoast.core.model.HomeSetupPromptKind
 import com.garan.drytoast.core.model.ProfileCapability
-import com.garan.drytoast.core.model.ProfileCapabilityIssue
 import com.garan.drytoast.core.port.AntiMetricsRepository
 import com.garan.drytoast.core.port.HapticEngine
 import com.garan.drytoast.core.port.LaunchResult
 import com.garan.drytoast.core.port.NoOpHapticEngine
 import com.garan.drytoast.core.search.SearchItem
-import com.garan.drytoast.ui.friction.CaretTracingSurface
-import com.garan.drytoast.ui.friction.DragSortSurface
-import com.garan.drytoast.ui.friction.TypedIntentionSurface
 import com.garan.drytoast.ui.launcher.AppLauncher
 import com.garan.drytoast.ui.launcher.ExternalIntentGatekeeper
 import com.garan.drytoast.ui.search.DryToastSearchInputBar
 import com.garan.drytoast.ui.search.DryToastSearchListPane
 import com.garan.drytoast.ui.search.QuickActionUiItem
 import com.garan.drytoast.ui.search.SearchViewModel
-import kotlinx.collections.immutable.ImmutableList
-import kotlin.math.abs
 
 internal const val SETTINGS_LONG_PRESS_TIMEOUT_MS = 800L
 internal val SWIPE_UP_SEARCH_drytoast = 48.dp
@@ -152,8 +118,14 @@ fun DryToastHomeScreen(
         } else if (!showUnlocks && !showRest) {
             ""
         } else {
-            metrics?.let { AntiMetricsFormatter.formatStatus(it, showUnlocks = showUnlocks, showRest = showRest) }
-                .orEmpty()
+            metrics?.let {
+                LocalizedAntiMetricsFormatter.formatStatus(
+                    resources = context.resources,
+                    metrics = it,
+                    showUnlocks = showUnlocks,
+                    showRest = showRest,
+                )
+            }.orEmpty()
         }
 
     val activeFriction = uiState.activeFriction
@@ -257,44 +229,12 @@ fun DryToastHomeScreen(
     }
 
     if (activeFriction != null) {
-        when (val policy = activeFriction.policy) {
-            is FrictionPolicy.DragSort -> {
-                DragSortSurface(
-                    pairCount = policy.pairCount,
-                    onConfirmOpen = {
-                        confirmGuardedOpen(activeFriction)
-                    },
-                    onDismiss = {
-                        viewModel.dismissFriction()
-                    },
-                    hapticEngine = hapticEngine,
-                )
-            }
-            is FrictionPolicy.TimedDelay -> {
-                CaretTracingSurface(
-                    totalDurationMs = policy.seconds * 1000L,
-                    onConfirmOpen = {
-                        confirmGuardedOpen(activeFriction)
-                    },
-                    onDismiss = {
-                        viewModel.dismissFriction()
-                    },
-                    hapticEngine = hapticEngine,
-                )
-            }
-            is FrictionPolicy.TypedIntention, is FrictionPolicy.SessionBudget -> {
-                TypedIntentionSurface(
-                    appLabel = activeFriction.app.label,
-                    onConfirmOpen = {
-                        confirmGuardedOpen(activeFriction)
-                    },
-                    onDismiss = {
-                        viewModel.dismissFriction()
-                    },
-                    hapticEngine = hapticEngine,
-                )
-            }
-        }
+        ActiveFrictionCheckpointHost(
+            activeFriction = activeFriction,
+            hapticEngine = hapticEngine,
+            onConfirmOpen = { confirmGuardedOpen(activeFriction) },
+            onDismiss = viewModel::dismissFriction,
+        )
     } else {
         val currentHasSeenFirstRunHint by rememberUpdatedState(hasSeenFirstRunHint)
         val currentOnOpenSettings by rememberUpdatedState(onOpenSettings)
@@ -479,7 +419,7 @@ fun DryToastHomeScreen(
                         showHelpSheet = true
                     },
                     showSettingsIcon = uiState.generalSettings.showSettingsIcon &&
-                        !uiState.isSettingsLocked &&
+                        (!uiState.isSettingsLocked || uiState.keyholeLockSummary != null) &&
                         !inSearch &&
                         !isImeVisible,
                     onSettingsClick = {
@@ -620,6 +560,7 @@ fun DryToastHomeScreen(
             if (showHelpSheet) {
                 HomeHelpBottomSheet(
                     onDismiss = { showHelpSheet = false },
+                    showSettingsAction = !uiState.isSettingsLocked || uiState.keyholeLockSummary != null,
                     onOpenDocumentation = onOpenDocumentation ?: { docsUrl ->
                         val intent = android.content.Intent(
                             android.content.Intent.ACTION_VIEW,
@@ -646,224 +587,13 @@ fun DryToastHomeScreen(
             }
 
             if (showConfirmBlackWallpaperDialog) {
-                AlertDialog(
-                    onDismissRequest = { showConfirmBlackWallpaperDialog = false },
-                    title = {
-                        Text(text = stringResource(R.string.dialog_black_wallpaper_title))
+                ConfirmBlackWallpaperDialog(
+                    onConfirm = {
+                        showConfirmBlackWallpaperDialog = false
+                        onApplyPureBlackWallpaper()
                     },
-                    text = {
-                        Text(text = stringResource(R.string.dialog_black_wallpaper_message))
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                showConfirmBlackWallpaperDialog = false
-                                onApplyPureBlackWallpaper()
-                            },
-                        ) {
-                            Text(text = stringResource(R.string.action_apply))
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(
-                            onClick = { showConfirmBlackWallpaperDialog = false },
-                        ) {
-                            Text(text = stringResource(R.string.action_cancel))
-                        }
-                    },
+                    onDismiss = { showConfirmBlackWallpaperDialog = false },
                 )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
-@Composable
-internal fun CapabilityFaultBottomSheet(
-    issues: ImmutableList<ProfileCapabilityIssue>,
-    onGrantPermission: (ProfileCapability) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val primaryCapability = issues.firstOrNull()?.missingCapabilities?.firstOrNull()
-        ?: ProfileCapability.EXACT_ALARM
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        modifier = Modifier.semantics { testTagsAsResourceId = true },
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp)
-                .testTag(CAPABILITY_FAULT_SHEET_TEST_TAG),
-        ) {
-            Text(
-                text = stringResource(R.string.capability_fault_sheet_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.capability_fault_sheet_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            val exactAlarmLabel = stringResource(R.string.capability_fault_exact_alarm)
-            val backgroundLocationLabel = stringResource(R.string.capability_fault_background_location)
-            val nfcHardwareLabel = stringResource(R.string.capability_fault_nfc_hardware)
-            val cameraAccessLabel = stringResource(R.string.capability_fault_camera_access)
-
-            issues.forEach { issue ->
-                val issueCapability = issue.missingCapabilities.firstOrNull() ?: primaryCapability
-                ListItem(
-                    leadingContent = {
-                        ActiveProfileSquareBadge(profile = issue.profile)
-                    },
-                    headlineContent = {
-                        Text(
-                            text = issue.profile.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    },
-                    supportingContent = {
-                        Text(
-                            text = issue.missingCapabilities.joinToString(", ") { cap ->
-                                when (cap) {
-                                    ProfileCapability.EXACT_ALARM -> exactAlarmLabel
-                                    ProfileCapability.BACKGROUND_LOCATION -> backgroundLocationLabel
-                                    ProfileCapability.NFC_HARDWARE_ENABLED -> nfcHardwareLabel
-                                    ProfileCapability.CAMERA_ACCESS -> cameraAccessLabel
-                                }
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable { onGrantPermission(issueCapability) },
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End),
-            ) {
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.testTag(CAPABILITY_FAULT_DISMISS_BUTTON_TEST_TAG),
-                ) {
-                    Text(stringResource(R.string.action_dismiss))
-                }
-                Button(
-                    onClick = { onGrantPermission(primaryCapability) },
-                    modifier = Modifier.testTag(CAPABILITY_FAULT_GRANT_BUTTON_TEST_TAG),
-                ) {
-                    Text(stringResource(R.string.action_grant_permission))
-                }
-            }
-        }
-    }
-}
-
-/**
- * Self-contained custom long-press modifier that waits [longPressTimeoutMillis] before invoking
- * [onLongClick] without mutating [androidx.compose.ui.platform.LocalViewConfiguration] on the
- * layout hierarchy. Keeps [onLongClick] via [rememberUpdatedState] so recompositions (such as
- * minute clock ticks) never cancel an in-progress hold.
- */
-@Composable
-internal fun Modifier.customLongClickable(
-    longPressTimeoutMillis: Long = SETTINGS_LONG_PRESS_TIMEOUT_MS,
-    onLongClickLabel: String? = null,
-    onLongClick: () -> Unit,
-): Modifier {
-    val latestOnLongClick by rememberUpdatedState(onLongClick)
-    return this
-        .semantics {
-            onLongClick(label = onLongClickLabel) {
-                latestOnLongClick()
-                true
-            }
-        }
-        .pointerInput(longPressTimeoutMillis) {
-            awaitEachGesture {
-                val down = awaitFirstDown()
-                val touchSlop = viewConfiguration.touchSlop
-                val releasedOrCancelledEarly = withTimeoutOrNull(longPressTimeoutMillis) {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        if (event.changes.none { it.pressed }) {
-                            return@withTimeoutOrNull true
-                        }
-                        if (event.changes.any { it.isConsumed }) {
-                            return@withTimeoutOrNull true
-                        }
-                        val activeChange = event.changes.firstOrNull { it.id == down.id } ?: event.changes.first()
-                        if ((activeChange.position - down.position).getDistance() > touchSlop) {
-                            return@withTimeoutOrNull true
-                        }
-                    }
-                    @Suppress("UNREACHABLE_CODE")
-                    true
-                }
-                if (releasedOrCancelledEarly == null) {
-                    latestOnLongClick()
-                    do {
-                        val event = awaitPointerEvent()
-                        event.changes.forEach { it.consume() }
-                    } while (event.changes.any { it.pressed })
-                }
-            }
-        }
-}
-
-/**
- * Detects an upward vertical swipe anywhere on the home canvas to activate search.
- *
- * Yields cleanly to child taps, 3-second long presses, and scrollable children by leaving the
- * initial down event unconsumed and aborting if a child consumes vertical drag movement.
- */
-internal fun Modifier.swipeUpToOpenSearch(
-    enabled: Boolean,
-    drytoast: Dp = SWIPE_UP_SEARCH_drytoast,
-    onSwipeUp: () -> Unit,
-): Modifier = if (!enabled) {
-    this
-} else {
-    pointerInput(drytoast) {
-        val dryToastPx = drytoast.toPx()
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            var triggered = false
-            while (true) {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                if (!change.pressed) break
-                if (triggered) {
-                    change.consume()
-                    continue
-                }
-                if (change.isConsumed) {
-                    break
-                }
-                val dx = change.position.x - down.position.x
-                val dy = change.position.y - down.position.y
-                if (dy <= -dryToastPx && abs(dy) > abs(dx)) {
-                    change.consume()
-                    triggered = true
-                    onSwipeUp()
-                }
             }
         }
     }
