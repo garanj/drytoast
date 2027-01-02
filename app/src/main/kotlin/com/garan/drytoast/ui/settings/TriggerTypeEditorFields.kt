@@ -261,8 +261,10 @@ internal fun NfcEditorFields(
     onNfcAutoLockDaysChange: (Set<DayOfWeek>) -> Unit,
     nfcAutoLockTime: TimeOfDay,
     onEditNfcAutoLockTimeClick: () -> Unit,
-    nfcAutoLockSafetyMinutes: Int?,
-    onNfcAutoLockSafetyMinutesChange: (Int?) -> Unit,
+    nfcAutoLockHasEndTime: Boolean = true,
+    onNfcAutoLockHasEndTimeChange: (Boolean) -> Unit = {},
+    nfcAutoLockEndTime: TimeOfDay = TimeOfDay(17, 0),
+    onEditNfcAutoLockEndTimeClick: () -> Unit = {},
     nfcLockSettingsWhileActive: Boolean,
     onNfcLockSettingsWhileActiveChange: (Boolean) -> Unit,
     nfcTags: List<NfcTagEntry>,
@@ -306,16 +308,23 @@ internal fun NfcEditorFields(
             } else {
                 val daysLabel = formatSelectedDaysSummary(nfcAutoLockDays, context.resources, currentLocale)
                 val startClock = nfcAutoLockTime.formatted()
-                if (nfcAutoLockSafetyMinutes != null) {
-                    val safetyDur = NfcTrigger.formatDuration(nfcAutoLockSafetyMinutes)
-                    val endClock = computeFallbackEndTime(nfcAutoLockTime, nfcAutoLockSafetyMinutes).formatted()
-                    stringResource(
-                        R.string.trigger_nfc_mode_auto_lock_live_timed_format,
-                        startClock,
-                        daysLabel,
-                        safetyDur,
-                        endClock,
-                    )
+                if (nfcAutoLockHasEndTime) {
+                    val endClock = nfcAutoLockEndTime.formatted()
+                    if (nfcAutoLockEndTime < nfcAutoLockTime) {
+                        stringResource(
+                            R.string.trigger_nfc_safety_timed_supporting_format,
+                            startClock,
+                            daysLabel,
+                            endClock,
+                        )
+                    } else {
+                        stringResource(
+                            R.string.trigger_nfc_mode_auto_lock_live_timed_format,
+                            startClock,
+                            daysLabel,
+                            endClock,
+                        )
+                    }
                 } else {
                     stringResource(
                         R.string.trigger_nfc_mode_auto_lock_live_tag_only_format,
@@ -492,8 +501,10 @@ internal fun NfcEditorFields(
             onAutoLockDaysChange = onNfcAutoLockDaysChange,
             autoLockTime = nfcAutoLockTime,
             onEditAutoLockTimeClick = onEditNfcAutoLockTimeClick,
-            autoLockSafetyMinutes = nfcAutoLockSafetyMinutes,
-            onAutoLockSafetyMinutesChange = onNfcAutoLockSafetyMinutesChange,
+            autoLockHasEndTime = nfcAutoLockHasEndTime,
+            onAutoLockHasEndTimeChange = onNfcAutoLockHasEndTimeChange,
+            autoLockEndTime = nfcAutoLockEndTime,
+            onEditAutoLockEndTimeClick = onEditNfcAutoLockEndTimeClick,
         )
     }
 

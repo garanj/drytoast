@@ -33,8 +33,32 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
 import com.garan.drytoast.core.model.DayOfWeek
+import com.garan.drytoast.core.model.ScheduleTrigger
 import com.garan.drytoast.core.model.TimeWindow
 import com.garan.drytoast.core.port.HapticEngine
+
+internal fun buildDraftScheduleTrigger(
+    selectedDays: Set<DayOfWeek>,
+    sameScheduleEveryDay: Boolean,
+    uniformAllDay: Boolean,
+    uniformWindow: TimeWindow,
+    perDayAllDayDays: Set<DayOfWeek>,
+    perDayWindows: Map<DayOfWeek, TimeWindow>,
+): ScheduleTrigger {
+    val dailyMap = selectedDays.associateWith { day ->
+        if (sameScheduleEveryDay) {
+            if (uniformAllDay) TimeWindow.ALL_DAY else uniformWindow
+        } else if (day in perDayAllDayDays) {
+            TimeWindow.ALL_DAY
+        } else {
+            perDayWindows[day] ?: uniformWindow
+        }
+    }
+    return ScheduleTrigger(
+        dailyWindows = dailyMap,
+        sameScheduleEveryDay = sameScheduleEveryDay,
+    )
+}
 
 @Composable
 internal fun ScheduleEditorFields(

@@ -342,34 +342,34 @@
 
     <!-- Break-Glass NFC Override -->
     <string name="status_break_glass_format">BREAK-GLASS · %1$dM LEFT</string>
-    <string name="setting_break_glass">Break-Glass Card</string>
+    <string name="setting_break_glass">Break-Glass Tag</string>
     <string name="setting_break_glass_unconfigured">Not configured</string>
-    <string name="setting_break_glass_configured_summary">Card registered · %1$d min override</string>
+    <string name="setting_break_glass_configured_summary">Tag registered · %1$d min override</string>
     <string name="setting_break_glass_active_summary">Active · %1$d min remaining</string>
-    <string name="break_glass_title">Break-Glass Card</string>
-    <string name="break_glass_description">Register a single physical NFC card (keep it in your wallet or with someone you trust). Tapping it temporarily allows all apps and new app installs, then automatically relocks. Settings Lock and Hardened Mode remain enforced.</string>
+    <string name="break_glass_title">Break-Glass Tag</string>
+    <string name="break_glass_description">Register an emergency NFC tag or QR / barcode (keep it in your wallet, a drawer, or with someone you trust). Scanning or tapping it temporarily allows all apps and new app installs, then automatically relocks. Settings Lock and Hardened Mode remain enforced.</string>
     <string name="break_glass_active_banner_title">BREAK-GLASS ACTIVE</string>
-    <string name="break_glass_active_banner_body">All apps and new app installs are temporarily allowed (%1$d min remaining). Tap your Break-Glass card again or relock below to end early.</string>
+    <string name="break_glass_active_banner_body">All apps and new app installs are temporarily allowed (%1$d min remaining). Scan or tap your Break-Glass tag again, or relock below to end early.</string>
     <string name="break_glass_action_relock_now">Relock now</string>
-    <string name="break_glass_section_card">REGISTERED CARD</string>
-    <string name="break_glass_no_card_headline">No Break-Glass card registered</string>
-    <string name="break_glass_no_card_supporting">One physical NFC card may be registered.</string>
-    <string name="break_glass_card_registered_headline">Break-Glass NFC card</string>
+    <string name="break_glass_section_card">REGISTERED TAG</string>
+    <string name="break_glass_no_card_headline">No Break-Glass tag registered</string>
+    <string name="break_glass_no_card_supporting">Register an NFC card or sticker, a QR / barcode, or both below.</string>
+    <string name="break_glass_card_registered_headline">Break-Glass NFC tag</string>
     <string name="break_glass_card_uid_format">UID: %1$s</string>
-    <string name="break_glass_action_register">Register NFC card</string>
-    <string name="break_glass_action_replace">Replace card</string>
+    <string name="break_glass_action_register">Register NFC tag</string>
+    <string name="break_glass_action_replace">Replace NFC tag</string>
     <string name="break_glass_action_remove">Remove</string>
     <string name="break_glass_action_cancel_scan">Cancel scan</string>
-    <string name="break_glass_scanning_prompt">Hold an NFC card against the back of your phone…</string>
+    <string name="break_glass_scanning_prompt">Hold an NFC tag against the back of your phone…</string>
     <string name="break_glass_section_duration">OVERRIDE DURATION</string>
     <string name="break_glass_duration_supporting">Automatically relocks after this window expires.</string>
     <string name="break_glass_duration_option_format">%1$d min</string>
-    <string name="break_glass_error_collision">This card is already assigned to a Profile NFC trigger. Use a separate card for Break-Glass.</string>
+    <string name="break_glass_error_collision">This NFC tag is already assigned to a Profile trigger. Use a separate tag for Break-Glass.</string>
     <string name="break_glass_error_unsupported">Card does not support NDEF. Use a writable NFC sticker or card.</string>
     <string name="break_glass_error_read_only">Card is read-only and cannot be provisioned for Dry Toast.</string>
     <string name="break_glass_error_too_small">Card memory is too small for Dry Toast\'s NDEF tag.</string>
     <string name="break_glass_error_write_failed">Could not write to card. Hold it steady and try again.</string>
-    <string name="break_glass_locked_notice">Settings Lock is active. Unlock Settings to register, replace, or remove the Break-Glass card.</string>
+    <string name="break_glass_locked_notice">Settings Lock is active. Unlock Settings to register, replace, or remove a Break-Glass tag.</string>
 
     <!-- Per-profile default rule for unspecified apps -->
     <string name="profile_default_rule_header">DEFAULT FOR UNSPECIFIED APPS</string>
@@ -517,17 +517,17 @@
     <string name="trigger_nfc_mode_timed">Timed</string>
     <string name="trigger_nfc_mode_toggle_desc">Scan or tap a registered tag to turn this trigger ON; scan again to turn it OFF.</string>
     <string name="trigger_nfc_mode_timed_desc">Scan or tap a registered tag to turn ON for the selected duration, or scan again early to turn OFF.</string>
-    <string name="trigger_nfc_mode_auto_lock">Schedule → Tag</string>
+    <string name="trigger_nfc_mode_auto_lock">Scheduled</string>
     <string name="trigger_nfc_mode_auto_lock_desc">Select at least one active day below to turn ON automatically on schedule and turn OFF by scanning a tag.</string>
-    <string name="trigger_nfc_auto_lock_time">Turns on automatically at</string>
-    <string name="trigger_nfc_section_safety_unlock">FALLBACK AUTO-OFF (IF AWAY FROM TAG)</string>
-    <string name="trigger_nfc_safety_tag_only">Never (tag only)</string>
-    <string name="trigger_nfc_safety_timed_supporting_format">If you don’t scan a tag, turns off automatically after %1$s (%2$s).</string>
+    <string name="trigger_nfc_auto_lock_time">Turns on at</string>
+    <string name="trigger_nfc_section_safety_unlock">Auto-off at a set time</string>
+    <string name="trigger_nfc_safety_tag_only">Automatically turns off if you haven’t scanned a tag</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">Turns ON at %1$s (%2$s). Scan a registered tag anytime to turn OFF early, or turns OFF automatically at %3$s the next day.</string>
     <string name="trigger_nfc_safety_tag_only_warning">Stays ON until you scan or tap a registered tag. If away from your tag, only Break-Glass or the offline rescue console can unlock Settings.</string>
     <string name="trigger_nfc_lock_settings_title">Lock Settings while active</string>
     <string name="trigger_nfc_lock_settings_supporting">Blocks editing profiles or triggers while active until you scan or tap a registered tag</string>
-    <string name="trigger_summary_nfc_auto_lock_safety_format">On at %1$s → Tag off (%2$s auto-off)</string>
-    <string name="trigger_summary_nfc_auto_lock_tag_only_format">On at %1$s → Tag off (tag only)</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">Scheduled %1$s – %2$s</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Scheduled %1$s (tag off)</string>
     <string name="trigger_nfc_section_duration">SESSION DURATION</string>
     <string name="trigger_nfc_section_max_uses">MAXIMUM USES PER DAY</string>
     <string name="trigger_nfc_max_uses_unlimited">Unlimited</string>
@@ -738,7 +738,7 @@
     <string name="cd_remove_barcode_tag_format">Remove barcode tag %1$s</string>
     <string name="break_glass_barcode_registered_headline">Break-Glass QR / Barcode</string>
     <string name="break_glass_barcode_summary_format">%1$s (%2$s)</string>
-    <string name="break_glass_action_register_barcode">Scan QR or Barcode</string>
+    <string name="break_glass_action_register_barcode">Scan QR or barcode</string>
     <string name="break_glass_action_replace_barcode">Replace QR / Barcode</string>
     <string name="barcode_scanner_title_runtime">SCAN TAG</string>
     <string name="barcode_scanner_title_register">REGISTER TAG</string>
@@ -772,6 +772,8 @@
     <string name="barcode_error_profile_collision">This code is already registered on a profile trigger.</string>
     <string name="trigger_tag_section_add_tag">ADD A TAG</string>
     <string name="trigger_barcode_scan_supporting">Tap to open camera for any QR or product code</string>
-    <string name="trigger_nfc_mode_auto_lock_live_timed_format">Turns ON automatically at %1$s (%2$s). Scan or tap a registered tag to turn it OFF, or auto-ends after %3$s (%4$s).</string>
-    <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Turns ON automatically at %1$s (%2$s). Stays ON until you scan or tap a registered tag.</string>
+    <string name="trigger_nfc_mode_auto_lock_live_timed_format">Turns ON at %1$s (%2$s). Scan a registered tag anytime to turn OFF early, or turns OFF automatically at %3$s.</string>
+    <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Turns ON at %1$s (%2$s). Stays ON until you scan or tap a registered tag.</string>
+    <string name="trigger_nfc_auto_lock_end_time">Turns off at</string>
+    <string name="trigger_nfc_scheduled_same_time_error">Start and auto-off times cannot match — turn off Auto-off to stay on until a tag is scanned</string>
 </resources>

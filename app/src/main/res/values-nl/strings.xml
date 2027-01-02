@@ -331,34 +331,34 @@
 
     <!-- Break-Glass NFC Override -->
     <string name="status_break_glass_format">NOOD · %1$dM OVER</string>
-    <string name="setting_break_glass">Noodkaart</string>
+    <string name="setting_break_glass">Nood-tag</string>
     <string name="setting_break_glass_unconfigured">Niet ingesteld</string>
-    <string name="setting_break_glass_configured_summary">Kaart geregistreerd · %1$d min</string>
+    <string name="setting_break_glass_configured_summary">Tag geregistreerd · %1$d min vrijgave</string>
     <string name="setting_break_glass_active_summary">Actief · %1$d min over</string>
-    <string name="break_glass_title">Noodkaart</string>
-    <string name="break_glass_description">Registreer één fysieke NFC-kaart (voor in je portemonnee of bij iemand die je vertrouwt). Aantikken staat tijdelijk alle apps en installaties toe en vergrendelt daarna automatisch weer. Instellingenslot en Hardened Mode blijven actief.</string>
+    <string name="break_glass_title">Nood-tag</string>
+    <string name="break_glass_description">Registreer een fysieke NFC-tag of QR-/barcode voor noodgevallen (bewaar in je portemonnee, een lade of bij iemand die je vertrouwt). Scannen geeft tijdelijk toegang tot alle apps en installaties en vergrendelt daarna automatisch opnieuw. Instellingenslot en Geharde modus blijven actief.</string>
     <string name="break_glass_active_banner_title">NOODMODUS ACTIEF</string>
-    <string name="break_glass_active_banner_body">Alle apps en nieuwe installaties zijn tijdelijk toegestaan (%1$d min over). Tik de kaart opnieuw aan of vergrendel hieronder.</string>
+    <string name="break_glass_active_banner_body">Alle apps en installaties zijn tijdelijk toegestaan (%1$d min resterend). Scan je nood-tag opnieuw of vergrendel hieronder direct.</string>
     <string name="break_glass_action_relock_now">Nu vergrendelen</string>
-    <string name="break_glass_section_card">GEREGISTREERDE KAART</string>
-    <string name="break_glass_no_card_headline">Geen noodkaart geregistreerd</string>
-    <string name="break_glass_no_card_supporting">Eén fysieke NFC-kaart kan worden geregistreerd.</string>
-    <string name="break_glass_card_registered_headline">NFC-noodkaart</string>
+    <string name="break_glass_section_card">GEREGISTREERDE TAG</string>
+    <string name="break_glass_no_card_headline">Geen nood-tag geregistreerd</string>
+    <string name="break_glass_no_card_supporting">Registreer hieronder een NFC-tag, een QR-/barcode of beide.</string>
+    <string name="break_glass_card_registered_headline">Nood-NFC-tag</string>
     <string name="break_glass_card_uid_format">UID: %1$s</string>
-    <string name="break_glass_action_register">NFC-kaart registreren</string>
-    <string name="break_glass_action_replace">Kaart vervangen</string>
+    <string name="break_glass_action_register">NFC-tag registreren</string>
+    <string name="break_glass_action_replace">NFC-tag vervangen</string>
     <string name="break_glass_action_remove">Verwijderen</string>
     <string name="break_glass_action_cancel_scan">Scan annuleren</string>
-    <string name="break_glass_scanning_prompt">Houd een NFC-kaart tegen de achterkant van je telefoon…</string>
+    <string name="break_glass_scanning_prompt">Houd een NFC-tag tegen de achterkant van je telefoon…</string>
     <string name="break_glass_section_duration">DUUR VAN VRIJGAVE</string>
     <string name="break_glass_duration_supporting">Vergrendelt automatisch na afloop van deze tijd.</string>
     <string name="break_glass_duration_option_format">%1$d min</string>
-    <string name="break_glass_error_collision">Deze kaart is al gekoppeld aan een profiel-NFC-trigger. Gebruik een aparte kaart.</string>
+    <string name="break_glass_error_collision">Deze NFC-tag is al gekoppeld aan een profieltrigger. Gebruik een aparte tag.</string>
     <string name="break_glass_error_unsupported">Kaart ondersteunt geen NDEF. Gebruik een beschrijfbare NFC-tag.</string>
     <string name="break_glass_error_read_only">Kaart is alleen-lezen en kan niet worden ingesteld.</string>
     <string name="break_glass_error_too_small">Kaartgeheugen is te klein voor Dry Toast.</string>
     <string name="break_glass_error_write_failed">Schrijven mislukt. Houd de kaart stil en probeer opnieuw.</string>
-    <string name="break_glass_locked_notice">Instellingenslot is actief. Ontgrendel Instellingen om de noodkaart te wijzigen.</string>
+    <string name="break_glass_locked_notice">Instellingenslot is actief. Ontgrendel Instellingen om een nood-tag te wijzigen.</string>
 
     <!-- Per-profile default rule for unspecified apps -->
     <string name="profile_default_rule_header">STANDAARD VOOR OVERIGE APPS</string>
@@ -506,17 +506,17 @@
     <string name="trigger_nfc_mode_timed">Tijdslot</string>
     <string name="trigger_nfc_mode_toggle_desc">Scan of houd een geregistreerde tag bij je telefoon om in te schakelen; scan opnieuw om uit te schakelen.</string>
     <string name="trigger_nfc_mode_timed_desc">Scan of houd een geregistreerde tag bij je telefoon voor de gekozen duur, of eerder om uit te schakelen.</string>
-    <string name="trigger_nfc_mode_auto_lock">Schema → Tag</string>
+    <string name="trigger_nfc_mode_auto_lock">Schema</string>
     <string name="trigger_nfc_mode_auto_lock_desc">Kies hieronder minstens één actieve dag om op tijd in te schakelen en met een tag uit te schakelen.</string>
-    <string name="trigger_nfc_auto_lock_time">Schakelt automatisch in om</string>
-    <string name="trigger_nfc_section_safety_unlock">NOOD-UITSCHAKELING (ZONDER TAG)</string>
-    <string name="trigger_nfc_safety_tag_only">Nooit (alleen tag)</string>
-    <string name="trigger_nfc_safety_timed_supporting_format">Als je geen tag scant, schakelt dit na %1$s (%2$s) automatisch uit.</string>
+    <string name="trigger_nfc_auto_lock_time">Schakelt in om</string>
+    <string name="trigger_nfc_section_safety_unlock">Automatisch uitschakelen op vaste tijd</string>
+    <string name="trigger_nfc_safety_tag_only">Schakelt automatisch uit als je geen tag hebt gescand</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">Schakelt IN om %1$s (%2$s). Scan een tag om eerder te stoppen, of schakelt de volgende dag om %3$s automatisch UIT.</string>
     <string name="trigger_nfc_safety_tag_only_warning">Blijft AAN tot je een geregistreerde tag scant. Zonder tag kunnen alleen Noodontgrendeling of de offline console Instellingen openen.</string>
     <string name="trigger_nfc_lock_settings_title">Instellingen vergrendelen terwijl actief</string>
     <string name="trigger_nfc_lock_settings_supporting">Blokkeert het bewerken van profielen zolang dit actief is tot een geregistreerde tag wordt gescand</string>
-    <string name="trigger_summary_nfc_auto_lock_safety_format">Aan om %1$s → Tag uit (%2$s auto-uit)</string>
-    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Aan om %1$s → Tag uit (alleen tag)</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">Schema %1$s – %2$s</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Schema %1$s (tag uit)</string>
     <string name="trigger_nfc_section_duration">SESSIEDUUR</string>
     <string name="trigger_nfc_section_max_uses">MAXIMAAL GEBRUIK PER DAG</string>
     <string name="trigger_nfc_max_uses_unlimited">Onbeperkt</string>
@@ -758,6 +758,8 @@
     <string name="barcode_error_profile_collision">Deze code is al geregistreerd bij een profieltrigger.</string>
     <string name="trigger_tag_section_add_tag">TAG TOEVOEGEN</string>
     <string name="trigger_barcode_scan_supporting">Tik om de camera te openen voor een QR- of productcode</string>
-    <string name="trigger_nfc_mode_auto_lock_live_timed_format">Schakelt automatisch IN om %1$s (%2$s). Scan een geregistreerde tag om uit te zetten, of stopt na %3$s (%4$s).</string>
-    <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Schakelt automatisch IN om %1$s (%2$s). Blijft AAN tot je een geregistreerde tag scant.</string>
+    <string name="trigger_nfc_mode_auto_lock_live_timed_format">Schakelt IN om %1$s (%2$s). Scan een tag om eerder te stoppen, of schakelt om %3$s automatisch UIT.</string>
+    <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Schakelt IN om %1$s (%2$s). Blijft AAN tot je een geregistreerde tag scant.</string>
+    <string name="trigger_nfc_auto_lock_end_time">Schakelt uit om</string>
+    <string name="trigger_nfc_scheduled_same_time_error">Start- en eindtijd mogen niet gelijk zijn — zet automatisch uitschakelen uit voor alleen-tag</string>
 </resources>

@@ -331,34 +331,34 @@
 
     <!-- Break-Glass NFC Override -->
     <string name="status_break_glass_format">NÖD · %1$dM KVAR</string>
-    <string name="setting_break_glass">Nödkort</string>
+    <string name="setting_break_glass">Nödtagg</string>
     <string name="setting_break_glass_unconfigured">Inte konfigurerat</string>
-    <string name="setting_break_glass_configured_summary">Kort sparat · %1$d min</string>
+    <string name="setting_break_glass_configured_summary">Tagg registrerad · %1$d min undantag</string>
     <string name="setting_break_glass_active_summary">Aktivt · %1$d min kvar</string>
-    <string name="break_glass_title">Nödkort</string>
-    <string name="break_glass_description">Registrera ett fysiskt NFC-kort (i plånboken eller hos någon du litar på). Håller du mot det tillåts tillfälligt alla appar och installationer innan allt låses igen automatiskt. Inställningslås och Hardened Mode förblir aktiva.</string>
+    <string name="break_glass_title">Nödtagg</string>
+    <string name="break_glass_description">Registrera en nöd-NFC-tagg eller QR-/streckkod (förvara i plånboken, en låda eller hos någon du litar på). Att skanna den tillåter tillfälligt alla appar och nyinstallationer och låser sedan automatiskt igen. Inställningslås och Härdat läge förblir aktiva.</string>
     <string name="break_glass_active_banner_title">NÖDLÄGE AKTIVT</string>
-    <string name="break_glass_active_banner_body">Alla appar och installationer tillåts tillfälligt (%1$d min kvar). Håll mot kortet igen eller lås nedan.</string>
+    <string name="break_glass_active_banner_body">Alla appar och nyinstallationer är tillfälligt tillåtna (%1$d min kvar). Skanna din nödtagg igen eller lås nedan för att avsluta tidigt.</string>
     <string name="break_glass_action_relock_now">Lås nu</string>
-    <string name="break_glass_section_card">REGISTRERAT KORT</string>
-    <string name="break_glass_no_card_headline">Inget nödkort registrerat</string>
-    <string name="break_glass_no_card_supporting">Ett fysiskt NFC-kort kan registreras.</string>
-    <string name="break_glass_card_registered_headline">NFC-nödkort</string>
+    <string name="break_glass_section_card">REGISTRERAD TAGG</string>
+    <string name="break_glass_no_card_headline">Ingen nödtagg registrerad</string>
+    <string name="break_glass_no_card_supporting">Registrera en NFC-tagg, en QR-/streckkod eller båda nedan.</string>
+    <string name="break_glass_card_registered_headline">Nöd-NFC-tagg</string>
     <string name="break_glass_card_uid_format">UID: %1$s</string>
-    <string name="break_glass_action_register">Registrera NFC-kort</string>
-    <string name="break_glass_action_replace">Byt kort</string>
+    <string name="break_glass_action_register">Registrera NFC-tagg</string>
+    <string name="break_glass_action_replace">Ersätt NFC-tagg</string>
     <string name="break_glass_action_remove">Ta bort</string>
     <string name="break_glass_action_cancel_scan">Avbryt skanning</string>
-    <string name="break_glass_scanning_prompt">Håll ett NFC-kort mot baksidan av mobilen…</string>
+    <string name="break_glass_scanning_prompt">Håll en NFC-tagg mot baksidan av telefonen…</string>
     <string name="break_glass_section_duration">VARAKTIGHET</string>
     <string name="break_glass_duration_supporting">Låses automatiskt igen när tiden löper ut.</string>
     <string name="break_glass_duration_option_format">%1$d min</string>
-    <string name="break_glass_error_collision">Kortet används redan för en NFC-profil. Använd ett annat kort.</string>
+    <string name="break_glass_error_collision">Denna NFC-tagg används redan av en profilutlösare. Använd en separat tagg.</string>
     <string name="break_glass_error_unsupported">Kortet saknar NDEF-stöd. Använd en skrivbar NFC-tagg.</string>
     <string name="break_glass_error_read_only">Kortet är skrivskyddat och kan inte användas.</string>
     <string name="break_glass_error_too_small">Kortets minne är för litet för Dry Toast.</string>
     <string name="break_glass_error_write_failed">Kunde inte skriva till kortet. Håll stilla och försök igen.</string>
-    <string name="break_glass_locked_notice">Inställningslås är aktivt. Lås upp inställningarna för att ändra kortet.</string>
+    <string name="break_glass_locked_notice">Inställningslås är aktivt. Lås upp Inställningar för att ändra nödtaggen.</string>
 
     <!-- Per-profile default rule for unspecified apps -->
     <string name="profile_default_rule_header">STANDARD FÖR ÖVRIGA APPAR</string>
@@ -506,17 +506,17 @@
     <string name="trigger_nfc_mode_timed">Tidslås</string>
     <string name="trigger_nfc_mode_toggle_desc">Skanna eller håll en registrerad tagg mot telefonen för att slå PÅ; skanna igen för att slå AV.</string>
     <string name="trigger_nfc_mode_timed_desc">Skanna eller håll en registrerad tagg för vald tid, eller skanna tidigare för att slå AV.</string>
-    <string name="trigger_nfc_mode_auto_lock">Tid → Tagg</string>
+    <string name="trigger_nfc_mode_auto_lock">Schema</string>
     <string name="trigger_nfc_mode_auto_lock_desc">Välj minst en aktiv dag nedan för att slå PÅ enligt schema och slå AV med en tagg.</string>
-    <string name="trigger_nfc_auto_lock_time">Slås på automatiskt kl.</string>
-    <string name="trigger_nfc_section_safety_unlock">RESERV-AVSTÄNGNING (UTAN TAGG)</string>
-    <string name="trigger_nfc_safety_tag_only">Aldrig (endast tagg)</string>
-    <string name="trigger_nfc_safety_timed_supporting_format">Om du inte skannar en tagg stängs den av automatiskt efter %1$s (%2$s).</string>
+    <string name="trigger_nfc_auto_lock_time">Slås på kl.</string>
+    <string name="trigger_nfc_section_safety_unlock">Stäng av automatiskt vid fast tid</string>
+    <string name="trigger_nfc_safety_tag_only">Stängs av automatiskt om du inte har skannat en tagg</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">Slås PÅ kl. %1$s (%2$s). Skanna en tagg för att slå AV tidigare, eller slås AV kl. %3$s nästa dag.</string>
     <string name="trigger_nfc_safety_tag_only_warning">Förblir PÅ tills en registrerad tagg skannas. Utan tagg kan endast Nödöppning eller offlinekonsolen låsa upp Inställningar.</string>
     <string name="trigger_nfc_lock_settings_title">Lås Inställningar medan aktiv</string>
     <string name="trigger_nfc_lock_settings_supporting">Blockerar redigering av profiler medan den är aktiv tills en registrerad tagg skannas</string>
-    <string name="trigger_summary_nfc_auto_lock_safety_format">På %1$s → Tagg av (%2$s auto-av)</string>
-    <string name="trigger_summary_nfc_auto_lock_tag_only_format">På %1$s → Tagg av (endast tagg)</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">Schema %1$s – %2$s</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Schema %1$s (tagg av)</string>
     <string name="trigger_nfc_section_duration">SESSIONSLÄNGD</string>
     <string name="trigger_nfc_section_max_uses">MAX ANVÄNDNINGAR PER DAG</string>
     <string name="trigger_nfc_max_uses_unlimited">Obegränsat</string>
@@ -758,6 +758,8 @@
     <string name="barcode_error_profile_collision">Den här koden är redan registrerad på en profilutlösare.</string>
     <string name="trigger_tag_section_add_tag">LÄGG TILL TAGG</string>
     <string name="trigger_barcode_scan_supporting">Tryck för att öppna kameran för QR- eller produktkod</string>
-    <string name="trigger_nfc_mode_auto_lock_live_timed_format">Slås PÅ automatiskt kl. %1$s (%2$s). Skanna en registrerad tagg för att slå AV, eller avslutas efter %3$s (%4$s).</string>
-    <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Slås PÅ automatiskt kl. %1$s (%2$s). Förblir PÅ tills du skannar en registrerad tagg.</string>
+    <string name="trigger_nfc_mode_auto_lock_live_timed_format">Slås PÅ kl. %1$s (%2$s). Skanna en tagg för att slå AV tidigare, eller slås AV automatiskt kl. %3$s.</string>
+    <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Slås PÅ kl. %1$s (%2$s). Förblir PÅ tills du skannar en registrerad tagg.</string>
+    <string name="trigger_nfc_auto_lock_end_time">Slås av kl.</string>
+    <string name="trigger_nfc_scheduled_same_time_error">Start- och sluttid kan inte vara samma — stäng av automatisk avstängning för endast tagg</string>
 </resources>

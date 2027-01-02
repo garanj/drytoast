@@ -1,6 +1,5 @@
 package com.garan.drytoast.ui.settings
 
-import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,7 +25,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -37,9 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -170,20 +165,30 @@ fun TriggerEditorSheet(
 
     // NFC state
     val seedNfc = (initialTrigger as? ProfileTrigger.Nfc)?.nfc
+    val hasSavedScheduledNfc = seedNfc?.mode == NfcTriggerMode.AUTO_LOCK
+    val initialAutoLockStart = if (hasSavedScheduledNfc) seedNfc.autoLockTime else NfcTrigger.DEFAULT_AUTO_LOCK_TIME
+    val initialAutoLockSafety = if (hasSavedScheduledNfc) {
+        seedNfc.autoLockSafetyMinutes
+    } else {
+        NfcTrigger.DEFAULT_AUTO_LOCK_SAFETY_MINUTES
+    }
     var nfcMode by rememberSaveable { mutableStateOf(seedNfc?.mode ?: NfcTriggerMode.TOGGLE_ON_TAP) }
     var nfcDurationMinutes by rememberSaveable {
         mutableIntStateOf(seedNfc?.durationMinutes ?: NfcTrigger.DEFAULT_DURATION_MINUTES)
     }
     var nfcMaxDailyUses by rememberSaveable { mutableStateOf(seedNfc?.maxDailyUses) }
     var nfcAutoLockDays by rememberSaveable(stateSaver = DayOfWeekSetSaver) {
-        mutableStateOf(seedNfc?.autoLockDays ?: NfcTrigger.DEFAULT_AUTO_LOCK_DAYS)
+        mutableStateOf(if (hasSavedScheduledNfc) seedNfc.autoLockDays else NfcTrigger.DEFAULT_AUTO_LOCK_DAYS)
     }
     var nfcAutoLockTime by rememberSaveable(stateSaver = TimeOfDaySaver) {
-        mutableStateOf(seedNfc?.autoLockTime ?: NfcTrigger.DEFAULT_AUTO_LOCK_TIME)
+        mutableStateOf(initialAutoLockStart)
     }
-    var nfcAutoLockSafetyMinutes by rememberSaveable {
+    var nfcAutoLockHasEndTime by rememberSaveable {
+        mutableStateOf(initialAutoLockSafety != null)
+    }
+    var nfcAutoLockEndTime by rememberSaveable(stateSaver = TimeOfDaySaver) {
         mutableStateOf(
-            if (seedNfc != null) seedNfc.autoLockSafetyMinutes else NfcTrigger.DEFAULT_AUTO_LOCK_SAFETY_MINUTES,
+            initialAutoLockSafety?.let { computeFallbackEndTime(initialAutoLockStart, it) } ?: TimeOfDay(17, 0),
         )
     }
     var nfcLockSettingsWhileActive by rememberSaveable {
@@ -214,48 +219,24 @@ fun TriggerEditorSheet(
     val hasBreakGlassTagCollision = normalizedReservedBreakGlassUid != null &&
         nfcTags.any { it.normalizedUid == normalizedReservedBreakGlassUid }
 
-    DisposableEffect(
-        selectedKind,
-        normalizedReservedBreakGlassUid,
-        onRegisterNfcScanListener,
-        onRegisterNfcRegistrationListener,
-    ) {
-        val handleResult: (NfcTagRegistrationResult) -> Unit = { result ->
-            if (result is NfcTagRegistrationResult.Success) {
-                val normalized = NfcTagEntry.normalizeUid(result.uid)
-                if (normalized.isNotEmpty() && normalized == normalizedReservedBreakGlassUid) {
-                    hapticEngine.resistanceDetent()
-                    lastNfcRegistrationResult = null
-                    nfcBreakGlassCollisionUid = normalized
-                } else {
-                    nfcBreakGlassCollisionUid = null
-                    lastNfcRegistrationResult = result
-                    if (normalized.isNotEmpty() && nfcTags.none { it.normalizedUid == normalized }) {
-                        nfcTags = nfcTags + NfcTagEntry(uid = normalized)
-                    }
-                }
-            } else {
-                nfcBreakGlassCollisionUid = null
-                lastNfcRegistrationResult = result
+    BindTriggerEditorNfcListeners(
+        isActiveNfcKind = selectedKind == EditorTriggerKind.NFC,
+        normalizedReservedBreakGlassUid = normalizedReservedBreakGlassUid,
+        hapticEngine = hapticEngine,
+        onRegisterNfcScanListener = onRegisterNfcScanListener,
+        onRegisterNfcRegistrationListener = onRegisterNfcRegistrationListener,
+        onBreakGlassCollision = { collisionUid ->
+            lastNfcRegistrationResult = null
+            nfcBreakGlassCollisionUid = collisionUid
+        },
+        onValidResult = { result, addedNormalizedUid ->
+            nfcBreakGlassCollisionUid = null
+            lastNfcRegistrationResult = result
+            if (addedNormalizedUid != null && nfcTags.none { it.normalizedUid == addedNormalizedUid }) {
+                nfcTags = nfcTags + NfcTagEntry(uid = addedNormalizedUid)
             }
-        }
-        if (selectedKind == EditorTriggerKind.NFC) {
-            onRegisterNfcRegistrationListener(handleResult)
-            onRegisterNfcScanListener { rawUid ->
-                val normalized = NfcTagEntry.normalizeUid(rawUid)
-                if (normalized.isNotEmpty()) {
-                    handleResult(NfcTagRegistrationResult.Success(normalized))
-                }
-            }
-        } else {
-            onRegisterNfcRegistrationListener(null)
-            onRegisterNfcScanListener(null)
-        }
-        onDispose {
-            onRegisterNfcRegistrationListener(null)
-            onRegisterNfcScanListener(null)
-        }
-    }
+        },
+    )
 
     val geoDefaultName = stringResource(R.string.trigger_default_name_geo)
     val nfcDefaultName = stringResource(R.string.trigger_default_name_nfc)
@@ -268,22 +249,7 @@ fun TriggerEditorSheet(
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         modifier = modifier.semantics { testTagsAsResourceId = true },
     ) {
-        val sheetFocusManager = LocalFocusManager.current
-        val sheetKeyboardController = LocalSoftwareKeyboardController.current
-        val sheetView = LocalView.current
-        fun dismissSheetIme() {
-            sheetFocusManager.clearFocus()
-            sheetKeyboardController?.hide()
-            sheetView.context.getSystemService(InputMethodManager::class.java)
-                ?.hideSoftInputFromWindow(sheetView.windowToken, 0)
-        }
-        DisposableEffect(sheetView, sheetKeyboardController) {
-            onDispose {
-                sheetKeyboardController?.hide()
-                sheetView.context.getSystemService(InputMethodManager::class.java)
-                    ?.hideSoftInputFromWindow(sheetView.windowToken, 0)
-            }
-        }
+        val dismissSheetIme = rememberSheetImeDismisser()
 
         Column(
             modifier = Modifier
@@ -343,7 +309,7 @@ fun TriggerEditorSheet(
                             selectedKind = nextKind
                         }
                     },
-                    onBeforeInteract = ::dismissSheetIme,
+                    onBeforeInteract = dismissSheetIme,
                 )
             }
 
@@ -433,10 +399,15 @@ fun TriggerEditorSheet(
                             dismissSheetIme()
                             activeTimeEdit = TimeEditTarget.NfcAutoLock
                         },
-                        nfcAutoLockSafetyMinutes = nfcAutoLockSafetyMinutes,
-                        onNfcAutoLockSafetyMinutesChange = {
+                        nfcAutoLockHasEndTime = nfcAutoLockHasEndTime,
+                        onNfcAutoLockHasEndTimeChange = {
                             hapticEngine.rotaryDetent()
-                            nfcAutoLockSafetyMinutes = it
+                            nfcAutoLockHasEndTime = it
+                        },
+                        nfcAutoLockEndTime = nfcAutoLockEndTime,
+                        onEditNfcAutoLockEndTimeClick = {
+                            dismissSheetIme()
+                            activeTimeEdit = TimeEditTarget.NfcAutoLockEnd
                         },
                         nfcLockSettingsWhileActive = nfcLockSettingsWhileActive,
                         onNfcLockSettingsWhileActiveChange = {
@@ -496,11 +467,19 @@ fun TriggerEditorSheet(
                         (perDayWindows[day] ?: uniformWindow).let { it.startTime == it.endTime }
                 }
             }
+            val scheduledSafetyMinutes = if (!nfcAutoLockHasEndTime) {
+                null
+            } else {
+                computeMinutesUntilEndTime(nfcAutoLockTime, nfcAutoLockEndTime)
+            }
+            val hasZeroDurationScheduled =
+                nfcMode == NfcTriggerMode.AUTO_LOCK && nfcAutoLockHasEndTime && scheduledSafetyMinutes == 0
             val canSubmit = when (selectedKind) {
                 EditorTriggerKind.SCHEDULE -> selectedDays.isNotEmpty() && !hasZeroDurationSchedule
                 EditorTriggerKind.GEO -> parsedFix != null
                 EditorTriggerKind.NFC -> (nfcTags.isNotEmpty() || barcodeTags.isNotEmpty()) &&
                     !hasBreakGlassTagCollision &&
+                    !hasZeroDurationScheduled &&
                     (nfcMode != NfcTriggerMode.AUTO_LOCK || nfcAutoLockDays.isNotEmpty())
             }
 
@@ -527,18 +506,13 @@ fun TriggerEditorSheet(
 
                         when (selectedKind) {
                             EditorTriggerKind.SCHEDULE -> {
-                                val dailyMap = selectedDays.associateWith { day ->
-                                    if (sameScheduleEveryDay) {
-                                        if (uniformAllDay) TimeWindow.ALL_DAY else uniformWindow
-                                    } else if (day in perDayAllDayDays) {
-                                        TimeWindow.ALL_DAY
-                                    } else {
-                                        perDayWindows[day] ?: uniformWindow
-                                    }
-                                }
-                                val newSchedule = ScheduleTrigger(
-                                    dailyWindows = dailyMap,
-                                    sameScheduleEveryDay = sameScheduleEveryDay,
+                                val newSchedule = buildDraftScheduleTrigger(
+                                    selectedDays,
+                                    sameScheduleEveryDay,
+                                    uniformAllDay,
+                                    uniformWindow,
+                                    perDayAllDayDays,
+                                    perDayWindows,
                                 )
                                 onSaveTrigger(resolvedName, ProfileTrigger.Schedule(newSchedule))
                                 onDismiss()
@@ -559,9 +533,15 @@ fun TriggerEditorSheet(
                             EditorTriggerKind.NFC -> {
                                 if ((nfcTags.isEmpty() && barcodeTags.isEmpty()) ||
                                     hasBreakGlassTagCollision ||
+                                    hasZeroDurationScheduled ||
                                     (nfcMode == NfcTriggerMode.AUTO_LOCK && nfcAutoLockDays.isEmpty())
                                 ) {
                                     return@Button
+                                }
+                                val resolvedSafetyMinutes = if (nfcMode == NfcTriggerMode.AUTO_LOCK) {
+                                    scheduledSafetyMinutes
+                                } else {
+                                    NfcTrigger.DEFAULT_AUTO_LOCK_SAFETY_MINUTES
                                 }
                                 val newNfc = NfcTrigger(
                                     tags = nfcTags.map { it.copy(label = it.label.trim()) },
@@ -575,7 +555,7 @@ fun TriggerEditorSheet(
                                     },
                                     autoLockDays = nfcAutoLockDays,
                                     autoLockTime = nfcAutoLockTime,
-                                    autoLockSafetyMinutes = nfcAutoLockSafetyMinutes,
+                                    autoLockSafetyMinutes = resolvedSafetyMinutes,
                                     lockSettingsWhileActive = nfcLockSettingsWhileActive,
                                 )
                                 onSaveTrigger(resolvedName, ProfileTrigger.Nfc(newNfc))
@@ -613,6 +593,11 @@ fun TriggerEditorSheet(
         nfcAutoLockTime = nfcAutoLockTime,
         onCommitNfcAutoLockTime = { updated ->
             nfcAutoLockTime = updated
+            activeTimeEdit = null
+        },
+        nfcAutoLockEndTime = nfcAutoLockEndTime,
+        onCommitNfcAutoLockEndTime = { updated ->
+            nfcAutoLockEndTime = updated
             activeTimeEdit = null
         },
     )

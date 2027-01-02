@@ -41,7 +41,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
 import com.garan.drytoast.core.model.DayOfWeek
-import com.garan.drytoast.core.model.NfcTrigger
 import com.garan.drytoast.core.model.NfcTriggerMode
 import com.garan.drytoast.core.model.RegisteredTag
 import com.garan.drytoast.core.model.TimeOfDay
@@ -151,8 +150,10 @@ internal fun NfcAutoLockEditorFields(
     onAutoLockDaysChange: (Set<DayOfWeek>) -> Unit,
     autoLockTime: TimeOfDay,
     onEditAutoLockTimeClick: () -> Unit,
-    autoLockSafetyMinutes: Int?,
-    onAutoLockSafetyMinutesChange: (Int?) -> Unit,
+    autoLockHasEndTime: Boolean,
+    onAutoLockHasEndTimeChange: (Boolean) -> Unit,
+    autoLockEndTime: TimeOfDay,
+    onEditAutoLockEndTimeClick: () -> Unit,
 ) {
     val currentLocale = LocalLocale.current.platformLocale
 
@@ -289,77 +290,94 @@ internal fun NfcAutoLockEditorFields(
             .clickable(onClick = onEditAutoLockTimeClick),
     )
 
-    Spacer(modifier = Modifier.height(16.dp))
-
-    Text(
-        text = stringResource(R.string.trigger_nfc_section_safety_unlock),
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-
     Spacer(modifier = Modifier.height(8.dp))
 
-    val safetyOptions: List<Int?> = NfcTrigger.AUTO_LOCK_SAFETY_PRESETS_MINUTES + listOf<Int?>(null)
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        safetyOptions.forEach { presetMinutes ->
-            val isSelected = autoLockSafetyMinutes == presetMinutes
-            val chipLabel = if (presetMinutes == null) {
-                stringResource(R.string.trigger_nfc_safety_tag_only)
-            } else {
-                NfcTrigger.formatDuration(presetMinutes)
-            }
-            FilterChip(
-                selected = isSelected,
-                onClick = { onAutoLockSafetyMinutesChange(presetMinutes) },
-                label = {
-                    Text(
-                        text = chipLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    )
-                },
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag(ProfilesTestTags.triggerEditorNfcAutoLockSafety(presetMinutes)),
-                shape = RoundedCornerShape(4.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = isSelected,
-                    borderColor = MaterialTheme.colorScheme.outlineVariant,
-                    selectedBorderColor = MaterialTheme.colorScheme.primary,
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.trigger_nfc_section_safety_unlock)) },
+        supportingContent = {
+            Text(
+                text = stringResource(
+                    if (autoLockHasEndTime) {
+                        R.string.trigger_nfc_safety_tag_only
+                    } else {
+                        R.string.trigger_nfc_safety_tag_only_warning
+                    },
                 ),
             )
-        }
-    }
-
-    Spacer(modifier = Modifier.height(6.dp))
-
-    val safetySupporting = if (autoLockSafetyMinutes != null) {
-        val fallbackEndClock = computeFallbackEndTime(autoLockTime, autoLockSafetyMinutes).formatted()
-        stringResource(
-            R.string.trigger_nfc_safety_timed_supporting_format,
-            NfcTrigger.formatDuration(autoLockSafetyMinutes),
-            fallbackEndClock,
-        )
-    } else {
-        stringResource(R.string.trigger_nfc_safety_tag_only_warning)
-    }
-    Text(
-        text = safetySupporting,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        },
+        trailingContent = {
+            Switch(
+                checked = autoLockHasEndTime,
+                onCheckedChange = null,
+            )
+        },
+        colors = ListItemDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(ProfilesTestTags.triggerEditorNfcAutoLockSafety(null))
+            .toggleable(
+                value = autoLockHasEndTime,
+                role = Role.Switch,
+                onValueChange = onAutoLockHasEndTimeChange,
+            ),
     )
+
+    if (autoLockHasEndTime) {
+        val isOvernight = autoLockEndTime < autoLockTime
+        val isSameAsStart = autoLockEndTime == autoLockTime
+        ListItem(
+            leadingContent = {
+                Icon(
+                    imageVector = DryToastIcons.Schedule,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            headlineContent = { Text(stringResource(R.string.trigger_nfc_auto_lock_end_time)) },
+            supportingContent = when {
+                isSameAsStart -> {
+                    {
+                        Text(
+                            text = stringResource(R.string.trigger_nfc_scheduled_same_time_error),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+                isOvernight -> {
+                    {
+                        Text(
+                            text = stringResource(
+                                R.string.trigger_schedule_ends_next_day_format,
+                                autoLockEndTime.formatted(),
+                            ),
+                        )
+                    }
+                }
+                else -> null
+            },
+            trailingContent = {
+                Text(
+                    text = autoLockEndTime.formatted(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isSameAsStart) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                )
+            },
+            colors = ListItemDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(ProfilesTestTags.TRIGGER_EDITOR_NFC_AUTO_LOCK_END_TIME)
+                .clickable(onClick = onEditAutoLockEndTimeClick),
+        )
+    }
 }
 
 @Composable

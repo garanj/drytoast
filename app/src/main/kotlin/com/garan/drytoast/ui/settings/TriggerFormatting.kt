@@ -118,12 +118,17 @@ internal fun formatNfcSummary(nfc: NfcTrigger, resources: Resources? = null): St
             val timeText = nfc.autoLockTime.formatted()
             val safetyMinutes = nfc.autoLockSafetyMinutes
             if (safetyMinutes != null) {
-                val safetyText = NfcTrigger.formatDuration(safetyMinutes)
-                resources?.getString(R.string.trigger_summary_nfc_auto_lock_safety_format, timeText, safetyText)
-                    ?: "Auto-lock $timeText ($safetyText safety)"
+                val endTime = computeFallbackEndTime(nfc.autoLockTime, safetyMinutes)
+                val endText = if (endTime < nfc.autoLockTime || safetyMinutes >= 24 * 60) {
+                    "${endTime.formatted()} (+1d)"
+                } else {
+                    endTime.formatted()
+                }
+                resources?.getString(R.string.trigger_summary_nfc_auto_lock_safety_format, timeText, endText)
+                    ?: "Scheduled $timeText – $endText"
             } else {
                 resources?.getString(R.string.trigger_summary_nfc_auto_lock_tag_only_format, timeText)
-                    ?: "Auto-lock $timeText (tag only)"
+                    ?: "Scheduled $timeText (tag off)"
             }
         }
     }
@@ -208,6 +213,12 @@ internal fun formatLocationTelemetryFooter(telemetry: LocationTelemetry, resourc
 internal fun computeFallbackEndTime(startTime: TimeOfDay, safetyMinutes: Int): TimeOfDay {
     val totalMinutes = ((startTime.hour * 60 + startTime.minute) + safetyMinutes).mod(24 * 60)
     return TimeOfDay(totalMinutes / 60, totalMinutes % 60)
+}
+
+internal fun computeMinutesUntilEndTime(startTime: TimeOfDay, endTime: TimeOfDay): Int {
+    val startTotal = startTime.hour * 60 + startTime.minute
+    val endTotal = endTime.hour * 60 + endTime.minute
+    return (endTotal - startTotal).mod(24 * 60)
 }
 
 internal fun formatSelectedDaysSummary(

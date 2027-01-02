@@ -1,5 +1,6 @@
 package com.garan.drytoast.ui.settings
 
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,10 +18,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -28,6 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -37,7 +43,187 @@ import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
 import com.garan.drytoast.barcode.BarcodeScannerIcons
 import com.garan.drytoast.core.model.NfcTagEntry
+import com.garan.drytoast.core.model.NfcTagRegistrationResult
 import com.garan.drytoast.core.model.RegisteredTag
+import com.garan.drytoast.core.port.HapticEngine
+
+@Composable
+internal fun rememberSheetImeDismisser(): () -> Unit {
+    val sheetFocusManager = LocalFocusManager.current
+    val sheetKeyboardController = LocalSoftwareKeyboardController.current
+    val sheetView = LocalView.current
+    DisposableEffect(sheetView, sheetKeyboardController) {
+        onDispose {
+            sheetKeyboardController?.hide()
+            sheetView.context.getSystemService(InputMethodManager::class.java)
+                ?.hideSoftInputFromWindow(sheetView.windowToken, 0)
+        }
+    }
+    return {
+        sheetFocusManager.clearFocus()
+        sheetKeyboardController?.hide()
+        sheetView.context.getSystemService(InputMethodManager::class.java)
+            ?.hideSoftInputFromWindow(sheetView.windowToken, 0)
+    }
+}
+
+@Composable
+internal fun BreakGlassRegisteredTagCard(
+    isNfc: Boolean,
+    headline: String,
+    summary: String,
+    isSettingsLocked: Boolean,
+    removeTestTag: String,
+    onRemove: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(4.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                imageVector = if (isNfc) DryToastIcons.Nfc else BarcodeScannerIcons.BarcodeScan,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = headline,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            OutlinedButton(
+                onClick = onRemove,
+                enabled = !isSettingsLocked,
+                shape = RoundedCornerShape(4.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.testTag(removeTestTag),
+            ) {
+                Text(text = stringResource(R.string.break_glass_action_remove))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun BreakGlassAddPeerCard(
+    isNfc: Boolean,
+    title: String,
+    supporting: String,
+    enabled: Boolean,
+    testTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(4.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .testTag(testTag),
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                imageVector = if (isNfc) DryToastIcons.Nfc else BarcodeScannerIcons.BarcodeScan,
+                contentDescription = null,
+                tint = if (enabled) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = if (enabled) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            Text(
+                text = supporting,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun BindTriggerEditorNfcListeners(
+    isActiveNfcKind: Boolean,
+    normalizedReservedBreakGlassUid: String?,
+    hapticEngine: HapticEngine,
+    onRegisterNfcScanListener: (((String) -> Unit)?) -> Unit,
+    onRegisterNfcRegistrationListener: (((NfcTagRegistrationResult) -> Unit)?) -> Unit,
+    onBreakGlassCollision: (String) -> Unit,
+    onValidResult: (NfcTagRegistrationResult, String?) -> Unit,
+) {
+    DisposableEffect(
+        isActiveNfcKind,
+        normalizedReservedBreakGlassUid,
+        onRegisterNfcScanListener,
+        onRegisterNfcRegistrationListener,
+    ) {
+        val handleResult: (NfcTagRegistrationResult) -> Unit = { result ->
+            if (result is NfcTagRegistrationResult.Success) {
+                val normalized = NfcTagEntry.normalizeUid(result.uid)
+                if (normalized.isNotEmpty() && normalized == normalizedReservedBreakGlassUid) {
+                    hapticEngine.resistanceDetent()
+                    onBreakGlassCollision(normalized)
+                } else {
+                    onValidResult(result, normalized.takeIf { it.isNotEmpty() })
+                }
+            } else {
+                onValidResult(result, null)
+            }
+        }
+        if (isActiveNfcKind) {
+            onRegisterNfcRegistrationListener(handleResult)
+            onRegisterNfcScanListener { rawUid ->
+                val normalized = NfcTagEntry.normalizeUid(rawUid)
+                if (normalized.isNotEmpty()) {
+                    handleResult(NfcTagRegistrationResult.Success(normalized))
+                }
+            }
+        } else {
+            onRegisterNfcRegistrationListener(null)
+            onRegisterNfcScanListener(null)
+        }
+        onDispose {
+            onRegisterNfcRegistrationListener(null)
+            onRegisterNfcScanListener(null)
+        }
+    }
+}
 
 /**
  * Displays bound NFC and QR/barcode tags under `REGISTERED TAGS` (when non-empty) followed by

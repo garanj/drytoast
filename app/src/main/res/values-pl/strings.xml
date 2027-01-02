@@ -331,34 +331,34 @@
 
     <!-- Break-Glass NFC Override -->
     <string name="status_break_glass_format">AWARYJNY · %1$dM</string>
-    <string name="setting_break_glass">Karta awaryjna</string>
+    <string name="setting_break_glass">Tag awaryjny</string>
     <string name="setting_break_glass_unconfigured">Nie skonfigurowano</string>
-    <string name="setting_break_glass_configured_summary">Karta zapisana · %1$d min</string>
+    <string name="setting_break_glass_configured_summary">Zarejestrowano tag · %1$d min odblokowania</string>
     <string name="setting_break_glass_active_summary">Aktywna · pozostało %1$d min</string>
-    <string name="break_glass_title">Karta awaryjna</string>
-    <string name="break_glass_description">Zarejestruj jedną fizyczną kartę NFC (w portfelu lub u bliskiej osoby). Przyłożenie tymczasowo odblokowuje wszystkie aplikacje i instalacje, po czym automatycznie przywraca blokadę. Blokada Ustawień i Tryb wzmocniony pozostają aktywne.</string>
+    <string name="break_glass_title">Tag awaryjny</string>
+    <string name="break_glass_description">Zarejestruj awaryjny tag NFC lub kod QR / kreskowy (trzymaj go w portfelu, szufladzie lub u zaufanej osoby). Zeskanowanie tymczasowo odblokowuje wszystkie aplikacje i nowe instalacje, po czym automatycznie blokuje ponownie. Blokada ustawień i Tryb wzmocniony pozostają aktywne.</string>
     <string name="break_glass_active_banner_title">TRYB AWARYJNY AKTYWNY</string>
-    <string name="break_glass_active_banner_body">Wszystkie aplikacje i instalacje są tymczasowo dozwolone (pozostało %1$d min). Przyłóż kartę ponownie lub zablokuj poniżej.</string>
+    <string name="break_glass_active_banner_body">Wszystkie aplikacje i instalacje są tymczasowo dozwolone (pozostało %1$d min). Zeskanuj ponownie tag awaryjny lub zablokuj poniżej.</string>
     <string name="break_glass_action_relock_now">Zablokuj teraz</string>
-    <string name="break_glass_section_card">ZAREJESTROWANA KARTA</string>
-    <string name="break_glass_no_card_headline">Brak karty awaryjnej</string>
-    <string name="break_glass_no_card_supporting">Można zarejestrować jedną fizyczną kartę NFC.</string>
-    <string name="break_glass_card_registered_headline">Awaryjna karta NFC</string>
+    <string name="break_glass_section_card">ZAREJESTROWANY TAG</string>
+    <string name="break_glass_no_card_headline">Brak zarejestrowanego tagu awaryjnego</string>
+    <string name="break_glass_no_card_supporting">Zarejestruj poniżej tag NFC, kod QR / kreskowy lub oba.</string>
+    <string name="break_glass_card_registered_headline">Awaryjny tag NFC</string>
     <string name="break_glass_card_uid_format">UID: %1$s</string>
-    <string name="break_glass_action_register">Zarejestruj kartę NFC</string>
-    <string name="break_glass_action_replace">Zmień kartę</string>
+    <string name="break_glass_action_register">Zarejestruj tag NFC</string>
+    <string name="break_glass_action_replace">Zastąp tag NFC</string>
     <string name="break_glass_action_remove">Usuń</string>
     <string name="break_glass_action_cancel_scan">Anuluj skan</string>
-    <string name="break_glass_scanning_prompt">Przyłóż kartę NFC z tyłu telefonu…</string>
+    <string name="break_glass_scanning_prompt">Przyłóż tag NFC do tyłu telefonu…</string>
     <string name="break_glass_section_duration">CZAS ODBLOKOWANIA</string>
     <string name="break_glass_duration_supporting">Automatycznie przywraca blokadę po upływie czasu.</string>
     <string name="break_glass_duration_option_format">%1$d min</string>
-    <string name="break_glass_error_collision">Ta karta jest już przypisana do profilu NFC. Użyj innej karty.</string>
+    <string name="break_glass_error_collision">Ten tag NFC jest już przypisany do wyzwalacza profilu. Użyj osobnego tagu.</string>
     <string name="break_glass_error_unsupported">Karta nie obsługuje NDEF. Użyj zapisywalnego tagu NFC.</string>
     <string name="break_glass_error_read_only">Karta jest tylko do odczytu.</string>
     <string name="break_glass_error_too_small">Pamięć karty jest zbyt mała dla Dry Toast.</string>
     <string name="break_glass_error_write_failed">Zapis nie powiódł się. Przytrzymaj kartę nieruchomo i spróbuj ponownie.</string>
-    <string name="break_glass_locked_notice">Blokada Ustawień jest aktywna. Odblokuj ustawienia, aby zmienić kartę.</string>
+    <string name="break_glass_locked_notice">Blokada ustawień jest aktywna. Odblokuj Ustawienia, aby zmienić tag awaryjny.</string>
 
     <!-- Per-profile default rule for unspecified apps -->
     <string name="profile_default_rule_header">DOMYŚLNA REGUŁA DLA POZOSTAŁYCH</string>
@@ -506,17 +506,17 @@
     <string name="trigger_nfc_mode_timed">Czasowy</string>
     <string name="trigger_nfc_mode_toggle_desc">Zeskanuj lub zbliż zarejestrowany tag, aby włączyć; zeskanuj ponownie, aby wyłączyć.</string>
     <string name="trigger_nfc_mode_timed_desc">Zeskanuj lub zbliż zarejestrowany tag na wybrany czas albo wcześniej, aby wyłączyć.</string>
-    <string name="trigger_nfc_mode_auto_lock">Czas → Tag</string>
+    <string name="trigger_nfc_mode_auto_lock">Planowy</string>
     <string name="trigger_nfc_mode_auto_lock_desc">Wybierz poniżej co najmniej jeden dzień, aby włączać według harmonogramu i wyłączać tagiem.</string>
-    <string name="trigger_nfc_auto_lock_time">Włącza się automatycznie o</string>
-    <string name="trigger_nfc_section_safety_unlock">AWARYJNE WYŁĄCZENIE (BEZ TAGU)</string>
-    <string name="trigger_nfc_safety_tag_only">Nigdy (tylko tag)</string>
-    <string name="trigger_nfc_safety_timed_supporting_format">Jeśli nie zeskanujesz tagu, wyłączy się automatycznie po %1$s (%2$s).</string>
+    <string name="trigger_nfc_auto_lock_time">Włącza się o</string>
+    <string name="trigger_nfc_section_safety_unlock">Automatyczne wyłączenie o stałej porze</string>
+    <string name="trigger_nfc_safety_tag_only">Wyłącza się automatycznie, jeśli nie zeskanujesz tagu</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">Włącza się o %1$s (%2$s). Zeskanuj tag, aby wyłączyć wcześniej, lub wyłączy się o %3$s następnego dnia.</string>
     <string name="trigger_nfc_safety_tag_only_warning">Pozostaje WŁĄCZONY do zeskanowania zarejestrowanego tagu. Z dala od tagu Ustawienia odblokuje tylko Tryb awaryjny lub konsola offline.</string>
     <string name="trigger_nfc_lock_settings_title">Blokuj Ustawienia gdy aktywne</string>
     <string name="trigger_nfc_lock_settings_supporting">Blokuje edycję profili, gdy aktywne, dopóki nie zeskanujesz zarejestrowanego tagu</string>
-    <string name="trigger_summary_nfc_auto_lock_safety_format">Wł. o %1$s → Tag wył. (%2$s auto-wył.)</string>
-    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Wł. o %1$s → Tag wył. (tylko tag)</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">Planowy %1$s – %2$s</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Planowy %1$s (tag wył.)</string>
     <string name="trigger_nfc_section_duration">CZAS SESJI</string>
     <string name="trigger_nfc_section_max_uses">MAKSYMALNA LICZBA UŻYĆ DZIENNIE</string>
     <string name="trigger_nfc_max_uses_unlimited">Bez limitu</string>
@@ -758,6 +758,8 @@
     <string name="barcode_error_profile_collision">Ten kod jest już przypisany do wyzwalacza profilu.</string>
     <string name="trigger_tag_section_add_tag">DODAJ TAG</string>
     <string name="trigger_barcode_scan_supporting">Dotknij, aby otworzyć aparat dla kodu QR lub produktu</string>
-    <string name="trigger_nfc_mode_auto_lock_live_timed_format">Włącza się automatycznie o %1$s (%2$s). Zeskanuj zarejestrowany tag, aby wyłączyć, lub zakończy się po %3$s (%4$s).</string>
-    <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Włącza się automatycznie o %1$s (%2$s). Pozostaje włączony do zeskanowania zarejestrowanego tagu.</string>
+    <string name="trigger_nfc_mode_auto_lock_live_timed_format">Włącza się o %1$s (%2$s). Zeskanuj tag, aby wyłączyć wcześniej, lub wyłączy się automatycznie o %3$s.</string>
+    <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Włącza się o %1$s (%2$s). Pozostaje włączony do zeskanowania zarejestrowanego tagu.</string>
+    <string name="trigger_nfc_auto_lock_end_time">Wyłącza się o</string>
+    <string name="trigger_nfc_scheduled_same_time_error">Godzina włączenia i wyłączenia nie mogą być takie same — wyłącz auto-wyłączenie dla trybu tylko z tagiem</string>
 </resources>

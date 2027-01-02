@@ -32,6 +32,7 @@ object ProfilesTestTags {
     const val TRIGGER_EDITOR_NFC_MODE_TIMED = "trigger_editor_nfc_mode_timed"
     const val TRIGGER_EDITOR_NFC_MODE_AUTO_LOCK = "trigger_editor_nfc_mode_auto_lock"
     const val TRIGGER_EDITOR_NFC_AUTO_LOCK_TIME = "trigger_editor_nfc_auto_lock_time"
+    const val TRIGGER_EDITOR_NFC_AUTO_LOCK_END_TIME = "trigger_editor_nfc_auto_lock_end_time"
     const val TRIGGER_EDITOR_NFC_LOCK_SETTINGS_WHILE_ACTIVE = "trigger_editor_nfc_lock_settings_while_active"
     const val TRIGGER_EDITOR_NFC_MAX_USES_VALUE = "trigger_editor_nfc_max_uses_value"
     const val TRIGGER_EDITOR_NFC_MAX_USES_DECREMENT = "trigger_editor_nfc_max_uses_decrement"

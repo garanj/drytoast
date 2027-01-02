@@ -331,34 +331,34 @@
 
     <!-- Break-Glass NFC Override -->
     <string name="status_break_glass_format">NOTFALL · %1$dM</string>
-    <string name="setting_break_glass">Notfall-Karte</string>
+    <string name="setting_break_glass">Notfall-Tag</string>
     <string name="setting_break_glass_unconfigured">Nicht eingerichtet</string>
-    <string name="setting_break_glass_configured_summary">Karte registriert · %1$d Min. Freigabe</string>
+    <string name="setting_break_glass_configured_summary">Tag registriert · %1$d Min. Freigabe</string>
     <string name="setting_break_glass_active_summary">Aktiv · noch %1$d Min.</string>
-    <string name="break_glass_title">Notfall-Karte</string>
-    <string name="break_glass_description">Registriere eine physische NFC-Karte (für Geldbeutel oder eine Vertrauensperson). Ein Antippen erlaubt vorübergehend alle Apps und Installationen und sperrt danach automatisch wieder. Einstellungssperre und Hardened Mode bleiben aktiv.</string>
+    <string name="break_glass_title">Notfall-Tag</string>
+    <string name="break_glass_description">Registriere einen Notfall-NFC-Tag oder QR-/Barcode (im Portemonnaie, in einer Schublade oder bei einer Vertrauensperson aufbewahren). Scannen oder Anhalten gibt vorübergehend alle Apps und Neuinstallationen frei und sperrt danach automatisch wieder. Einstellungssperre und Gehärteter Modus bleiben aktiv.</string>
     <string name="break_glass_active_banner_title">NOTFALL-FREIGABE AKTIV</string>
-    <string name="break_glass_active_banner_body">Alle Apps und Neuinstallationen sind vorübergehend erlaubt (noch %1$d Min.). Tippe die Karte erneut an oder sperre unten vorzeitig.</string>
+    <string name="break_glass_active_banner_body">Alle Apps und Neuinstallationen sind vorübergehend freigegeben (%1$d Min. verbleibend). Scanne deinen Notfall-Tag erneut oder sperre unten vorzeitig.</string>
     <string name="break_glass_action_relock_now">Jetzt sperren</string>
-    <string name="break_glass_section_card">REGISTRIERTE KARTE</string>
-    <string name="break_glass_no_card_headline">Keine Notfall-Karte registriert</string>
-    <string name="break_glass_no_card_supporting">Es kann eine physische NFC-Karte registriert werden.</string>
-    <string name="break_glass_card_registered_headline">Notfall-NFC-Karte</string>
+    <string name="break_glass_section_card">REGISTRIERTER TAG</string>
+    <string name="break_glass_no_card_headline">Kein Notfall-Tag registriert</string>
+    <string name="break_glass_no_card_supporting">Unten einen NFC-Tag, einen QR-/Barcode oder beides registrieren.</string>
+    <string name="break_glass_card_registered_headline">Notfall-NFC-Tag</string>
     <string name="break_glass_card_uid_format">UID: %1$s</string>
-    <string name="break_glass_action_register">NFC-Karte registrieren</string>
-    <string name="break_glass_action_replace">Karte ersetzen</string>
+    <string name="break_glass_action_register">NFC-Tag registrieren</string>
+    <string name="break_glass_action_replace">NFC-Tag ersetzen</string>
     <string name="break_glass_action_remove">Entfernen</string>
     <string name="break_glass_action_cancel_scan">Scan abbrechen</string>
-    <string name="break_glass_scanning_prompt">Halte eine NFC-Karte an die Rückseite deines Handys…</string>
+    <string name="break_glass_scanning_prompt">Halte einen NFC-Tag an die Rückseite deines Telefons…</string>
     <string name="break_glass_section_duration">FREIGABEDAUER</string>
     <string name="break_glass_duration_supporting">Sperrt automatisch nach Ablauf dieser Zeit wieder.</string>
     <string name="break_glass_duration_option_format">%1$d Min.</string>
-    <string name="break_glass_error_collision">Diese Karte ist bereits einem Profil-NFC-Auslöser zugewiesen. Verwende eine separate Karte.</string>
+    <string name="break_glass_error_collision">Dieser NFC-Tag ist bereits einem Profil-Auslöser zugewiesen. Verwende einen separaten Tag.</string>
     <string name="break_glass_error_unsupported">Karte unterstützt kein NDEF. Verwende einen beschreibbaren NFC-Tag.</string>
     <string name="break_glass_error_read_only">Karte ist schreibgeschützt und kann nicht eingerichtet werden.</string>
     <string name="break_glass_error_too_small">Der Kartenspeicher ist zu klein für Dry Toast.</string>
     <string name="break_glass_error_write_failed">Schreiben fehlgeschlagen. Karte ruhig halten und erneut versuchen.</string>
-    <string name="break_glass_locked_notice">Einstellungssperre ist aktiv. Entsperre die Einstellungen, um die Notfall-Karte zu ändern.</string>
+    <string name="break_glass_locked_notice">Einstellungssperre ist aktiv. Entsperre die Einstellungen, um einen Notfall-Tag zu ändern.</string>
 
     <!-- Per-profile default rule for unspecified apps -->
     <string name="profile_default_rule_header">STANDARD FÜR ÜBRIGE APPS</string>
@@ -506,17 +506,17 @@
     <string name="trigger_nfc_mode_timed">Zeitlimit</string>
     <string name="trigger_nfc_mode_toggle_desc">Registrierten Tag scannen oder anhalten zum Einschalten; erneut scannen zum Ausschalten.</string>
     <string name="trigger_nfc_mode_timed_desc">Registrierten Tag scannen oder anhalten für die gewählte Dauer, oder vorzeitig erneut scannen zum Ausschalten.</string>
-    <string name="trigger_nfc_mode_auto_lock">Zeit → Tag</string>
+    <string name="trigger_nfc_mode_auto_lock">Geplant</string>
     <string name="trigger_nfc_mode_auto_lock_desc">Wähle unten mindestens einen aktiven Tag, um nach Zeitplan einzuschalten und per Tag auszuschalten.</string>
-    <string name="trigger_nfc_auto_lock_time">Schaltet automatisch ein um</string>
-    <string name="trigger_nfc_section_safety_unlock">NOTFALL-ABSCHALTUNG (OHNE TAG)</string>
-    <string name="trigger_nfc_safety_tag_only">Nie (nur Tag)</string>
-    <string name="trigger_nfc_safety_timed_supporting_format">Ohne Tag-Scan schaltet es nach %1$s (%2$s) automatisch aus.</string>
+    <string name="trigger_nfc_auto_lock_time">Schaltet ein um</string>
+    <string name="trigger_nfc_section_safety_unlock">Automatisch um Uhrzeit ausschalten</string>
+    <string name="trigger_nfc_safety_tag_only">Schaltet automatisch aus, falls kein Tag gescannt wurde</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">Schaltet um %1$s (%2$s) EIN. Jederzeit Tag scannen zum Ausschalten, sonst automatisch AUS um %3$s am Folgetag.</string>
     <string name="trigger_nfc_safety_tag_only_warning">Bleibt EIN, bis ein registrierter Tag gescannt wird. Unterwegs ohne Tag können nur Notfall-Tag oder Offline-Konsole die Einstellungen entsperren.</string>
     <string name="trigger_nfc_lock_settings_title">Einstellungen während Aktivität sperren</string>
     <string name="trigger_nfc_lock_settings_supporting">Blockiert das Bearbeiten von Profilen, solange aktiv, bis ein registrierter Tag gescannt wird</string>
-    <string name="trigger_summary_nfc_auto_lock_safety_format">Ein um %1$s → Tag aus (%2$s Auto-Aus)</string>
-    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Ein um %1$s → Tag aus (nur Tag)</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">Geplant %1$s – %2$s</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Geplant %1$s (Tag aus)</string>
     <string name="trigger_nfc_section_duration">DAUER DER SITZUNG</string>
     <string name="trigger_nfc_section_max_uses">MAXIMALE NUTZUNGEN PRO TAG</string>
     <string name="trigger_nfc_max_uses_unlimited">Unbegrenzt</string>
@@ -758,6 +758,8 @@
     <string name="barcode_error_profile_collision">Dieser Code ist bereits einem Profil-Auslöser zugewiesen.</string>
     <string name="trigger_tag_section_add_tag">TAG HINZUFÜGEN</string>
     <string name="trigger_barcode_scan_supporting">Tippen, um Kamera für QR- oder Produktcode zu öffnen</string>
-    <string name="trigger_nfc_mode_auto_lock_live_timed_format">Schaltet um %1$s (%2$s) automatisch EIN. Registrierten Tag scannen zum Ausschalten, oder endet automatisch nach %3$s (%4$s).</string>
-    <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Schaltet um %1$s (%2$s) automatisch EIN. Bleibt EIN, bis ein registrierter Tag gescannt wird.</string>
+    <string name="trigger_nfc_mode_auto_lock_live_timed_format">Schaltet um %1$s (%2$s) EIN. Jederzeit Tag scannen zum Ausschalten, sonst automatisch AUS um %3$s.</string>
+    <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Schaltet um %1$s (%2$s) EIN. Bleibt EIN, bis ein registrierter Tag gescannt wird.</string>
+    <string name="trigger_nfc_auto_lock_end_time">Schaltet aus um</string>
+    <string name="trigger_nfc_scheduled_same_time_error">Ein- und Ausschaltzeit dürfen nicht gleich sein — deaktiviere Auto-Aus für reinen Tag-Betrieb</string>
 </resources>

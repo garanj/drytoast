@@ -139,6 +139,7 @@ internal sealed interface TimeEditTarget {
     data class DayStart(val day: DayOfWeek) : TimeEditTarget
     data class DayEnd(val day: DayOfWeek) : TimeEditTarget
     data object NfcAutoLock : TimeEditTarget
+    data object NfcAutoLockEnd : TimeEditTarget
 }
 
 internal val TimeOfDaySaver: Saver<TimeOfDay, Any> = listSaver(
@@ -202,6 +203,7 @@ internal val TimeEditTargetSaver = Saver<TimeEditTarget?, String>(
             is TimeEditTarget.DayStart -> "DS:${target.day.name}"
             is TimeEditTarget.DayEnd -> "DE:${target.day.name}"
             is TimeEditTarget.NfcAutoLock -> "NAL"
+            is TimeEditTarget.NfcAutoLockEnd -> "NALE"
         }
     },
     restore = { encoded ->
@@ -210,6 +212,7 @@ internal val TimeEditTargetSaver = Saver<TimeEditTarget?, String>(
             encoded == "US" -> TimeEditTarget.UniformStart
             encoded == "UE" -> TimeEditTarget.UniformEnd
             encoded == "NAL" -> TimeEditTarget.NfcAutoLock
+            encoded == "NALE" -> TimeEditTarget.NfcAutoLockEnd
             encoded.startsWith("DS:") ->
                 runCatching { TimeEditTarget.DayStart(DayOfWeek.valueOf(encoded.removePrefix("DS:"))) }.getOrNull()
             encoded.startsWith("DE:") ->
@@ -498,6 +501,8 @@ internal fun ScheduleTimeEditDialogHost(
     onDismiss: () -> Unit,
     nfcAutoLockTime: TimeOfDay = NfcTrigger.DEFAULT_AUTO_LOCK_TIME,
     onCommitNfcAutoLockTime: (TimeOfDay) -> Unit = {},
+    nfcAutoLockEndTime: TimeOfDay = TimeOfDay(17, 0),
+    onCommitNfcAutoLockEndTime: (TimeOfDay) -> Unit = {},
 ) {
     val currentLocale = LocalLocale.current.platformLocale
     when (activeTimeEdit) {
@@ -559,6 +564,15 @@ internal fun ScheduleTimeEditDialogHost(
                 initialHour = nfcAutoLockTime.hour,
                 initialMinute = nfcAutoLockTime.minute,
                 onConfirm = { h, m -> onCommitNfcAutoLockTime(TimeOfDay(h, m)) },
+                onDismiss = onDismiss,
+            )
+        }
+        is TimeEditTarget.NfcAutoLockEnd -> {
+            DryToastTimeInputDialog(
+                title = stringResource(R.string.trigger_nfc_auto_lock_end_time),
+                initialHour = nfcAutoLockEndTime.hour,
+                initialMinute = nfcAutoLockEndTime.minute,
+                onConfirm = { h, m -> onCommitNfcAutoLockEndTime(TimeOfDay(h, m)) },
                 onDismiss = onDismiss,
             )
         }
