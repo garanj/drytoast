@@ -331,34 +331,34 @@
 
     <!-- Break-Glass NFC Override -->
     <string name="status_break_glass_format">URGENCE · %1$dM</string>
-    <string name="setting_break_glass">Carte d\'urgence</string>
+    <string name="setting_break_glass">Badge bris de glace</string>
     <string name="setting_break_glass_unconfigured">Non configurée</string>
-    <string name="setting_break_glass_configured_summary">Carte enregistrée · %1$d min</string>
+    <string name="setting_break_glass_configured_summary">Badge enregistré · pause de %1$d min</string>
     <string name="setting_break_glass_active_summary">Active · %1$d min restantes</string>
-    <string name="break_glass_title">Carte d\'urgence</string>
-    <string name="break_glass_description">Enregistrez une carte NFC physique (dans votre portefeuille ou chez un proche). La poser autorise temporairement toutes les applis et installations, puis reverrouille automatiquement. Le Verrouillage et le Mode Renforcé restent actifs.</string>
+    <string name="break_glass_title">Badge bris de glace</string>
+    <string name="break_glass_description">Enregistrez un badge NFC ou un QR / code-barres d’urgence (gardez-le dans votre portefeuille, un tiroir ou chez un proche). Le scanner autorise temporairement toutes les applis et installations, puis reverrouille automatiquement. Le verrouillage des paramètres et le Mode renforcé restent actifs.</string>
     <string name="break_glass_active_banner_title">MODE URGENCE ACTIF</string>
-    <string name="break_glass_active_banner_body">Toutes les applis et installations sont autorisées (%1$d min restantes). Posez la carte à nouveau ou reverrouillez ci-dessous.</string>
+    <string name="break_glass_active_banner_body">Toutes les applis et installations sont autorisées temporairement (%1$d min restantes). Scannez à nouveau votre badge d’urgence ou reverrouillez ci-dessous.</string>
     <string name="break_glass_action_relock_now">Reverrouiller</string>
-    <string name="break_glass_section_card">CARTE ENREGISTRÉE</string>
-    <string name="break_glass_no_card_headline">Aucune carte enregistrée</string>
-    <string name="break_glass_no_card_supporting">Une seule carte NFC physique peut être enregistrée.</string>
-    <string name="break_glass_card_registered_headline">Carte NFC d\'urgence</string>
+    <string name="break_glass_section_card">BADGE ENREGISTRÉ</string>
+    <string name="break_glass_no_card_headline">Aucun badge d’urgence enregistré</string>
+    <string name="break_glass_no_card_supporting">Enregistrez ci-dessous un badge NFC, un QR / code-barres, ou les deux.</string>
+    <string name="break_glass_card_registered_headline">Badge NFC d’urgence</string>
     <string name="break_glass_card_uid_format">UID : %1$s</string>
-    <string name="break_glass_action_register">Enregistrer une carte NFC</string>
-    <string name="break_glass_action_replace">Remplacer</string>
+    <string name="break_glass_action_register">Enregistrer un badge NFC</string>
+    <string name="break_glass_action_replace">Remplacer le badge NFC</string>
     <string name="break_glass_action_remove">Retirer</string>
     <string name="break_glass_action_cancel_scan">Annuler le scan</string>
-    <string name="break_glass_scanning_prompt">Approchez une carte NFC au dos du téléphone…</string>
+    <string name="break_glass_scanning_prompt">Approchez un badge NFC au dos de votre téléphone…</string>
     <string name="break_glass_section_duration">DURÉE D\'EXCEPTION</string>
     <string name="break_glass_duration_supporting">Se reverrouille automatiquement à la fin du délai.</string>
     <string name="break_glass_duration_option_format">%1$d min</string>
-    <string name="break_glass_error_collision">Cette carte est déjà liée à un profil NFC. Utilisez une autre carte.</string>
+    <string name="break_glass_error_collision">Ce badge NFC est déjà utilisé par un profil. Utilisez un badge distinct pour l’urgence.</string>
     <string name="break_glass_error_unsupported">Carte non compatible NDEF. Utilisez un tag NFC inscriptible.</string>
     <string name="break_glass_error_read_only">Cette carte est en lecture seule.</string>
     <string name="break_glass_error_too_small">Mémoire de la carte trop petite pour Dry Toast.</string>
     <string name="break_glass_error_write_failed">Écriture impossible. Maintenez la carte immobile et réessayez.</string>
-    <string name="break_glass_locked_notice">Le Verrouillage des paramètres est actif. Déverrouillez pour modifier la carte.</string>
+    <string name="break_glass_locked_notice">Paramètres verrouillés. Déverrouillez-les pour modifier le badge d’urgence.</string>
 
     <!-- Per-profile default rule for unspecified apps -->
     <string name="profile_default_rule_header">RÈGLE PAR DÉFAUT</string>
@@ -378,7 +378,7 @@
     <string name="profile_app_summary_with_default_format">%1$s · %2$s</string>
     <string name="profile_edit_action_schedule">Horaire</string>
     <string name="profile_edit_action_location">Lieu</string>
-    <string name="profile_edit_action_nfc">NFC</string>
+    <string name="profile_edit_action_nfc">Badge</string>
     <string name="profile_edit_action_triggers">Règles</string>
 
     <!-- Local JSON configuration export & import -->
@@ -429,10 +429,10 @@
     <string name="cd_delete_trigger">Supprimer le déclencheur</string>
     <string name="cd_schedule_profile">Profil planifié</string>
     <string name="cd_geo_profile">Profil de lieu</string>
-    <string name="cd_nfc_profile">Profil NFC</string>
+    <string name="cd_nfc_profile">Profil par badge</string>
     <string name="cd_schedule_trigger">Déclencheur horaire</string>
     <string name="cd_geo_trigger">Déclencheur de lieu</string>
-    <string name="cd_nfc_trigger">Déclencheur NFC</string>
+    <string name="cd_nfc_trigger">Déclencheur par badge</string>
     <string name="cd_move_profile_up">Monter le profil</string>
     <string name="cd_move_profile_down">Descendre le profil</string>
     <string name="cd_move_quick_action_up">Monter l\'accès rapide</string>
@@ -466,7 +466,7 @@
     <string name="trigger_editor_new_title">Nouveau déclencheur</string>
     <string name="trigger_editor_edit_title">Modifier le déclencheur</string>
     <string name="trigger_editor_edit_geo_title">Modifier le lieu</string>
-    <string name="trigger_editor_edit_nfc_title">Modifier le déclencheur NFC</string>
+    <string name="trigger_editor_edit_nfc_title">Modifier le déclencheur par badge</string>
     <string name="trigger_editor_name_label">Nom du déclencheur</string>
     <string name="trigger_editor_placeholder_geo">ex. Bureau, Maison</string>
     <string name="trigger_editor_placeholder_nfc">ex. Chevet, Bureau</string>
@@ -476,7 +476,7 @@
     <string name="trigger_type_nfc">Badge</string>
     <string name="trigger_default_name_schedule">Déclencheur horaire</string>
     <string name="trigger_default_name_geo">Déclencheur géo</string>
-    <string name="trigger_default_name_nfc">Déclencheur NFC</string>
+    <string name="trigger_default_name_nfc">Déclencheur par badge</string>
     <string name="trigger_schedule_day_start_time_format">Début (%1$s)</string>
     <string name="trigger_schedule_day_end_time_format">Fin (%1$s)</string>
     <string name="trigger_schedule_section_active_days">JOURS ACTIFS</string>
@@ -503,20 +503,20 @@
     <string name="trigger_geo_coordinates_valid_format">Coordonnées valides (%1$s)</string>
     <string name="trigger_nfc_section_mode">MODE D\'ACTIVATION</string>
     <string name="trigger_nfc_mode_toggle">Basculer</string>
-    <string name="trigger_nfc_mode_timed">Session minutée</string>
-    <string name="trigger_nfc_mode_toggle_desc">Scannez un tag enregistré pour activer ; scannez à nouveau pour désactiver.</string>
-    <string name="trigger_nfc_mode_timed_desc">Scannez un tag pour activer pendant la durée choisie, ou à nouveau pour arrêter plus tôt.</string>
-    <string name="trigger_nfc_mode_auto_lock">Verrou auto</string>
-    <string name="trigger_nfc_mode_auto_lock_desc">S\'active automatiquement à l\'heure prévue ; scannez un tag enregistré pour désactiver jusqu\'au prochain verrouillage.</string>
-    <string name="trigger_nfc_auto_lock_time">Heure de verrouillage</string>
-    <string name="trigger_nfc_section_safety_unlock">DÉVERROUILLAGE DE SÉCURITÉ</string>
-    <string name="trigger_nfc_safety_tag_only">Tag seul</string>
-    <string name="trigger_nfc_safety_timed_supporting_format">Se déverrouille automatiquement après %1$s si aucun tag enregistré n\'est accessible.</string>
-    <string name="trigger_nfc_safety_tag_only_warning">Reste actif jusqu\'au scan d\'un tag enregistré. En déplacement sans votre tag, seuls Break-Glass ou un second appareil peuvent déverrouiller les Paramètres.</string>
+    <string name="trigger_nfc_mode_timed">Minuté</string>
+    <string name="trigger_nfc_mode_toggle_desc">Scannez ou approchez un badge enregistré pour activer ; scannez à nouveau pour désactiver.</string>
+    <string name="trigger_nfc_mode_timed_desc">Scannez ou approchez un badge enregistré pour la durée choisie, ou à nouveau pour arrêter plus tôt.</string>
+    <string name="trigger_nfc_mode_auto_lock">Planifié</string>
+    <string name="trigger_nfc_mode_auto_lock_desc">Sélectionnez au moins un jour actif ci-dessous pour activer à l’heure prévue et désactiver via un badge.</string>
+    <string name="trigger_nfc_auto_lock_time">S’active à</string>
+    <string name="trigger_nfc_section_safety_unlock">Arrêt automatique à heure fixe</string>
+    <string name="trigger_nfc_safety_tag_only">Se désactive automatiquement si aucun badge n’a été scanné</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">S’active à %1$s (%2$s). Scannez un badge à tout moment pour couper, ou arrêt auto à %3$s le lendemain.</string>
+    <string name="trigger_nfc_safety_tag_only_warning">Reste ACTIF jusqu’au scan d’un badge enregistré. Loin du badge, seuls Bris de glace ou la console hors ligne déverrouillent Paramètres.</string>
     <string name="trigger_nfc_lock_settings_title">Verrouiller les Paramètres pendant l\'activation</string>
-    <string name="trigger_nfc_lock_settings_supporting">Empêche de modifier ou désactiver les profils tant qu\'un tag enregistré n\'est pas scanné</string>
-    <string name="trigger_summary_nfc_auto_lock_safety_format">Verrou auto %1$s (%2$s sécurité)</string>
-    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Verrou auto %1$s (tag seul)</string>
+    <string name="trigger_nfc_lock_settings_supporting">Empêche de modifier les profils tant qu’il est actif jusqu’au scan d’un badge enregistré</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">Planifié %1$s – %2$s</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Planifié %1$s (badge coupe)</string>
     <string name="trigger_nfc_section_duration">DURÉE DE LA SESSION</string>
     <string name="trigger_nfc_section_max_uses">UTILISATIONS MAX PAR JOUR</string>
     <string name="trigger_nfc_max_uses_unlimited">Illimité</string>
@@ -531,10 +531,10 @@
     <string name="trigger_nfc_error_read_only_format">Tag en lecture seule (%1$s) — ce tag est verrouillé en écriture.</string>
     <string name="trigger_nfc_error_insufficient_capacity_format">Capacité insuffisante (%1$d octets) — Dry Toast requiert au moins %2$d octets.</string>
     <string name="trigger_nfc_error_write_interrupted_format">Écriture interrompue (%1$s) — maintenez le tag immobile contre le téléphone.</string>
-    <string name="trigger_nfc_scan_headline">Approchez un tag NFC du téléphone</string>
-    <string name="trigger_nfc_scan_supporting_empty">Scannez au moins un tag NFC inscriptible pour le lier à ce déclencheur.</string>
-    <string name="trigger_nfc_scan_supporting_additional">Scannez d\'autres tags NFC inscriptibles pour ce même déclencheur.</string>
-    <string name="trigger_nfc_tag_field_label_format">Tag %1$s</string>
+    <string name="trigger_nfc_scan_headline">Approcher un badge NFC</string>
+    <string name="trigger_nfc_scan_supporting_empty">Approchez un badge NFC inscriptible au dos du téléphone</string>
+    <string name="trigger_nfc_scan_supporting_additional">Approchez un autre badge NFC inscriptible pour l’ajouter</string>
+    <string name="trigger_nfc_tag_field_label_format">NFC %1$s</string>
     <string name="trigger_nfc_tag_field_placeholder">Libellé optionnel (ex. Chevet)</string>
     <string name="cd_remove_nfc_tag_format">Retirer le tag NFC %1$s</string>
     <string name="trigger_summary_none_assigned">Aucun déclencheur assigné</string>
@@ -756,4 +756,10 @@
     <string name="barcode_error_invalid_length">Le code doit contenir entre 4 et 512 caractères imprimables.</string>
     <string name="barcode_error_break_glass_collision">Ce code est déjà enregistré pour Break-Glass.</string>
     <string name="barcode_error_profile_collision">Ce code est déjà enregistré sur un déclencheur de profil.</string>
+    <string name="trigger_tag_section_add_tag">AJOUTER UN BADGE</string>
+    <string name="trigger_barcode_scan_supporting">Appuyez pour ouvrir la caméra sur un QR ou code produit</string>
+    <string name="trigger_nfc_mode_auto_lock_live_timed_format">S’active à %1$s (%2$s). Scannez un badge à tout moment pour couper, ou arrêt automatique à %3$s.</string>
+    <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">S’active à %1$s (%2$s). Reste actif jusqu’au scan d’un badge enregistré.</string>
+    <string name="trigger_nfc_auto_lock_end_time">Se désactive à</string>
+    <string name="trigger_nfc_scheduled_same_time_error">Les heures de début et de fin doivent différer — coupez l’arrêt auto pour exiger un badge</string>
 </resources>

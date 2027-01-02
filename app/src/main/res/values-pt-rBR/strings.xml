@@ -331,34 +331,34 @@
 
     <!-- Break-Glass NFC Override -->
     <string name="status_break_glass_format">EMERGÊNCIA · %1$dM</string>
-    <string name="setting_break_glass">Cartão de emergência</string>
+    <string name="setting_break_glass">Tag de emergência</string>
     <string name="setting_break_glass_unconfigured">Não configurado</string>
-    <string name="setting_break_glass_configured_summary">Cartão salvo · %1$d min</string>
+    <string name="setting_break_glass_configured_summary">Tag registrada · %1$d min de liberação</string>
     <string name="setting_break_glass_active_summary">Ativo · restam %1$d min</string>
-    <string name="break_glass_title">Cartão de emergência</string>
-    <string name="break_glass_description">Registre um cartão NFC físico (na carteira ou com alguém de confiança). Encostá-lo libera temporariamente todos os apps e instalações, travando novamente após o tempo. A Trava de Configurações e o Modo Reforçado continuam ativos.</string>
+    <string name="break_glass_title">Tag de emergência</string>
+    <string name="break_glass_description">Registre uma tag NFC ou código QR / de barras de emergência (guarde na carteira, em uma gaveta ou com alguém de confiança). Escanear ou aproximar libera temporariamente todos os apps e instalações e depois rebloqueia automaticamente. O Bloqueio de configurações e o Modo blindado continuam ativos.</string>
     <string name="break_glass_active_banner_title">EMERGÊNCIA ATIVA</string>
-    <string name="break_glass_active_banner_body">Todos os apps e instalações estão liberados (restam %1$d min). Encoste o cartão novamente ou trave abaixo.</string>
+    <string name="break_glass_active_banner_body">Todos os apps e instalações estão liberados temporariamente (%1$d min restantes). Escaneie novamente sua tag de emergência ou rebloqueie abaixo.</string>
     <string name="break_glass_action_relock_now">Travar agora</string>
-    <string name="break_glass_section_card">CARTÃO REGISTRADO</string>
-    <string name="break_glass_no_card_headline">Nenhum cartão registrado</string>
-    <string name="break_glass_no_card_supporting">Um único cartão NFC físico pode ser registrado.</string>
-    <string name="break_glass_card_registered_headline">Cartão NFC de emergência</string>
+    <string name="break_glass_section_card">TAG REGISTRADA</string>
+    <string name="break_glass_no_card_headline">Nenhuma tag de emergência registrada</string>
+    <string name="break_glass_no_card_supporting">Registre abaixo uma tag NFC, um código QR / de barras, ou ambos.</string>
+    <string name="break_glass_card_registered_headline">Tag NFC de emergência</string>
     <string name="break_glass_card_uid_format">UID: %1$s</string>
-    <string name="break_glass_action_register">Registrar cartão NFC</string>
-    <string name="break_glass_action_replace">Trocar cartão</string>
+    <string name="break_glass_action_register">Registrar tag NFC</string>
+    <string name="break_glass_action_replace">Substituir tag NFC</string>
     <string name="break_glass_action_remove">Remover</string>
     <string name="break_glass_action_cancel_scan">Cancelar leitura</string>
-    <string name="break_glass_scanning_prompt">Encoste um cartão NFC na traseira do celular…</string>
+    <string name="break_glass_scanning_prompt">Encoste uma tag NFC na traseira do telefone…</string>
     <string name="break_glass_section_duration">DURAÇÃO DA LIBERAÇÃO</string>
     <string name="break_glass_duration_supporting">Trava automaticamente quando o tempo acabar.</string>
     <string name="break_glass_duration_option_format">%1$d min</string>
-    <string name="break_glass_error_collision">Este cartão já está vinculado a um perfil NFC. Use outro cartão.</string>
+    <string name="break_glass_error_collision">Esta tag NFC já está atribuída a um perfil. Use uma tag separada para Emergência.</string>
     <string name="break_glass_error_unsupported">Cartão sem suporte a NDEF. Use uma tag NFC gravável.</string>
     <string name="break_glass_error_read_only">Cartão somente leitura, não pode ser configurado.</string>
     <string name="break_glass_error_too_small">Memória do cartão pequena demais para o Dry Toast.</string>
     <string name="break_glass_error_write_failed">Falha ao gravar. Mantenha o cartão parado e tente novamente.</string>
-    <string name="break_glass_locked_notice">A Trava de Configurações está ativa. Destrave para alterar o cartão.</string>
+    <string name="break_glass_locked_notice">O Bloqueio de configurações está ativo. Desbloqueie para alterar a tag de emergência.</string>
 
     <!-- Per-profile default rule for unspecified apps -->
     <string name="profile_default_rule_header">REGRA PADRÃO PARA DEMAIS APPS</string>
@@ -378,7 +378,7 @@
     <string name="profile_app_summary_with_default_format">%1$s · %2$s</string>
     <string name="profile_edit_action_schedule">Horário</string>
     <string name="profile_edit_action_location">Local</string>
-    <string name="profile_edit_action_nfc">NFC</string>
+    <string name="profile_edit_action_nfc">Tag</string>
     <string name="profile_edit_action_triggers">Gatilhos</string>
 
     <!-- Local JSON configuration export & import -->
@@ -429,10 +429,10 @@
     <string name="cd_delete_trigger">Excluir gatilho</string>
     <string name="cd_schedule_profile">Perfil agendado</string>
     <string name="cd_geo_profile">Perfil de local</string>
-    <string name="cd_nfc_profile">Perfil NFC</string>
+    <string name="cd_nfc_profile">Perfil por tag</string>
     <string name="cd_schedule_trigger">Gatilho de horário</string>
     <string name="cd_geo_trigger">Gatilho de local</string>
-    <string name="cd_nfc_trigger">Gatilho NFC</string>
+    <string name="cd_nfc_trigger">Gatilho de tag</string>
     <string name="cd_move_profile_up">Mover perfil para cima</string>
     <string name="cd_move_profile_down">Mover perfil para baixo</string>
     <string name="cd_move_quick_action_up">Mover atalho rápido para cima</string>
@@ -466,7 +466,7 @@
     <string name="trigger_editor_new_title">Novo gatilho</string>
     <string name="trigger_editor_edit_title">Editar gatilho</string>
     <string name="trigger_editor_edit_geo_title">Editar gatilho de local</string>
-    <string name="trigger_editor_edit_nfc_title">Editar gatilho NFC</string>
+    <string name="trigger_editor_edit_nfc_title">Editar gatilho de tag</string>
     <string name="trigger_editor_name_label">Nome do gatilho</string>
     <string name="trigger_editor_placeholder_geo">ex.: Escritório, Casa</string>
     <string name="trigger_editor_placeholder_nfc">ex.: Cabeceira, Mesa</string>
@@ -476,7 +476,7 @@
     <string name="trigger_type_nfc">Tag</string>
     <string name="trigger_default_name_schedule">Gatilho de horário</string>
     <string name="trigger_default_name_geo">Gatilho geo</string>
-    <string name="trigger_default_name_nfc">Gatilho NFC</string>
+    <string name="trigger_default_name_nfc">Gatilho de tag</string>
     <string name="trigger_schedule_day_start_time_format">Início (%1$s)</string>
     <string name="trigger_schedule_day_end_time_format">Fim (%1$s)</string>
     <string name="trigger_schedule_section_active_days">DIAS ATIVOS</string>
@@ -503,20 +503,20 @@
     <string name="trigger_geo_coordinates_valid_format">Coordenadas válidas (%1$s)</string>
     <string name="trigger_nfc_section_mode">MODO DE ATIVAÇÃO</string>
     <string name="trigger_nfc_mode_toggle">Alternar</string>
-    <string name="trigger_nfc_mode_timed">Sessão com tempo</string>
-    <string name="trigger_nfc_mode_toggle_desc">Aproxime uma tag registrada para ativar; aproxime novamente para desativar.</string>
-    <string name="trigger_nfc_mode_timed_desc">Aproxime uma tag para ativar pela duração escolhida ou aproxime antes para desligar.</string>
-    <string name="trigger_nfc_mode_auto_lock">Autobloqueio</string>
-    <string name="trigger_nfc_mode_auto_lock_desc">Ativa automaticamente no horário agendado; aproxime uma tag registrada para desligar até o próximo bloqueio.</string>
-    <string name="trigger_nfc_auto_lock_time">Horário de autobloqueio</string>
-    <string name="trigger_nfc_section_safety_unlock">DESBLOQUEIO DE SEGURANÇA</string>
-    <string name="trigger_nfc_safety_tag_only">Somente tag</string>
-    <string name="trigger_nfc_safety_timed_supporting_format">Desbloqueia automaticamente após %1$s se você não puder acessar uma tag registrada.</string>
-    <string name="trigger_nfc_safety_tag_only_warning">Permanece bloqueado até aproximar uma tag registrada. Em viagem sem a tag, apenas Break-Glass ou outro dispositivo podem desbloquear as Configurações.</string>
+    <string name="trigger_nfc_mode_timed">Temporizado</string>
+    <string name="trigger_nfc_mode_toggle_desc">Escaneie ou aproxime uma tag registrada para ativar; escaneie novamente para desativar.</string>
+    <string name="trigger_nfc_mode_timed_desc">Escaneie ou aproxime uma tag registrada pela duração escolhida, ou antes para desativar.</string>
+    <string name="trigger_nfc_mode_auto_lock">Agendado</string>
+    <string name="trigger_nfc_mode_auto_lock_desc">Selecione pelo menos um dia ativo abaixo para ativar no horário e desativar escaneando uma tag.</string>
+    <string name="trigger_nfc_auto_lock_time">Ativa às</string>
+    <string name="trigger_nfc_section_safety_unlock">Desligar automaticamente em horário fixo</string>
+    <string name="trigger_nfc_safety_tag_only">Desativa automaticamente se você não escanear uma tag</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">Ativa às %1$s (%2$s). Escaneie uma tag para desligar antes, ou desliga às %3$s do dia seguinte.</string>
+    <string name="trigger_nfc_safety_tag_only_warning">Permanece ATIVO até escanear uma tag registrada. Longe da tag, só Emergência ou o console offline desbloqueiam as Configurações.</string>
     <string name="trigger_nfc_lock_settings_title">Bloquear Configurações enquanto ativo</string>
-    <string name="trigger_nfc_lock_settings_supporting">Impede editar ou desativar perfis nas Configurações até aproximar uma tag registrada</string>
-    <string name="trigger_summary_nfc_auto_lock_safety_format">Autobloqueio %1$s (%2$s limite)</string>
-    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Autobloqueio %1$s (somente tag)</string>
+    <string name="trigger_nfc_lock_settings_supporting">Bloqueia a edição de perfis enquanto ativo até escanear uma tag registrada</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">Agendado %1$s – %2$s</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Agendado %1$s (tag desliga)</string>
     <string name="trigger_nfc_section_duration">DURAÇÃO DA SESSÃO</string>
     <string name="trigger_nfc_section_max_uses">USOS MÁXIMOS POR DIA</string>
     <string name="trigger_nfc_max_uses_unlimited">Ilimitado</string>
@@ -531,10 +531,10 @@
     <string name="trigger_nfc_error_read_only_format">Tag somente leitura (%1$s) — bloqueada contra gravação.</string>
     <string name="trigger_nfc_error_insufficient_capacity_format">Capacidade insuficiente (%1$d bytes) — mínimo de %2$d bytes.</string>
     <string name="trigger_nfc_error_write_interrupted_format">Gravação interrompida (%1$s) — mantenha a tag firme encostada no celular.</string>
-    <string name="trigger_nfc_scan_headline">Encoste uma tag NFC no celular</string>
-    <string name="trigger_nfc_scan_supporting_empty">Escaneie pelo menos uma tag NFC gravável para vincular a este gatilho.</string>
-    <string name="trigger_nfc_scan_supporting_additional">Escaneie mais tags NFC graváveis para o mesmo gatilho.</string>
-    <string name="trigger_nfc_tag_field_label_format">Tag %1$s</string>
+    <string name="trigger_nfc_scan_headline">Aproximar tag NFC</string>
+    <string name="trigger_nfc_scan_supporting_empty">Encoste uma tag NFC gravável na traseira do telefone</string>
+    <string name="trigger_nfc_scan_supporting_additional">Encoste outra tag NFC gravável para adicioná-la</string>
+    <string name="trigger_nfc_tag_field_label_format">NFC %1$s</string>
     <string name="trigger_nfc_tag_field_placeholder">Rótulo opcional (ex.: Mesa)</string>
     <string name="cd_remove_nfc_tag_format">Remover tag NFC %1$s</string>
     <string name="trigger_summary_none_assigned">Nenhum gatilho atribuído</string>
@@ -718,7 +718,7 @@
     <string name="setting_scan_button_auto">Auto</string>
     <string name="setting_scan_button_always">Sempre</string>
     <string name="setting_scan_button_hidden">Oculto</string>
-    <string name="trigger_barcode_scan_action">Escanear QR ou código de barras</string>
+    <string name="trigger_barcode_scan_action">Ler QR ou código</string>
     <string name="trigger_barcode_tag_field_label_format">%1$s (%2$s)</string>
     <string name="trigger_barcode_tag_field_placeholder">ex. Cereal na geladeira, Pasta de dente, ISBN</string>
     <string name="cd_remove_barcode_tag_format">Remover código %1$s</string>
@@ -756,4 +756,10 @@
     <string name="barcode_error_invalid_length">O código deve ter entre 4 e 512 caracteres imprimíveis.</string>
     <string name="barcode_error_break_glass_collision">Este código já está registrado para Break-Glass.</string>
     <string name="barcode_error_profile_collision">Este código já está registrado em um gatilho de perfil.</string>
+    <string name="trigger_tag_section_add_tag">ADICIONAR TAG</string>
+    <string name="trigger_barcode_scan_supporting">Toque para abrir a câmera para qualquer QR ou código de barras</string>
+    <string name="trigger_nfc_mode_auto_lock_live_timed_format">Ativa às %1$s (%2$s). Escaneie uma tag para desligar antes, ou desliga automaticamente às %3$s.</string>
+    <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Ativa às %1$s (%2$s). Permanece ativo até escanear uma tag registrada.</string>
+    <string name="trigger_nfc_auto_lock_end_time">Desativa às</string>
+    <string name="trigger_nfc_scheduled_same_time_error">Os horários de início e fim não podem ser iguais — desative o desligamento automático para exigir a tag</string>
 </resources>

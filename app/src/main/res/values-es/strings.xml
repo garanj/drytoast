@@ -331,34 +331,34 @@
 
     <!-- Break-Glass NFC Override -->
     <string name="status_break_glass_format">EMERGENCIA · %1$dM</string>
-    <string name="setting_break_glass">Tarjeta de emergencia</string>
+    <string name="setting_break_glass">Etiqueta de emergencia</string>
     <string name="setting_break_glass_unconfigured">Sin configurar</string>
-    <string name="setting_break_glass_configured_summary">Tarjeta registrada · %1$d min</string>
+    <string name="setting_break_glass_configured_summary">Etiqueta registrada · %1$d min de pausa</string>
     <string name="setting_break_glass_active_summary">Activa · quedan %1$d min</string>
-    <string name="break_glass_title">Tarjeta de emergencia</string>
-    <string name="break_glass_description">Registra una tarjeta NFC física (guárdala en tu cartera o con alguien de confianza). Al tocarla se permiten temporalmente todas las apps e instalaciones y luego se vuelve a bloquear. El Bloqueo de Ajustes y el Modo Reforzado siguen activos.</string>
+    <string name="break_glass_title">Etiqueta de emergencia</string>
+    <string name="break_glass_description">Registra una etiqueta NFC o código QR / de barras de emergencia (guárdalo en tu cartera, un cajón o con alguien de confianza). Escanearlo o acercarlo permite temporalmente todas las apps e instalaciones y luego vuelve a bloquear. El Bloqueo de ajustes y el Modo blindado siguen activos.</string>
     <string name="break_glass_active_banner_title">EMERGENCIA ACTIVA</string>
-    <string name="break_glass_active_banner_body">Todas las apps e instalaciones están permitidas temporalmente (quedan %1$d min). Toca la tarjeta de nuevo o bloquea abajo para finalizar.</string>
+    <string name="break_glass_active_banner_body">Todas las apps e instalaciones están permitidas temporalmente (quedan %1$d min). Vuelve a escanear tu etiqueta de emergencia o bloquea abajo.</string>
     <string name="break_glass_action_relock_now">Bloquear ahora</string>
-    <string name="break_glass_section_card">TARJETA REGISTRADA</string>
-    <string name="break_glass_no_card_headline">Ninguna tarjeta registrada</string>
-    <string name="break_glass_no_card_supporting">Se puede registrar una tarjeta NFC física.</string>
-    <string name="break_glass_card_registered_headline">Tarjeta NFC de emergencia</string>
+    <string name="break_glass_section_card">ETIQUETA REGISTRADA</string>
+    <string name="break_glass_no_card_headline">Sin etiqueta de emergencia registrada</string>
+    <string name="break_glass_no_card_supporting">Registra abajo una etiqueta NFC, un código QR / de barras, o ambos.</string>
+    <string name="break_glass_card_registered_headline">Etiqueta NFC de emergencia</string>
     <string name="break_glass_card_uid_format">UID: %1$s</string>
-    <string name="break_glass_action_register">Registrar tarjeta NFC</string>
-    <string name="break_glass_action_replace">Cambiar tarjeta</string>
+    <string name="break_glass_action_register">Registrar etiqueta NFC</string>
+    <string name="break_glass_action_replace">Reemplazar etiqueta NFC</string>
     <string name="break_glass_action_remove">Quitar</string>
     <string name="break_glass_action_cancel_scan">Cancelar escaneo</string>
-    <string name="break_glass_scanning_prompt">Acerca una tarjeta NFC a la parte trasera del teléfono…</string>
+    <string name="break_glass_scanning_prompt">Acerca una etiqueta NFC a la parte trasera del teléfono…</string>
     <string name="break_glass_section_duration">DURACIÓN DE ANULACIÓN</string>
     <string name="break_glass_duration_supporting">Se vuelve a bloquear automáticamente al finalizar.</string>
     <string name="break_glass_duration_option_format">%1$d min</string>
-    <string name="break_glass_error_collision">Esta tarjeta ya está asignada a un perfil NFC. Usa otra tarjeta.</string>
+    <string name="break_glass_error_collision">Esta etiqueta NFC ya está asignada a un perfil. Usa una etiqueta distinta para Emergencia.</string>
     <string name="break_glass_error_unsupported">La tarjeta no admite NDEF. Usa una etiqueta o tarjeta NFC grabable.</string>
     <string name="break_glass_error_read_only">La tarjeta es de solo lectura y no puede configurarse.</string>
     <string name="break_glass_error_too_small">La memoria de la tarjeta es insuficiente para Dry Toast.</string>
     <string name="break_glass_error_write_failed">No se pudo escribir en la tarjeta. Manténla quieta e inténtalo de nuevo.</string>
-    <string name="break_glass_locked_notice">El Bloqueo de Ajustes está activo. Desbloquea Ajustes para cambiar la tarjeta.</string>
+    <string name="break_glass_locked_notice">El Bloqueo de ajustes está activo. Desbloquéalo para cambiar la etiqueta de emergencia.</string>
 
     <!-- Per-profile default rule for unspecified apps -->
     <string name="profile_default_rule_header">REGLA PARA APPS SIN ASIGNAR</string>
@@ -378,7 +378,7 @@
     <string name="profile_app_summary_with_default_format">%1$s · %2$s</string>
     <string name="profile_edit_action_schedule">Horario</string>
     <string name="profile_edit_action_location">Lugar</string>
-    <string name="profile_edit_action_nfc">NFC</string>
+    <string name="profile_edit_action_nfc">Etiqueta</string>
     <string name="profile_edit_action_triggers">Activadores</string>
 
     <!-- Local JSON configuration export & import -->
@@ -429,10 +429,10 @@
     <string name="cd_delete_trigger">Eliminar activador</string>
     <string name="cd_schedule_profile">Perfil programado</string>
     <string name="cd_geo_profile">Perfil de ubicación</string>
-    <string name="cd_nfc_profile">Perfil NFC</string>
+    <string name="cd_nfc_profile">Perfil de etiqueta</string>
     <string name="cd_schedule_trigger">Activador de horario</string>
     <string name="cd_geo_trigger">Activador de ubicación</string>
-    <string name="cd_nfc_trigger">Activador NFC</string>
+    <string name="cd_nfc_trigger">Activador de etiqueta</string>
     <string name="cd_move_profile_up">Subir perfil</string>
     <string name="cd_move_profile_down">Bajar perfil</string>
     <string name="cd_move_quick_action_up">Subir acceso rápido</string>
@@ -466,7 +466,7 @@
     <string name="trigger_editor_new_title">Nuevo activador</string>
     <string name="trigger_editor_edit_title">Editar activador</string>
     <string name="trigger_editor_edit_geo_title">Editar activador de ubicación</string>
-    <string name="trigger_editor_edit_nfc_title">Editar activador NFC</string>
+    <string name="trigger_editor_edit_nfc_title">Editar activador de etiqueta</string>
     <string name="trigger_editor_name_label">Nombre del activador</string>
     <string name="trigger_editor_placeholder_geo">p. ej. Oficina, Casa</string>
     <string name="trigger_editor_placeholder_nfc">p. ej. Mesita, Escritorio</string>
@@ -476,7 +476,7 @@
     <string name="trigger_type_nfc">Etiqueta</string>
     <string name="trigger_default_name_schedule">Activador de horario</string>
     <string name="trigger_default_name_geo">Activador geo</string>
-    <string name="trigger_default_name_nfc">Activador NFC</string>
+    <string name="trigger_default_name_nfc">Activador de etiqueta</string>
     <string name="trigger_schedule_day_start_time_format">Inicio (%1$s)</string>
     <string name="trigger_schedule_day_end_time_format">Fin (%1$s)</string>
     <string name="trigger_schedule_section_active_days">DÍAS ACTIVOS</string>
@@ -503,20 +503,20 @@
     <string name="trigger_geo_coordinates_valid_format">Coordenadas válidas (%1$s)</string>
     <string name="trigger_nfc_section_mode">MODO DE ACTIVACIÓN</string>
     <string name="trigger_nfc_mode_toggle">Alternar</string>
-    <string name="trigger_nfc_mode_timed">Sesión temporal</string>
-    <string name="trigger_nfc_mode_toggle_desc">Acerca una etiqueta registrada para activar; vuelve a acercarla para desactivar.</string>
-    <string name="trigger_nfc_mode_timed_desc">Acerca una etiqueta para activar durante el tiempo elegido, o acércala antes para apagar.</string>
-    <string name="trigger_nfc_mode_auto_lock">Autobloqueo</string>
-    <string name="trigger_nfc_mode_auto_lock_desc">Se activa automáticamente a la hora programada; acerca una etiqueta registrada para apagar hasta el siguiente bloqueo.</string>
-    <string name="trigger_nfc_auto_lock_time">Hora de autobloqueo</string>
-    <string name="trigger_nfc_section_safety_unlock">DESBLOQUEO DE SEGURIDAD</string>
-    <string name="trigger_nfc_safety_tag_only">Solo etiqueta</string>
-    <string name="trigger_nfc_safety_timed_supporting_format">Se desbloquea automáticamente tras %1$s si no puedes acceder a una etiqueta registrada.</string>
-    <string name="trigger_nfc_safety_tag_only_warning">Permanece activo hasta acercar una etiqueta registrada. Si viajas sin ella, solo Break-Glass o un segundo dispositivo podrán desbloquear Ajustes.</string>
+    <string name="trigger_nfc_mode_timed">Temporal</string>
+    <string name="trigger_nfc_mode_toggle_desc">Escanea o acerca una etiqueta registrada para activar; vuelve a escanear para desactivar.</string>
+    <string name="trigger_nfc_mode_timed_desc">Escanea o acerca una etiqueta registrada durante el tiempo elegido, o antes para desactivar.</string>
+    <string name="trigger_nfc_mode_auto_lock">Horario</string>
+    <string name="trigger_nfc_mode_auto_lock_desc">Elige al menos un día activo abajo para activar por horario y desactivar escaneando una etiqueta.</string>
+    <string name="trigger_nfc_auto_lock_time">Se activa a las</string>
+    <string name="trigger_nfc_section_safety_unlock">Apagar automáticamente a una hora</string>
+    <string name="trigger_nfc_safety_tag_only">Se desactiva automáticamente si no has escaneado una etiqueta</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">Se activa a las %1$s (%2$s). Escanea una etiqueta para apagarlo antes, o se apaga a las %3$s del día siguiente.</string>
+    <string name="trigger_nfc_safety_tag_only_warning">Permanece ACTIVO hasta escanear una etiqueta registrada. Sin ella, solo Emergencia o la consola sin conexión desbloquean Ajustes.</string>
     <string name="trigger_nfc_lock_settings_title">Bloquear Ajustes mientras esté activo</string>
-    <string name="trigger_nfc_lock_settings_supporting">Impide editar o desactivar perfiles en Ajustes hasta acercar una etiqueta registrada</string>
-    <string name="trigger_summary_nfc_auto_lock_safety_format">Autobloqueo %1$s (%2$s límite)</string>
-    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Autobloqueo %1$s (solo etiqueta)</string>
+    <string name="trigger_nfc_lock_settings_supporting">Impide editar perfiles o activadores mientras esté activo hasta escanear una etiqueta registrada</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">Horario %1$s – %2$s</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">Horario %1$s (etiqueta apaga)</string>
     <string name="trigger_nfc_section_duration">DURACIÓN DE LA SESIÓN</string>
     <string name="trigger_nfc_section_max_uses">USOS MÁXIMOS POR DÍA</string>
     <string name="trigger_nfc_max_uses_unlimited">Sin límite</string>
@@ -531,10 +531,10 @@
     <string name="trigger_nfc_error_read_only_format">Etiqueta de solo lectura (%1$s) — está bloqueada contra escritura.</string>
     <string name="trigger_nfc_error_insufficient_capacity_format">Capacidad insuficiente (%1$d bytes) — Dry Toast requiere al menos %2$d bytes.</string>
     <string name="trigger_nfc_error_write_interrupted_format">Escritura interrumpida (%1$s) — mantén la etiqueta quieta junto al teléfono.</string>
-    <string name="trigger_nfc_scan_headline">Acerca una etiqueta NFC al teléfono</string>
-    <string name="trigger_nfc_scan_supporting_empty">Escanea al menos una etiqueta NFC grabable para vincularla a este activador.</string>
-    <string name="trigger_nfc_scan_supporting_additional">Escanea más etiquetas NFC grabables para vincularlas a este mismo activador.</string>
-    <string name="trigger_nfc_tag_field_label_format">Etiqueta %1$s</string>
+    <string name="trigger_nfc_scan_headline">Acercar etiqueta NFC</string>
+    <string name="trigger_nfc_scan_supporting_empty">Acerca una etiqueta NFC grabable a la parte trasera del teléfono</string>
+    <string name="trigger_nfc_scan_supporting_additional">Acerca otra etiqueta NFC grabable para añadirla</string>
+    <string name="trigger_nfc_tag_field_label_format">NFC %1$s</string>
     <string name="trigger_nfc_tag_field_placeholder">Nombre opcional (p. ej. Mesita)</string>
     <string name="cd_remove_nfc_tag_format">Quitar etiqueta NFC %1$s</string>
     <string name="trigger_summary_none_assigned">Sin activadores asignados</string>
@@ -718,7 +718,7 @@
     <string name="setting_scan_button_auto">Auto</string>
     <string name="setting_scan_button_always">Siempre</string>
     <string name="setting_scan_button_hidden">Oculto</string>
-    <string name="trigger_barcode_scan_action">Escanear QR o código de barras</string>
+    <string name="trigger_barcode_scan_action">Escanear QR o código</string>
     <string name="trigger_barcode_tag_field_label_format">%1$s (%2$s)</string>
     <string name="trigger_barcode_tag_field_placeholder">p. ej. Cereal nevera, Pasta dental, ISBN libro</string>
     <string name="cd_remove_barcode_tag_format">Eliminar código %1$s</string>
@@ -756,4 +756,10 @@
     <string name="barcode_error_invalid_length">El código debe tener entre 4 y 512 caracteres imprimibles.</string>
     <string name="barcode_error_break_glass_collision">Este código ya está registrado para Break-Glass.</string>
     <string name="barcode_error_profile_collision">Este código ya está registrado en un disparador de perfil.</string>
+    <string name="trigger_tag_section_add_tag">AÑADIR ETIQUETA</string>
+    <string name="trigger_barcode_scan_supporting">Toca para abrir la cámara y leer cualquier QR o código de barras</string>
+    <string name="trigger_nfc_mode_auto_lock_live_timed_format">Se activa a las %1$s (%2$s). Escanea una etiqueta para apagarlo antes, o se apaga automáticamente a las %3$s.</string>
+    <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">Se activa a las %1$s (%2$s). Permanece activo hasta escanear una etiqueta registrada.</string>
+    <string name="trigger_nfc_auto_lock_end_time">Se desactiva a las</string>
+    <string name="trigger_nfc_scheduled_same_time_error">La hora de inicio y fin no pueden coincidir — desactiva el apagado automático para usar solo etiqueta</string>
 </resources>

@@ -331,34 +331,34 @@
 
     <!-- Break-Glass NFC Override -->
     <string name="status_break_glass_format">緊急解除 · 残%1$d分</string>
-    <string name="setting_break_glass">緊急解除カード</string>
+    <string name="setting_break_glass">緊急解除タグ</string>
     <string name="setting_break_glass_unconfigured">未設定</string>
-    <string name="setting_break_glass_configured_summary">登録済み · %1$d分間解除</string>
+    <string name="setting_break_glass_configured_summary">タグ登録済み · %1$d分間の一時解除</string>
     <string name="setting_break_glass_active_summary">有効 · 残り%1$d分</string>
-    <string name="break_glass_title">緊急解除カード</string>
-    <string name="break_glass_description">物理NFCカードを1枚登録できます（財布や家族に保管）。かざすと一時的にすべてのアプリとインストールを許可し、自動で再ロックします。設定ロックと強化モードは維持されます。</string>
+    <string name="break_glass_title">緊急解除タグ</string>
+    <string name="break_glass_description">緊急用のNFCタグまたはQR・バーコードを登録します（財布や引き出し、信頼できる人の手元に保管してください）。スキャンまたはかざすと一時的にすべてのアプリと新規インストールが許可され、時間経過後に自動で再ロックされます。設定ロックとハードンモードは維持されます。</string>
     <string name="break_glass_active_banner_title">緊急解除が有効です</string>
-    <string name="break_glass_active_banner_body">すべてのアプリと新規インストールが一時許可されています（残り%1$d分）。もう一度かざすか下で再ロックできます。</string>
+    <string name="break_glass_active_banner_body">すべてのアプリと新規インストールが一時的に許可されています（残り%1$d分）。緊急解除タグを再スキャンするか、下のボタンで今すぐ再ロックできます。</string>
     <string name="break_glass_action_relock_now">今すぐ再ロック</string>
-    <string name="break_glass_section_card">登録カード</string>
-    <string name="break_glass_no_card_headline">緊急解除カード未登録</string>
-    <string name="break_glass_no_card_supporting">物理NFCカードを1枚登録できます。</string>
-    <string name="break_glass_card_registered_headline">緊急解除NFCカード</string>
+    <string name="break_glass_section_card">登録済みタグ</string>
+    <string name="break_glass_no_card_headline">緊急解除タグが未登録です</string>
+    <string name="break_glass_no_card_supporting">下からNFCタグ、QR・バーコード、または両方を登録できます。</string>
+    <string name="break_glass_card_registered_headline">緊急解除NFCタグ</string>
     <string name="break_glass_card_uid_format">UID: %1$s</string>
-    <string name="break_glass_action_register">NFCカードを登録</string>
-    <string name="break_glass_action_replace">カードを変更</string>
+    <string name="break_glass_action_register">NFCタグを登録</string>
+    <string name="break_glass_action_replace">NFCタグを変更</string>
     <string name="break_glass_action_remove">削除</string>
     <string name="break_glass_action_cancel_scan">スキャン中止</string>
-    <string name="break_glass_scanning_prompt">NFCカードを端末の背面にかざしてください…</string>
+    <string name="break_glass_scanning_prompt">端末の背面にNFCタグをかざしてください…</string>
     <string name="break_glass_section_duration">解除時間</string>
     <string name="break_glass_duration_supporting">時間経過後に自動で再ロックします。</string>
     <string name="break_glass_duration_option_format">%1$d分</string>
-    <string name="break_glass_error_collision">このカードは既にプロファイルNFCに使用されています。別のカードを使ってください。</string>
+    <string name="break_glass_error_collision">このNFCタグは既にプロフィールのトリガーに使用されています。別のタグを使用してください。</string>
     <string name="break_glass_error_unsupported">NDEF非対応のカードです。書き込み可能なNFCタグを使ってください。</string>
     <string name="break_glass_error_read_only">読み取り専用カードのため登録できません。</string>
     <string name="break_glass_error_too_small">カード容量が不足しています。</string>
     <string name="break_glass_error_write_failed">書き込みに失敗しました。動かさずに再試行してください。</string>
-    <string name="break_glass_locked_notice">設定ロックが有効です。カードを変更するにはロックを解除してください。</string>
+    <string name="break_glass_locked_notice">設定ロックが有効です。緊急解除タグを変更するには設定ロックを解除してください。</string>
 
     <!-- Per-profile default rule for unspecified apps -->
     <string name="profile_default_rule_header">未指定アプリの既定ルール</string>
@@ -378,7 +378,7 @@
     <string name="profile_app_summary_with_default_format">%1$s · %2$s</string>
     <string name="profile_edit_action_schedule">時間</string>
     <string name="profile_edit_action_location">場所</string>
-    <string name="profile_edit_action_nfc">NFC</string>
+    <string name="profile_edit_action_nfc">タグ</string>
     <string name="profile_edit_action_triggers">条件</string>
 
     <!-- Local JSON configuration export & import -->
@@ -429,10 +429,10 @@
     <string name="cd_delete_trigger">トリガーを削除</string>
     <string name="cd_schedule_profile">スケジュールプロファイル</string>
     <string name="cd_geo_profile">位置情報プロファイル</string>
-    <string name="cd_nfc_profile">NFCプロファイル</string>
+    <string name="cd_nfc_profile">タグプロフィール</string>
     <string name="cd_schedule_trigger">スケジュールトリガー</string>
     <string name="cd_geo_trigger">位置情報トリガー</string>
-    <string name="cd_nfc_trigger">NFCトリガー</string>
+    <string name="cd_nfc_trigger">タグトリガー</string>
     <string name="cd_move_profile_up">プロファイルを上へ移動</string>
     <string name="cd_move_profile_down">プロファイルを下へ移動</string>
     <string name="cd_move_quick_action_up">クイック起動を上へ移動</string>
@@ -466,7 +466,7 @@
     <string name="trigger_editor_new_title">新しいトリガー</string>
     <string name="trigger_editor_edit_title">トリガーを編集</string>
     <string name="trigger_editor_edit_geo_title">位置情報トリガーを編集</string>
-    <string name="trigger_editor_edit_nfc_title">NFCトリガーを編集</string>
+    <string name="trigger_editor_edit_nfc_title">タグトリガーを編集</string>
     <string name="trigger_editor_name_label">トリガー名</string>
     <string name="trigger_editor_placeholder_geo">例: オフィス、自宅</string>
     <string name="trigger_editor_placeholder_nfc">例: ベッド脇、デスク</string>
@@ -476,7 +476,7 @@
     <string name="trigger_type_nfc">タグ</string>
     <string name="trigger_default_name_schedule">スケジュールトリガー</string>
     <string name="trigger_default_name_geo">位置情報トリガー</string>
-    <string name="trigger_default_name_nfc">NFCトリガー</string>
+    <string name="trigger_default_name_nfc">タグトリガー</string>
     <string name="trigger_schedule_day_start_time_format">%1$s 開始時刻</string>
     <string name="trigger_schedule_day_end_time_format">%1$s 終了時刻</string>
     <string name="trigger_schedule_section_active_days">有効な曜日</string>
@@ -502,21 +502,21 @@
     <string name="trigger_geo_coordinates_valid_distance_format">有効な座標 · 現在地から %1$s</string>
     <string name="trigger_geo_coordinates_valid_format">有効な座標（%1$s）</string>
     <string name="trigger_nfc_section_mode">動作モード</string>
-    <string name="trigger_nfc_mode_toggle">タップ切替</string>
-    <string name="trigger_nfc_mode_timed">時間制限</string>
-    <string name="trigger_nfc_mode_toggle_desc">登録タグをかざすとオン、もう一度かざすとオフになります。</string>
-    <string name="trigger_nfc_mode_timed_desc">指定時間だけオンになり、もう一度かざすと途中で終了できます。</string>
-    <string name="trigger_nfc_mode_auto_lock">自動ロック</string>
-    <string name="trigger_nfc_mode_auto_lock_desc">指定時刻に自動でオンになります。登録済みタグをかざすと次回の予定時刻まで解除されます。</string>
-    <string name="trigger_nfc_auto_lock_time">自動ロック時刻</string>
-    <string name="trigger_nfc_section_safety_unlock">安全自動解除</string>
-    <string name="trigger_nfc_safety_tag_only">タグのみ</string>
-    <string name="trigger_nfc_safety_timed_supporting_format">登録済みタグを使えない場合、%1$s後に自動で解除されます。</string>
-    <string name="trigger_nfc_safety_tag_only_warning">登録済みタグをかざすまで維持されます。外出先でタグがない場合、設定の解除にはBreak-Glassまたは別端末が必要です。</string>
+    <string name="trigger_nfc_mode_toggle">切替</string>
+    <string name="trigger_nfc_mode_timed">時間制</string>
+    <string name="trigger_nfc_mode_toggle_desc">登録済みタグをスキャンまたはかざしてオンにし、再度スキャンしてオフにします。</string>
+    <string name="trigger_nfc_mode_timed_desc">登録済みタグをスキャンして指定時間オンにし、途中でも再度スキャンしてオフにできます。</string>
+    <string name="trigger_nfc_mode_auto_lock">定刻</string>
+    <string name="trigger_nfc_mode_auto_lock_desc">定刻に自動でオンにしタグでオフにするには、下で曜日を1つ以上選択してください。</string>
+    <string name="trigger_nfc_auto_lock_time">オンになる時刻</string>
+    <string name="trigger_nfc_section_safety_unlock">指定時刻に自動でオフにする</string>
+    <string name="trigger_nfc_safety_tag_only">タグをスキャンしなかった場合に自動でオフになります</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">%1$s（%2$s）にオン。タグのスキャンでいつでも早期オフ、または翌日%3$sに自動でオフになります。</string>
+    <string name="trigger_nfc_safety_tag_only_warning">登録済みタグをスキャンするまでオンのままになります。外出先では緊急解除またはオフラインコンソールでのみ設定を解除できます。</string>
     <string name="trigger_nfc_lock_settings_title">有効中は設定をロック</string>
-    <string name="trigger_nfc_lock_settings_supporting">登録済みタグをかざすまでプロファイルの編集や無効化を防ぎます</string>
-    <string name="trigger_summary_nfc_auto_lock_safety_format">自動ロック %1$s (%2$s上限)</string>
-    <string name="trigger_summary_nfc_auto_lock_tag_only_format">自動ロック %1$s (タグのみ)</string>
+    <string name="trigger_nfc_lock_settings_supporting">有効中は登録済みタグをスキャンするまでプロフィールの編集をブロックします</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">定刻 %1$s – %2$s</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">定刻 %1$s（タグで解除）</string>
     <string name="trigger_nfc_section_duration">セッション時間</string>
     <string name="trigger_nfc_section_max_uses">1日の最大使用回数</string>
     <string name="trigger_nfc_max_uses_unlimited">無制限</string>
@@ -531,10 +531,10 @@
     <string name="trigger_nfc_error_read_only_format">読み取り専用タグ（%1$s）— 書き込みロックされています。</string>
     <string name="trigger_nfc_error_insufficient_capacity_format">容量不足（%1$dバイト）— %2$dバイト以上が必要です。</string>
     <string name="trigger_nfc_error_write_interrupted_format">書き込み中断（%1$s）— タグを動かさずにもう一度かざしてください。</string>
-    <string name="trigger_nfc_scan_headline">NFCタグを端末にかざしてください</string>
-    <string name="trigger_nfc_scan_supporting_empty">書き込み可能なNFCタグを1つ以上スキャンして登録します。</string>
-    <string name="trigger_nfc_scan_supporting_additional">追加のNFCタグをスキャンして同じトリガーに登録できます。</string>
-    <string name="trigger_nfc_tag_field_label_format">タグ %1$s</string>
+    <string name="trigger_nfc_scan_headline">NFCタグをかざす</string>
+    <string name="trigger_nfc_scan_supporting_empty">書き込み可能なNFCタグを端末の背面に当ててください</string>
+    <string name="trigger_nfc_scan_supporting_additional">別の書き込み可能なNFCタグを当てて追加します</string>
+    <string name="trigger_nfc_tag_field_label_format">NFC %1$s</string>
     <string name="trigger_nfc_tag_field_placeholder">任意のラベル（例: デスク）</string>
     <string name="cd_remove_nfc_tag_format">NFCタグ %1$s を削除</string>
     <string name="trigger_summary_none_assigned">トリガー未設定</string>
@@ -718,7 +718,7 @@
     <string name="setting_scan_button_auto">自動</string>
     <string name="setting_scan_button_always">常に表示</string>
     <string name="setting_scan_button_hidden">非表示</string>
-    <string name="trigger_barcode_scan_action">QR・バーコードをスキャン</string>
+    <string name="trigger_barcode_scan_action">QR・バーコード読取</string>
     <string name="trigger_barcode_tag_field_label_format">%1$s (%2$s)</string>
     <string name="trigger_barcode_tag_field_placeholder">例: 冷蔵庫のシリアル、歯磨き粉、本のISBN</string>
     <string name="cd_remove_barcode_tag_format">バーコードタグ %1$s を削除</string>
@@ -756,4 +756,10 @@
     <string name="barcode_error_invalid_length">4〜512文字の印刷可能な文字を含むコードを使用してください。</string>
     <string name="barcode_error_break_glass_collision">このコードは既に Break-Glass に登録されています。</string>
     <string name="barcode_error_profile_collision">このコードは既にプロファイルトリガーに登録されています。</string>
+    <string name="trigger_tag_section_add_tag">タグを追加</string>
+    <string name="trigger_barcode_scan_supporting">タップしてカメラを開きQRや商品バーコードを登録</string>
+    <string name="trigger_nfc_mode_auto_lock_live_timed_format">%1$s（%2$s）にオン。タグのスキャンでいつでも早期オフ、または%3$sに自動でオフになります。</string>
+    <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">%1$s（%2$s）にオン。登録済みタグをスキャンするまでオンのままになります。</string>
+    <string name="trigger_nfc_auto_lock_end_time">オフになる時刻</string>
+    <string name="trigger_nfc_scheduled_same_time_error">開始時刻と終了時刻は同じにできません — タグのみにする場合は自動オフをオフにしてください</string>
 </resources>

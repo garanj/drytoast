@@ -1000,10 +1000,10 @@ class ConfigBackupCodecTest {
         assertThat(decoded.sourceVersion).isEqualTo(3)
         assertThat(decoded.snapshot).isEqualTo(snap)
 
-        // Out-of-bounds autoLockSafetyMinutes (15m < 60m min) must be rejected with INVALID_CONFIG_VALUES
+        // Out-of-bounds autoLockSafetyMinutes (0m < 1m min) must be rejected with INVALID_CONFIG_VALUES
         val tamperedPlain = fastCodec.encode(
             snap,
-        ).replace("\"autoLockSafetyMinutes\": 480", "\"autoLockSafetyMinutes\": 15")
+        ).replace("\"autoLockSafetyMinutes\": 480", "\"autoLockSafetyMinutes\": 0")
         assertError(
             fastCodec.decode(tamperedPlain),
             ConfigImportError.INVALID_CONFIG_VALUES,

@@ -1,30 +1,31 @@
 package com.garan.drytoast.ui.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -45,13 +46,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
-import com.garan.drytoast.barcode.BarcodeScannerIcons
 import com.garan.drytoast.core.model.GeneralSettings
 import com.garan.drytoast.core.model.NfcTagEntry
 import com.garan.drytoast.core.model.NfcTagRegistrationResult
@@ -238,7 +240,7 @@ fun BreakGlassScreen(
                     text = stringResource(R.string.break_glass_description),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                 )
 
                 if (isSettingsLocked) {
@@ -255,204 +257,244 @@ fun BreakGlassScreen(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                Text(
-                    text = stringResource(R.string.break_glass_section_card),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
-                )
-
-                if (allowNfcHardware ||
-                    breakGlassTagUid != null ||
-                    (!allowCameraHardware && breakGlassBarcodeTag == null)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ListItem(
-                        headlineContent = {
-                            Text(
-                                text = stringResource(
-                                    if (breakGlassTagUid != null) {
-                                        R.string.break_glass_card_registered_headline
-                                    } else {
-                                        R.string.break_glass_no_card_headline
-                                    },
-                                ),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        },
-                        supportingContent = {
-                            Text(
-                                text = if (breakGlassTagUid != null) {
-                                    stringResource(R.string.break_glass_card_uid_format, breakGlassTagUid)
-                                } else {
-                                    stringResource(R.string.break_glass_no_card_supporting)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        },
+                    Text(
+                        text = stringResource(R.string.break_glass_section_card),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
 
-                if (allowCameraHardware || breakGlassBarcodeTag != null) {
-                    ListItem(
-                        headlineContent = {
-                            Text(
-                                text = stringResource(
-                                    if (breakGlassBarcodeTag != null) {
-                                        R.string.break_glass_barcode_registered_headline
-                                    } else {
-                                        R.string.break_glass_action_register_barcode
-                                    },
-                                ),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        },
-                        supportingContent = if (breakGlassBarcodeTag != null) {
-                            {
+                    if (breakGlassTagUid == null && breakGlassBarcodeTag == null) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
                                 Text(
-                                    text = stringResource(
-                                        R.string.break_glass_barcode_summary_format,
-                                        breakGlassBarcodeTag.symbology.name.replace('_', '-'),
-                                        breakGlassBarcodeTag.maskedTail,
-                                    ),
+                                    text = stringResource(R.string.break_glass_no_card_headline),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = stringResource(R.string.break_glass_no_card_supporting),
                                     style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                        } else {
-                            null
-                        },
-                    )
-                }
+                        }
+                    } else {
+                        if (breakGlassTagUid != null) {
+                            BreakGlassRegisteredTagCard(
+                                isNfc = true,
+                                headline = stringResource(R.string.break_glass_card_registered_headline),
+                                summary = stringResource(R.string.break_glass_card_uid_format, breakGlassTagUid),
+                                isSettingsLocked = isSettingsLocked,
+                                removeTestTag = BreakGlassTestTags.REMOVE_BUTTON,
+                                onRemove = {
+                                    errorMessage = null
+                                    onSaveBreakGlassTagUid(null)
+                                },
+                            )
+                        }
+                        if (breakGlassBarcodeTag != null) {
+                            BreakGlassRegisteredTagCard(
+                                isNfc = false,
+                                headline = stringResource(R.string.break_glass_barcode_registered_headline),
+                                summary = stringResource(
+                                    R.string.break_glass_barcode_summary_format,
+                                    breakGlassBarcodeTag.symbology.name.replace('_', '-'),
+                                    breakGlassBarcodeTag.maskedTail,
+                                ),
+                                isSettingsLocked = isSettingsLocked,
+                                removeTestTag = BreakGlassTestTags.REMOVE_BARCODE_BUTTON,
+                                onRemove = {
+                                    errorMessage = null
+                                    onSaveBreakGlassBarcodeTag(null)
+                                },
+                            )
+                        }
+                    }
 
-                if (isScanning) {
-                    Text(
-                        text = stringResource(R.string.break_glass_scanning_prompt),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .padding(horizontal = 20.dp, vertical = 8.dp)
-                            .testTag(BreakGlassTestTags.SCANNING_PROMPT),
-                    )
-                }
-
-                errorMessage?.let { err ->
-                    Text(
-                        text = err,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier
-                            .padding(horizontal = 20.dp, vertical = 8.dp)
-                            .testTag(BreakGlassTestTags.ERROR_MESSAGE),
-                    )
-                }
-
-                if (allowNfcHardware || breakGlassTagUid != null) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        if (isScanning) {
-                            OutlinedButton(
-                                onClick = { isScanning = false },
-                                modifier = Modifier.testTag(BreakGlassTestTags.CANCEL_SCAN_BUTTON),
+                    if (isScanning) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text(text = stringResource(R.string.break_glass_action_cancel_scan))
-                            }
-                        } else {
-                            if (allowNfcHardware) {
-                                Button(
-                                    onClick = {
-                                        errorMessage = null
-                                        isScanning = true
-                                    },
-                                    enabled = !isSettingsLocked,
-                                    modifier = Modifier.testTag(BreakGlassTestTags.REGISTER_BUTTON),
-                                ) {
-                                    Text(
-                                        text = stringResource(
-                                            if (breakGlassTagUid != null) {
-                                                R.string.break_glass_action_replace
-                                            } else {
-                                                R.string.break_glass_action_register
-                                            },
-                                        ),
-                                    )
-                                }
-                            }
-                            if (breakGlassTagUid != null) {
+                                Text(
+                                    text = stringResource(R.string.break_glass_scanning_prompt),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 12.dp)
+                                        .testTag(BreakGlassTestTags.SCANNING_PROMPT),
+                                )
                                 OutlinedButton(
-                                    onClick = {
-                                        errorMessage = null
-                                        onSaveBreakGlassTagUid(null)
-                                    },
-                                    enabled = !isSettingsLocked,
-                                    modifier = Modifier.testTag(BreakGlassTestTags.REMOVE_BUTTON),
+                                    onClick = { isScanning = false },
+                                    shape = RoundedCornerShape(4.dp),
+                                    modifier = Modifier.testTag(BreakGlassTestTags.CANCEL_SCAN_BUTTON),
                                 ) {
-                                    Text(text = stringResource(R.string.break_glass_action_remove))
+                                    Text(text = stringResource(R.string.break_glass_action_cancel_scan))
                                 }
                             }
                         }
                     }
-                }
 
-                if (allowCameraHardware || breakGlassBarcodeTag != null) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        if (allowCameraHardware) {
-                            OutlinedButton(
-                                onClick = {
-                                    errorMessage = null
-                                    isScanning = false
-                                    onOpenBarcodeScanner()
-                                },
-                                enabled = !isSettingsLocked,
-                                modifier = Modifier.testTag(BreakGlassTestTags.REGISTER_BARCODE_BUTTON),
+                    if (!isScanning && (allowNfcHardware || allowCameraHardware)) {
+                        Text(
+                            text = stringResource(R.string.trigger_tag_section_add_tag),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        val useSideBySide =
+                            allowNfcHardware && allowCameraHardware && LocalDensity.current.fontScale < 1.25f
+                        if (useSideBySide) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Icon(
-                                    imageVector = BarcodeScannerIcons.BarcodeScan,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
+                                BreakGlassAddPeerCard(
+                                    isNfc = true,
+                                    title = stringResource(
+                                        if (breakGlassTagUid != null) {
+                                            R.string.break_glass_action_replace
+                                        } else {
+                                            R.string.break_glass_action_register
+                                        },
+                                    ),
+                                    supporting = stringResource(R.string.trigger_nfc_scan_supporting_empty),
+                                    enabled = !isSettingsLocked,
+                                    testTag = BreakGlassTestTags.REGISTER_BUTTON,
+                                    onClick = {
+                                        errorMessage = null
+                                        isScanning = true
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(
+                                BreakGlassAddPeerCard(
+                                    isNfc = false,
+                                    title = stringResource(
                                         if (breakGlassBarcodeTag != null) {
                                             R.string.break_glass_action_replace_barcode
                                         } else {
                                             R.string.break_glass_action_register_barcode
                                         },
                                     ),
+                                    supporting = stringResource(R.string.trigger_barcode_scan_supporting),
+                                    enabled = !isSettingsLocked,
+                                    testTag = BreakGlassTestTags.REGISTER_BARCODE_BUTTON,
+                                    onClick = {
+                                        errorMessage = null
+                                        isScanning = false
+                                        onOpenBarcodeScanner()
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
                                 )
                             }
-                        }
-                        if (breakGlassBarcodeTag != null) {
-                            OutlinedButton(
-                                onClick = {
-                                    errorMessage = null
-                                    onSaveBreakGlassBarcodeTag(null)
-                                },
-                                enabled = !isSettingsLocked,
-                                modifier = Modifier.testTag(BreakGlassTestTags.REMOVE_BARCODE_BUTTON),
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Text(text = stringResource(R.string.break_glass_action_remove))
+                                if (allowNfcHardware) {
+                                    BreakGlassAddPeerCard(
+                                        isNfc = true,
+                                        title = stringResource(
+                                            if (breakGlassTagUid != null) {
+                                                R.string.break_glass_action_replace
+                                            } else {
+                                                R.string.break_glass_action_register
+                                            },
+                                        ),
+                                        supporting = stringResource(R.string.trigger_nfc_scan_supporting_empty),
+                                        enabled = !isSettingsLocked,
+                                        testTag = BreakGlassTestTags.REGISTER_BUTTON,
+                                        onClick = {
+                                            errorMessage = null
+                                            isScanning = true
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                                if (allowCameraHardware) {
+                                    BreakGlassAddPeerCard(
+                                        isNfc = false,
+                                        title = stringResource(
+                                            if (breakGlassBarcodeTag != null) {
+                                                R.string.break_glass_action_replace_barcode
+                                            } else {
+                                                R.string.break_glass_action_register_barcode
+                                            },
+                                        ),
+                                        supporting = stringResource(R.string.trigger_barcode_scan_supporting),
+                                        enabled = !isSettingsLocked,
+                                        testTag = BreakGlassTestTags.REGISTER_BARCODE_BUTTON,
+                                        onClick = {
+                                            errorMessage = null
+                                            isScanning = false
+                                            onOpenBarcodeScanner()
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
                             }
+                        }
+                    }
+
+                    errorMessage?.let { err ->
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = err,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier
+                                    .padding(10.dp)
+                                    .testTag(BreakGlassTestTags.ERROR_MESSAGE),
+                            )
                         }
                     }
                 }
 
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 Text(
                     text = stringResource(R.string.break_glass_section_duration),
                     style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
                 )
@@ -465,20 +507,26 @@ fun BreakGlassScreen(
                 )
 
                 val options = GeneralSettings.BREAK_GLASS_DURATION_OPTIONS_MINUTES
+                val durationColors = triggerEditorSegmentedButtonColors()
                 SingleChoiceSegmentedButtonRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                 ) {
                     options.forEachIndexed { index, minutes ->
+                        val isSelected = breakGlassDurationMinutes == minutes
                         SegmentedButton(
-                            selected = breakGlassDurationMinutes == minutes,
+                            selected = isSelected,
                             onClick = { onUpdateDurationMinutes(minutes) },
                             enabled = !isSettingsLocked,
                             shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                            colors = durationColors,
                             modifier = Modifier.testTag(BreakGlassTestTags.DURATION_OPTION_PREFIX + minutes),
                         ) {
-                            Text(text = stringResource(R.string.break_glass_duration_option_format, minutes))
+                            Text(
+                                text = stringResource(R.string.break_glass_duration_option_format, minutes),
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            )
                         }
                     }
                 }

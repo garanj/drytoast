@@ -3,6 +3,7 @@ package com.garan.drytoast.ui.settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -11,51 +12,53 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonColors
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.garan.drytoast.R
-import com.garan.drytoast.barcode.BarcodeScannerIcons
 import com.garan.drytoast.core.model.DayOfWeek
-import com.garan.drytoast.core.model.NfcTrigger
 import com.garan.drytoast.core.model.NfcTriggerMode
 import com.garan.drytoast.core.model.RegisteredTag
 import com.garan.drytoast.core.model.TimeOfDay
+
+/**
+ * High-contrast [SegmentedButtonColors] for controls hosted inside `ModalBottomSheet`s whose
+ * `surfaceContainer` background matches Dry Toast's `secondaryContainer` token.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun triggerEditorSegmentedButtonColors(): SegmentedButtonColors = SegmentedButtonDefaults.colors(
+    activeContainerColor = MaterialTheme.colorScheme.primary,
+    activeContentColor = MaterialTheme.colorScheme.onPrimary,
+    activeBorderColor = MaterialTheme.colorScheme.primary,
+    inactiveContainerColor = MaterialTheme.colorScheme.surface,
+    inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,12 +119,15 @@ internal fun NfcActivationModeSelector(nfcMode: NfcTriggerMode, onNfcModeChange:
             }
         }
     } else {
+        val segmentedColors = triggerEditorSegmentedButtonColors()
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             options.forEachIndexed { index, (mode, labelRes, tag) ->
+                val isSelected = nfcMode == mode
                 SegmentedButton(
-                    selected = nfcMode == mode,
+                    selected = isSelected,
                     onClick = { onNfcModeChange(mode) },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                    colors = segmentedColors,
                     icon = {},
                     modifier = Modifier
                         .heightIn(min = 48.dp)
@@ -129,8 +135,7 @@ internal fun NfcActivationModeSelector(nfcMode: NfcTriggerMode, onNfcModeChange:
                 ) {
                     Text(
                         text = stringResource(labelRes),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     )
                 }
             }
@@ -145,8 +150,10 @@ internal fun NfcAutoLockEditorFields(
     onAutoLockDaysChange: (Set<DayOfWeek>) -> Unit,
     autoLockTime: TimeOfDay,
     onEditAutoLockTimeClick: () -> Unit,
-    autoLockSafetyMinutes: Int?,
-    onAutoLockSafetyMinutesChange: (Int?) -> Unit,
+    autoLockHasEndTime: Boolean,
+    onAutoLockHasEndTimeChange: (Boolean) -> Unit,
+    autoLockEndTime: TimeOfDay,
+    onEditAutoLockEndTimeClick: () -> Unit,
 ) {
     val currentLocale = LocalLocale.current.platformLocale
 
@@ -161,44 +168,97 @@ internal fun NfcAutoLockEditorFields(
 
     Spacer(modifier = Modifier.height(8.dp))
 
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        DayOfWeek.entries.forEach { day ->
-            val isSelected = day in autoLockDays
-            FilterChip(
-                selected = isSelected,
-                onClick = {
-                    onAutoLockDaysChange(
-                        if (isSelected) autoLockDays - day else autoLockDays + day,
-                    )
-                },
-                label = {
-                    Text(
-                        text = day.shortName(currentLocale),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    )
-                },
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag(ProfilesTestTags.triggerEditorNfcAutoLockDay(day)),
-                shape = RoundedCornerShape(4.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
+    if (LocalDensity.current.fontScale >= 1.25f) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            DayOfWeek.entries.forEach { day ->
+                val isSelected = day in autoLockDays
+                FilterChip(
                     selected = isSelected,
-                    borderColor = MaterialTheme.colorScheme.outlineVariant,
-                    selectedBorderColor = MaterialTheme.colorScheme.primary,
-                ),
-            )
+                    onClick = {
+                        onAutoLockDaysChange(
+                            if (isSelected) autoLockDays - day else autoLockDays + day,
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = day.shortName(currentLocale),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag(ProfilesTestTags.triggerEditorNfcAutoLockDay(day)),
+                    shape = RoundedCornerShape(4.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isSelected,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant,
+                        selectedBorderColor = MaterialTheme.colorScheme.primary,
+                    ),
+                )
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            DayOfWeek.entries.forEach { day ->
+                val isSelected = day in autoLockDays
+                Surface(
+                    shape = RoundedCornerShape(4.dp),
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag(ProfilesTestTags.triggerEditorNfcAutoLockDay(day))
+                        .toggleable(
+                            value = isSelected,
+                            role = Role.Checkbox,
+                            onValueChange = {
+                                onAutoLockDaysChange(
+                                    if (isSelected) autoLockDays - day else autoLockDays + day,
+                                )
+                            },
+                        ),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = day.narrowName(currentLocale),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -230,75 +290,94 @@ internal fun NfcAutoLockEditorFields(
             .clickable(onClick = onEditAutoLockTimeClick),
     )
 
-    Spacer(modifier = Modifier.height(16.dp))
-
-    Text(
-        text = stringResource(R.string.trigger_nfc_section_safety_unlock),
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-
     Spacer(modifier = Modifier.height(8.dp))
 
-    val safetyOptions: List<Int?> = NfcTrigger.AUTO_LOCK_SAFETY_PRESETS_MINUTES + listOf<Int?>(null)
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        safetyOptions.forEach { presetMinutes ->
-            val isSelected = autoLockSafetyMinutes == presetMinutes
-            val chipLabel = if (presetMinutes == null) {
-                stringResource(R.string.trigger_nfc_safety_tag_only)
-            } else {
-                NfcTrigger.formatDuration(presetMinutes)
-            }
-            FilterChip(
-                selected = isSelected,
-                onClick = { onAutoLockSafetyMinutesChange(presetMinutes) },
-                label = {
-                    Text(
-                        text = chipLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    )
-                },
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag(ProfilesTestTags.triggerEditorNfcAutoLockSafety(presetMinutes)),
-                shape = RoundedCornerShape(4.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = isSelected,
-                    borderColor = MaterialTheme.colorScheme.outlineVariant,
-                    selectedBorderColor = MaterialTheme.colorScheme.primary,
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.trigger_nfc_section_safety_unlock)) },
+        supportingContent = {
+            Text(
+                text = stringResource(
+                    if (autoLockHasEndTime) {
+                        R.string.trigger_nfc_safety_tag_only
+                    } else {
+                        R.string.trigger_nfc_safety_tag_only_warning
+                    },
                 ),
             )
-        }
-    }
-
-    Spacer(modifier = Modifier.height(6.dp))
-
-    val safetySupporting = if (autoLockSafetyMinutes != null) {
-        stringResource(
-            R.string.trigger_nfc_safety_timed_supporting_format,
-            NfcTrigger.formatDuration(autoLockSafetyMinutes),
-        )
-    } else {
-        stringResource(R.string.trigger_nfc_safety_tag_only_warning)
-    }
-    Text(
-        text = safetySupporting,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        },
+        trailingContent = {
+            Switch(
+                checked = autoLockHasEndTime,
+                onCheckedChange = null,
+            )
+        },
+        colors = ListItemDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(ProfilesTestTags.triggerEditorNfcAutoLockSafety(null))
+            .toggleable(
+                value = autoLockHasEndTime,
+                role = Role.Switch,
+                onValueChange = onAutoLockHasEndTimeChange,
+            ),
     )
+
+    if (autoLockHasEndTime) {
+        val isOvernight = autoLockEndTime < autoLockTime
+        val isSameAsStart = autoLockEndTime == autoLockTime
+        ListItem(
+            leadingContent = {
+                Icon(
+                    imageVector = DryToastIcons.Schedule,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            headlineContent = { Text(stringResource(R.string.trigger_nfc_auto_lock_end_time)) },
+            supportingContent = when {
+                isSameAsStart -> {
+                    {
+                        Text(
+                            text = stringResource(R.string.trigger_nfc_scheduled_same_time_error),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+                isOvernight -> {
+                    {
+                        Text(
+                            text = stringResource(
+                                R.string.trigger_schedule_ends_next_day_format,
+                                autoLockEndTime.formatted(),
+                            ),
+                        )
+                    }
+                }
+                else -> null
+            },
+            trailingContent = {
+                Text(
+                    text = autoLockEndTime.formatted(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isSameAsStart) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                )
+            },
+            colors = ListItemDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(ProfilesTestTags.TRIGGER_EDITOR_NFC_AUTO_LOCK_END_TIME)
+                .clickable(onClick = onEditAutoLockEndTimeClick),
+        )
+    }
 }
 
 @Composable
@@ -341,96 +420,3 @@ internal data class BarcodeTriggerEditorBridge(
 )
 
 internal val LocalBarcodeTriggerEditorBridge = compositionLocalOf { BarcodeTriggerEditorBridge() }
-
-@Composable
-internal fun BarcodeRegisteredTagsEditorSection(
-    allowCameraHardware: Boolean,
-    onOpenBarcodeScanner: () -> Unit,
-    barcodeTags: List<RegisteredTag.Barcode>,
-    newlyAddedBarcodeTagId: String?,
-    onClearAutoFocusBarcodeTagId: () -> Unit,
-    onBarcodeLabelChange: (id: String, label: String) -> Unit,
-    onRemoveBarcodeTag: (id: String) -> Unit,
-) {
-    if (allowCameraHardware) {
-        Spacer(modifier = Modifier.height(10.dp))
-        OutlinedButton(
-            onClick = onOpenBarcodeScanner,
-            shape = RoundedCornerShape(4.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .testTag(ProfilesTestTags.TRIGGER_EDITOR_SCAN_BARCODE_BUTTON),
-        ) {
-            Icon(
-                imageVector = BarcodeScannerIcons.BarcodeScan,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.trigger_barcode_scan_action),
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
-    }
-
-    if (barcodeTags.isNotEmpty()) {
-        Spacer(modifier = Modifier.height(12.dp))
-        barcodeTags.forEachIndexed { index, barcode ->
-            if (index > 0) {
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-            val focusRequester = remember(barcode.id) { FocusRequester() }
-            val shouldAutoFocus = barcode.id == newlyAddedBarcodeTagId
-            LaunchedEffect(shouldAutoFocus, barcode.id) {
-                if (shouldAutoFocus) {
-                    runCatching { focusRequester.requestFocus() }
-                    onClearAutoFocusBarcodeTagId()
-                }
-            }
-            val symbologyDisplay = barcode.symbology.name.replace('_', '-')
-            val fieldLabel = stringResource(
-                R.string.trigger_barcode_tag_field_label_format,
-                symbologyDisplay,
-                barcode.maskedTail,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedTextField(
-                    value = barcode.label,
-                    onValueChange = { onBarcodeLabelChange(barcode.id, it) },
-                    label = { Text(fieldLabel) },
-                    placeholder = { Text(stringResource(R.string.trigger_barcode_tag_field_placeholder)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Done,
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(focusRequester)
-                        .testTag(ProfilesTestTags.triggerEditorBarcodeTagLabel(barcode.id)),
-                )
-
-                IconButton(
-                    onClick = { onRemoveBarcodeTag(barcode.id) },
-                    modifier = Modifier.testTag(ProfilesTestTags.triggerEditorBarcodeTagRemove(barcode.id)),
-                ) {
-                    Icon(
-                        imageVector = DryToastIcons.Delete,
-                        contentDescription = stringResource(
-                            R.string.cd_remove_barcode_tag_format,
-                            barcode.label.ifBlank { barcode.maskedTail },
-                        ),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-    }
-}

@@ -121,19 +121,6 @@ fun ProfilesScreen(
         effectiveSavedTriggers.associateBy { it.id }
     }
 
-    fun persistTrigger(trigger: SavedTrigger) {
-        if (onSaveTrigger != null) {
-            onSaveTrigger(trigger)
-        } else {
-            val idx = localTriggers.indexOfFirst { it.id == trigger.id }
-            localTriggers = if (idx >= 0) {
-                localTriggers.toMutableList().apply { set(idx, trigger) }
-            } else {
-                localTriggers + trigger
-            }
-        }
-    }
-
     fun removeTrigger(triggerId: String) {
         if (onDeleteTrigger != null) {
             onDeleteTrigger(triggerId)
@@ -157,6 +144,7 @@ fun ProfilesScreen(
     var isCreatingNewProfile by rememberSaveable { mutableStateOf(false) }
     var editingTriggerId by rememberSaveable { mutableStateOf<String?>(null) }
     val editingTrigger = editingTriggerId?.let { id -> savedTriggersById[id] }
+    var pendingEnableAfterTriggerSaveProfileId by rememberSaveable { mutableStateOf<String?>(null) }
     var isCreatingNewStandaloneTrigger by rememberSaveable { mutableStateOf(false) }
     var showExactAlarmPermissionSheet by rememberSaveable { mutableStateOf(false) }
     var profilePendingDeletionId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -173,6 +161,29 @@ fun ProfilesScreen(
         }
     }
 
+    fun persistTrigger(trigger: SavedTrigger) {
+        if (onSaveTrigger != null) {
+            onSaveTrigger(trigger)
+        } else {
+            val idx = localTriggers.indexOfFirst { it.id == trigger.id }
+            localTriggers = if (idx >= 0) {
+                localTriggers.toMutableList().apply { set(idx, trigger) }
+            } else {
+                localTriggers + trigger
+            }
+        }
+        val pendingProfileId = pendingEnableAfterTriggerSaveProfileId
+        if (pendingProfileId != null) {
+            pendingEnableAfterTriggerSaveProfileId = null
+            val pendingProfile = profiles.firstOrNull { it.id == pendingProfileId }
+            val savedNfc = (trigger.trigger as? ProfileTrigger.Nfc)?.nfc
+            if (pendingProfile != null && !pendingProfile.enabled && (savedNfc == null || savedNfc.hasAnyTags)) {
+                onSaveProfile(pendingProfile.copy(enabled = true))
+                checkPermissionsForTriggers(listOf(trigger.trigger))
+            }
+        }
+    }
+
     fun moveProfile(fromIndex: Int, toIndex: Int) {
         if (fromIndex !in profiles.indices || toIndex !in profiles.indices) return
         hapticEngine.rotaryDetent()
@@ -186,9 +197,10 @@ fun ProfilesScreen(
     fun toggleProfileEnabled(profile: CustomProfile, enabled: Boolean) {
         hapticEngine.rotaryDetent()
         val resolved = profile.resolvedTriggers(savedTriggersById)
-        if (enabled && resolved.isNotEmpty() && resolved.all { it is ProfileTrigger.Nfc && it.nfc.tags.isEmpty() }) {
+        if (enabled && resolved.isNotEmpty() && resolved.all { it is ProfileTrigger.Nfc && !it.nfc.hasAnyTags }) {
             val singleTriggerId = profile.referencedTriggerIds.singleOrNull()
             if (singleTriggerId != null && savedTriggersById.containsKey(singleTriggerId)) {
+                pendingEnableAfterTriggerSaveProfileId = profile.id
                 editingTriggerId = singleTriggerId
             } else {
                 editingProfileId = profile.id
@@ -285,6 +297,7 @@ fun ProfilesScreen(
                         ),
                     )
 
+                    val tabSegmentedColors = triggerEditorSegmentedButtonColors()
                     SingleChoiceSegmentedButtonRow(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -300,6 +313,7 @@ fun ProfilesScreen(
                                 }
                             },
                             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                            colors = tabSegmentedColors,
                             modifier = Modifier.testTag(ProfilesTestTags.TAB_PROFILES),
                         ) {
                             Text(stringResource(R.string.profiles_title))
@@ -313,6 +327,7 @@ fun ProfilesScreen(
                                 }
                             },
                             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                            colors = tabSegmentedColors,
                             modifier = Modifier.testTag(ProfilesTestTags.TAB_TRIGGERS),
                         ) {
                             Text(stringResource(R.string.triggers_tab_title))
@@ -565,7 +580,10 @@ fun ProfilesScreen(
         isCreatingNewProfile = isCreatingNewProfile,
         onDismissCreateProfile = { isCreatingNewProfile = false },
         editingTrigger = editingTrigger,
-        onDismissEditTrigger = { editingTriggerId = null },
+        onDismissEditTrigger = {
+            editingTriggerId = null
+            pendingEnableAfterTriggerSaveProfileId = null
+        },
         isCreatingNewStandaloneTrigger = isCreatingNewStandaloneTrigger,
         onDismissCreateStandaloneTrigger = { isCreatingNewStandaloneTrigger = false },
         showExactAlarmPermissionSheet = showExactAlarmPermissionSheet,

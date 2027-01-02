@@ -677,7 +677,7 @@ class DataStoreSettingsWireCompatTest {
             val upgraded = (repository.getSettings().savedTriggers.single().trigger as ProfileTrigger.Nfc).nfc
             assertThat(upgraded.mode).isEqualTo(com.garan.drytoast.core.model.NfcTriggerMode.TOGGLE_ON_TAP)
             assertThat(upgraded.lockSettingsWhileActive).isFalse()
-            assertThat(upgraded.autoLockSafetyMinutes).isEqualTo(720)
+            assertThat(upgraded.autoLockSafetyMinutes).isEqualTo(480)
 
             // 2. Full AUTO_LOCK trigger (both Tag-only and 8h safety), extended latch metadata, and handled cycles
             val tagOnlyAuto = SavedTrigger(

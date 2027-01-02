@@ -236,13 +236,13 @@ data class NfcTrigger(
         const val MIN_DAILY_USES = 1
         const val MAX_DAILY_USES = 99
 
-        const val MIN_AUTO_LOCK_SAFETY_MINUTES = 60
+        const val MIN_AUTO_LOCK_SAFETY_MINUTES = 1
         const val MAX_AUTO_LOCK_SAFETY_MINUTES = 1440
-        const val DEFAULT_AUTO_LOCK_SAFETY_MINUTES = 720
+        const val DEFAULT_AUTO_LOCK_SAFETY_MINUTES = 480
         const val DEFAULT_TAG_ONLY_CATCH_UP_MINUTES = 720
 
         val DEFAULT_AUTO_LOCK_DAYS: Set<DayOfWeek> = DayOfWeek.entries.toSet()
-        val DEFAULT_AUTO_LOCK_TIME: TimeOfDay = TimeOfDay(22, 0)
+        val DEFAULT_AUTO_LOCK_TIME: TimeOfDay = TimeOfDay(9, 0)
 
         val DURATION_PRESETS_MINUTES = listOf(15, 30, 60, 120, 240)
         val AUTO_LOCK_SAFETY_PRESETS_MINUTES = listOf(480, 720, 960)

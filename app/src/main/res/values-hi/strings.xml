@@ -338,34 +338,34 @@
 
     <!-- Break-Glass NFC Override -->
     <string name="status_break_glass_format">ब्रेक-ग्लास · %1$d मि बाकी</string>
-    <string name="setting_break_glass">ब्रेक-ग्लास कार्ड</string>
+    <string name="setting_break_glass">ब्रेक-ग्लास टैग</string>
     <string name="setting_break_glass_unconfigured">सेट नहीं है</string>
-    <string name="setting_break_glass_configured_summary">कार्ड पंजीकृत · %1$d मिनट छूट</string>
+    <string name="setting_break_glass_configured_summary">टैग पंजीकृत · %1$d मि. छूट</string>
     <string name="setting_break_glass_active_summary">सक्रिय · %1$d मिनट बाकी</string>
-    <string name="break_glass_title">ब्रेक-ग्लास कार्ड</string>
-    <string name="break_glass_description">एक फ़िज़िकल NFC कार्ड रजिस्टर करें (इसे अपने पर्स में या किसी भरोसेमंद व्यक्ति के पास रखें)। इसे टैप करने पर अस्थायी रूप से सभी ऐप्स और नए इंस्टॉल खुल जाते हैं, और समय पूरा होने पर अपने-आप लॉक हो जाते हैं। सेटिंग्स लॉक और हार्डन्ड मोड लागू रहते हैं।</string>
+    <string name="break_glass_title">ब्रेक-ग्लास टैग</string>
+    <string name="break_glass_description">आपातकालीन NFC टैग या QR / बारकोड पंजीकृत करें (इसे बटुए, दराज़ या किसी भरोसेमंद व्यक्ति के पास रखें)। इसे स्कैन या टैप करने से सभी ऐप्स और नए इंस्टॉल अस्थायी रूप से खुल जाते हैं और फिर अपने आप लॉक हो जाते हैं। सेटिंग्स लॉक और हार्डन्ड मोड लागू रहते हैं।</string>
     <string name="break_glass_active_banner_title">ब्रेक-ग्लास सक्रिय</string>
-    <string name="break_glass_active_banner_body">सभी ऐप्स और नए इंस्टॉल अस्थायी रूप से खुले हैं (%1$d मिनट बाकी)। पहले बंद करने के लिए ब्रेक-ग्लास कार्ड दोबारा टैप करें या नीचे रीलॉक दबाएं।</string>
+    <string name="break_glass_active_banner_body">सभी ऐप्स और नए इंस्टॉल अस्थायी रूप से अनुमत हैं (%1$d मि. शेष)। जल्दी बंद करने के लिए ब्रेक-ग्लास टैग फिर स्कैन करें या नीचे री-लॉक करें।</string>
     <string name="break_glass_action_relock_now">अभी दोबारा लॉक करें</string>
-    <string name="break_glass_section_card">पंजीकृत कार्ड</string>
-    <string name="break_glass_no_card_headline">कोई ब्रेक-ग्लास कार्ड पंजीकृत नहीं है</string>
-    <string name="break_glass_no_card_supporting">एक फ़िज़िकल NFC कार्ड रजिस्टर किया जा सकता है।</string>
-    <string name="break_glass_card_registered_headline">ब्रेक-ग्लास NFC कार्ड</string>
+    <string name="break_glass_section_card">पंजीकृत टैग</string>
+    <string name="break_glass_no_card_headline">कोई ब्रेक-ग्लास टैग पंजीकृत नहीं है</string>
+    <string name="break_glass_no_card_supporting">नीचे NFC टैग, QR / बारकोड या दोनों पंजीकृत करें।</string>
+    <string name="break_glass_card_registered_headline">ब्रेक-ग्लास NFC टैग</string>
     <string name="break_glass_card_uid_format">UID: %1$s</string>
-    <string name="break_glass_action_register">NFC कार्ड रजिस्टर करें</string>
-    <string name="break_glass_action_replace">कार्ड बदलें</string>
+    <string name="break_glass_action_register">NFC टैग पंजीकृत करें</string>
+    <string name="break_glass_action_replace">NFC टैग बदलें</string>
     <string name="break_glass_action_remove">हटाएं</string>
     <string name="break_glass_action_cancel_scan">स्कैन रद्द करें</string>
-    <string name="break_glass_scanning_prompt">फ़ोन के पीछे NFC कार्ड सटाकर रखें…</string>
+    <string name="break_glass_scanning_prompt">फ़ोन के पीछे NFC टैग लगाएँ…</string>
     <string name="break_glass_section_duration">छूट की अवधि</string>
     <string name="break_glass_duration_supporting">यह समय समाप्त होते ही अपने-आप दोबारा लॉक हो जाता है।</string>
     <string name="break_glass_duration_option_format">%1$d मि</string>
-    <string name="break_glass_error_collision">यह कार्ड पहले से किसी प्रोफ़ाइल NFC ट्रिगर से जुड़ा है। ब्रेक-ग्लास के लिए अलग कार्ड चुनें।</string>
+    <string name="break_glass_error_collision">यह NFC टैग पहले से प्रोफ़ाइल ट्रिगर में जुड़ा है। ब्रेक-ग्लास के लिए अलग टैग चुनें।</string>
     <string name="break_glass_error_unsupported">यह कार्ड NDEF सपोर्ट नहीं करता। राइट करने योग्य NFC स्टिकर या कार्ड इस्तेमाल करें।</string>
     <string name="break_glass_error_read_only">यह कार्ड रीड-ओनली है और Dry Toast के लिए तैयार नहीं किया जा सकता।</string>
     <string name="break_glass_error_too_small">Dry Toast के NDEF टैग के लिए इस कार्ड की मेमोरी बहुत कम है।</string>
     <string name="break_glass_error_write_failed">कार्ड पर डेटा नहीं लिखा जा सका। इसे स्थिर रखें और फिर कोशिश करें।</string>
-    <string name="break_glass_locked_notice">सेटिंग्स लॉक सक्रिय है। ब्रेक-ग्लास कार्ड जोड़ने, बदलने या हटाने के लिए सेटिंग्स अनलॉक करें।</string>
+    <string name="break_glass_locked_notice">सेटिंग्स लॉक सक्रिय है। ब्रेक-ग्लास टैग बदलने के लिए सेटिंग्स अनलॉक करें।</string>
 
     <!-- Per-profile default rule for unspecified apps -->
     <string name="profile_default_rule_header">अन्य ऐप्स के लिए डिफ़ॉल्ट नियम</string>
@@ -385,7 +385,7 @@
     <string name="profile_app_summary_with_default_format">%1$s · %2$s</string>
     <string name="profile_edit_action_schedule">शेड्यूल</string>
     <string name="profile_edit_action_location">लोकेशन</string>
-    <string name="profile_edit_action_nfc">NFC</string>
+    <string name="profile_edit_action_nfc">टैग</string>
     <string name="profile_edit_action_triggers">ट्रिगर्स</string>
 
     <!-- Local JSON configuration export & import -->
@@ -436,10 +436,10 @@
     <string name="cd_delete_trigger">ट्रिगर हटाएं</string>
     <string name="cd_schedule_profile">शेड्यूल प्रोफ़ाइल</string>
     <string name="cd_geo_profile">लोकेशन प्रोफ़ाइल</string>
-    <string name="cd_nfc_profile">NFC प्रोफ़ाइल</string>
+    <string name="cd_nfc_profile">टैग प्रोफ़ाइल</string>
     <string name="cd_schedule_trigger">शेड्यूल ट्रिगर</string>
     <string name="cd_geo_trigger">लोकेशन ट्रिगर</string>
-    <string name="cd_nfc_trigger">NFC ट्रिगर</string>
+    <string name="cd_nfc_trigger">टैग ट्रिगर</string>
     <string name="cd_move_profile_up">प्रोफ़ाइल ऊपर ले जाएं</string>
     <string name="cd_move_profile_down">प्रोफ़ाइल नीचे ले जाएं</string>
     <string name="cd_move_quick_action_up">क्विक एक्शन ऊपर ले जाएं</string>
@@ -473,7 +473,7 @@
     <string name="trigger_editor_new_title">नया ट्रिगर</string>
     <string name="trigger_editor_edit_title">ट्रिगर संपादित करें</string>
     <string name="trigger_editor_edit_geo_title">लोकेशन ट्रिगर संपादित करें</string>
-    <string name="trigger_editor_edit_nfc_title">NFC ट्रिगर संपादित करें</string>
+    <string name="trigger_editor_edit_nfc_title">टैग ट्रिगर संपादित करें</string>
     <string name="trigger_editor_name_label">ट्रिगर का नाम</string>
     <string name="trigger_editor_placeholder_geo">जैसे: ऑफ़िस, घर</string>
     <string name="trigger_editor_placeholder_nfc">जैसे: बेडसाइड टैग, डेस्क टैग</string>
@@ -483,7 +483,7 @@
     <string name="trigger_type_nfc">टैग</string>
     <string name="trigger_default_name_schedule">शेड्यूल ट्रिगर</string>
     <string name="trigger_default_name_geo">लोकेशन ट्रिगर</string>
-    <string name="trigger_default_name_nfc">NFC ट्रिगर</string>
+    <string name="trigger_default_name_nfc">टैग ट्रिगर</string>
     <string name="trigger_schedule_day_start_time_format">%1$s शुरू होने का समय</string>
     <string name="trigger_schedule_day_end_time_format">%1$s समाप्त होने का समय</string>
     <string name="trigger_schedule_section_active_days">सक्रिय दिन</string>
@@ -509,21 +509,21 @@
     <string name="trigger_geo_coordinates_valid_distance_format">मान्य निर्देशांक · वर्तमान लोकेशन से %1$s</string>
     <string name="trigger_geo_coordinates_valid_format">मान्य निर्देशांक (%1$s)</string>
     <string name="trigger_nfc_section_mode">सक्रियण मोड</string>
-    <string name="trigger_nfc_mode_toggle">टैप पर चालू/बंद</string>
-    <string name="trigger_nfc_mode_timed">तय समय का सत्र</string>
-    <string name="trigger_nfc_mode_toggle_desc">पंजीकृत टैग टैप करने पर ट्रिगर चालू रहता है; बंद करने के लिए दोबारा टैप करें।</string>
-    <string name="trigger_nfc_mode_timed_desc">पंजीकृत टैग टैप करने पर चुनी गई अवधि के लिए चालू होता है, या पहले बंद करने के लिए दोबारा टैप करें।</string>
-    <string name="trigger_nfc_mode_auto_lock">ऑटो-लॉक</string>
-    <string name="trigger_nfc_mode_auto_lock_desc">तय समय पर अपने-आप चालू हो जाता है; अगले तय लॉक तक बंद करने के लिए पंजीकृत टैग टैप करें।</string>
-    <string name="trigger_nfc_auto_lock_time">ऑटो-लॉक समय</string>
-    <string name="trigger_nfc_section_safety_unlock">सुरक्षा ऑटो-अनलॉक</string>
-    <string name="trigger_nfc_safety_tag_only">केवल टैग</string>
-    <string name="trigger_nfc_safety_timed_supporting_format">यदि पंजीकृत टैग उपलब्ध न हो तो %1$s बाद अपने-आप अनलॉक हो जाता है।</string>
-    <string name="trigger_nfc_safety_tag_only_warning">पंजीकृत टैग टैप होने तक लॉक रहता है। यात्रा में टैग छूट जाने पर केवल Break-Glass या दूसरा डिवाइस सेटिंग्स अनलॉक कर सकता है।</string>
+    <string name="trigger_nfc_mode_toggle">टॉगल</string>
+    <string name="trigger_nfc_mode_timed">समयबद्ध</string>
+    <string name="trigger_nfc_mode_toggle_desc">ट्रिगर चालू करने के लिए पंजीकृत टैग स्कैन या टैप करें; बंद करने के लिए फिर स्कैन करें।</string>
+    <string name="trigger_nfc_mode_timed_desc">चुनी गई अवधि के लिए चालू करने हेतु टैग स्कैन करें, या जल्दी बंद करने के लिए दोबारा स्कैन करें।</string>
+    <string name="trigger_nfc_mode_auto_lock">शेड्यूल</string>
+    <string name="trigger_nfc_mode_auto_lock_desc">तय समय पर अपने आप चालू करने और टैग स्कैन से बंद करने के लिए नीचे कम से कम एक दिन चुनें।</string>
+    <string name="trigger_nfc_auto_lock_time">चालू होने का समय</string>
+    <string name="trigger_nfc_section_safety_unlock">तय समय पर अपने आप बंद करें</string>
+    <string name="trigger_nfc_safety_tag_only">टैग स्कैन न करने पर अपने आप बंद हो जाता है</string>
+    <string name="trigger_nfc_safety_timed_supporting_format">%1$s (%2$s) पर चालू होता है। जल्दी बंद करने हेतु टैग स्कैन करें, या अगले दिन %3$s पर अपने आप बंद होगा।</string>
+    <string name="trigger_nfc_safety_tag_only_warning">पंजीकृत टैग स्कैन होने तक चालू रहता है। टैग से दूर होने पर केवल ब्रेक-ग्लास या ऑफ़लाइन कंसोल सेटिंग्स खोल सकता है।</string>
     <string name="trigger_nfc_lock_settings_title">सक्रिय रहने पर सेटिंग्स लॉक रखें</string>
-    <string name="trigger_nfc_lock_settings_supporting">पंजीकृत टैग टैप किए बिना सेटिंग्स में प्रोफ़ाइल बदलने या बंद करने से रोकता है</string>
-    <string name="trigger_summary_nfc_auto_lock_safety_format">ऑटो-लॉक %1$s (%2$s सुरक्षा)</string>
-    <string name="trigger_summary_nfc_auto_lock_tag_only_format">ऑटो-लॉक %1$s (केवल टैग)</string>
+    <string name="trigger_nfc_lock_settings_supporting">सक्रिय रहने के दौरान पंजीकृत टैग स्कैन करने तक प्रोफ़ाइल बदलना रोकता है</string>
+    <string name="trigger_summary_nfc_auto_lock_safety_format">शेड्यूल %1$s – %2$s</string>
+    <string name="trigger_summary_nfc_auto_lock_tag_only_format">शेड्यूल %1$s (टैग से बंद)</string>
     <string name="trigger_nfc_section_duration">सत्र की अवधि</string>
     <string name="trigger_nfc_section_max_uses">प्रतिदिन अधिकतम उपयोग</string>
     <string name="trigger_nfc_max_uses_unlimited">असीमित</string>
@@ -538,10 +538,10 @@
     <string name="trigger_nfc_error_read_only_format">रीड-ओनली टैग (%1$s): यह टैग लॉक है और Dry Toast के लिए सेट नहीं किया जा सकता।</string>
     <string name="trigger_nfc_error_insufficient_capacity_format">टैग क्षमता बहुत कम है (%1$d बाइट्स): Dry Toast को कम से कम %2$d बाइट्स चाहिए।</string>
     <string name="trigger_nfc_error_write_interrupted_format">राइट अधूरा रहा (%1$s): फ़ॉर्मेट पूरा करने के लिए टैग को एक पल फ़ोन से स्थिर सटाकर रखें।</string>
-    <string name="trigger_nfc_scan_headline">फ़ोन से NFC टैग सटाकर रखें</string>
-    <string name="trigger_nfc_scan_supporting_empty">इस ट्रिगर से जोड़ने के लिए कम से कम एक राइट करने योग्य NFC टैग स्कैन करें।</string>
-    <string name="trigger_nfc_scan_supporting_additional">इसी ट्रिगर से और राइट करने योग्य NFC टैग जोड़ने के लिए स्कैन करें।</string>
-    <string name="trigger_nfc_tag_field_label_format">टैग %1$s</string>
+    <string name="trigger_nfc_scan_headline">NFC टैग लगाएँ</string>
+    <string name="trigger_nfc_scan_supporting_empty">फ़ोन के पीछे लिखने योग्य NFC टैग स्पर्श करें</string>
+    <string name="trigger_nfc_scan_supporting_additional">जोड़ने के लिए दूसरा लिखने योग्य NFC टैग स्पर्श करें</string>
+    <string name="trigger_nfc_tag_field_label_format">NFC %1$s</string>
     <string name="trigger_nfc_tag_field_placeholder">वैकल्पिक नाम (जैसे बेडसाइड)</string>
     <string name="cd_remove_nfc_tag_format">NFC टैग %1$s हटाएं</string>
     <string name="trigger_summary_none_assigned">कोई ट्रिगर नहीं जुड़ा</string>
@@ -763,4 +763,10 @@
     <string name="barcode_error_invalid_length">कोड 4 से 512 वर्णों के बीच होना चाहिए।</string>
     <string name="barcode_error_break_glass_collision">यह कोड पहले से Break-Glass के लिए पंजीकृत है।</string>
     <string name="barcode_error_profile_collision">यह कोड पहले से किसी प्रोफ़ाइल ट्रिगर में पंजीकृत है।</string>
+    <string name="trigger_tag_section_add_tag">टैग जोड़ें</string>
+    <string name="trigger_barcode_scan_supporting">किसी भी QR या उत्पाद बारकोड के लिए कैमरा खोलने हेतु टैप करें</string>
+    <string name="trigger_nfc_mode_auto_lock_live_timed_format">%1$s (%2$s) पर चालू होता है। जल्दी बंद करने हेतु टैग स्कैन करें, या %3$s पर अपने आप बंद होगा।</string>
+    <string name="trigger_nfc_mode_auto_lock_live_tag_only_format">%1$s (%2$s) पर चालू होता है। पंजीकृत टैग स्कैन करने तक चालू रहता है।</string>
+    <string name="trigger_nfc_auto_lock_end_time">बंद होने का समय</string>
+    <string name="trigger_nfc_scheduled_same_time_error">चालू और बंद होने का समय समान नहीं हो सकता — केवल टैग के लिए ऑटो-ऑफ़ बंद करें</string>
 </resources>
